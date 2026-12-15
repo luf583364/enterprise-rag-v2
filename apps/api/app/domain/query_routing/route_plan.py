@@ -19,6 +19,8 @@ from app.domain.query_routing.query_envelope import (
     NonEmptyStr,
     RequestedResources,
 )
+from app.domain.query_routing.knowledge_overview import OverviewPoints, is_subject_overview
+from app.domain.query_routing.report_work_intent import AttachmentSalesQuestion
 from app.domain.query_routing.goal_registry import (
     DocumentAnswerPurpose,
     EvidenceKind,
@@ -68,6 +70,7 @@ class EvidenceRequirement(ContractModel):
 
 
 class GoalSpec(ContractModel):
+    attachment_sales_question: AttachmentSalesQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
     goal_id: ContractId
     ordinal: int = Field(ge=1)
     domain: GoalDomain
@@ -83,6 +86,12 @@ class GoalSpec(ContractModel):
     depends_on_goal_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
     confidence: float = Field(ge=0.0, le=1.0)
     reason_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_validator(mode="after")
+    def _sales_question_is_attachment_scoped(self):
+        if self.attachment_sales_question and self.goal_type != "knowledge.attachment_full_text_analysis":
+            raise ValueError("ATTACHMENT_SALES_GOAL_MISMATCH")
+        return self
 
 
 class ScopeIntent(ContractModel):
@@ -380,6 +389,7 @@ class GoalConstraintRefV1(ContractModel):
 
 
 class GoalSpecV2(GoalSpec):
+    overview_points: OverviewPoints = ()
     document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_id: ContractId
     requirement_span_ref: RequirementSpanRefV1
@@ -393,7 +403,19 @@ class GoalSpecV2(GoalSpec):
         values = handler(self)
         if self.document_answer_purpose is None:
             values.pop("document_answer_purpose", None)
+        if not self.overview_points:
+            values.pop("overview_points", None)
         return values
+
+    @model_validator(mode="after")
+    def _overview_scope(self):
+        if self.overview_points and (
+            self.goal_type != "knowledge.question_answer" or self.output_intent not in {"answer", "summary"}
+            or len(set(self.overview_points)) != len(self.overview_points)
+            or not is_subject_overview(self.standalone_query, tuple(s.display_label for s in self.subjects))
+        ):
+            raise ValueError("KNOWLEDGE_OVERVIEW_SCOPE_MISMATCH")
+        return self
 
 
 class UnmappedRequirementRefV1(ContractModel):

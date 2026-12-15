@@ -14,9 +14,7 @@ from app.application.execution.execution_control_context import (
     build_execution_control_context,
 )
 from app.application.query_routing.goal_routing_service import GoalRoutingService
-from app.application.knowledge_base.knowledge_scope_registry_provider import (
-    StaticScopeRegistryProvider,
-)
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
 from app.application.query_routing.versioned_scope_registry_provider import (
     VersionedEntityScopeRegistryProvider,

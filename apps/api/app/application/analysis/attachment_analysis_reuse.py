@@ -1,11 +1,7 @@
 """Actor-owned completed-turn reuse; no model calls or Evidence rebinding."""
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
-from app.domain.agent_run.attachment_document_template import (
-    ATTACHMENT_TEMPLATE_VERSION,
-    ATTACHMENT_OUTPUT_POLICY_VERSION,
-    ATTACHMENT_OUTPUT_POLICY_REVISION,
-)
+from app.domain.agent_run.attachment_document_template import ATTACHMENT_TEMPLATE_VERSION, ATTACHMENT_OUTPUT_POLICY_VERSION, ATTACHMENT_OUTPUT_POLICY_REVISION
 from app.domain.agent_run.attachment_request_coverage import ATTACHMENT_REQUEST_COVERAGE_VERSION
 from app.application.analysis.attachment_verification_alignment import ALIGNMENT_PROTOCOL_VERSION
 from app.domain.context.chat_attachment import ChatAttachmentStore

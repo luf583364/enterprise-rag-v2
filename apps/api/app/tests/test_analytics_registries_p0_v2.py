@@ -462,6 +462,7 @@ def test_period_and_customer_dimensions_preserve_time_role_and_domain_grain() ->
         "shipment_leave_out_quarter",
         "shipment_leave_out_month",
         "sales_customer",
+        "customer_sales_region",
         "logistics_customer",
         "product",
         "seller",
@@ -489,6 +490,10 @@ def test_period_and_customer_dimensions_preserve_time_role_and_domain_grain() ->
     assert PRODUCT_V1.fact_grain == "sales_order_item"
     assert PRODUCT_V1.availability == "disabled"
     assert governed_dimension_by_id("sales_customer") is SALES_CUSTOMER_V1
+    region = governed_dimension_by_id(resolve_dimension_alias("客户所属销售区域").resolved_id)
+    assert region.logical_source_field.logical_field_id == "customer_sales_region"
+    assert region.availability == "disabled"
+    assert region.dimension_id not in P0_FIRST_SLICE_DIMENSION_IDS
     assert governed_dimension_by_id("sales_month") is SALES_MONTH_V1
     assert governed_dimension_by_id("shipment_leave_out_month") is SHIPMENT_LEAVE_OUT_MONTH_V1
     with pytest.raises(KeyError):

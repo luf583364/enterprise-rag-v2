@@ -223,9 +223,7 @@ def test_v2_pre_summary_compatibility_does_not_accept_tampering(fault) -> None:
     "fault", [None, "delete", "replace_null", "period", "unknown", "legacy_hash"]
 )
 def test_v2_nonnull_report_summary_remains_hash_bound(fault) -> None:
-    from app.application.orchestration.governed_analytics_chat_primary import (
-        _answer_with_report_artifact,
-    )
+    from app.application.orchestration.governed_analytics_chat_primary import _answer_with_report_artifact
     from app.tests.test_governed_report_inline_summary import _v4_report
 
     _, output, catalog, _, plan, _, answer = _answer()

@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDateTime24, formatMessageTimestamp } from "@/utils/dateTime";
+import { formatDateTime24, formatElapsedTime, formatMessageTimestamp } from "@/utils/dateTime";
+
+it.each([
+  [300, "0 秒"], [4_200, "4 秒"], [4_800, "4 秒"], [9_999, "9 秒"], [59_999, "59 秒"], [60_000, "1 分钟"],
+  [74_000, "1 分钟 14 秒"], [211_000, "3 分钟 31 秒"],
+  [3_599_999, "59 分钟 59 秒"], [3_600_000, "1 小时"],
+  [3_661_000, "1 小时 1 分钟 1 秒"], [NaN, "—"], [-1, "—"],
+])("formats elapsed %s without rounding into an impossible unit", (ms, expected) => {
+  expect(formatElapsedTime(ms as number)).toBe(expected);
+});
 
 describe("formatDateTime24", () => {
   it("converts UTC timestamps to the business timezone with a 24-hour clock", () => {

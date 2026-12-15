@@ -7,6 +7,7 @@ import struct
 import zlib
 import sys
 from datetime import UTC, datetime, timedelta
+from io import BytesIO
 from types import SimpleNamespace
 
 import fitz
@@ -15,6 +16,7 @@ from PIL import Image
 
 from app.domain.network_policy.contracts import SourceVersionRefV1
 from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.ocr import model_access_engine as module
 from app.infrastructure.ocr.glm_ocr_engine import GlmOcrError
@@ -79,6 +81,54 @@ def test_image_input_has_actual_binary_budget_and_exact_source_provenance(image_
     assert image.wire_bytes == len(json.dumps(payload, ensure_ascii=False).encode())
     assert image.wire_bytes > len(image.image) and "messages" not in payload
     assert h.secrets == [1]
+
+
+@pytest.mark.parametrize("first_response", [
+    {"md_results": ""},
+    ProviderRequestFailed(http_status=503),
+    {"layout_details": [[{"label": "table", "content": (
+        "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
+    )}]]},
+])
+def test_candidate_ocr_retries_one_empty_or_transient_result(image_file, first_response):
+    class RetryClient(FakeClient):
+        def request_json(self, policy, url, **kwargs):
+            self.responses = first_response if not self.calls else {"md_results": "Recovered text"}
+            return super().request_json(policy, url, **kwargs)
+
+    h = engine(image_file, client=RetryClient(None), retry_candidate_page=True)
+    result = h.engine.recognize(str(image_file), content_type="image/png")
+    assert result.pages[0].text == "Recovered text"
+    assert len(h.client.calls) == 2
+    assert len(h.calls) == 4 and all(call == h.calls[0] for call in h.calls)
+
+
+@pytest.mark.parametrize("empty_middle", [False, True])
+def test_long_candidate_image_keeps_all_parts_on_one_source_page(tmp_path, empty_middle):
+    path = tmp_path / "long.png"
+    img = Image.new("RGB", (40, 300), "white")
+    for y in range(10, img.height, 20):
+        img.paste("black", (4, y, 36, y + 3))
+    img.save(path)
+
+    class PartClient(FakeClient):
+        def request_json(self, policy, url, **kwargs):
+            self.responses = {"md_results": "" if empty_middle and self.calls else str(len(self.calls) + 1)}
+            return super().request_json(policy, url, **kwargs)
+
+    h = engine(path, client=PartClient(None), retry_candidate_page=True)
+    if empty_middle:
+        with pytest.raises(NeedsOcrError) as interrupted:
+            h.engine.recognize(str(path), content_type="image/png")
+        assert interrupted.value.pages == (1,)
+        return
+    (page,) = h.engine.recognize(str(path), content_type="image/png").pages
+    parts = h.calls[::2]
+    assert 1 < len(parts) <= 8 and max(part.height for part in parts) <= img.width * 1.5
+    assert b"".join(Image.open(BytesIO(part.image)).tobytes() for part in parts) == img.tobytes()
+    assert page.page == 1 and page.text.splitlines() == [str(i + 1) for i in range(len(parts))]
+    assert all(part.width == img.width and part.page_number == 1 for part in parts)
+    assert all(part.source.content_hash == hashlib.sha256(path.read_bytes()).hexdigest() for part in parts)
 
 
 def test_pdf_selected_page_numbers_and_table_parser_are_reused(tmp_path):
@@ -331,6 +381,16 @@ def test_invalid_provider_reply_is_safe_failure(image_file, reply):
     with pytest.raises(ProviderRequestFailed) as result:
         h.engine.recognize(str(image_file), content_type="image/png")
     assert str(result.value) == "MODEL_PROVIDER_REJECTED"
+
+
+def test_published_ocr_rejects_misaligned_table_without_retry(image_file):
+    h = engine(image_file, client=FakeClient({"layout_details": [[{
+        "label": "table", "content": "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
+    }]]}))
+    with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT") as error:
+        h.engine.recognize(str(image_file), content_type="image/png")
+    assert error.value.pages == (1,)
+    assert len(h.client.calls) == 1
 
 
 def test_actual_guarded_http_transport_and_no_legacy_transport(image_file, monkeypatch):

@@ -15,10 +15,7 @@ from app.application.execution.execution_control_context import (
     build_execution_control_context,
     ExecutionScopeViolation,
 )
-from app.application.orchestration.fixed_e0_chat_primary import (
-    FixedE0ChatPrimary,
-    FixedE0ChatPrimaryError,
-)
+from app.application.orchestration.fixed_e0_chat_primary import FixedE0ChatPrimary, FixedE0ChatPrimaryError
 from app.application.orchestration.fixed_e0_primary_runtime import (
     FixedE0PrimaryRuntime,
     FixedE0PrimaryRuntimeError,
@@ -436,9 +433,7 @@ def _cockpit(
         def now(cls, tz=None):
             return NOW
 
-    monkeypatch.setattr(
-        "app.application.orchestration.fixed_e0_chat_primary.datetime", FrozenDateTime
-    )
+    monkeypatch.setattr("app.application.orchestration.fixed_e0_chat_primary.datetime", FrozenDateTime)
     monkeypatch.setattr(
         "app.application.orchestration.fixed_e0_chat_primary.canonical_sha256",
         lambda item: "a" * 64 if item is envelope else canonical_sha256(item),

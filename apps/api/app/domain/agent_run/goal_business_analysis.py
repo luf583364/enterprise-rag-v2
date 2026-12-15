@@ -11,7 +11,11 @@ from pydantic import Field, model_validator, model_serializer
 from app.domain.agent_run.product_trend_analysis import analyze_product_trend
 from app.domain.entity_registry.relations import ResultRelationProofV1
 
-from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
+from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
+    BusinessRecordsPayload,
+    OrderRangeRecordsPayloadV1,
+)
 from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES
 from app.domain.evidence.citation_mapper import CitationProjection
 from app.domain.evidence.goal_business_records import (
@@ -30,7 +34,7 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
     requirement_id: ContractId
     standalone_query: NonEmptyStr
     outcome: Literal["ready", "empty"]
-    payload: BusinessRecordsPayload | None = None
+    payload: BusinessRecordsPayload | AggregateMetricsPayload | None = None
     evidence_ids: tuple[ContractId, ...] = ()
     citations: tuple[CitationProjection, ...] = ()
     limitation_codes: tuple[ContractId, ...] = ()
@@ -49,18 +53,22 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
     @property
     def has_known_gaps(self) -> bool:
         """Available records do not imply complete requested fields or rows."""
-        return bool(self.payload is not None and self.payload.missing_fields) or (
-            bool(
-                {"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(
-                    self.limitation_codes
-                )
-            )
+        missing = bool(
+            isinstance(self.payload, BusinessRecordsPayload) and self.payload.missing_fields
+        )
+        return missing or (
+            bool({"RESULT_TRUNCATED", "LF_ORDER_GRADE_UNREGISTERED"}.intersection(self.limitation_codes))
         )
 
     @model_validator(mode="after")
     def _closed(self):
-        count = len(self.payload.records) if self.payload is not None else 0
-        if self.trend_insights != analyze_product_trend(self.payload):
+        if isinstance(self.payload, AggregateMetricsPayload):
+            count = len(self.payload.metrics)
+            expected_trend: tuple[str, ...] = ()
+        else:
+            count = len(self.payload.records) if self.payload is not None else 0
+            expected_trend = analyze_product_trend(self.payload)
+        if self.trend_insights != expected_trend:
             raise ValueError("PRODUCT_TREND_ANALYSIS_MISMATCH")
         if (
             (self.outcome == "ready")
@@ -181,7 +189,8 @@ def analyze_goal_business(
         goal = goals.get(entry.goal_id)
         if (
             goal is None
-            or goal.goal_type != "business.order.lookup"
+            or goal.goal_type
+            not in {"business.order.lookup", "business.descriptive_analysis", "business.comparison"}
             and goal.goal_type not in DETAIL_GOAL_RULES
             or (goal.ordinal, goal.requirement_id) != (entry.ordinal, entry.requirement_id)
         ):
@@ -206,7 +215,11 @@ def analyze_goal_business(
                 evidence_ids=entry.evidence_ids,
                 citations=entry.citations,
                 limitation_codes=entry.limitation_codes,
-                trend_insights=analyze_product_trend(entry.payload),
+                trend_insights=(
+                    analyze_product_trend(entry.payload)
+                    if isinstance(entry.payload, BusinessRecordsPayload)
+                    else ()
+                ),
                 relation_proofs=entry.relation_proofs,
             )
         )

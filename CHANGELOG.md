@@ -4,6 +4,22 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.5.2] — 2026-12-15
+
+### Fixed
+
+- Model configuration now detects version changes on a stable model ID and updates generated names while retaining administrator-defined aliases. Search supports IDs, names and versions.
+- Added version checks against previous catalog results and explicit draft recording. Optional public metadata supplements account results without granting access or publishing configuration.
+- Retained the standalone workbook copy checks and the regression test for metadata changes when integrating the updated Office workflow.
+
+### Added and changed
+
+- Consolidated the recent Supervisor workflow, delegated report tasks, traceable evidence and verified answer delivery.
+- Updated sales and logistics period-snapshot queries, knowledge-base publication and recovery, model configuration feedback, and the shared workspace UI.
+- Expanded the browser-local showcase with two searchable knowledge bases, synthetic sales, logistics and trade records, step-by-step execution replay, and simulated model selection and purpose assignment.
+
+The public showcase uses synthetic data and its model forms store a temporary browser draft. It does not connect to business data sources or model providers.
+
 ## Integration history since v0.5.1
 
 ### Main branch

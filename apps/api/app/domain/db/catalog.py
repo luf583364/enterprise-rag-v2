@@ -16,7 +16,9 @@ from app.core.app_config import AppConfig, QueryCatalogItemConfig, get_app_confi
 from app.domain.agent_run.execution_result import ScopeGrantRef
 from app.domain.agent_run.governed_analytics_query_spec import QueryExecutionBudgetV1
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
 from app.domain.analytics.data_profile import (
+    LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE,
     LF_ACCEPTANCE_PROFILE_FAMILY,
     OR_EP_OPERATIONAL_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
@@ -142,6 +144,37 @@ LF_ACCEPTANCE_EXECUTION_RESULT_MAP = (
     ("period_month", "lf_month"),
     ("metric_value", "lf_value"),
 )
+LF_RUNTIME_SCOPE_FAILURE_CODES = frozenset({
+    "LF_RUNTIME_SCOPE_INVALID",
+    "LF_RUNTIME_SCOPE_CONTRACT_INVALID",
+    "LF_RUNTIME_SCOPE_REQUEST_MISMATCH",
+    "LF_RUNTIME_SCOPE_EXPIRED",
+    "LF_RUNTIME_SCOPE_SOURCE_MISMATCH",
+    "LF_RUNTIME_SCOPE_ENTITY_UNSUPPORTED",
+    "LF_RUNTIME_SCOPE_PROFILE_VERSION_MISMATCH",
+    "LF_RUNTIME_SCOPE_BINDING_VERSION_MISMATCH",
+    "LF_RUNTIME_SCOPE_CAPABILITY_DENIED",
+    "LF_RUNTIME_SCOPE_ROW_POLICY_INVALID",
+    "LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID",
+})
+LF_RUNTIME_FAILURE_CODES = LF_RUNTIME_SCOPE_FAILURE_CODES | frozenset({
+    LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE,
+    "LF_RUNTIME_ARTIFACT_INVALID",
+    "LF_RUNTIME_QUERY_NOT_APPROVED",
+    "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH",
+    "LF_RUNTIME_SCHEMA_PREFLIGHT_FAILED",
+    "LF_RUNTIME_POLICY_SCOPE_INVALID",
+    "SALES_PROVIDER_SNAPSHOT_NOT_READY",
+    "SALES_PROVIDER_SERVICE_UNAVAILABLE",
+    "SALES_PROVIDER_SCOPE_UNSUPPORTED",
+})
+LF_ANALYTICS_GOAL_TYPES = frozenset({"business.descriptive_analysis", "business.comparison"})
+LF_ANALYTICS_EXECUTION_FAILURE_CODES = LF_RUNTIME_FAILURE_CODES | PROVIDER_ERROR_MESSAGES.keys() | frozenset({
+    "LF_ANALYTICS_BIND_FAILED", "LF_ANALYTICS_EXECUTION_NOT_BOUND",
+    "LF_ANALYTICS_METRIC_NOT_APPROVED", "LF_ANALYTICS_PREFLIGHT_TIMEOUT", "LF_ANALYTICS_PREFLIGHT_BUSY",
+    "GOVERNED_ANALYTICS_RESULT_REJECTED",
+})
+
 LF_ACCEPTANCE_QUERY_IDS = (
     "sales_order_count_by_month",
     "sales_amount_total_by_month",
@@ -456,9 +489,7 @@ consistent_shipments (
 )"""
 
 
-def _build_lf_logistics_monthly_sql(metric_expression: str) -> str:
-    """Build one fixed LF logistics template from a server-owned expression."""
-    return f"""{LF_LOGISTICS_FACT_CTES},
+LF_PARSED_SHIPMENT_CTES = f"""{LF_LOGISTICS_FACT_CTES},
 parsed_shipments (
     express_num,
     transport_tonne,
@@ -474,7 +505,12 @@ parsed_shipments (
                WHEN '已完结' THEN 8
            END
     FROM consistent_shipments
-)
+)"""
+
+
+def _build_lf_logistics_monthly_sql(metric_expression: str) -> str:
+    """Build one fixed LF logistics template from a server-owned expression."""
+    return f"""{LF_PARSED_SHIPMENT_CTES}
 SELECT lf_month AS lf_month,
        lf_value AS lf_value
 FROM (
@@ -1462,7 +1498,7 @@ def _require_lf_acceptance_scope(
 ) -> None:
     if grant.scope_outcome == "denied" or grant.workspace not in {"business", "hybrid"}:
         raise ValueError("LF acceptance analytics requires an authorized business scope")
-    if "business.descriptive_analysis" not in grant.authorized_goal_types:
+    if LF_ANALYTICS_GOAL_TYPES.isdisjoint(grant.authorized_goal_types):
         raise ValueError("LF acceptance descriptive-analysis goal is not authorized")
     if "descriptive_analytics" not in grant.authorized_capability_ids:
         raise ValueError("LF acceptance analytics capability is not authorized")

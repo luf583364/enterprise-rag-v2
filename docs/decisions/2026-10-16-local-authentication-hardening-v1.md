@@ -19,8 +19,9 @@ ScopeGrant 与五层职责，不增加 Java、认证服务、依赖、数据库 
    Cookie 的无正文/上传客户端须显式传可信 Origin；API-key 的无 Cookie MCP 不受此限制。
    依据为 [OWASP CSRF 防护建议](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html)。
 4. staging/prod 启动时强制 Secure Cookie、明确 HTTPS CORS 来源，禁止来源通配符。
-   本地 dev/test 的 HTTP 仍可使用 Secure=false。反向代理必须正确传递外部 scheme，并且只信任
-   实际代理的转发头；本批不扩大 Uvicorn 对任意代理的信任。
+   登录、退出与受来源检查的 Cookie 写操作要求 ASGI 请求协议为 HTTPS，HTTP 返回 403
+   `https_required`。本地 dev/test 的 HTTP 仍可使用 Secure=false。TLS 终止代理覆盖
+   `X-Forwarded-Proto`，Uvicorn 只信任配置的实际代理地址。部署入口应在接收凭据前保证 HTTPS。
 5. 部署 API-key 的有效能力取当前角色能力与固定六项集合的交集：KB 读/管理、平台维护、
    运行态读取、审计读取、bad-case 读取。保留现有 MCP 文档操作与运维入口的原授权检查，
    不继承后续新管理员能力，不授予人员/角色/资源授权修改、发布激活或业务执行能力。

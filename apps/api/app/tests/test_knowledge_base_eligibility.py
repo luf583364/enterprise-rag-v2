@@ -64,6 +64,21 @@ def _confirmed(kb_id: str):
     )
 
 
+def test_published_tombstone_is_excluded_before_automatic_kb_selection():
+    from dataclasses import replace
+
+    removed = replace(_confirmed("kb-a"), tombstoned_manifest_documents=("doc-removed",))
+    ready = _confirmed("kb-b")
+    records = (removed, ready)
+    artifacts = _Artifacts()
+    result = EligibleKnowledgeBaseResolver(
+        knowledge_bases=_Catalog(records), snapshot_source=_Source(records), artifact_resolver=artifacts,
+    ).resolve(grant=_grant(("kb-a", "kb-b")))
+    assert result.knowledge_base_ids == ("kb-b",)
+    assert [item.reason_code for item in result.exclusions] == ["RELEASE_CONTAINS_DELETED_DOCUMENTS"]
+    assert artifacts.calls == ["kb-b"]
+
+
 def test_five_authorized_knowledge_bases_yield_only_two_runnable_targets() -> None:
     ready_a = _confirmed("kb-a")
     ready_b = _confirmed("kb-b")

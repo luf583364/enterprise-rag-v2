@@ -12,6 +12,7 @@ from app.api.auth import (
     require_authenticated_or_api_key,
     require_session_capability,
 )
+from app.api.knowledge_base_retrieval_preview import router as retrieval_preview_router
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.bootstrap.container import Container, get_container
 from app.application.access.identity_service import IdentityService
@@ -39,6 +40,7 @@ router = APIRouter(
     prefix="/api/knowledge-bases",
     tags=["knowledge-bases"],
 )
+router.include_router(retrieval_preview_router)
 require_readable_knowledge_base_actor = require_session_capability("knowledge.kb.read")
 
 

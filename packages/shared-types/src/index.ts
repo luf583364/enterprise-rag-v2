@@ -5,7 +5,6 @@ export * from "./goalExecutionResolution";
 export * from "./execution-loop";
 export * from "./chat";
 export * from "./notifications";
-export * from "./managed-skills";
 export * from "./chat-attachments";
 export * from "./chat-attachment-originals";
 export * from "./analytics";

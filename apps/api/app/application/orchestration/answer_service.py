@@ -192,6 +192,7 @@ class AnswerService:
         period_end: date | None = None,
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
+        current_query: str | None = None,
         resource_ids: tuple[str, ...] | None = None,
         knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None = None,
         knowledge_base_scope_grant: AuthorizedScopeGrant | None = None,
@@ -242,6 +243,7 @@ class AnswerService:
             period_start=period_start,
             period_end=period_end,
             pack=retrieved_pack,
+            current_query=current_query,
             context_assembly_enabled=context_assembly_enabled,
             observe_context_assembly=observe_context_assembly,
         )
@@ -270,6 +272,7 @@ class AnswerService:
                     period_end=period_end,
                 ),
                 pack,
+                current_query=current_query,
             )
             budget = self._budget(query_type=query_type, prompt=prompt)
             usage.clear()
@@ -308,6 +311,7 @@ class AnswerService:
         period_end: date | None = None,
         context_assembly_enabled: bool | None = None,
         observe_context_assembly: bool = False,
+        current_query: str | None = None,
         resource_ids: tuple[str, ...] | None = None,
         knowledge_base_snapshot: AuthorizedKnowledgeBaseCatalogSnapshot | None = None,
         knowledge_base_scope_grant: AuthorizedScopeGrant | None = None,
@@ -360,6 +364,7 @@ class AnswerService:
             period_start=period_start,
             period_end=period_end,
             pack=retrieved_pack,
+            current_query=current_query,
             context_assembly_enabled=context_assembly_enabled,
             observe_context_assembly=observe_context_assembly,
         )
@@ -391,6 +396,7 @@ class AnswerService:
                     period_end=period_end,
                 ),
                 retrieved_pack,
+                current_query=current_query,
             )
             raw_chunks = _controlled_cutover_stream(
                 stream=stream,
@@ -722,6 +728,7 @@ class AnswerService:
         period_start: date | None,
         period_end: date | None,
         pack: EvidencePack,
+        current_query: str | None,
         context_assembly_enabled: bool | None,
         observe_context_assembly: bool,
     ) -> tuple[str, EvidencePack, ContextAssemblyPlanV1 | None, bool, str]:
@@ -736,7 +743,7 @@ class AnswerService:
             else context_assembly_enabled
         )
         if not apply_assembly and not observe_context_assembly:
-            return build_grounded_prompt(resolved_query, pack), pack, None, False, ""
+            return build_grounded_prompt(resolved_query, pack, current_query=current_query), pack, None, False, ""
 
         try:
             assert self._generation_config is not None
@@ -750,7 +757,7 @@ class AnswerService:
             )
             empty_pack = pack.model_copy(update={"items": []})
             mandatory_prompt_tokens = estimate_tokens(
-                build_grounded_prompt(resolved_query, empty_pack)
+                build_grounded_prompt(resolved_query, empty_pack, current_query=current_query)
             )
             output_reserve = min(limits.desired_output_tokens, limits.hard_max_tokens)
             available_for_evidence = max(
@@ -805,16 +812,16 @@ class AnswerService:
             if context_assembly_enabled is None:
                 raise
             return (
-                build_grounded_prompt(resolved_query, pack),
+                build_grounded_prompt(resolved_query, pack, current_query=current_query),
                 pack,
                 None,
                 False,
                 "BUDGET_V1_ASSEMBLY_FAILED",
             )
         if not apply_assembly:
-            return build_grounded_prompt(resolved_query, pack), pack, plan, False, ""
+            return build_grounded_prompt(resolved_query, pack, current_query=current_query), pack, plan, False, ""
         return (
-            build_grounded_prompt(resolved_query, selected_pack),
+            build_grounded_prompt(resolved_query, selected_pack, current_query=current_query),
             selected_pack,
             plan,
             True,

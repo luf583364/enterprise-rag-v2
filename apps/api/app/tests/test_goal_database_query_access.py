@@ -19,13 +19,9 @@ from app.application.access.goal_database_query_access import GoalDatabaseQueryA
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.execution.multi_goal_execution_plan_compiler import (
-    MultiGoalExecutionPlanCompiler,
-)
+from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.app_config import DatabaseSlotConfig
@@ -42,10 +38,7 @@ from app.domain.agent_run.goal_continuation import (
     GoalExecutionBatchV2,
     continuation_authority_hash,
 )
-from app.application.conversation.goal_continuation_service import (
-    capture_completed_goals,
-    goal_semantics_hash,
-)
+from app.application.conversation.goal_continuation_service import capture_completed_goals, goal_semantics_hash
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.db.catalog import build_query_catalog
@@ -558,6 +551,7 @@ async def test_empty_query_result_has_no_factual_rows_or_citations():
     )
     assert projection.analysis.entries[0].outcome == "empty" and projection.citations == ()
     assert "本次授权查询范围内没有匹配记录" in projection.text
+    assert "ORDERNUM：" not in projection.text and "【" not in projection.text
 
 
 @pytest.mark.anyio
@@ -846,11 +840,17 @@ def test_v2_order_chat_delivers_new_execution_and_refuses_old_success(monkeypatc
     )
     answer = _answer_text(events)
     citations = next(event for event in events if isinstance(event, CitationsEvent))
+    # Order numbers may also occur in goal headings, which are not result rows.
+    delivered_orders = [
+        line.partition("：")[2]
+        for line in answer.splitlines()
+        if line.startswith("- ORDERNUM：")
+    ]
     assert len(sink.records) == 2
     if copied_success:
-        assert not citations.items and "- ORDERNUM：RD0792504250068" not in answer
-        assert "- ORDERNUM：RD87654321" not in answer
+        assert not citations.items and not delivered_orders
     else:
         assert len(citations.items) == 1 and citations.items[0].source_type == "db_row"
-        assert "- ORDERNUM：RD0792504250068" in answer and "【1】" in answer
-        assert "- ORDERNUM：RD87654321" not in answer and "【2】" not in answer
+        assert delivered_orders == ["RD0792504250068"]
+        assert citations.items[0].preview_text == "ORDERNUM=RD0792504250068"
+        assert "来源：【1】" in answer and "【2】" not in answer

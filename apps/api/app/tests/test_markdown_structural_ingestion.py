@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from codecs import BOM_UTF8, BOM_UTF16_BE, BOM_UTF32_LE
 from pathlib import Path
 
+import pytest
 import yaml
 
 from app.application.ingestion.ingestion_service import IngestionService
@@ -9,7 +11,7 @@ from app.core.config import FeatureFlags, Settings
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.markdown_parser import MarkdownParser, parse_markdown_blocks
 from app.domain.ingestion.parsers.router import ParserRouter
-from app.domain.ingestion.parsers.text_parser import TextParser
+from app.domain.ingestion.parsers.text_parser import TextDecodeError, TextParser, read_document_text
 from app.domain.retrieval.chunker import chunk_document
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.infrastructure.ocr.factory import build_parser_router
@@ -20,6 +22,31 @@ from app.tests._configuration_surface_fixtures import (
 )
 
 MARKDOWN_TYPE = "text/markdown"
+
+
+@pytest.mark.parametrize(("bom", "encoding"), [
+    (BOM_UTF16_BE, "utf-16-be"),
+    (BOM_UTF32_LE, "utf-32-le"),
+    (b"", "gb18030"),
+])
+def test_shared_text_reader_preserves_legacy_characters(tmp_path, bom, encoding):
+    path = tmp_path / "source.txt"
+    source = "库存编号 𠀀 A-17"
+    path.write_bytes(bom + source.encode(encoding))
+    assert read_document_text(str(path)) == source
+
+
+@pytest.mark.parametrize("payload", [
+    BOM_UTF8 + "库存编号".encode("gb18030"),
+    "库存".encode("utf-8") + b"\x81@",
+    b"Legacy caf\xe9X",
+    b"Text with a NUL byte\x00",
+])
+def test_shared_text_reader_rejects_ambiguous_or_non_text_input(tmp_path, payload):
+    path = tmp_path / "source.md"
+    path.write_bytes(payload)
+    with pytest.raises(TextDecodeError, match="另存为 UTF-8"):
+        read_document_text(str(path))
 
 
 def test_markdown_parser_preserves_headings_lists_code_tables_and_lines() -> None:

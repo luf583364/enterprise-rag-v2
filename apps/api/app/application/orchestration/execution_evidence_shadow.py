@@ -78,10 +78,6 @@ from app.domain.observability.execution_evidence_trace import (
 from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope
-from app.domain.query_routing.analysis_directive import (
-    AnalysisDirective,
-    AnalysisDirectiveDecision,
-)
 from app.domain.query_routing.route_plan import RoutePlan
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 from app.domain.retrieval.evidence import EvidencePack
@@ -91,7 +87,6 @@ from app.domain.retrieval.evidence import EvidencePack
 class ExecutionEvidenceShadowRunResult:
     """Request-local artifacts for the next passive Shadow stage."""
 
-    comparison_record: None
     evidence: GovernedEvidenceBundle
     sufficiency: EvidenceSufficiencyDecision
     legacy_projection: LegacyCapabilityProjection
@@ -103,9 +98,6 @@ class ExecutionEvidenceShadow:
     def __init__(
         self,
         *,
-        # Compatibility-only constructor slot for existing primary fixtures.
-        # It is ignored: this runtime has no comparison service or persistence.
-        comparison_service: object | None = None,
         evidence_assembler: EvidenceAssembler,
         allowed_capability_ids: tuple[str, ...],
         source_ids_by_capability: dict[str, str],
@@ -122,7 +114,6 @@ class ExecutionEvidenceShadow:
         ) = None,
         require_knowledge_base_evidence_membership: bool = False,
     ) -> None:
-        del comparison_service
         approved = tuple(sorted(set(allowed_capability_ids)))
         unknown = set(approved) - {
             "business_lookup",
@@ -157,49 +148,6 @@ class ExecutionEvidenceShadow:
             and self._knowledge_base_evidence_membership_verifier is None
         ):
             raise ValueError("document Evidence requires immutable membership verification")
-
-    def observe_best_effort(
-        self,
-        observation: CapturedCapabilityResult,
-        *,
-        envelope: QueryEnvelope | None,
-        route_plan: RoutePlan | None,
-        grant: AuthorizedScopeGrant | None,
-        context_packet: ContextPacket | None,
-        analysis_directive: AnalysisDirective | None = None,
-        analysis_directive_decision: AnalysisDirectiveDecision | None = None,
-    ):
-        """Never raises into the Legacy response path."""
-
-        del analysis_directive, analysis_directive_decision
-        try:
-            return self.observe(
-                observation,
-                envelope=envelope,
-                route_plan=route_plan,
-                grant=grant,
-                context_packet=context_packet,
-            )
-        except Exception:
-            return None
-
-    def observe(
-        self,
-        observation: CapturedCapabilityResult,
-        *,
-        envelope: QueryEnvelope | None,
-        route_plan: RoutePlan | None,
-        grant: AuthorizedScopeGrant | None,
-        context_packet: ContextPacket | None,
-    ):
-        result = self.run(
-            observation,
-            envelope=envelope,
-            route_plan=route_plan,
-            grant=grant,
-            context_packet=context_packet,
-        )
-        return result.comparison_record if result is not None else None
 
     def run(
         self,
@@ -479,7 +427,6 @@ class ExecutionEvidenceShadow:
             reason_codes=decision.reason_codes,
         )
         return ExecutionEvidenceShadowRunResult(
-            comparison_record=None,
             evidence=bundle,
             sufficiency=decision,
             legacy_projection=legacy,

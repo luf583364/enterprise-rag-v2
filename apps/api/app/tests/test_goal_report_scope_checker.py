@@ -6,9 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.application.reporting.goal_report_artifact_scope_checker import (
-    CurrentGoalReportArtifactScopeChecker,
-)
+from app.application.reporting.goal_report_artifact_scope_checker import CurrentGoalReportArtifactScopeChecker
 from app.application.access.database_query_access import DatabaseQueryAccessDenied
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.domain.identity.models import UserStatus

@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import lru_cache
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,20 +19,17 @@ from pydantic import SecretStr
 
 from app.application.orchestration.answer_service import AnswerService
 from app.application.delivery.verified_section_delivery import verified_section_consumer
-from app.application.data_services.business_service import (
-    BusinessService,
-    resolve_source_reference_date,
-)
+from app.application.data_services.business_service import BusinessService, resolve_source_reference_date
 from app.application.conversation.conversation_title_service import ConversationTitleService
 from app.application.data_services.db_service import DbService
 from app.application.delivery.delivery_planner import DeliveryPlanner
 from app.application.evidence.evidence_assembler import EvidenceAssembler
-from app.application.ingestion.ingestion_service import IngestionService
+from app.application.ingestion.ingestion_service import IngestionArtifactBindingV1, IngestionService
 from app.application.query_routing.goal_routing_service import GoalRoutingService
 from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.application.observability.operation_snapshot_service import OperationSnapshotService
 from app.application.observability.operation_review_service import OperationReviewService
-from app.application.observability.outbox_worker import drain
+from app.application.observability.outbox_worker import drain_startup
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.reporting.report_service import ReportService, SmokeAnalyticsPlanExecutor
 from app.application.delivery.report_delivery_snapshot_v1 import ReportDeliverySnapshotProjectorV1
@@ -46,6 +44,12 @@ from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
+from app.domain.ingestion.models import IngestionJob
+from app.domain.knowledge_base.documents import (
+    ContentVersionManifestItem,
+    KnowledgeBaseContentVersion,
+    is_live_document_revision_binding,
+)
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.analytics.product_knowledge_binding import (
@@ -83,6 +87,7 @@ from app.infrastructure.llm.factory import (
 )
 from app.infrastructure.observability.factory import build_observability_sink
 from app.infrastructure.rerank.factory import build_reranker, reranker_config
+from app.infrastructure.rerank.cross_encoder import CrossEncoderReranker
 from app.infrastructure.secrets import EnvSecretProvider
 from app.infrastructure.storage.file_store import FileStore
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
@@ -160,9 +165,7 @@ def build_entity_execution_filter_runtime(*, enabled: bool, snapshots, fields):
         return None
     if snapshots is None:
         raise RuntimeError("Entity execution filters require a published snapshot provider")
-    from app.application.execution.entity_execution_filter_compiler import (
-        EntityExecutionFilterCompiler,
-    )
+    from app.application.execution.entity_execution_filter_compiler import EntityExecutionFilterCompiler
     from app.domain.entity_registry.execution_bindings import (
         EntityExecutionBindingResolver,
     )
@@ -173,9 +176,7 @@ def build_entity_execution_filter_runtime(*, enabled: bool, snapshots, fields):
     )
 
 
-def build_entity_registry_admin_service(
-    *, enabled: bool, store, source_registry, fields, associations_enabled=False
-):
+def build_entity_registry_admin_service(*, enabled: bool, store, source_registry, fields, associations_enabled=False):
     """Build the admin application service without attaching a business DB."""
 
     if not enabled:
@@ -183,9 +184,7 @@ def build_entity_registry_admin_service(
     if store is None:
         raise RuntimeError("Entity Registry administration requires the registry store")
 
-    from app.application.data_services.entity_registry_approval_catalog import (
-        AgentRunApprovedEntitySources,
-    )
+    from app.application.data_services.entity_registry_approval_catalog import AgentRunApprovedEntitySources
     from app.application.data_services.entity_registry_service import EntityRegistryService
 
     return EntityRegistryService(
@@ -524,9 +523,7 @@ def validate_query_routing_runtime_dependencies(
 
 
 def _require_dynamic_planning_request(*, query_envelope, grant):
-    from app.application.execution.execution_planning_model_sources import (
-        require_execution_planning_request_binding,
-    )
+    from app.application.execution.execution_planning_model_sources import require_execution_planning_request_binding
     from app.application.orchestration.governed_analytics_chat_primary import _query_envelope_ref
     from app.domain.agent_run.execution_loop import ExecutionPlanningErrorV1
 
@@ -540,21 +537,13 @@ def _require_dynamic_planning_request(*, query_envelope, grant):
         raise PermissionError("dynamic planning request is not authorized") from None
 
 
-def _build_governed_dynamic_loop(
-    *, anchor, root_input, artifacts, budget, runtime, cancellation, business_inputs_enabled=False
-):
-    from app.application.orchestration.dynamic_analysis_execution_loop import (
-        DynamicAnalysisExecutionLoopV1,
-    )
-    from app.application.execution.execution_planning_model_sources import (
-        current_execution_planning_request_binding,
-    )
-    from app.application.orchestration.governed_analytics_chat_primary import (
-        request_catalog_for_execution_input,
-    )
+def _build_governed_dynamic_loop(*, anchor, root_input, artifacts, budget, runtime, cancellation,
+                                 business_inputs_enabled=False):
+    from app.application.orchestration.dynamic_analysis_execution_loop import DynamicAnalysisExecutionLoopV1
+    from app.application.execution.execution_planning_model_sources import current_execution_planning_request_binding
+    from app.application.orchestration.governed_analytics_chat_primary import request_catalog_for_execution_input
     from app.application.execution.governed_analytics_execution_v2 import (
-        prepare_governed_analysis_step_v1,
-        require_governed_analysis_step_v1,
+        prepare_governed_analysis_step_v1, require_governed_analysis_step_v1,
     )
     from app.application.data_services.lf_runtime_closure import ResolvedLfRuntimeClosure
     from app.infrastructure.llm.dynamic_analysis_step_planner import DynamicAnalysisStepPlannerV1
@@ -564,37 +553,25 @@ def _build_governed_dynamic_loop(
     if binding is None:
         raise PermissionError("dynamic planning request is not authorized")
     scope, native_runtime = binding.prepare(
-        root_input=root_input,
-        anchor=anchor,
-        artifacts=artifacts,
-        budget=budget,
+        root_input=root_input, anchor=anchor, artifacts=artifacts, budget=budget,
         cancellation=cancellation,
-        business_inputs_enabled=business_inputs_enabled,
-        runtime=runtime,
+        business_inputs_enabled=business_inputs_enabled, runtime=runtime,
     )
     # Synthetic inputs never select the ordinary runtime. Business inputs require
     # their separate flag and a current request-specific local approval.
     del runtime
     catalog = request_catalog_for_execution_input(root_input)
     closure = ResolvedLfRuntimeClosure(
-        query_id=root_input.query_spec.query_id,
-        source_id=root_input.query_spec.source_id,
-        data_profile=root_input.data_profile,
-        source_binding=root_input.source_binding,
+        query_id=root_input.query_spec.query_id, source_id=root_input.query_spec.source_id,
+        data_profile=root_input.data_profile, source_binding=root_input.source_binding,
         data_quality_gate=root_input.data_quality_gate,
         schema_fingerprint=root_input.data_profile.schema_fingerprint,
-        row_policy_refs=root_input.row_policy_refs,
-        field_policy_refs=root_input.field_policy_refs,
+        row_policy_refs=root_input.row_policy_refs, field_policy_refs=root_input.field_policy_refs,
     )
-
     def compile_step(proposal):
         step = prepare_governed_analysis_step_v1(
-            proposal,
-            root_input=root_input,
-            anchor=anchor,
-            catalog=catalog,
-            closure=closure,
-            now=scope.now(),
+            proposal, root_input=root_input, anchor=anchor, catalog=catalog,
+            closure=closure, now=scope.now(),
         )
         return scope.bind_step(step) if type(scope) is BusinessPlanningModelScope else step
 
@@ -609,24 +586,15 @@ def _build_governed_dynamic_loop(
                 raise PermissionError("business planning input approval unavailable") from None
 
     return DynamicAnalysisExecutionLoopV1(
-        anchor=anchor,
-        artifacts=artifacts,
-        budget=budget,
-        runtime=native_runtime,
+        anchor=anchor, artifacts=artifacts, budget=budget, runtime=native_runtime,
         planner=DynamicAnalysisStepPlannerV1(
-            budget=budget,
-            prompt_builder=scope.build_prompt,
-            source_scope=scope.model_sources,
+            budget=budget, prompt_builder=scope.build_prompt, source_scope=scope.model_sources,
         ),
         compile_step=compile_step,
         validate_step=lambda step, proposal: require_governed_analysis_step_v1(
-            step,
-            proposal,
-            anchor=anchor,
+            step, proposal, anchor=anchor,
         ),
-        observe=(
-            scope if type(scope) is BusinessPlanningModelScope else scope.producer
-        ).observe_scheduled_result,
+        observe=(scope if type(scope) is BusinessPlanningModelScope else scope.producer).observe_scheduled_result,
         authorize=authorize,
         catalog_entry_refs=(root_input.query_spec.query_catalog_ref,),
     )
@@ -634,10 +602,7 @@ def _build_governed_dynamic_loop(
 
 class Container:
     def __init__(self) -> None:
-        from app.application.execution.business_planning_inputs import (
-            business_planning_request_scope,
-        )
-
+        from app.application.execution.business_planning_inputs import business_planning_request_scope
         # No production input/recipient policy is issued by engineering rollout.
         # An approved deployment may attach the server-owned authority explicitly.
         self.business_planning_input_authority = None
@@ -666,6 +631,7 @@ class Container:
             settings.app_env != "test"
         )
         self.parser_router = build_parser_router(settings)
+        self.candidate_chunk_preview_parser = build_parser_router(settings, allow_ocr=False)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
         self.chat_attachment_catalog = None
@@ -700,8 +666,7 @@ class Container:
             )
 
             self.session_message_store = SqliteSessionMessageStore(
-                session_factory,
-                turn_lease_seconds=settings.session_memory_turn_lease_seconds,
+                session_factory, turn_lease_seconds=settings.session_memory_turn_lease_seconds,
             )
             from app.infrastructure.observability.evidence_store import SqliteEvidenceStore
             from app.infrastructure.observability.outbox import SqliteOutboxStore
@@ -743,9 +708,7 @@ class Container:
             )
             self.chat_attachment_service = ChatAttachmentService(
                 store=self.chat_attachment_store,
-                parser_router=build_parser_router(
-                    settings, allow_csv=settings.flags.office_table_processing_v1
-                ),
+                parser_router=build_parser_router(settings, allow_csv=settings.flags.office_table_processing_v1),
                 allow_csv=settings.flags.office_table_processing_v1,
             )
             if settings.flags.chat_attachment_full_text_analysis_v1:
@@ -821,6 +784,7 @@ class Container:
         self.knowledge_base_legacy_import_service = None
         self.knowledge_base_operations_service = None
         self.knowledge_base_profile_suggester = None
+        self.knowledge_base_profile_evidence = None
         if self.knowledge_base_release_pipeline_enabled:
             if session_factory is None:
                 raise RuntimeError("knowledge base release pipeline requires SQLite persistence")
@@ -925,12 +889,14 @@ class Container:
                     VectorStoreProfileEvidenceReader,
                 )
 
+                self.knowledge_base_profile_evidence = VectorStoreProfileEvidenceReader(
+                    self.vector_store,
+                    ingestion_collection_for_kb=self.ingestion_collection_for_kb,
+                    query_collection_for_kb=self.collection_for_kb,
+                    local_candidate_records=self._candidate_records_for_topics,
+                )
                 self.knowledge_base_profile_suggester = KnowledgeBaseProfileSuggester(
-                    evidence_reader=VectorStoreProfileEvidenceReader(
-                        self.vector_store,
-                        ingestion_collection_for_kb=self.ingestion_collection_for_kb,
-                        query_collection_for_kb=self.collection_for_kb,
-                    ),
+                    evidence_reader=self.knowledge_base_profile_evidence,
                     generator=build_knowledge_base_profile_generator(settings, app_config),
                 )
 
@@ -985,9 +951,7 @@ class Container:
                 raise RuntimeError(
                     "pending route state requires an available SQLite session factory"
                 )
-            from app.application.query_routing.route_clarification_service import (
-                RouteClarificationService,
-            )
+            from app.application.query_routing.route_clarification_service import RouteClarificationService
             from app.infrastructure.persistence.sqlite_pending_route_store import (
                 SqlitePendingRouteStore,
             )
@@ -1120,6 +1084,10 @@ class Container:
             and not bool(reranker_config(app_config).get("shadow", True))
             else None
         )
+        # Preview authorizes query embedding only; document reranking must stay local.
+        self.local_retrieval_preview_reranker = (
+            self.live_reranker if isinstance(self.live_reranker, CrossEncoderReranker) else None
+        )
         retrieval_top_k = int(app_config.retrieval.get("retrieval_k") or 5)
         self.retrieval_service = RetrievalService(
             self.retrieval_planner,
@@ -1152,21 +1120,8 @@ class Container:
         if not agent_run_registry_path.is_absolute():
             agent_run_registry_path = Path(__file__).resolve().parents[3] / agent_run_registry_path
         self.agent_run_registry = AgentRunRegistry.from_yaml(agent_run_registry_path)
-        from app.application.query_routing.office_skill_routing import (
-            register_office_capability,
-            register_office_goal,
-        )
-
-        office_registration_enabled = (
-            settings.flags.managed_skills_v1 and settings.flags.office_skill_execution_v1
-        )
-        self.agent_run_registry = register_office_capability(
-            self.agent_run_registry, enabled=office_registration_enabled
-        )
         self.query_catalog = build_query_catalog(app_config)
-        from app.application.observability.runtime_snapshot_provider import (
-            runtime_data_profile_version,
-        )
+        from app.application.observability.runtime_snapshot_provider import runtime_data_profile_version
         from app.domain.db.order_range_catalog import with_order_range_catalog
         from app.domain.db.order_range_query import ORDER_RANGE_QUERY_ID
 
@@ -1380,17 +1335,9 @@ class Container:
         )
 
         self.entity_registry_fields = (
-            P0SalesAnalyticsApprovedEntityFields(
-                additional_fields=(
-                    (
-                        ApprovedEntityRegistryField(
-                            "sales_lf_2024_2025", "source_product_id", "销售产品标识（牌号）"
-                        ),
-                    )
-                    if settings.flags.entity_associations_v1 and settings.flags.product_linkage_v1
-                    else ()
-                )
-            )
+            P0SalesAnalyticsApprovedEntityFields(additional_fields=(
+                (ApprovedEntityRegistryField("sales_lf_2024_2025", "source_product_id", "销售产品标识（牌号）"),)
+                if settings.flags.entity_associations_v1 and settings.flags.product_linkage_v1 else ()))
             if settings.flags.entity_registry_sales_customer_binding_v1
             else DenyAllEntityRegistryFields()
         )
@@ -1428,45 +1375,22 @@ class Container:
                     registry_version=self.goal_registry.registry_version + "+aihot.v1",
                     goals=(*self.goal_registry.goals, definition),
                 )
-        self.goal_registry = register_office_goal(
-            self.goal_registry, enabled=office_registration_enabled
-        )
         if settings.flags.lf_order_shipment_detail_v1:
-            from app.domain.db.lf_order_detail import (
-                DETAIL_GOAL_RULES,
-                ORDER_GRADE_GOAL,
-                PRODUCT_TREND_GOAL,
-                enabled_detail_rules,
-            )
+            from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, ORDER_GRADE_GOAL, PRODUCT_TREND_GOAL, enabled_detail_rules
             from app.domain.query_routing.goal_registry import GoalDefinition
 
             self.goal_registry = GoalRegistry(
-                registry_version=self.goal_registry.registry_version
-                + "+lf-detail.v1"
+                registry_version=self.goal_registry.registry_version + "+lf-detail.v1"
                 + ("+lf-grade.v1" if settings.flags.lf_order_grade_detail_v1 else ""),
-                goals=(
-                    *self.goal_registry.goals,
-                    *(
-                        GoalDefinition(
-                            goal_type=kind,
-                            domain="business",
-                            allowed_evidence_kinds=("business_record",),
-                            required_evidence_kinds=("business_record",),
-                            blocking_slot_types=("time_scope",)
-                            if kind in {"business.customer_orders", PRODUCT_TREND_GOAL}
-                            else ("business_identifier",)
-                            if kind == ORDER_GRADE_GOAL
-                            else (),
-                        )
-                        for kind, rule in DETAIL_GOAL_RULES.items()
-                        if rule in enabled_detail_rules(settings.flags)
-                    ),
-                ),
+                goals=(*self.goal_registry.goals, *(GoalDefinition(
+                    goal_type=kind, domain="business", allowed_evidence_kinds=("business_record",),
+                    required_evidence_kinds=("business_record",),
+                    blocking_slot_types=("time_scope",) if kind in {"business.customer_orders", PRODUCT_TREND_GOAL}
+                    else ("business_identifier",) if kind == ORDER_GRADE_GOAL else (),
+                ) for kind, rule in DETAIL_GOAL_RULES.items() if rule in enabled_detail_rules(settings.flags))),
             )
         self.route_plan_validator = RoutePlanValidator(self.goal_registry)
-        from app.application.conversation.legacy_chat_ingress_adapter import (
-            LegacyChatIngressAdapter,
-        )
+        from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
         from app.application.query_routing.query_envelope_service import QueryEnvelopeService
         from app.application.observability.runtime_snapshot_provider import RuntimeSnapshotProvider
 
@@ -1487,11 +1411,8 @@ class Container:
         # flag below is the only boundary allowed to select it for GoalRouting.
         understanding_contract = "v2" if settings.flags.multi_goal_route_entry_v1 else "v1"
         self.semantic_understander = (
-            LlmSemanticUnderstander(
-                self.generator,
-                contract_version=understanding_contract,
-                lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1,
-            )
+            LlmSemanticUnderstander(self.generator, contract_version=understanding_contract,
+                                    lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1)
             if self.generator is not None
             else None
         )
@@ -1510,7 +1431,28 @@ class Container:
         # QR-08 is an isolated Query Routing boundary. Merely constructing it
         # cannot affect legacy chat; its own flag guard exits before model or
         # authorization work, and no Execution capability is injected here.
+        self.knowledge_base_semantic_selector = None
+        self.knowledge_base_reranker = None
+        if settings.flags.knowledge_base_semantic_routing_v1:
+            from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
+                FileSystemKnowledgeBaseProfileSemanticIndex,
+            )
+            from app.application.query_routing.knowledge_base_semantic_selector import (
+                KnowledgeBaseSemanticSelector,
+            )
+
+            if (
+                self.knowledge_base_profile_index_artifact_store is not None
+                and self.embedding_provider is not None
+            ):
+                self.knowledge_base_semantic_selector = KnowledgeBaseSemanticSelector(
+                    FileSystemKnowledgeBaseProfileSemanticIndex(
+                        artifact_store=self.knowledge_base_profile_index_artifact_store,
+                        embedding_provider=self.embedding_provider,
+                    )
+                )
         self.goal_routing_service = GoalRoutingService(
+            sales_report_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
             goal_registry=self.goal_registry,
             agent_registry=self.agent_run_registry,
             semantic_understanding=SemanticUnderstanding(
@@ -1544,6 +1486,8 @@ class Container:
             resource_authorization_runtime=self.resource_authorization_runtime_service,
             eligible_knowledge_base_resolver=self.eligible_knowledge_base_resolver,
             knowledge_snapshot_service=self.authorized_knowledge_base_snapshot_service,
+            knowledge_base_semantic_selector=self.knowledge_base_semantic_selector,
+            knowledge_base_semantic_routing_enabled=settings.flags.knowledge_base_semantic_routing_v1,
             attachment_full_text_analysis_enabled=(
                 settings.flags.chat_attachment_full_text_analysis_v1
             ),
@@ -1596,26 +1540,6 @@ class Container:
                 subject_clarification_v1=settings.flags.subject_clarification_v1,
             )
         self.authorized_resource_routing_service = None
-        self.knowledge_base_semantic_selector = None
-        self.knowledge_base_reranker = None
-        if settings.flags.knowledge_base_semantic_routing_v1:
-            from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
-                FileSystemKnowledgeBaseProfileSemanticIndex,
-            )
-            from app.application.query_routing.knowledge_base_semantic_selector import (
-                KnowledgeBaseSemanticSelector,
-            )
-
-            if (
-                self.knowledge_base_profile_index_artifact_store is not None
-                and self.embedding_provider is not None
-            ):
-                self.knowledge_base_semantic_selector = KnowledgeBaseSemanticSelector(
-                    FileSystemKnowledgeBaseProfileSemanticIndex(
-                        artifact_store=self.knowledge_base_profile_index_artifact_store,
-                        embedding_provider=self.embedding_provider,
-                    )
-                )
         if settings.flags.authorized_resource_routing:
             from app.application.execution.authorized_resource_routing_service import (
                 AuthorizedResourceRoutingService,
@@ -1718,6 +1642,7 @@ class Container:
         )
         self.governed_analytics_chat_primary = None
         self.governed_analytics_tool = None
+        self.sales_provider_client = None
         self.governed_analytics_closure = None
         if settings.flags.sales_logistics_analytics_v1:
             from app.application.data_services.analytics_data_profile_registry import (
@@ -1729,16 +1654,10 @@ class Container:
             from app.application.data_services.analytics_source_binding_registry import (
                 FileSystemAnalyticsSourceBindingRegistry,
             )
-            from app.application.orchestration.artifact_resolver import (
-                RequestScopedArtifactResolver,
-            )
+            from app.application.orchestration.artifact_resolver import RequestScopedArtifactResolver
             from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
-            from app.application.orchestration.current_five_layer_runtime import (
-                CurrentFiveLayerRuntime,
-            )
-            from app.application.orchestration.current_orchestration_runtime import (
-                CurrentOrchestrationRuntime,
-            )
+            from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
+            from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
             from app.application.orchestration.governed_analytics_chat_primary import (
                 GovernedAnalyticsChatPrimary,
                 request_catalog_for_execution_input,
@@ -1750,25 +1669,17 @@ class Container:
                 GovernedAnalyticsExecutionNodeV4,
             )
             from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
-            from app.application.analysis.governed_sales_analysis import (
-                GovernedSalesAnalysisCoordinator,
-            )
+            from app.application.analysis.governed_sales_analysis import GovernedSalesAnalysisCoordinator
             from app.application.orchestration.governed_sales_artifact_codecs import (
                 governed_analytics_artifact_codecs,
             )
-            from app.application.delivery.governed_sales_delivery import (
-                GovernedSalesDeliveryCoordinator,
-            )
+            from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
             from app.application.data_services.lf_runtime_closure import (
                 ExactLfRuntimeClosureProvider,
                 LfOracleSchemaFingerprintPreflight,
             )
-            from app.application.analysis.structural_analysis_strategy import (
-                StructuralAnalysisStrategy,
-            )
-            from app.application.analysis.verified_snapshot_builder_v2 import (
-                VerifiedSnapshotBuilderV2,
-            )
+            from app.application.analysis.structural_analysis_strategy import StructuralAnalysisStrategy
+            from app.application.analysis.verified_snapshot_builder_v2 import VerifiedSnapshotBuilderV2
             from app.domain.agent_run.analysis import AnalysisBudget
             from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 
@@ -1790,6 +1701,16 @@ class Container:
                     raise RuntimeError("LF analytics source is not approved") from exc
                 return factory(slot_id)
 
+            if settings.flags.sales_provider_v1:
+                from app.infrastructure.db.sales_provider import ProviderBinding, SalesProviderClient
+                try:
+                    self.sales_provider_client = SalesProviderClient(
+                        ProviderBinding.model_validate_json(settings.sales_provider_config.read_bytes()),
+                        publication_state=(settings.sales_provider_config.with_suffix(".publication.json")
+                                           if settings.flags.sales_publication_refresh_v1 else None),
+                    ) if settings.sales_provider_config else None
+                except (OSError, ValueError):
+                    logging.getLogger(__name__).error("Sales business endpoint configuration is unavailable")
             preflight = LfOracleSchemaFingerprintPreflight(
                 readonly_connection_for_source=_lf_readonly_connection
             )
@@ -1802,29 +1723,29 @@ class Container:
                     lf_root / "quality-gates"
                 ),
                 schema_preflight=preflight,
+                published_sales_fingerprint=(
+                    self.sales_provider_client.binding.schema_fingerprint if self.sales_provider_client else
+                    "" if settings.flags.sales_provider_v1 else None
+                ),
+                sales_data_version=self.sales_provider_client.binding.data_version if self.sales_provider_client else None,
+                current_sales_version=(self.sales_provider_client.current_data_version
+                                       if self.sales_provider_client and settings.flags.sales_publication_refresh_v1 else None),
             )
             lf_tool = GovernedAnalyticsToolV2(
                 request_catalog_factory=request_catalog_for_execution_input,
                 executor=self.sql_executor,
                 runtime_closure_provider=closure_provider,
+                sales_provider=self.sales_provider_client,
             )
             self.governed_analytics_closure = closure_provider
             lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
             self.governed_analytics_tool = lf_tool
-            from app.application.execution.synthetic_planning_producer import (
-                synthetic_planning_artifact_codecs,
-            )
+            from app.application.execution.synthetic_planning_producer import synthetic_planning_artifact_codecs
 
-            lf_artifacts = RequestScopedArtifactResolver(
-                (
-                    *governed_analytics_artifact_codecs(),
-                    *(
-                        synthetic_planning_artifact_codecs()
-                        if settings.flags.dynamic_analysis_execution_v1
-                        else ()
-                    ),
-                )
-            )
+            lf_artifacts = RequestScopedArtifactResolver((
+                *governed_analytics_artifact_codecs(),
+                *(synthetic_planning_artifact_codecs() if settings.flags.dynamic_analysis_execution_v1 else ()),
+            ))
             analysis_coordinator = GovernedSalesAnalysisCoordinator(
                 strategy=StructuralAnalysisStrategy(),
                 verifier=ClaimVerifierV2(),
@@ -1855,8 +1776,7 @@ class Container:
                         runtime=lf_orchestration,
                         dynamic_execution_enabled=settings.flags.dynamic_analysis_execution_v1,
                         dynamic_loop_factory=lambda **kwargs: _build_governed_dynamic_loop(
-                            **kwargs,
-                            business_inputs_enabled=settings.flags.business_planning_inputs_v1,
+                            **kwargs, business_inputs_enabled=settings.flags.business_planning_inputs_v1,
                         ),
                     ),
                     GovernedAnalyticsEvidenceNodeV4(
@@ -1864,9 +1784,7 @@ class Container:
                             max_claims=24,
                             max_comparison_cells=128,
                             max_output_tokens=2_048,
-                            max_duration_ms=40_000
-                            if settings.flags.analytics_explanation_v1
-                            else 5_000,
+                            max_duration_ms=40_000 if settings.flags.analytics_explanation_v1 else 5_000,
                         )
                     ),
                     GovernedAnalyticsAnalysisNodeV4(
@@ -1878,8 +1796,7 @@ class Container:
                                 PurposeModelProxy("answer"),
                                 summary_egress_enabled=settings.flags.analytics_summary_egress_v1,
                             )
-                            if settings.flags.analytics_explanation_v1
-                            else None
+                            if settings.flags.analytics_explanation_v1 else None
                         ),
                     ),
                     GovernedAnalyticsDeliveryNodeV4(
@@ -1904,8 +1821,7 @@ class Container:
                 dynamic_execution_enabled=settings.flags.dynamic_analysis_execution_v1,
                 dynamic_request_admission=_require_dynamic_planning_request,
                 dynamic_request_scope_factory=lambda **kwargs: business_planning_request_scope(
-                    **kwargs,
-                    enabled=settings.flags.business_planning_inputs_v1,
+                    **kwargs, enabled=settings.flags.business_planning_inputs_v1,
                     authority=self.business_planning_input_authority,
                 ),
             )
@@ -1922,16 +1838,11 @@ class Container:
         if settings.flags.entity_associations_v1:
             from app.application.data_services.association_runtime import AssociationRuntime
             from app.domain.db.result_relations import lf_association_capabilities
-
             self.association_runtime = AssociationRuntime(
                 self.entity_registry_service,
-                lambda: (
-                    lf_association_capabilities(
-                        self.lf_detail_catalog, knowledge_enabled=settings.flags.product_linkage_v1
-                    )
-                    if getattr(self, "lf_detail_catalog", None) is not None
-                    else ()
-                ),
+                lambda: lf_association_capabilities(self.lf_detail_catalog,
+                    knowledge_enabled=settings.flags.product_linkage_v1)
+                if getattr(self, "lf_detail_catalog", None) is not None else (),
             )
             self.entity_registry_service.association_validator = self.association_runtime.validate
         product_registry_path = resolve_registry_path(
@@ -1940,16 +1851,9 @@ class Container:
         )
         product_registry = ProductKnowledgeRegistry.from_yaml(product_registry_path)
         if self.association_runtime is not None:
-            from app.application.data_services.published_product_registry import (
-                PublishedProductRegistry,
-            )
-
-            product_registry = PublishedProductRegistry(
-                self.entity_registry_service,
-                self.association_runtime,
-                source_id="sales_lf_2024_2025",
-                logical_field_ref="source_product_id",
-            )
+            from app.application.data_services.published_product_registry import PublishedProductRegistry
+            product_registry = PublishedProductRegistry(self.entity_registry_service, self.association_runtime,
+                source_id="sales_lf_2024_2025", logical_field_ref="source_product_id")
         self.business_service = BusinessService(
             generator=self.generator,
             database_path=business_analytics_db,
@@ -2049,6 +1953,7 @@ class Container:
             database_query_slots = BoundedSemaphore(4)
         self.goal_database_query_access_factory = None
         self.knowledge_revision_full_text_reader = None
+        self.goal_descriptive_analytics_tool = None
         goal_tools = ()
         if settings.flags.multi_goal_execution_v1:
             from app.application.execution.goal_knowledge_search_tool import (
@@ -2062,23 +1967,17 @@ class Container:
                     snapshots=self.authorized_knowledge_base_snapshot_service,
                     registry=self.scope_registry_provider,
                     record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
+                    content_topic_match_enabled=settings.flags.knowledge_content_topic_match_v1,
                     adaptive_recovery_enabled=settings.flags.goal_execution_adaptive_recovery_v1,
                     result_binding_enabled=settings.flags.goal_result_binding_v1,
-                    product_registry=product_registry
-                    if settings.flags.product_linkage_v1
-                    else None,
+                    product_registry=product_registry if settings.flags.product_linkage_v1 else None,
                     product_dependency_reader=(lambda: self.lf_order_detail_execution)
-                    if settings.flags.product_linkage_v1
-                    else None,
-                    relation_provider=self.association_runtime.result_relations
-                    if self.association_runtime
-                    else None,
+                    if settings.flags.product_linkage_v1 else None,
+                    relation_provider=self.association_runtime.result_relations if self.association_runtime else None,
                 ),
             )
             if settings.flags.multi_goal_order_lookup_v1:
-                from app.application.execution.goal_business_lookup_tool import (
-                    GoalBusinessLookupTool,
-                )
+                from app.application.execution.goal_business_lookup_tool import GoalBusinessLookupTool
                 from app.application.access.goal_database_query_access import (
                     GoalDatabaseQueryAccessFactory,
                 )
@@ -2101,9 +2000,7 @@ class Container:
                     ),
                 )
                 if order_range_enabled:
-                    from app.application.execution.goal_business_lookup_tool import (
-                        GoalOrderRangeLookupTool,
-                    )
+                    from app.application.execution.goal_business_lookup_tool import GoalOrderRangeLookupTool
 
                     goal_tools += (
                         GoalOrderRangeLookupTool(
@@ -2122,9 +2019,7 @@ class Container:
                     ),
                 )
             if settings.flags.kb_document_full_text_goal_v1:
-                from app.application.execution.goal_knowledge_full_text_tool import (
-                    GoalKnowledgeFullTextTool,
-                )
+                from app.application.execution.goal_knowledge_full_text_tool import GoalKnowledgeFullTextTool
                 from app.application.knowledge_base.knowledge_revision_full_text import (
                     KnowledgeRevisionFullTextReader,
                 )
@@ -2162,20 +2057,26 @@ class Container:
                         revision_reader=self.knowledge_revision_full_text_reader,
                     ),
                 )
+        if settings.flags.multi_goal_execution_v1 and settings.flags.sales_logistics_analytics_v1 and self.governed_analytics_tool is not None and self.governed_analytics_closure is not None:
+            from app.application.execution.goal_descriptive_analytics_tool import (
+                GoalDescriptiveAnalyticsTool,
+            )
+
+            self.goal_descriptive_analytics_tool = GoalDescriptiveAnalyticsTool(
+                self.governed_analytics_tool,
+                closure_provider=self.governed_analytics_closure,
+                compact_date_range_enabled=settings.flags.compact_date_range_v1,
+                relative_time_enabled=settings.flags.relative_time_v1,
+                compose_chat=settings.flags.analysis_delivery_composition_v1,
+            )
+            goal_tools += (self.goal_descriptive_analytics_tool,)
         if settings.flags.lf_order_shipment_detail_v1:
             from app.application.execution.lf_order_detail_execution import LfDetailGoalTool
             from app.domain.db.lf_order_detail import enabled_detail_rules
 
-            goal_tools += tuple(
-                LfDetailGoalTool(
-                    rule,
-                    lambda: self.lf_order_detail_execution,
-                    relation_provider=self.association_runtime.result_relations
-                    if self.association_runtime
-                    else None,
-                )
-                for rule in enabled_detail_rules(settings.flags)
-            )
+            goal_tools += tuple(LfDetailGoalTool(rule, lambda: self.lf_order_detail_execution,
+                                relation_provider=self.association_runtime.result_relations if self.association_runtime else None)
+                                for rule in enabled_detail_rules(settings.flags))
         self.plan_executor = PlanExecutor(
             execution_tools,
             goal_tools=goal_tools,
@@ -2187,12 +2088,8 @@ class Container:
         )
         self.goal_orchestration_runtime = None
         if settings.flags.multi_goal_execution_v1:
-            from app.application.orchestration.current_orchestration_runtime import (
-                CurrentOrchestrationRuntime,
-            )
-            from app.application.query_routing.multi_goal_route_plan_validator import (
-                MultiGoalRoutePlanValidator,
-            )
+            from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
+            from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 
             self.goal_orchestration_runtime = CurrentOrchestrationRuntime(
                 self.plan_executor,
@@ -2238,9 +2135,7 @@ class Container:
             self.skill_package_inspector = inspect_reviewed_package
         if settings.flags.aihot_read_v1:
             from app.application.execution.aihot_read_tool import AIHotReadTool
-            from app.application.execution.reviewed_skill_plan_compiler import (
-                ReviewedSkillPlanCompiler,
-            )
+            from app.application.execution.reviewed_skill_plan_compiler import ReviewedSkillPlanCompiler
             from app.infrastructure.aihot_http import AIHotHttpReader
 
             def aihot_enabled():
@@ -2302,9 +2197,7 @@ class Container:
                 else:
                     raise RuntimeError("web search adapter is unavailable")
                 _, answer_model, answer_binding = snapshot.model_binding(
-                    "answer",
-                    "web_search",
-                    network_context.answer_model_entry_id,
+                    "answer", "web_search", network_context.answer_model_entry_id,
                 )
                 return WebSearchPrimary(
                     registry=self.agent_run_registry,
@@ -2320,13 +2213,9 @@ class Container:
                         PublishedWebAnswerCompletion(network, network_context, evidence)
                     ),
                     analysis_budget=AnalysisBudget(
-                        max_claims=10,
-                        max_comparison_cells=1,
-                        max_output_tokens=min(
-                            2048,
-                            answer_binding.max_output_tokens or 2048,
-                            answer_model.capabilities.max_output_tokens or 2048,
-                        ),
+                        max_claims=10, max_comparison_cells=1,
+                        max_output_tokens=min(2048, answer_binding.max_output_tokens or 2048,
+                                              answer_model.capabilities.max_output_tokens or 2048),
                         max_duration_ms=answer_binding.timeout_seconds * 1000,
                     ),
                 )
@@ -2345,9 +2234,7 @@ class Container:
                 KnowledgeSemanticEntailmentVerifier,
             )
             from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
-            from app.application.orchestration.fixed_e0_primary_runtime import (
-                BatchFirstDocumentAnalysis,
-            )
+            from app.application.orchestration.fixed_e0_primary_runtime import BatchFirstDocumentAnalysis
             from app.domain.agent_run.analysis import AnalysisBudget
 
             knowledge_completion = build_knowledge_semantic_completion(settings, app_config)
@@ -2380,26 +2267,18 @@ class Container:
             )
         self.fixed_e0_chat_primary = None
         if settings.flags.skill_fixed_e0_chat_primary_v1:
-            from app.application.orchestration.current_orchestration_runtime import (
-                CurrentOrchestrationRuntime,
-            )
+            from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
             from app.application.orchestration.fixed_e0_chat_primary import FixedE0ChatPrimary
-            from app.application.orchestration.fixed_e0_primary_runtime import (
-                build_fixed_e0_primary_runtime,
-            )
+            from app.application.orchestration.fixed_e0_primary_runtime import build_fixed_e0_primary_runtime
             from app.application.execution.fixed_e0_skill_plan_compiler import (
                 build_fixed_e0_skill_plan_compiler,
             )
-            from app.application.skills.skill_catalog_provider import (
-                get_builtin_skill_catalog_provider,
-            )
+            from app.application.skills.skill_catalog_provider import get_builtin_skill_catalog_provider
             from app.domain.evidence.decisions import default_admission_policy
             from app.domain.evidence.ingestion import EvidenceAdmissionGate
 
             catalog_provider = get_builtin_skill_catalog_provider()
-            from app.application.orchestration.current_five_layer_runtime import (
-                CurrentFiveLayerRuntime,
-            )
+            from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
 
             macro_runtime_factory = CurrentFiveLayerRuntime
             if settings.flags.execution_langgraph_v1:
@@ -2451,9 +2330,7 @@ class Container:
             from app.application.delivery.attachment_full_text_delivery import (
                 AttachmentFullTextDeliveryCoordinator,
             )
-            from app.application.delivery.answer_view_projector_v1 import (
-                DeterministicAnswerViewProjectorV1,
-            )
+            from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1
             from app.application.analysis.attachment_semantic_analysis_strategy import (
                 AttachmentSemanticAnalysisStrategy,
             )
@@ -2461,9 +2338,7 @@ class Container:
                 BatchAttachmentSemanticEntailmentVerifier,
             )
             from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
-            from app.application.orchestration.current_orchestration_runtime import (
-                CurrentOrchestrationRuntime,
-            )
+            from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
             from app.application.orchestration.execution_evidence_orchestrator import (
                 ExecutionEvidenceOrchestrator,
             )
@@ -2482,15 +2357,9 @@ class Container:
                     "attachment full-text Analysis requires a dedicated GLM completion provider"
                 )
             published_verification_limits = settings.flags.network_modes_v1
-            verification_limits = (
-                {
-                    "max_input_tokens": None,
-                    "max_output_tokens": None,
-                    "max_duration_ms": None,
-                }
-                if published_verification_limits
-                else {}
-            )
+            verification_limits = {
+                "max_input_tokens": None, "max_output_tokens": None, "max_duration_ms": None,
+            } if published_verification_limits else {}
 
             def attachment_execution_evidence(runtime_ref):
                 return ExecutionEvidenceOrchestrator(
@@ -2508,6 +2377,7 @@ class Container:
                 )
 
             self.attachment_full_text_primary = AttachmentFullTextPrimaryRuntime(
+                sales_report_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
                 runtime_data_profile_id="temporary-chat-attachment-store-v1",
                 execution_compiler=self.temporary_attachment_execution_plan_compiler,
                 execution_evidence_factory=attachment_execution_evidence,
@@ -2525,9 +2395,7 @@ class Container:
                     ),
                     verifier=ClaimVerifierV2(
                         semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(
-                            completion,
-                            repair_protocol=True,
-                            **verification_limits,
+                            completion, repair_protocol=True, **verification_limits,
                         ),
                         max_semantic_concurrency=4,
                     ),
@@ -2585,9 +2453,7 @@ class Container:
                         strategy=AttachmentTargetedAnalysisStrategy(completion),
                         verifier=ClaimVerifierV2(
                             semantic_verifier=BatchAttachmentSemanticEntailmentVerifier(
-                                completion,
-                                repair_protocol=True,
-                                max_concurrency=1,
+                                completion, repair_protocol=True, max_concurrency=1,
                                 **verification_limits,
                             )
                         ),
@@ -2603,9 +2469,7 @@ class Container:
         self.governed_record_lookup_primary = None
         self.governed_knowledge_record_primary = None
         if settings.flags.governed_record_lookup_v1:
-            from app.application.orchestration.governed_record_lookup_primary import (
-                GovernedRecordLookupPrimary,
-            )
+            from app.application.orchestration.governed_record_lookup_primary import GovernedRecordLookupPrimary
 
             self.governed_record_lookup_primary = GovernedRecordLookupPrimary(
                 db_service=self.db_service,
@@ -2720,9 +2584,7 @@ class Container:
         self.goal_report_artifact_scope_checker = None
         goal_report_audit_sink = None
         if settings.flags.multi_goal_report_artifact_v1:
-            from app.application.access.effective_capability_service import (
-                EffectiveCapabilityService,
-            )
+            from app.application.access.effective_capability_service import EffectiveCapabilityService
             from app.application.reporting.goal_report_artifact_scope_checker import (
                 CurrentGoalReportArtifactScopeChecker,
             )
@@ -2993,7 +2855,7 @@ class Container:
             max_file_size_bytes=settings.report_pdf_max_file_size_bytes,
         )
         if self.outbox is not None:
-            drain(self.outbox, self.observability_sink, batch=100)
+            drain_startup(self.outbox, self.observability_sink)
         # TM-1: tables are auto-inferred; high-confidence → facts, low → review
         # queue / kept as text. No column is ever guessed (D5 discipline).
         self.ingestion_service = IngestionService(
@@ -3003,6 +2865,7 @@ class Container:
             collection=_COLLECTION,
             collection_resolver=self.ingestion_collection_for_kb,
             query_collection_resolver=self.collection_for_kb,
+            embedding_input_budget=lambda: getattr(self.embedding_provider, "input_budget", None),
             mapping_resolution=self.mapping_resolution,
             markdown_structural_ingestion=settings.flags.markdown_structural_ingestion,
             markdown_chunk_target_chars=settings.markdown_chunk_target_chars,
@@ -3016,25 +2879,23 @@ class Container:
             from app.application.knowledge_base.embedding_snapshot_readiness import (
                 KnowledgeBaseEmbeddingSnapshotReadiness,
             )
-            from app.application.access.effective_capability_service import (
-                EffectiveCapabilityService,
-            )
+            from app.application.access.effective_capability_service import EffectiveCapabilityService
             from app.application.knowledge_base.knowledge_base_model_task_scope import (
                 KnowledgeBaseCandidateDocumentModelScopeFactory,
             )
             from app.application.knowledge_base.knowledge_base_profile_model_scope import (
                 FrozenSnapshotProfileIndexBuilderFactory,
             )
-            from app.application.model_access.model_access_service import (
-                FrozenEmbeddingSnapshotResolver,
-            )
+            from app.application.model_access.model_access_service import FrozenEmbeddingSnapshotResolver
             from app.application.model_access.model_access_runtime import (
                 ModelAccessRuntime,
                 PurposeModelUnavailable,
             )
             from app.application.observability.runtime_snapshot_provider import _version
             from app.domain.network_policy.contracts import SourceVersionRefV1
+            from app.domain.network_policy.errors import EgressPolicyDenied
             from app.domain.network_policy.targets import DestinationDenied
+            from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
             from app.infrastructure.ocr.model_access_engine import PublishedGlmOcrEngine
             from app.infrastructure.model_access_secrets import ModelAccessCipher
             from app.infrastructure.persistence.identity_store import IdentityStore
@@ -3084,13 +2945,6 @@ class Container:
                 model_access_scope,
                 settings.model_access_destinations,
             )
-
-            def active_embedding_snapshot_matches(snapshot_id, network_mode):
-                state = model_access_store.get_state(model_access_scope)
-                if state.get("active_release_id") != snapshot_id:
-                    return False
-                frozen_embedding_snapshots.resolve(snapshot_id, network_mode)
-                return True
 
             candidate_model_runtime = ModelAccessRuntime(
                 model_access_store,
@@ -3142,9 +2996,13 @@ class Container:
                     task.kb_id,
                     task.revision_id,
                 )
+                document = self.knowledge_base_version_store.get_document(task.kb_id, task.document_id)
                 if (
                     member is None
                     or revision is None
+                    or document is None
+                    or document.emergency_disabled
+                    or document.tombstoned_at is not None
                     or revision.document_id != task.document_id
                     or revision.content_hash != task.source.content_hash
                 ):
@@ -3192,6 +3050,7 @@ class Container:
                         secret=lambda: candidate_model_runtime.secret(publication, ocr_connection),
                         authorize=authorize,
                         max_file_size_bytes=settings.ocr_max_file_size_bytes,
+                        retry_candidate_page=True,
                     )
 
                 return KnowledgeBaseCandidateDocumentModelScopeFactory(
@@ -3206,6 +3065,103 @@ class Container:
                     ocr_provider_factory=(ocr_provider if ocr_policy_binding is not None else None),
                     clock=lambda: datetime.now(UTC),
                 )
+
+            def topic_model_context(request, candidate_is_current, *, connected=False):
+                snapshot = frozen_embedding_snapshots.resolve(
+                    request.model_access_snapshot_id, request.network_mode,
+                )
+                publication = candidate_model_runtime.freeze()
+                method = "cloud" if connected or request.network_mode == "connected" else "intranet"
+                try:
+                    connection, model, purpose = publication.model_binding("document_topics", method)
+                except PurposeModelUnavailable as exc:
+                    from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED") from exc
+                binding = next(item for item in publication.policy_bindings(method, include_document_topics=True)
+                               if item.purpose == "document_topics")
+                guard = candidate_document_scope(snapshot.binding, snapshot)
+
+                def require_current_context():
+                    candidate_model_runtime.destination(connection)
+                    if (
+                        not frozen_embedding_snapshots.allows_kb_publish(
+                            request.model_access_snapshot_id, request.network_mode,
+                        ) or candidate_model_runtime.store.get_state(candidate_model_runtime.scope)["active_release_id"]
+                        != publication.release.release_id or not candidate_is_current()
+                    ):
+                        raise EgressPolicyDenied("source_version_changed")
+
+                require_current_context()
+                def generator(authorize):
+                    return PublishedModelGenerator(
+                        connection, model, purpose, candidate_model_runtime.destination(connection),
+                        secret=lambda: candidate_model_runtime.secret(publication, connection),
+                        authorize=authorize,
+                    )
+                return guard, binding, connection, model, require_current_context, generator
+
+            def topic_generator(request, tasks, candidate_is_current):
+                guard, binding, _, _, require_current_context, generator = topic_model_context(request, candidate_is_current)
+                allowed_tasks = guard.profile_tasks_with_grant(tasks, binding)
+
+                def authorize(prompt):
+                    require_current_context()
+                    for task in allowed_tasks:
+                        guard.authorize_profile(task, prompt, binding)
+
+                return generator(authorize), allowed_tasks
+
+            def confirmed_topic_generator(request, task, content, item, candidate_is_current, confirmation_id):
+                from urllib.parse import urlsplit
+                from app.application.knowledge_base.knowledge_base_operations_service import CandidateTopicDisclosure
+                from app.application.knowledge_base.knowledge_base_profile_suggester import document_topic_prompt, suggest_document_topics
+                from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyStoreError
+                from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
+                from app.domain.network_policy.contracts import MAX_EGRESS_WIRE_BYTES
+                from app.infrastructure.llm.generator import LLMGenerationError
+
+                guard, binding, connection, model, current, generator = topic_model_context(request, candidate_is_current, connected=True)
+                payload, revision = self._candidate_topic_blob(content, item)
+                try:
+                    body = candidate_topic_full_text(payload, file_id=item.document_id, file_name=item.display_name,
+                        content_type=revision.media_type, local_router=self.candidate_chunk_preview_parser)
+                except Exception as exc:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE") from exc
+                if not body.strip():
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE")
+                documents = {item.document_id: [body]}
+                prompt = document_topic_prompt(documents, full_text=True)
+                if len(prompt.encode("utf-8")) > MAX_EGRESS_WIRE_BYTES:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE")
+
+                def check_send(actual_prompt):
+                    current()
+                    if authorize is None:
+                        raise EgressPolicyDenied("egress_source_denied")
+                    authorize(actual_prompt)
+
+                authorize = None
+                selected_generator = generator(check_send)
+                try:
+                    selected_generator.check_prompt_budget(prompt, 1200, structured=True)
+                    event, authorize = guard.review_topic_send(task, prompt, binding, confirmation_id)
+                except LLMGenerationError as exc:
+                    if str(exc) == "MODEL_INPUT_TOO_LARGE":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE") from exc
+                    raise
+                except NetworkPolicyStoreError as exc:
+                    if exc.code == "topic_confirmation_stale":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT") from exc
+                    raise
+                if authorize is None:
+                    return CandidateTopicDisclosure(
+                        document_id=task.document_id, revision_id=task.revision_id,
+                        model=model.model_id, recipient=urlsplit(connection.base_url).netloc,
+                        full_text=body, confirmation_id=event,
+                    )
+
+                return suggest_document_topics(selected_generator, documents, full_text=True)
 
             self.knowledge_base_candidate_index_builder_factory = (
                 FrozenSnapshotCandidateIndexBuilderFactory(
@@ -3256,9 +3212,12 @@ class Container:
                 candidate_index_builder_factory=(
                     self.knowledge_base_candidate_index_builder_factory
                 ),
-                active_model_snapshot_validator=active_embedding_snapshot_matches,
+                active_model_snapshot_validator=frozen_embedding_snapshots.allows_kb_publish,
                 release_builder=self.knowledge_base_release_builder,
                 profile_suggester=self.knowledge_base_profile_suggester,
+                topic_evidence_reader=self.knowledge_base_profile_evidence,
+                topic_generator_factory=topic_generator,
+                confirmed_topic_generator=(confirmed_topic_generator if settings.flags.kb_topic_send_confirmation_v1 else None),
                 legacy_baseline_importer=self.knowledge_base_legacy_import_service,
                 document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
                 business_date_review_store=self.knowledge_base_business_date_review_store,
@@ -3268,33 +3227,56 @@ class Container:
             )
 
         self.document_association_service = None
-        if (
-            self.association_runtime is not None
-            and self.knowledge_base_operations_service is not None
-        ):
-            from app.application.data_services.document_associations import (
-                DocumentAssociationService,
-            )
-
+        if self.association_runtime is not None and self.knowledge_base_operations_service is not None:
+            from app.application.data_services.document_associations import DocumentAssociationService
             self.document_association_service = DocumentAssociationService(
-                registry=self.entity_registry_service,
-                operations=self.knowledge_base_operations_service,
-                versions=self.knowledge_base_version_store,
-                artifacts=self.knowledge_base_candidate_artifact_reader,
-                vector_store=self.vector_store,
-                document_available=self.document_available,
-            )
+                registry=self.entity_registry_service, operations=self.knowledge_base_operations_service,
+                versions=self.knowledge_base_version_store, artifacts=self.knowledge_base_candidate_artifact_reader,
+                vector_store=self.vector_store, document_available=self.document_available)
             self.association_runtime.document_validator = self.document_association_service.validate
-            self.association_runtime.document_current_validator = (
-                self.document_association_service.validate_current
-            )
+            self.association_runtime.document_current_validator = self.document_association_service.validate_current
 
         from app.application.data_services.data_platform_runtime import configure_data_platform
 
         configure_data_platform(self, settings, app_config)
-        from app.application.skills.managed_skill_setup import configure_managed_skills
 
-        configure_managed_skills(self, settings, app_config)
+    def _candidate_topic_blob(
+        self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
+    ):
+        kb_id = content.kb_id
+        store = self.knowledge_base_version_store
+        revision = store.get_revision(kb_id, item.revision_id)
+        if not is_live_document_revision_binding(
+            kb_id=kb_id, item=item, document=store.get_document(kb_id, item.document_id),
+            revision=revision,
+        ):
+            raise ValueError("candidate document revision changed")
+        payload = self.file_store.read_revision_blob(
+            kb_id, revision.storage_ref, expected_content_hash=item.content_hash,
+        )
+        if len(payload) != revision.byte_size:
+            raise ValueError("candidate document size changed")
+        return payload, revision
+
+    def _candidate_records_for_topics(
+        self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
+    ):
+        kb_id = content.kb_id
+        payload, revision = self._candidate_topic_blob(content, item)
+        return self.ingestion_service.preview_chunks(
+            IngestionJob(
+                job_id=item.revision_id, kb_id=kb_id, file_id=item.document_id,
+                file_name=item.display_name, content_type=revision.media_type,
+                content_hash=item.content_hash,
+            ),
+            payload,
+            local_parser_router=self.candidate_chunk_preview_parser,
+            artifact_binding=IngestionArtifactBindingV1(
+                kb_id=kb_id, document_id=item.document_id, revision_id=item.revision_id,
+                revision_number=item.revision_number, revision_content_hash=item.content_hash,
+                content_version_id=content.content_version_id, content_manifest_hash=content.manifest_hash,
+            ),
+        ).records
 
     def document_available(self, kb_id: str, document_id: str) -> bool:
         """Apply one live document-state predicate to every retrieval backend."""

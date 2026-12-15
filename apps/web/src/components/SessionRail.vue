@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { LoaderCircle, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Pencil, Plus, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
+import { LoaderCircle, MessageCirclePlus, MoreHorizontal, Pencil, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
 
@@ -15,13 +15,11 @@ const props = withDefaults(
     title: string;
     description: string;
     createLabel?: string;
-    collapsed?: boolean;
     groupByDate?: boolean;
   }>(),
   {
     createLabel: "新建对话",
     runningSessionIds: () => [],
-    collapsed: false,
     groupByDate: false,
   },
 );
@@ -31,7 +29,6 @@ const emit = defineEmits<{
   select: [sessionId: string];
   rename: [sessionId: string, title: string];
   remove: [sessionId: string];
-  toggleCollapse: [];
 }>();
 
 const railRef = ref<HTMLElement | null>(null);
@@ -60,11 +57,6 @@ const filteredSessions = computed(() => props.sessions.filter(session =>
 const sessionGroups = computed(() => props.groupByDate ? groupSessionHistory(filteredSessions.value) :
   [{ id: "all", label: "", sessions: filteredSessions.value }]);
 watch([search, statusFilter], () => { closeMenu(); closeSessionPreview(); });
-watch(() => props.collapsed, () => {
-  closeMenu();
-  closeControls();
-  previewSessionId.value = null;
-});
 const sessionPreviewStatus = computed(() => {
   const session = sessionPreview.value;
   if (!session) {
@@ -258,25 +250,13 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section ref="railRef" class="session-rail" :class="{ 'is-collapsed': collapsed, 'is-grouped': groupByDate }" aria-label="会话列表">
+  <section ref="railRef" class="session-rail" :class="{ 'is-grouped': groupByDate }" aria-label="会话列表">
     <div class="rail-head">
-      <div v-show="!collapsed" class="rail-head-copy">
+      <div class="rail-head-copy">
         <strong>{{ title }}</strong>
         <span v-if="description">{{ description }}</span>
       </div>
-      <div class="rail-head-actions">
-        <button
-          type="button"
-          class="rail-icon-button rail-collapse-button"
-          :title="collapsed ? '展开对话历史' : '收起对话历史'"
-          :aria-label="collapsed ? '展开对话历史' : '收起对话历史'"
-          :aria-expanded="!collapsed"
-          aria-controls="session-history-list"
-          @click="emit('toggleCollapse')"
-        >
-          <PanelLeftOpen v-if="collapsed" :size="18" :stroke-width="1.7" />
-          <PanelLeftClose v-else :size="18" :stroke-width="1.7" />
-        </button>
+      <div v-if="$slots.actions || $slots.controls" class="rail-head-actions">
         <slot name="actions" />
         <div v-if="$slots.controls" ref="controlsRef" class="rail-settings-control">
           <button
@@ -306,25 +286,25 @@ onBeforeUnmount(() => {
       </div>
     </div>
 
-    <button type="button" class="rail-create" :class="{ 'rail-icon-button': collapsed }"
+    <button type="button" class="rail-create"
       :disabled="actionsLocked" :title="createLabel" :aria-label="createLabel" @click="emit('create')">
-      <Plus :size="16" aria-hidden="true" /><span v-if="!collapsed">{{ createLabel }}</span>
+      <MessageCirclePlus :size="17" aria-hidden="true" /><span>{{ createLabel }}</span>
     </button>
-    <div v-show="!collapsed" class="rail-search field-shell">
+    <div class="rail-search field-shell">
       <Search :size="16" aria-hidden="true" />
       <input v-model="search" type="search" aria-label="搜索已加载的对话" placeholder="搜索已加载的对话" />
     </div>
-    <div v-show="!collapsed" class="rail-filters" role="group" aria-label="对话状态筛选">
+    <div class="rail-filters" role="group" aria-label="对话状态筛选">
       <button v-for="status in ['全部', '进行中', '未读']" :key="status" type="button"
         :aria-pressed="statusFilter === status" @click="statusFilter = status">{{ status }}</button>
     </div>
 
-    <div v-show="!collapsed && !groupByDate" class="session-list-heading">
+    <div v-if="!groupByDate" class="session-list-heading">
       <span>对话历史</span>
       <small>{{ props.sessions.length }}</small>
     </div>
 
-    <div v-show="!collapsed" id="session-history-list" class="session-list">
+    <div class="session-list">
       <p v-if="!filteredSessions.length" class="rail-empty" role="status">{{ sessions.length ? '没有匹配的对话，试试其他关键词或筛选。' : '暂无对话，开始一个新问题吧。' }}</p>
       <template v-for="group in sessionGroups" :key="group.id">
       <h3 v-if="group.label" class="session-group-title">{{ group.label }}</h3>
@@ -385,7 +365,7 @@ onBeforeUnmount(() => {
       </article>
       </template>
     </div>
-    <p v-show="!collapsed" class="rail-footer">{{ filteredSessions.length }} 个对话 · {{ groupByDate ? '按时间分组' : '已加载记录' }}</p>
+    <p class="rail-footer">{{ filteredSessions.length }} 个对话 · {{ groupByDate ? '按时间分组' : '已加载记录' }}</p>
   </section>
 
   <Teleport to="body">
@@ -437,21 +417,6 @@ onBeforeUnmount(() => {
   padding: 20px 14px 12px;
 }
 
-.session-rail.is-collapsed {
-  padding-inline: 8px;
-  align-items: center;
-}
-.session-rail.is-collapsed .rail-head,
-.session-rail.is-collapsed .rail-head-actions {
-  flex-direction: column;
-  align-items: center;
-}
-.rail-icon-button.rail-collapse-button {
-  border-color: transparent;
-  background: transparent;
-  color: var(--c-text-sub);
-}
-
 .rail-head {
   display: flex;
   align-items: center;
@@ -459,9 +424,9 @@ onBeforeUnmount(() => {
   gap: 10px;
 }
 
-.rail-create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; width: 100%; border: 1px solid var(--c-brand); border-radius: 8px; background: var(--c-brand); color: var(--c-on-brand); font: inherit; font-size: var(--text-label); }
+.rail-create { display: flex; align-items: center; justify-content: center; gap: 8px; flex: none; min-height: 40px; width: 100%; border: 1px solid var(--c-border); border-radius: 8px; background: var(--c-surface-soft); color: var(--c-text); font: inherit; font-size: var(--text-label); }
+.rail-create:is(:hover, :focus-visible):not(:disabled) { border-color: var(--c-brand); background: var(--c-brand-soft); color: var(--c-brand-link); }
 .rail-create:disabled { opacity: .5; cursor: not-allowed; }
-.rail-create.rail-icon-button { width: 30px; height: 30px; min-height: 30px; padding: 0; }
 .rail-create span { white-space: nowrap; }
 .rail-search { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 38px; padding: 0 10px; color: var(--c-text-sub); }
 .rail-search svg { flex: none; }
@@ -573,12 +538,11 @@ onBeforeUnmount(() => {
 .session-group-title { margin: 14px 8px 2px; color: var(--c-text-muted); font-size: var(--text-caption); font-weight: 500; }
 .session-group-title:first-child { margin-top: 2px; }
 .is-grouped .session-list { gap: 4px; }
-.is-grouped .session-item { min-height: 66px; border-radius: 8px; }
-.is-grouped .session-main { display: grid; gap: 6px; min-height: 64px; padding: 10px 30px 10px 10px; }
+.is-grouped .session-item { min-height: 50px; border-radius: 8px; }
+.is-grouped .session-main { display: grid; gap: 2px; min-height: 48px; padding: 6px 30px 6px 10px; }
 .is-grouped .session-title-row { flex: 1; min-width: 0; }
 .is-grouped .session-title { font-size: var(--text-label); }
 .is-grouped .session-main small { flex: none; font-size: 11px; color: var(--c-text-muted); }
-.is-grouped .session-item.active, .is-grouped .session-item:hover { border-color: transparent; background: color-mix(in srgb, var(--c-brand-soft) 60%, var(--c-surface)); }
 
 .session-item {
   position: relative;
@@ -595,12 +559,27 @@ onBeforeUnmount(() => {
     background 0.14s ease;
 }
 
-.session-item:hover,
-.session-item.active,
-.session-item.menu-open {
-  border-color: rgba(var(--c-brand-rgb), 0.12);
+.session-item.active {
   background: var(--c-brand-soft);
   color: var(--c-brand-deep);
+}
+
+.session-item.active::before {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px 2px;
+  width: 3px;
+  border-radius: 3px;
+  background: var(--c-brand-link);
+  pointer-events: none;
+}
+
+.session-item:hover,
+.session-item:has(:focus-visible),
+.session-item.menu-open {
+  border-color: rgba(var(--c-brand-rgb), 0.32);
+  background: color-mix(in srgb, var(--c-brand) 19%, var(--c-surface));
+  color: var(--c-text);
 }
 
 .session-item.menu-open {
@@ -624,6 +603,12 @@ onBeforeUnmount(() => {
 .session-main:disabled {
   cursor: not-allowed;
   opacity: 0.62;
+}
+
+.session-main:focus-visible,
+.more-btn:focus-visible {
+  outline: var(--focus-outline);
+  outline-offset: -2px;
 }
 
 .session-title-row,
@@ -689,10 +674,10 @@ onBeforeUnmount(() => {
   width: 26px;
   height: 26px;
   padding: 0;
-  border: 1px solid rgba(31, 35, 32, 0.1);
+  border: 1px solid rgba(var(--c-brand-rgb), 0.23);
   border-radius: 8px;
-  background: var(--panel-bg);
-  color: var(--c-text-sub);
+  background: var(--c-surface);
+  color: var(--c-text);
   opacity: 0;
   transform: translateX(2px);
   transition:
@@ -702,10 +687,15 @@ onBeforeUnmount(() => {
 }
 
 .session-item:hover .more-btn,
-.session-item.menu-open .more-btn,
-.more-btn:focus-visible {
+.session-item:has(:focus-visible) .more-btn,
+.session-item.menu-open .more-btn {
   opacity: 1;
   transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .session-item,
+  .more-btn { transition: none; }
 }
 
 .more-btn:hover:not(:disabled) {

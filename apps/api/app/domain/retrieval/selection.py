@@ -68,7 +68,7 @@ class CoverageSelector:
         max_items: int,
         max_tokens: int,
     ) -> SelectionResult:
-        """Keep malformed rows and original starting context together, in budget."""
+        """Keep rows and their original table context together, in budget."""
         if not context:
             return _result(selected)
         kept: list[EvidenceItem] = []
@@ -272,6 +272,8 @@ def _item_key(item: EvidenceItem) -> tuple[str, ...]:
 
 
 def _table_context_key(item: EvidenceItem, key_size: int) -> tuple[str, ...]:
+    if key_size == 4:
+        return (item.kb_id, item.file_id, item.table_id or "", item.row_id or "")
     if key_size == 3:
         return (item.kb_id, item.file_id, item.table_id or "")
     return (item.file_id, item.table_id or "")

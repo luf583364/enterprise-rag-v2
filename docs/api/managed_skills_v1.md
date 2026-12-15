@@ -1,5 +1,8 @@
 # 企业技能与办公任务 V1
 
+> 2026-11-16 已从当前源码移除本入口。本文保留为历史合同；旧记录及数据库迁移不在本次删除范围。
+
+
 当前执行边界见 [受控 DSH Agent ADR](../decisions/2026-10-22-managed-skills-office-agent-v1.md)。DSH 官方 `DeepSeekHarness.run` 是既有 Execution 层内的一次有界能力调用，复用主链 `Query Routing → Execution → Evidence → Analysis → Delivery`。确定性转换、重算、预览继续作为文件处理工具复用。
 
 2026-10-23：合同、接线与合成回归已有实现；目标 Linux 镜像的实际隔离通过，真实 Agent 使用批准 GLM 完成合成 DOCX/PPTX 生成、内容门禁与授权下载。其他场景、完整生命周期和质量验收仍在验证，真实业务验收保持暂停。各项状态与证据见[执行计划](../plans/2026-10-22-enterprise-skills-v1/task_plan.md)，不以固定 Office 操作或镜像 health 代替 Agent 验收。

@@ -18,10 +18,24 @@ interface HistoryMessage {
 export function chatMessageStatus(
   deliveryStatus: "pending" | "complete" | "failed" | null | undefined,
   answerStatus?: AnswerViewModel["status"],
+  executionStatus?: "pending" | "running" | "completed" | "limited" | "refused" | "failed" | "cancelled",
 ): "streaming" | "complete" | "error" {
-  if (deliveryStatus === "failed" || answerStatus === "failed" || answerStatus === "refused") return "error";
+  if (
+    deliveryStatus === "failed" ||
+    answerStatus === "failed" ||
+    answerStatus === "refused" ||
+    executionStatus === "failed" ||
+    executionStatus === "refused"
+  ) return "error";
   if (deliveryStatus === "pending") return "streaming";
   return "complete";
+}
+
+export function restoredChatTransportError(
+  deliveryStatus: "pending" | "complete" | "failed" | null | undefined,
+  errorCode: string | null | undefined,
+): "stream_incomplete" | undefined {
+  return deliveryStatus === "failed" && errorCode === "stream_interrupted" ? "stream_incomplete" : undefined;
 }
 
 /**

@@ -9,6 +9,21 @@ const progress: ExecutionTaskProgressV2 = { schema_version: "execution-task-prog
     kind: "read", status: "failed", label: "Read selected source", elapsed_ms: 2500 }] };
 
 describe("process history contract", () => {
+  it.each([
+    {}, { actor: null, parent_operation_id: null, tool_name: null },
+    { actor: "sales" as const, parent_operation_id: "op-fedcba9876543210", tool_name: "business_lookup" },
+  ])("round-trips optional operation metadata %j without filling missing fields", metadata => {
+    const snapshot = { ...progress, operations: [{ ...progress.operations![0]!, ...metadata }] };
+    const saved = structuredResultFromMessage({ executionProgress: snapshot });
+    expect(executionProgressFromStructuredResult(JSON.parse(JSON.stringify(saved)), "r1")).toStrictEqual(snapshot);
+  });
+  it.each([{ actor: "unknown" }, { parent_operation_id: "op-bad" }, { tool_name: "RAW TOOL" }])(
+    "discards stored progress with invalid operation metadata %j", metadata => {
+      const saved = { version: "message-structured-result.v1", blocks: [], execution_progress: {
+        ...progress, operations: [{ ...progress.operations![0]!, ...metadata }],
+      } };
+      expect(executionProgressFromStructuredResult(JSON.parse(JSON.stringify(saved)), "r1")).toBeUndefined();
+    });
   it("preserves the bounded operation window and omitted count on refresh", () => {
     const window = { ...progress, omitted_operation_count: 17 };
     const saved = structuredResultFromMessage({ executionProgress: window });

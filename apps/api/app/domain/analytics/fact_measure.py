@@ -1,5 +1,4 @@
 """Analysis at a declared fact grain, independently of the displayed join grain."""
-
 from decimal import Decimal, InvalidOperation
 
 from app.domain.entity_registry.relations import record_key
@@ -16,12 +15,7 @@ def sum_at_fact_grain(payload, *, grain_fields, value_field, unit_field=None, un
         key = record_key(row.values, grain_fields)
         value = row.values.get(value_field)
         unit = row.values.get(unit_field) if unit_field else unit_code
-        if (
-            not isinstance(value, (int, float, Decimal, str))
-            or isinstance(value, bool)
-            or not isinstance(unit, str)
-            or not unit.strip()
-        ):
+        if not isinstance(value, (int, float, Decimal, str)) or isinstance(value, bool) or not isinstance(unit, str) or not unit.strip():
             raise ValueError("MEASURE_VALUE_OR_UNIT_UNKNOWN")
         try:
             quantity = Decimal(str(value))

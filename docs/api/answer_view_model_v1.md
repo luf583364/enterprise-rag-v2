@@ -61,6 +61,10 @@ body: string
 
 `body` 来自已验证 Claim 原文或已通过 Narrative Verifier 的候选文案。
 
+普通知识问答以 Analysis 核验通过的 claim 及其顺序为定稿。Goal Delivery 将独立成段的纯文本表格投影为 `data_table`。同一目标、主体和分析维度内，标题和表头一致的相邻行合并展示，每行沿用其 claim 的原始引用。旧格式中，有标题且每项均为“标签：值”的列表也可按两列展示。一个旧 claim 引用了多份来源、只能确定整张表的出处时，保留表级引用。流程、用户点名要的列表和含富文本的单元格保留原文格式。兼容文本保留已核验的 Markdown 和引用编号，已有消息按保存的视图恢复。文档业务日期未经审核时，正文前提示资料的时效限制。
+
+当所有目标均可交付、唯一限制为文档业务日期未经审核时，Answer View 保留 `partial`，在 `reason_codes` 附加 `GOAL_DELIVERY_DOCUMENT_DATE_ONLY`。聊天页显示“已按文档作答 · 有效性待确认”。内容覆盖不足或旧快照缺少这一标记时，仍显示“部分交付”。关于现行有效性的提问继续走原有时效核验。
+
 ### KeyFindingsBlockV1
 
 ```text
@@ -282,6 +286,10 @@ view_model: AnswerViewModelV1
 3. Server Message Store 持久化相同 View Model；
 4. 刷新时直接恢复 View Model，不重跑 Delivery，不从 Markdown 重建结构；
 5. 旧客户端忽略未知事件并继续显示兼容文本。
+
+多目标交付在正文之前通过 `route.flags.answer_view_expected` 告知客户端是否准备结构化视图。
+为 `true` 时，对话页保留兼容文本，正文从结构化事件开始展示一次；若本轮结束或中断时只收到文本，则展示已收到的文本。
+为 `false` 时直接流式展示文本。回放缺少此字段的旧 `multi_goal_delivery_v1` 事件时，沿用等待结构化正文的逻辑。
 
 如果实施该事件，必须同步更新：
 

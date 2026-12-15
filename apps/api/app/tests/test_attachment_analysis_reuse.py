@@ -7,10 +7,7 @@ from types import SimpleNamespace
 import pytest
 from fastapi import HTTPException
 
-from app.application.analysis.attachment_analysis_reuse import (
-    attachment_reuse_key,
-    reusable_attachment_view,
-)
+from app.application.analysis.attachment_analysis_reuse import attachment_reuse_key, reusable_attachment_view
 from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
 from app.core.config import FeatureFlags, Settings
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
@@ -122,31 +119,29 @@ def test_coverage_contract_change_invalidates_existing_answer_reuse(monkeypatch)
     old_payload = {}
 
     def pre_coverage_key(value):
-        if isinstance(value, dict) and "request_coverage" in value:
-            value = {key: item for key, item in value.items() if key != "request_coverage"}
+        if isinstance(value, dict) and 'request_coverage' in value:
+            value = {key: item for key, item in value.items() if key != 'request_coverage'}
             old_payload.update(value)
         return original_hash(value)
 
-    monkeypatch.setattr(reuse, "canonical_sha256", pre_coverage_key)
+    monkeypatch.setattr(reuse, 'canonical_sha256', pre_coverage_key)
     assert attachment_reuse_key(scope, store) != current_key
-    assert old_payload["query"] == scope.query_input.model_dump(mode="json")
+    assert old_payload['query'] == scope.query_input.model_dump(mode='json')
 
 
 def test_presentation_policy_change_invalidates_reuse_without_changing_scope(monkeypatch):
     import app.application.analysis.attachment_analysis_reuse as reuse
-
     scope, store = envelope(), Attachments()
     current = attachment_reuse_key(scope, store)
-    monkeypatch.setattr(reuse, "ATTACHMENT_OUTPUT_POLICY_VERSION", "previous-presentation")
+    monkeypatch.setattr(reuse, 'ATTACHMENT_OUTPUT_POLICY_VERSION', 'previous-presentation')
     assert attachment_reuse_key(scope, store) != current
 
 
 def test_quantity_policy_revision_cannot_reuse_earlier_coverage_receipt(monkeypatch):
     import app.application.analysis.attachment_analysis_reuse as reuse
-
     scope, store = envelope(), Attachments()
     current = attachment_reuse_key(scope, store)
-    monkeypatch.setattr(reuse, "ATTACHMENT_OUTPUT_POLICY_REVISION", 1)
+    monkeypatch.setattr(reuse, 'ATTACHMENT_OUTPUT_POLICY_REVISION', 1)
     assert attachment_reuse_key(scope, store) != current
 
 
@@ -154,11 +149,9 @@ def test_v3_dimensions_cannot_reuse_v2_completion_receipts(monkeypatch):
     import app.application.analysis.attachment_analysis_reuse as reuse
 
     scope, store = envelope(), Attachments()
-    assert reuse.ATTACHMENT_REQUEST_COVERAGE_VERSION == "attachment-request-coverage.v3"
+    assert reuse.ATTACHMENT_REQUEST_COVERAGE_VERSION == 'attachment-request-coverage.v3'
     current = attachment_reuse_key(scope, store)
-    monkeypatch.setattr(
-        reuse, "ATTACHMENT_REQUEST_COVERAGE_VERSION", "attachment-request-coverage.v2"
-    )
+    monkeypatch.setattr(reuse, 'ATTACHMENT_REQUEST_COVERAGE_VERSION', 'attachment-request-coverage.v2')
     assert attachment_reuse_key(scope, store) != current
 
 
@@ -167,7 +160,7 @@ def test_alignment_protocol_change_invalidates_verified_result_reuse(monkeypatch
 
     scope, store = envelope(), Attachments()
     current = attachment_reuse_key(scope, store)
-    monkeypatch.setattr(reuse, "ALIGNMENT_PROTOCOL_VERSION", "attachment-alignment.v4")
+    monkeypatch.setattr(reuse, 'ALIGNMENT_PROTOCOL_VERSION', 'attachment-alignment.v4')
     assert attachment_reuse_key(scope, store) != current
 
 

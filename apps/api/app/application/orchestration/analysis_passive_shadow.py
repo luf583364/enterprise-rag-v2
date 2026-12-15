@@ -109,8 +109,7 @@ class AnalysisPassiveShadow:
         def consume_server_catalog(
             view: AnswerViewModelV1,
             catalog: ServerCitationCatalogV1,
-            *,
-            record_final: bool = True,
+            *, record_final: bool = True,
         ) -> AnswerViewModelV1:
             if grant is None:
                 raise AnalysisPrimaryUnavailable(("ANALYSIS_PRIMARY_SCOPE_MISSING",))
@@ -169,11 +168,7 @@ class AnalysisPassiveShadow:
             legacy=result.legacy_projection,
             analysis_directive=analysis_directive,
             analysis_directive_decision=analysis_directive_decision,
-            execution_evidence_comparison_id=(
-                result.comparison_record.comparison_id
-                if result.comparison_record is not None
-                else None
-            ),
+            execution_evidence_comparison_id=None,
             observed_at=result.sufficiency.assessed_at,
             locale=(envelope.query_input.locale if envelope is not None else "zh-CN"),
             timezone=(envelope.query_input.timezone if envelope is not None else "Asia/Shanghai"),
@@ -187,11 +182,8 @@ class AnalysisPassiveShadow:
                 if self._require_knowledge_base_access_guard or guarded_context_supplied
                 else None
             ),
-            section_catalog_guard=(
-                partial(consume_server_catalog, record_final=False)
-                if self._require_knowledge_base_access_guard or guarded_context_supplied
-                else None
-            ),
+            section_catalog_guard=(partial(consume_server_catalog, record_final=False)
+                if self._require_knowledge_base_access_guard or guarded_context_supplied else None),
         )
         if len(views) != 1:
             raise AnalysisPrimaryUnavailable(

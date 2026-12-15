@@ -30,8 +30,7 @@ from app.domain.agent_run.analysis_input_v2 import (
 )
 from app.domain.agent_run.analysis_input_v3 import AnalysisInputV3
 from app.domain.agent_run.evidence_v3 import (
-    GovernedEvidenceBundleV3,
-    EvidenceCitationCatalogV3,
+    GovernedEvidenceBundleV3, EvidenceCitationCatalogV3,
 )
 from app.domain.agent_run.execution_loop_evidence import ExecutionLoopEvidenceInputV1
 from app.domain.agent_run.analysis_output_v2 import (
@@ -144,38 +143,16 @@ def context_packet_artifact_revision(message_store_revision: int) -> int:
 def governed_analytics_artifact_codecs() -> tuple[VersionedModelArtifactCodec, ...]:
     """Return the single fixed registry for governed analytics artifacts."""
 
-    loop_sources = tuple(
-        VersionedModelArtifactCodec(
-            artifact_kind=schema,
-            artifact_schema_version=schema,
-            model_type=model,
-            ref_type=VersionedArtifactRefV1,
-            ref_builder=lambda value, _access: value.to_ref(),
-            producer_stages=producers,
-            consumer_stages=consumers,
-        )
-        for model, schema, producers, consumers in (
-            (
-                ExecutionLoopEvidenceInputV1,
-                "execution-loop-evidence-input.v1",
-                _EXECUTION_ONLY,
-                _EVIDENCE_ONLY,
-            ),
-            (
-                GovernedEvidenceBundleV3,
-                "governed-evidence-bundle.v3",
-                _EVIDENCE_ONLY,
-                _AFTER_EVIDENCE,
-            ),
-            (
-                EvidenceCitationCatalogV3,
-                "evidence-citation-catalog.v3",
-                _EVIDENCE_ONLY,
-                _DELIVERY_ONLY,
-            ),
-            (AnalysisInputV3, "analysis-input.v3", _EVIDENCE_ONLY, _ANALYSIS_ONLY),
-        )
-    )
+    loop_sources = tuple(VersionedModelArtifactCodec(
+        artifact_kind=schema, artifact_schema_version=schema, model_type=model,
+        ref_type=VersionedArtifactRefV1, ref_builder=lambda value, _access: value.to_ref(),
+        producer_stages=producers, consumer_stages=consumers,
+    ) for model, schema, producers, consumers in (
+        (ExecutionLoopEvidenceInputV1, "execution-loop-evidence-input.v1", _EXECUTION_ONLY, _EVIDENCE_ONLY),
+        (GovernedEvidenceBundleV3, "governed-evidence-bundle.v3", _EVIDENCE_ONLY, _AFTER_EVIDENCE),
+        (EvidenceCitationCatalogV3, "evidence-citation-catalog.v3", _EVIDENCE_ONLY, _DELIVERY_ONLY),
+        (AnalysisInputV3, "analysis-input.v3", _EVIDENCE_ONLY, _ANALYSIS_ONLY),
+    ))
     return loop_sources + (
         VersionedModelArtifactCodec(
             artifact_kind=QUERY_ENVELOPE_V3_SCHEMA_VERSION,

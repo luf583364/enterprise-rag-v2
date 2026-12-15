@@ -17,6 +17,7 @@ def test_model_flags_are_default_off_and_mirrors_match(monkeypatch):
             monkeypatch.delenv(key)
     names = (
         "model_access_v1",
+        "cloud_catalog_metadata_v1",
         "model_environment_sync_v1",
         "network_modes_v1",
         "conversation_model_selection",

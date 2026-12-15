@@ -3,7 +3,9 @@ import type { AnswerViewModelV2 } from "@shared/answer-view-model";
 import {
   answerViewFromStructuredResult,
   structuredResultFromMessage,
+  supervisorProjectionsFromStructuredResult,
 } from "./messageStructuredResult";
+import type { SupervisorTaskPlanProjectionV1, SupervisorTaskStateProjectionV1 } from "@shared/events";
 
 describe("message structured result AnswerViewModelV2", () => {
   it("round-trips the version and authoritative Decimal string unchanged", () => {
@@ -21,6 +23,51 @@ describe("message structured result AnswerViewModelV2", () => {
     if (block.kind !== "metric_grid") throw new Error("expected metric grid");
     expect(block.items[0].value).toBe("14204779443.75");
     expect(typeof block.items[0].value).toBe("string");
+  });
+
+  it("round-trips Supervisor plan and state when history has no progress snapshot", () => {
+    const plan: SupervisorTaskPlanProjectionV1 = {
+      schema_version: "supervisor-task-plan-projection.v1",
+      plan_hash: "b".repeat(64),
+      plan_revision: 1,
+      goals: [{
+        schema_version: "supervisor-goal-projection.v1",
+        ordinal: 1,
+        goal_id: "goal-1",
+        requirement_id: "requirement-1",
+        goal_type: "business.customer_orders",
+        depends_on_goal_ids: [],
+      }],
+    };
+    const state: SupervisorTaskStateProjectionV1 = {
+      schema_version: "supervisor-task-state-projection.v1",
+      request_id: "request-1",
+      agent_run_id: "run-1",
+      attempt: 1,
+      plan_hash: plan.plan_hash,
+      plan_revision: 1,
+      goals: [{
+        schema_version: "supervisor-goal-state-projection.v1",
+        ordinal: 1,
+        goal_id: "goal-1",
+        requirement_id: "requirement-1",
+        goal_type: "business.customer_orders",
+        depends_on_goal_ids: [],
+        status: "completed",
+        result_hash: "c".repeat(64),
+      }],
+      evidence_status: "completed",
+      analysis_status: "completed",
+      delivery_status: "completed",
+      answer_view_hash: "d".repeat(64),
+      content_hash: "e".repeat(64),
+    };
+
+    const stored = structuredResultFromMessage({ supervisorPlan: plan, supervisorState: state });
+    expect(supervisorProjectionsFromStructuredResult(stored)).toEqual({
+      supervisorPlan: plan,
+      supervisorState: state,
+    });
   });
 });
 

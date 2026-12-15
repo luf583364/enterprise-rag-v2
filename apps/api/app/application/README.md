@@ -18,11 +18,11 @@
 | `model_access/` | 模型目录、发布、用途与请求上下文 | `model_access_service.py`、`model_request_runtime.py` |
 | `data_services/` | 业务数据目录、受控查询用例、实体与映射管理 | `data_service_hub_catalog.py`、`data_platform_runtime.py` |
 | `conversation/` | 会话消息、附件、短期记忆、聊天入口与历史适配 | `chat_service.py`、`session_message_service.py` |
-| `skills/` | 已有受管 Skill 的检查、目录、加载与生命周期 | `managed_skill_catalog_service.py` |
+| `skills/` | 固定 E0 能力目录与受控包检查 | `skill_catalog_provider.py` |
 | `reporting/` | 报告定义、受控生产、计划、渲染与版本管理 | `report_schedule_worker.py`、`report_service.py` |
 | `observability/` | 追踪、操作记录、回放、发布溯源与通知 | `runtime_snapshot_provider.py`、`release_service.py` |
 
-按实际职责选择目录，不按文件前缀归组。例如 `office_workbook_planning.py` 属于路由准备，
+按实际职责选择目录，不按文件前缀归组。例如：
 `business_record_data_view_projector.py` 产出 Analysis data view，`answer_service.py` 是既有跨阶段协调。
 
 跨组调用保留类型化边界；控制面检查不能因归组被删掉。

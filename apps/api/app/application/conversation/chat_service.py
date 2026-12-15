@@ -8,9 +8,12 @@ event sequence and maps internal results to public DTOs.
 from __future__ import annotations
 
 from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request_v7
+from app.application.analysis.goal_supplement_handoff import (
+    build_goal_supplement_analysis_request,
+    build_goal_supplement_delivery_request,
+)
 from app.application.delivery.goal_delivery_projection import build_goal_delivery_request_v7
-from app.application.conversation.instruction_skill_chat import instruction_request_eligible
-from app.domain.skill_runtime.managed import ManagedSkillError
+from app.domain.generation.answer_presentation import CHAT_PRESENTATION_GUIDANCE
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
@@ -27,7 +30,7 @@ from functools import partial
 from typing import Any, Literal
 
 import anyio
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, TypeAdapter, ValidationError
 from starlette.concurrency import iterate_in_threadpool
 
 from app.api.citations import (
@@ -40,13 +43,8 @@ from app.application.orchestration.answer_service import (
     AnswerStream,
     AuthorizedResourceRetrievalError,
 )
-from app.application.orchestration.attachment_primary_dispatcher import (
-    AttachmentPrimaryDispatcherError,
-)
-from app.domain.agent_run.attachment_analysis_draft import (
-    AttachmentAnalysisDraftV1,
-    AttachmentDraftReviewV1,
-)
+from app.application.orchestration.attachment_primary_dispatcher import AttachmentPrimaryDispatcherError
+from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1, AttachmentDraftReviewV1
 from app.application.analysis.attachment_semantic_failures import attachment_failure_message
 from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
@@ -57,17 +55,13 @@ from app.application.data_services.business_service import BusinessService
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
-from app.domain.agent_run.goal_selection import (
-    GoalSelectionRequestV1,
-    GoalSelectionResultV1,
-    GoalExecutionSelectionBatchV1,
-)
+from app.domain.agent_run.goal_selection import GoalSelectionRequestV1, GoalSelectionResultV1, GoalExecutionSelectionBatchV1
 from app.domain.agent_run.goal_selection_analysis import GoalDeliveryProjectionV4
+from app.application.orchestration.supervisor_task_plan import SupervisorTaskPlanV1
 from app.application.execution.capability_result_capture import capture_capability_result
+from app.application.execution.goal_execution_control import GoalExecutionControl, GOAL_EXECUTION_REFUSED_REASON
 from app.application.data_services.db_service import DbService
-from app.application.orchestration.governed_record_lookup_primary import (
-    GovernedRecordLookupPrimaryError,
-)
+from app.application.orchestration.governed_record_lookup_primary import GovernedRecordLookupPrimaryError
 from app.application.delivery.attachment_delivery_access import AttachmentDeliveryAccessDenied
 from app.application.execution.execution_progress import (
     ExecutionProgress,
@@ -79,6 +73,7 @@ from app.application.execution.execution_progress import (
 )
 from app.application.delivery.sse import answer_delta_chunks as _answer_delta_chunks
 from app.application.observability.query_log_stream import RETRIEVAL_SKIPPED_PLANNERS
+from app.application.orchestration.knowledge_agent_exchange import KnowledgeEvidenceReady
 from app.application.orchestration.document_rag_primary_runtime import (
     DocumentRagPrimaryError,
     DocumentRagPrimaryResult,
@@ -109,9 +104,7 @@ from app.domain.agent_run.goal_execution_resolution import (
 )
 from app.application.observability.replay_service import ReplayCaptureContext, ReplayCaptureService
 from app.application.query_routing.route_plan_service import RoutePlanService, RoutePlanningResult
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    validate_unmapped_rejection,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import validate_unmapped_rejection
 from app.application.orchestration.orchestration_runtime import GoalOrchestrationRuntime
 from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
@@ -122,12 +115,14 @@ from app.application.evidence.goal_document_admission_context import (
     require_current_goal_topics,
 )
 from app.domain.evidence.goal_admission_context import (
+    GoalDocumentAdmissionContextV1,
+    GoalDocumentAdmissionContextV2,
     GoalDocumentAdmissionContextV3,
     GoalDocumentAdmissionContextV4,
     GoalDocumentAdmissionContextV5,
     GoalDocumentAdmissionContextV6,
 )
-from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1
+from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1, GoalEvidenceStatusBatchV2
 from app.application.analysis.goal_analysis_handoff import (
     build_goal_analysis_request,
     build_goal_analysis_request_v2,
@@ -136,31 +131,35 @@ from app.application.analysis.goal_analysis_handoff import (
     build_goal_analysis_request_v5,
 )
 from app.application.analysis.goal_document_analysis import analyze_goal_documents
-from app.application.delivery.goal_verified_section_delivery import goal_verified_section_consumer
+from app.application.delivery.goal_verified_section_delivery import (
+    goal_verified_section_consumer,
+    revalidate_goal_knowledge_scope,
+)
 from app.application.delivery.goal_delivery_projection import (
+    GOAL_FAILURE_MESSAGES,
+    lf_period_coverage_message,
+    LF_ANALYTICS_FAILURE_MESSAGES,
     build_goal_delivery_request,
     build_goal_delivery_request_v2,
     build_goal_delivery_request_v3,
     build_goal_delivery_request_v4,
     build_goal_delivery_request_v5,
     project_goal_delivery,
+    project_goal_delivery_answer_view,
     render_goal_delivery_entry,
     render_goal_delivery_text,
     unmapped_requirement_message,
 )
-from app.domain.agent_run.goal_delivery import GoalDeliveryRequestV3
+from app.domain.agent_run.goal_delivery import GoalDeliveryProjectionV1, GoalDeliveryRequestV3
 from app.application.delivery.goal_composite_delivery_projection import (
     GoalCompositeDeliveryProjectionV2,
+    project_goal_composite_answer_view,
 )
-from app.application.delivery.goal_composite_delivery_projection import (
-    GoalCompositeDeliveryProjectionV1,
-)
-from app.application.delivery.goal_composite_delivery_projection import (
-    render_goal_composite_delivery_text,
-)
+from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.delivery.goal_composite_delivery_projection import render_goal_composite_delivery_text
 from app.application.access.goal_database_query_access import GoalDatabaseQueryAccessFactory
 from app.application.evidence.goal_business_evidence import build_goal_business_evidence
-from app.domain.db.lf_order_detail import PROTECTED_DETAIL_RULES
+from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, PROTECTED_DETAIL_RULES
 from app.application.evidence.goal_revision_full_text_evidence import (
     GoalRevisionDateReviewReader,
     build_goal_revision_full_text_evidence,
@@ -176,7 +175,7 @@ from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
-from app.domain.evidence.goal_admission_context import GoalDocumentAdmissionContextV1
+from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.agent_run.planning import MAX_EXECUTION_ELAPSED_MS
@@ -195,7 +194,7 @@ from app.domain.context.memory_comparison import (
 )
 from app.domain.context.rag_adapter import RagConversationContextAdapter
 from app.domain.context.rewriter import QueryRewriter
-from app.domain.context.query_plan import QueryPlan
+from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT, QueryPlan
 from app.domain.context.models import ContextResolution
 from app.domain.context.resolver import resolve_context
 from app.domain.context.tool import ConversationContextTool
@@ -226,7 +225,7 @@ from app.domain.observability.lineage import (
     LineageStage,
     TraceLineageRecorder,
 )
-from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.domain.observability.sink import AuditPersistenceError, NullSink, ObservabilitySink
 from app.domain.observability.execution_evidence_trace import record_fixed_e0_stage_span
 from app.domain.observability.replay import (
     ReplayCaptureInput,
@@ -278,9 +277,6 @@ _DB_NETWORK_FAILED_TEXT = (
     "数据库监听端口不可达或连接被拒绝，请确认内网/VPN、Oracle Listener、防火墙或白名单后重试。"
 )
 RETRIEVAL_PROGRESS_TEXT = "正在检索知识库并整理回答，请稍候...\n\n"
-# Backward-compatible import alias for existing regression fixtures. The
-# public constant above remains the single deciding value.
-_RETRIEVAL_PROGRESS_TEXT = RETRIEVAL_PROGRESS_TEXT
 
 
 def _to_context_event(resolution: ContextResolution) -> ContextEvent:
@@ -318,10 +314,7 @@ async def _stream_text(text: str, *, chunk_size: int = 64) -> AsyncIterator[str]
 
 
 def _plain_chat_prompt(
-    resolution: ContextResolution,
-    history: list[Any],
-    *,
-    raw_query: str,
+    resolution: ContextResolution, history: list[Any], *, raw_query: str,
     query_envelope: QueryEnvelope | None = None,
     include_context_reference: bool = True,
 ) -> str:
@@ -351,7 +344,7 @@ def _plain_chat_prompt(
         "数据库或读取文件。若用户询问你的身份或能力，应准确说明：系统可以在请求需要、"
         "相关能力已启用且用户有权访问时，调用受治理的企业知识库和业务数据能力，也可以"
         "读取用户主动上传到当前会话的受支持文件；不能任意读取用户设备、未上传文件或"
-        "未授权的外部位置。\n" + "\n".join(turns)
+        "未授权的外部位置。\n" + CHAT_PRESENTATION_GUIDANCE + "\n" + "\n".join(turns)
     )
 
 
@@ -390,8 +383,6 @@ async def _generate_reply(
     generator: Any | None = None,
     history: list[Any] | None = None,
     query_envelope: QueryEnvelope | None = None,
-    instruction_context=None,
-    instruction_runtime=None,
 ) -> AsyncIterator[str]:
     """Plain LLM chat for the `chat` route: no retrieval, citations, or DB."""
 
@@ -399,27 +390,15 @@ async def _generate_reply(
     from app.domain.observability.operation_result_projection import stage_result
 
     with observe_stage("operation.analysis") as observed:
-        stage = stage_result(
-            "analysis", "ready" if generator is not None else "partial", authority="legacy"
-        )
-        observed["operation_stage"] = stage.model_copy(
-            update={
-                "reason_codes": (
-                    "PLAIN_CHAT_GENERATED" if generator is not None else "MODEL_NOT_CONFIGURED",
-                )
-            }
-        ).model_dump_json()
+        stage = stage_result("analysis", "ready" if generator is not None else "partial", authority="legacy")
+        observed["operation_stage"] = stage.model_copy(update={"reason_codes": (
+            "PLAIN_CHAT_GENERATED" if generator is not None else "MODEL_NOT_CONFIGURED",
+        )}).model_dump_json()
         query = resolution.standalone_query if raw_query is None else raw_query
         prompt = _plain_chat_prompt(
-            resolution,
-            [] if instruction_context is not None else (history or []),
-            raw_query=query,
-            query_envelope=query_envelope,
-            include_context_reference=instruction_context is None,
+            resolution, history or [],
+            raw_query=query, query_envelope=query_envelope,
         )
-        if instruction_context is not None:
-            instruction_runtime.current_sources()
-            prompt += "\n\n" + instruction_context.render()
         evidence = EvidencePack(query=query, items=[])
         if generator is None:
             text = (
@@ -435,12 +414,8 @@ async def _generate_reply(
             async with aclosing(_answer_events_from_chunks(chunks)) as events:
                 async for event in events:
                     yield event.content
-                if instruction_context is not None:
-                    instruction_runtime.current_sources()
             return
         text = await anyio.to_thread.run_sync(generator.generate, prompt, evidence)
-        if instruction_context is not None:
-            instruction_runtime.current_sources()
         await anyio.lowlevel.checkpoint()
         async for chunk in _stream_text(str(text), chunk_size=64):
             yield chunk
@@ -499,10 +474,6 @@ async def run_chat_stream(
     document_rag_primary_runtime: DocumentRagPrimaryRuntime | None = None,
     web_search_primary: Any | None = None,
     fixed_e0_chat_primary: Any | None = None,
-    office_skill_chat: Any | None = None,
-    office_model_runtime: Any | None = None,
-    office_model_sources: Any | None = None,
-    instruction_skill_runtime: Any | None = None,
     attachment_full_text_primary: Any | None = None,
     attachment_primary_dispatcher: Any | None = None,
     delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None = None,
@@ -515,35 +486,38 @@ async def run_chat_stream(
     attachment_capability: bool = False,
     attachment_analysis_draft: AttachmentAnalysisDraftV1 | None = None,
     attachment_draft_review_consumer: Callable[[AttachmentDraftReviewV1], None] | None = None,
-    goal_selection_parent_consumer: Callable[
-        [MultiGoalRouteHandoffV1, GoalExecutionPlanCompilationV1], None
-    ]
-    | None = None,
+    knowledge_material_finalization_consumer: Callable[[Mapping[str, Any]], None] | None = None,
+    goal_selection_parent_consumer: Callable[[MultiGoalRouteHandoffV1, GoalExecutionPlanCompilationV1], None] | None = None,
     goal_selection_parent: MultiGoalRouteHandoffV1 | None = None,
     execution_goal_selection: GoalSelectionRequestV1 | None = None,
-    goal_selection_result_consumer: Callable[
-        [
-            GoalSelectionResultV1,
-            GoalDeliveryProjectionV4 | None,
-            int,
-            GoalExecutionSelectionBatchV1 | None,
-        ],
-        None,
-    ]
-    | None = None,
+    goal_selection_result_consumer: Callable[[GoalSelectionResultV1, GoalDeliveryProjectionV4 | None, int, GoalExecutionSelectionBatchV1 | None], None] | None = None,
     goal_selection_check: Callable[[], None] | None = None,
     goal_selection_remaining_calls: int | None = None,
     goal_selection_deadline: datetime | None = None,
     goal_selection_dependency_results: tuple[GoalToolResultV1, ...] = (),
+    recall_source_authorizer: Callable[[str, set[str | None]], bool] | None = None,
+    knowledge_agent_exchange=None,
+    attachment_draft_needed: Callable[[], None] | None = None,
+    supervisor_plan_consumer: Callable[[RoutePlanningResult, ContextPacket], None] | None = None,
+    supervisor_plan: SupervisorTaskPlanV1 | None = None,
+    supervisor_plan_check: Callable[[], None] | None = None,
+    supervisor_goal_control: GoalExecutionControl | None = None,
 ) -> AsyncIterator[BaseModel]:
     selecting = goal_selection_parent_consumer is not None or execution_goal_selection is not None
-    if selecting and (
-        route_plan_service is None
-        or query_envelope is None
-        or request.skill_selection is not None
-        or request.instruction_skill_selection is not None
-    ):
-        raise ValueError("GOAL_SELECTION_ROUTING_PREREQUISITE_MISSING")
+    if selecting and (route_plan_service is None or query_envelope is None):
+        raise ValueError('GOAL_SELECTION_ROUTING_PREREQUISITE_MISSING')
+    if supervisor_goal_control is not None and (supervisor_plan is None or selecting):
+        raise ValueError('SUPERVISOR_GOAL_CONTROL_PLAN_REQUIRED')
+    if supervisor_plan_consumer is not None or supervisor_plan is not None:
+        if route_plan_service is None or query_envelope is None:
+            raise ValueError('SUPERVISOR_PLAN_ROUTING_UNAVAILABLE')
+        if supervisor_plan_consumer is not None and (supervisor_plan is not None or selecting):
+            raise ValueError('SUPERVISOR_PLAN_PREPARE_EXECUTE_CONFLICT')
+    if supervisor_plan is not None:
+        if supervisor_plan_check is None:
+            raise ValueError('SUPERVISOR_PLAN_CURRENT_CHECK_REQUIRED')
+        supervisor_plan_check()
+        supervisor_plan.require_current(query_envelope, request)
     if attachment_analysis_draft is not None and not (
         attachment_capability and query_envelope is not None and route_plan_service is not None
     ):
@@ -564,7 +538,6 @@ async def run_chat_stream(
     sink = observability_sink or NullSink()
     if query_envelope is not None:
         from app.domain.observability.operation_result_projection import record_runtime_versions
-
         record_runtime_versions(sink, query_envelope)
     lineage = TraceLineageRecorder(
         sink,
@@ -639,150 +612,49 @@ async def run_chat_stream(
     )
     shared_started = time.monotonic() if shared_context_enabled else None
     shared_memory_span = _start_span() if shared_started is not None else None
-    shared_packet: ContextPacket | None = None
-    memory_comparison: MemoryPacketComparison | None = None
-    if request.skill_selection is not None:
-        from app.application.conversation.office_skill_chat import office_query_plan
-
-        query_plan_override = office_query_plan(request.message)
-    if goal_selection_parent is not None:
-        if execution_goal_selection is None or goal_selection_parent.envelope != query_envelope:
-            raise ValueError("GOAL_SELECTION_PARENT_CONTEXT_MISMATCH")
-        shared_packet = goal_selection_parent.packet
-    elif shared_context_enabled:
-        context_agent = query_agent or ConversationQueryAgent(
-            query_rewriter, resolver=resolve_context
-        )
-        memory_config = dict(_working_memory_config())
-        memory_config.update(memory_config_override or {})
-        context_tool = ConversationContextTool(
-            query_agent=context_agent,
-            memory_config=memory_config,
-        )
-        envelope = AgentRunEnvelope(
+    restored_knowledge_plan, shared_packet, memory_comparison = (
+        await _build_shared_context_packet(
+            request=request,
             request_id=request_id,
-            session_id=request.session_id,
-            workspace_mode=request.workspace_mode,
-            raw_query=request.message,
             release_id=release_id,
+            query_envelope=query_envelope,
+            shared_context_enabled=shared_context_enabled,
+            knowledge_agent_exchange=knowledge_agent_exchange,
+            supervisor_plan=supervisor_plan,
+            goal_selection_parent=goal_selection_parent,
+            execution_goal_selection=execution_goal_selection,
+            query_agent=query_agent,
+            query_rewriter=query_rewriter,
+            query_plan_override=query_plan_override,
+            memory_config_override=memory_config_override,
+            route_plan_service=route_plan_service,
+            shadow_history=shadow_history,
+            lineage=lineage,
         )
-        try:
-            shared_packet = await anyio.to_thread.run_sync(
-                lambda: context_tool.build_packet(
-                    envelope=envelope, full_history=request.history, query_plan=query_plan_override
-                )
-            )
-        except Exception:
-            _record_lineage(
-                lineage,
-                "context.packet.created",
-                LineageProjection(
-                    schema="context_packet",
-                    reason="STAGE_FAILED",
-                    status="error",
-                ),
-            )
-            raise
-        _record_lineage(
-            lineage,
-            "context.packet.created",
-            LineageProjection(
-                schema="context_packet",
-                ref=f"context:{shared_packet.context_packet_id}",
-                count=shared_packet.selected_count,
-                reason="CONTEXT_BUILT",
-            ),
-        )
-        if route_plan_service is None:
-            _record_lineage(
-                lineage,
-                "understanding.candidate.created",
-                LineageProjection(
-                    schema="understanding_candidate",
-                    ref=f"action:{shared_packet.query_plan.action}",
-                    reason="UNDERSTANDING_RESOLVED",
-                ),
-            )
-        if shadow_history is not None:
-            shadow_packet = await anyio.to_thread.run_sync(
-                lambda: context_tool.build_packet(
-                    envelope=envelope,
-                    full_history=shadow_history,
-                    query_plan=shared_packet.query_plan,
-                )
-            )
-            memory_comparison = compare_memory_packets(shared_packet, shadow_packet)
-
-    if request.skill_selection is not None:
-        if office_skill_chat is None or query_envelope is None or shared_packet is None:
-            yield StartEvent(
-                request_id=request_id,
-                session_id=request.session_id,
-                timestamp=datetime.now(timezone.utc).isoformat(),
-            )
-            yield ErrorEvent(
-                code="skill_execution_unavailable", message="办公技能执行条件尚未就绪。"
-            )
-            yield DoneEvent(request_id=request_id, latency_ms=0)
-        else:
-            async for event in office_skill_chat.stream(
-                request,
-                query_envelope,
-                shared_packet,
-                model_runtime=office_model_runtime,
-                model_sources=office_model_sources,
-            ):
-                yield event
-        return
+    )
 
     route_planning: RoutePlanningResult | None = None
-    if request.instruction_skill_selection is not None and (
-        instruction_skill_runtime is None or route_plan_service is None
-    ):
-        yield StartEvent(
-            request_id=request_id,
-            session_id=request.session_id,
-            timestamp=datetime.now(timezone.utc).isoformat(),
-        )
-        yield ErrorEvent(
-            code="skill_instruction_unavailable", message="指令技能的授权或路由服务尚未就绪。"
-        )
-        yield DoneEvent(request_id=request_id, latency_ms=0)
-        return
     route_plan_failure_code: str | None = None
     route_plan_failure_detail: str | None = None
-    route_plan_latency_ms = 0
     execution_intent: LegacyExecutionIntent | GoalExecutionResolution | None = None
     if route_plan_service is not None:
         if query_envelope is None or shared_packet is None:
             route_plan_failure_code = "ROUTE_PLAN_PREREQUISITE_MISSING"
         else:
-            route_plan_started = time.monotonic()
             try:
-                route_planning = (
-                    RoutePlanningResult(status="planned", multi_goal_handoff=goal_selection_parent)
-                    if goal_selection_parent is not None
-                    else await anyio.to_thread.run_sync(
-                        lambda: route_plan_service.plan(
-                            packet=shared_packet,
-                            envelope=query_envelope,
-                            continuation=request.clarification_resume,
-                            lineage=lineage,
-                            **({"attachment_capability": True} if attachment_capability else {}),
-                            **(
-                                {"attachment_candidate_verification": True}
-                                if attachment_analysis_draft is not None
-                                else {}
-                            ),
-                        )
+                route_planning = (supervisor_plan.planning if supervisor_plan is not None else None) or restored_knowledge_plan or (RoutePlanningResult(status='planned', multi_goal_handoff=goal_selection_parent) if goal_selection_parent is not None else await anyio.to_thread.run_sync(
+                    lambda: route_plan_service.plan(
+                        packet=shared_packet,
+                        envelope=query_envelope,
+                        continuation=request.clarification_resume,
+                        lineage=lineage,
+                        **({'attachment_capability': True} if attachment_capability else {}),
+                        **({'attachment_candidate_verification': True}
+                           if attachment_analysis_draft is not None else {}),
                     )
-                )
-                if (
-                    attachment_analysis_draft is not None
-                    and route_planning.status == "planned"
-                    and _attachment_primary_goal(route_planning)
-                    != "knowledge.attachment_full_text_analysis"
-                ):
+                ))
+                if (attachment_analysis_draft is not None and route_planning.status == "planned"
+                        and _attachment_primary_goal(route_planning) != "knowledge.attachment_full_text_analysis"):
                     raise AttachmentPrimaryDispatcherError(
                         "ATTACHMENT_DRAFT_FULL_TEXT_ROUTE_REQUIRED", terminal_stage="routing"
                     )
@@ -800,28 +672,23 @@ async def run_chat_stream(
                 )
                 route_plan_failure_code = "ROUTE_PLAN_BUILD_FAILED"
                 route_plan_failure_detail = f"ROUTE_PLAN_EXCEPTION_{type(exc).__name__.upper()}"
-            finally:
-                route_plan_latency_ms = int((time.monotonic() - route_plan_started) * 1000)
+
+        if supervisor_plan_consumer is not None:
+            if route_planning is None or shared_packet is None:
+                raise ValueError(route_plan_failure_code or 'SUPERVISOR_PLAN_UNAVAILABLE')
+            supervisor_plan_consumer(route_planning, shared_packet)
+            return
 
         if selecting:
             from app.application.conversation.selected_goal_chat import selected_goal_events
-
             async for event in selected_goal_events(
-                request,
-                request_id=request_id,
-                planning=route_planning,
-                runtime=goal_orchestration_runtime,
-                assembler=goal_evidence_assembler,
-                strategy=goal_knowledge_strategy,
-                verifier=goal_knowledge_verifier,
-                budget=goal_analysis_budget,
-                prepare=goal_selection_parent_consumer,
-                selection=execution_goal_selection,
-                consume=goal_selection_result_consumer,
-                check=goal_selection_check,
-                business_date_reader=goal_business_date_reader,
-                remaining_calls=goal_selection_remaining_calls,
-                deadline=goal_selection_deadline,
+                request, request_id=request_id, planning=route_planning,
+                runtime=goal_orchestration_runtime, assembler=goal_evidence_assembler,
+                strategy=goal_knowledge_strategy, verifier=goal_knowledge_verifier,
+                budget=goal_analysis_budget, prepare=goal_selection_parent_consumer,
+                selection=execution_goal_selection, consume=goal_selection_result_consumer,
+                check=goal_selection_check, business_date_reader=goal_business_date_reader,
+                remaining_calls=goal_selection_remaining_calls, deadline=goal_selection_deadline,
                 dependency_results=goal_selection_dependency_results,
                 topic_review_reader=goal_topic_review_reader,
                 business_date_review_enabled=goal_business_date_review_enabled,
@@ -830,31 +697,6 @@ async def run_chat_stream(
                 yield event
             return
 
-        if request.instruction_skill_selection is not None and (
-            route_planning is None
-            or route_planning.plan.disposition != "proceed"
-            or {goal.goal_type for goal in route_planning.plan.goals}
-            != {"conversation.social_reply"}
-        ):
-            async for event in _route_plan_terminal_events(
-                request=request,
-                request_id=request_id,
-                started=request_started,
-                disposition="reject",
-                message="当前指令技能仅支持本次对话文本；此请求需要其他业务或资料能力。",
-                reason="INSTRUCTION_SKILL_ROUTE_UNSUPPORTED",
-                sink=sink,
-                badcase_store=badcase_store,
-                release_id=release_id,
-                terminal_stage="routing",
-                authorization_outcome="denied",
-                workspace_trace_id=str(request.routing_trace_id)
-                if request.routing_trace_id
-                else None,
-                omit_content_from_log=True,
-            ):
-                yield event
-            return
 
         # A configured RoutePlan service owns failures from its own build.
         # Preserve that terminal routing reason before consulting the sales
@@ -896,1123 +738,52 @@ async def run_chat_stream(
             ):
                 yield event
             return
-        if route_planning is not None and route_planning.multi_goal_handoff is not None:
-            handoff = route_planning.multi_goal_handoff
-            clarification = None
-            projection = None
-            invoked = False
-            retrieved = False
-            stage = "execution"
-            reason = "MULTI_GOAL_EXECUTION_UNAVAILABLE"
-            message = "多目标执行当前不可用，请稍后重试。"
-            goal_progress = None
-            try:
-                if goal_orchestration_runtime is not None:
-                    invoked = True
-
-                    async def execute_goals():
-                        observe_phase(request_id, "execution")
-                        return await goal_orchestration_runtime.execute_goal_handoff(
-                            handoff,
-                            max_calls=len(handoff.route.goals)
-                            + int(
-                                getattr(get_settings().flags, "goal_execution_feedback_v1", False)
-                            ),
-                            max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
-                        )
-
-                    async with aclosing(
-                        _primary_progress_events(execute_goals, request, request_id)
-                    ) as updates:
-                        async for update in updates:
-                            if isinstance(update, ObservedResult):
-                                goal_progress = update.progress
-                                if update.error is not None:
-                                    raise update.error
-                                outcome = update.value
-                            else:
-                                yield update
-                    invoked = outcome.batch is not None and outcome.batch.used_calls > 0
-                    retrieved = outcome.batch is not None and any(
-                        result.capability_id == "knowledge_search"
-                        for result in outcome.batch.results
-                    )
-                    clarification = handoff.route.clarification
-                    if clarification is not None:
-                        reason, message = "ROUTE_PLAN_CLARIFY", clarification.safe_question
-                    else:
-                        stage = "evidence"
-                        catalog_only = (
-                            goal_document_catalog_enabled
-                            and not handoff.route.unmapped_requirements
-                            and all(
-                                goal.goal_type == "knowledge.question_answer"
-                                and goal.output_intent == "document_catalog"
-                                for goal in handoff.route.goals
-                            )
-                        )
-                        full_text = (
-                            goal_document_full_text_enabled
-                            and outcome.batch is not None
-                            and any(
-                                result.capability_id == "knowledge_document_full_text"
-                                for result in outcome.batch.results
-                            )
-                        )
-
-                        product_dependency_evidence = None
-
-                        def finish_business_delivery():
-                            nonlocal stage
-                            if (
-                                goal_database_query_access_factory is None
-                                and lf_detail_execution is None
-                            ):
-                                raise ValueError("GOAL_BUSINESS_EVIDENCE_SOURCE_UNAVAILABLE")
-                            stage = "delivery"
-                            return _project_business_handoff(
-                                handoff,
-                                outcome,
-                                goal_database_query_access_factory,
-                                lf_detail_execution,
-                                lf_detail_receipt_consumer,
-                                approved_evidence=product_dependency_evidence,
-                            )
-
-                        def compose_delivery(status, knowledge_request=None):
-                            catalog = (
-                                finish_catalog_delivery()
-                                if goal_document_catalog_enabled
-                                and any(
-                                    goal.output_intent == "document_catalog"
-                                    for goal in handoff.route.goals
-                                )
-                                else None
-                            )
-                            business = (
-                                finish_business_delivery()
-                                if any(
-                                    (
-                                        result.capability_id
-                                        in {"business_lookup", "business_order_range_lookup"}
-                                        and goal_database_query_access_factory is not None
-                                        or result.capability_id in PROTECTED_DETAIL_RULES
-                                        and lf_detail_execution is not None
-                                    )
-                                    and result.status in {"ok", "empty"}
-                                    for result in outcome.batch.results
-                                )
-                                else None
-                            )
-                            composite_type = (
-                                GoalCompositeDeliveryProjectionV2
-                                if type(knowledge_request) is GoalDeliveryRequestV3
-                                else GoalCompositeDeliveryProjectionV1
-                            )
-                            composite = composite_type.build(
-                                route_plan=handoff.route,
-                                grant=handoff.grant,
-                                status=status,
-                                knowledge_request=knowledge_request,
-                                catalog=catalog,
-                                business=business,
-                                projected_at=datetime.now(timezone.utc),
-                                report_enabled=goal_report_delivery_enabled
-                                and composite_type is GoalCompositeDeliveryProjectionV1,
-                            )
-                            if (
-                                composite_type is GoalCompositeDeliveryProjectionV2
-                                or not goal_report_delivery_enabled
-                                or not goal_report_artifact_enabled
-                                or goal_report_service is None
-                                or goal_report_actor is None
-                            ):
-                                return composite
-                            from app.domain.reporting.goal_report_artifact import (
-                                GoalReportArtifactRequestV1,
-                            )
-
-                            results = []
-                            # One original request budget covers every artifact; a report cannot reset it.
-                            report_started = time.monotonic()
-                            for goal in handoff.route.goals:
-                                if goal.goal_type != "delivery.report_request":
-                                    continue
-                                if time.monotonic() - report_started >= 10:
-                                    from app.domain.reporting.goal_report_result import (
-                                        GoalReportArtifactResultV1,
-                                    )
-
-                                    results.append(
-                                        GoalReportArtifactResultV1(
-                                            request_id=handoff.grant.request_id,
-                                            trace_id=handoff.grant.trace_id,
-                                            report_goal_id=goal.goal_id,
-                                            outcome="failed",
-                                            reason_code="GOAL_REPORT_TIMEOUT",
-                                        )
-                                    )
-                                    continue
-                                selected = set(goal.depends_on_goal_ids)
-                                report_request = GoalReportArtifactRequestV1.build(
-                                    composite=composite,
-                                    report_goal_id=goal.goal_id,
-                                    actor_context=handoff.envelope.actor_context,
-                                    runtime_snapshot=handoff.envelope.runtime_snapshot,
-                                    compilation=outcome.compilation,
-                                    execution_batch=outcome.batch,
-                                    knowledge_scopes=tuple(
-                                        scope
-                                        for scope in outcome.knowledge_scopes
-                                        if scope.node_scope.goal_id in selected
-                                    ),
-                                    requested_at=datetime.now(timezone.utc),
-                                )
-                                results.append(
-                                    goal_report_service.create_goal_report_html(
-                                        report_request,
-                                        goal_report_actor,
-                                        remaining_duration_seconds=max(
-                                            0, 10 - (time.monotonic() - report_started)
-                                        ),
-                                    )
-                                )
-                            return GoalCompositeDeliveryProjectionV1.build(
-                                route_plan=composite.route_plan,
-                                grant=composite.grant,
-                                status=composite.status,
-                                knowledge_request=composite.knowledge_request,
-                                catalog=composite.catalog,
-                                business=composite.business,
-                                report_enabled=composite.report_enabled,
-                                projected_at=composite.projected_at,
-                                report_artifacts=tuple(results),
-                            )
-
-                        def read_catalog_evidence():
-                            observe_phase(request_id, "evidence")
-                            if (
-                                goal_catalog_snapshot_service is None
-                                or goal_catalog_topic_reader is None
-                            ):
-                                raise ValueError("GOAL_CATALOG_EVIDENCE_SOURCE_UNAVAILABLE")
-
-                            capture = goal_catalog_snapshot_service.capture(
-                                request_id=handoff.grant.request_id,
-                                trace_id=handoff.grant.trace_id,
-                                grant=handoff.grant,
-                                retrieval_target_ids=tuple(
-                                    sorted(handoff.grant.knowledge_base_ids)
-                                ),
-                                include_document_identities=True,
-                            )
-                            refs = {ref.kb_id: ref for ref in capture.snapshot.knowledge_bases}
-                            reviewed = {
-                                (
-                                    item.kb_id,
-                                    item.document_id,
-                                ): goal_catalog_topic_reader.active_topic_review_for_identity(
-                                    item,
-                                    refs[item.kb_id],
-                                )
-                                for item in capture.document_identities
-                            }
-                            return govern_goal_catalog(
-                                handoff.route,
-                                handoff.grant,
-                                outcome.batch,
-                                outcome.knowledge_scopes,
-                                capture.snapshot,
-                                capture.document_identities,
-                                reviewed,
-                                contract_version=2,
-                            )
-
-                        catalog_dependency_evidence = None
-
-                        def finish_catalog_delivery():
-                            nonlocal stage
-                            evidence = read_catalog_evidence()
-                            if catalog_dependency_evidence is not None:
-                                # Fresh captures have new timestamps; revalidate selection, not time hashes.
-                                excluded = {"current_snapshot_hash", "content_hash"}
-                                if evidence.model_dump(exclude=excluded) != (
-                                    catalog_dependency_evidence.model_dump(exclude=excluded)
-                                ):
-                                    raise ValueError("GOAL_CATALOG_DEPENDENCY_PROOF_CHANGED")
-                                evidence = catalog_dependency_evidence
-                            stage = "analysis"
-                            observe_phase(request_id, stage)
-                            analysis = analyze_goal_catalog(
-                                evidence,
-                                handoff.route,
-                                handoff.grant,
-                                analyzed_at=datetime.now(timezone.utc),
-                            )
-                            stage = "delivery"
-                            observe_phase(request_id, stage)
-                            return project_goal_catalog(
-                                analysis,
-                                handoff.grant,
-                                projected_at=datetime.now(timezone.utc),
-                            )
-
-                        if catalog_only and type(outcome.batch) is GoalExecutionBatchV1:
-                            async with aclosing(
-                                _primary_progress_events(
-                                    partial(anyio.to_thread.run_sync, finish_catalog_delivery),
-                                    request,
-                                    request_id,
-                                    progress=goal_progress,
-                                )
-                            ) as updates:
-                                async for update in updates:
-                                    if isinstance(update, ObservedResult):
-                                        goal_progress = update.progress
-                                        if update.error is not None:
-                                            raise update.error
-                                        projection = update.value
-                                    else:
-                                        yield update
-                            reason = (
-                                f"GOAL_CATALOG_DELIVERY_{projection.outcome.upper()}"
-                                if projection.outcome in {"ready", "partial", "failed"}
-                                else "GOAL_CATALOG_EVIDENCE_INSUFFICIENT"
-                            )
-                            message = _goal_stage_terminal_message(handoff.route, reason)
-                            if projection.outcome == "refused":
-                                projection = None
-                        elif outcome.batch is None and outcome.compilation.plan is None:
-                            stage = "execution"
-                            reason = "MULTI_GOAL_NO_EXECUTABLE_GOALS"
-                            message = _goal_unexecuted_status_message(
-                                outcome.compilation,
-                                handoff.route,
-                                handoff.grant,
-                            )
-                        elif (
-                            type(outcome.batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2}
-                            or outcome.admission_context is None
-                            and not full_text
-                            or goal_evidence_assembler is None
-                        ):
-                            reason = "MULTI_GOAL_EVIDENCE_DELIVERY_NOT_READY"
-                            message = "多目标执行缺少可核验的证据交接，本次不能生成可靠答案。"
-                            if type(outcome.batch) in {GoalExecutionBatchV1, GoalExecutionBatchV2}:
-                                status = await anyio.to_thread.run_sync(
-                                    lambda: build_goal_evidence_status_batch(
-                                        handoff.route,
-                                        outcome.compilation,
-                                        outcome.batch,
-                                        handoff.grant,
-                                        assessed_at=datetime.now(timezone.utc),
-                                    )
-                                )
-                                message = _goal_terminal_status_message(status)
-                                if outcome.admission_context is None and any(
-                                    result.status in {"ok", "empty"}
-                                    and (
-                                        result.capability_id == "knowledge_catalog"
-                                        and goal_document_catalog_enabled
-                                        or result.capability_id
-                                        in {"business_lookup", "business_order_range_lookup"}
-                                        and goal_database_query_access_factory is not None
-                                        or result.capability_id in PROTECTED_DETAIL_RULES
-                                        and lf_detail_execution is not None
-                                    )
-                                    for result in outcome.batch.results
-                                ):
-                                    async with aclosing(
-                                        _primary_progress_events(
-                                            partial(
-                                                anyio.to_thread.run_sync,
-                                                lambda: compose_delivery(status),
-                                            ),
-                                            request,
-                                            request_id,
-                                            progress=goal_progress,
-                                        )
-                                    ) as updates:
-                                        async for update in updates:
-                                            if isinstance(update, ObservedResult):
-                                                goal_progress = update.progress
-                                                if update.error is not None:
-                                                    raise update.error
-                                                projection = update.value
-                                            else:
-                                                yield update
-                                    if projection.outcome == "refused":
-                                        projection = None
-                        else:
-
-                            def finish_goal_delivery():
-                                nonlocal stage, clarification, catalog_dependency_evidence
-                                observe_phase(request_id, "evidence")
-                                assessed_at = datetime.now(timezone.utc)
-                                batch = outcome.batch
-                                context = outcome.admission_context
-                                assembler = goal_evidence_assembler
-                                processing = admission = governance = None
-                                if context is not None:
-                                    if goal_document_topics_enabled and type(context) in {
-                                        GoalDocumentAdmissionContextV3,
-                                        GoalDocumentAdmissionContextV4,
-                                        GoalDocumentAdmissionContextV5,
-                                        GoalDocumentAdmissionContextV6,
-                                    }:
-                                        if goal_topic_review_reader is None:
-                                            raise ValueError("GOAL_TOPIC_REVIEW_READER_UNAVAILABLE")
-                                        require_current_goal_topics(
-                                            context, batch, goal_topic_review_reader
-                                        )
-                                    if goal_business_date_review_enabled and any(
-                                        item.freshness.status == "known" for item in context.items
-                                    ):
-                                        if goal_business_date_reader is None:
-                                            raise ValueError(
-                                                "GOAL_BUSINESS_DATE_READER_UNAVAILABLE"
-                                            )
-                                        require_current_goal_business_dates(
-                                            context,
-                                            batch,
-                                            goal_business_date_reader,
-                                        )
-                                    processing = assembler.ingest_goal_documents(
-                                        batch,
-                                        compilation=outcome.compilation,
-                                        grant=handoff.grant,
-                                        scopes=outcome.knowledge_scopes,
-                                        assessed_at=assessed_at,
-                                        admission_context=context,
-                                        route=handoff.route,
-                                        **(
-                                            {
-                                                "continuation_checkpoint": outcome.continuation_checkpoint,
-                                                "continuation_context": GoalToolExecutionContext(
-                                                    compilation=outcome.compilation,
-                                                    route=handoff.route,
-                                                    grant=handoff.grant,
-                                                ),
-                                                "original_request_id": (
-                                                    handoff.pending_state
-                                                    or handoff.previous_pending_state
-                                                ).original_request_id,
-                                                "conversation_session_id": (
-                                                    handoff.pending_state
-                                                    or handoff.previous_pending_state
-                                                ).session_id,
-                                            }
-                                            if type(batch) is GoalExecutionBatchV2
-                                            else {}
-                                        ),
-                                    )
-                                    admission = EvidenceAdmissionGate(
-                                        default_admission_policy(
-                                            policy_snapshot_version=context.runtime_ref.policy_snapshot_version,
-                                        )
-                                    ).admit_goal_documents(
-                                        processing,
-                                        admission_context=context,
-                                        batch=batch,
-                                        grant=handoff.grant,
-                                        route=handoff.route,
-                                        scopes=outcome.knowledge_scopes,
-                                        assessed_at=assessed_at,
-                                    )
-                                    governance = assembler.assemble_goal_governance(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                    )
-                                partial = False
-                                partial_v3 = False
-                                if not full_text and governance.sufficiency != "sufficient":
-                                    status = build_goal_evidence_status_batch(
-                                        handoff.route,
-                                        outcome.compilation,
-                                        batch,
-                                        handoff.grant,
-                                        assessed_at=assessed_at,
-                                        processing=processing,
-                                        admission=admission,
-                                        admission_context=context,
-                                        governance=governance,
-                                        scopes=outcome.knowledge_scopes,
-                                    )
-                                    partial = (
-                                        type(context)
-                                        in {
-                                            GoalDocumentAdmissionContextV1,
-                                            GoalDocumentAdmissionContextV3,
-                                        }
-                                        and batch.disposition == "partial"
-                                        and not handoff.route.unmapped_requirements
-                                        and all(
-                                            goal.goal_type == "knowledge.question_answer"
-                                            and not goal.depends_on_goal_ids
-                                            for goal in handoff.route.goals
-                                        )
-                                        and {item.outcome for item in status.entries}
-                                        == {"failed", "covered_not_ready"}
-                                    )
-                                    partial_v3 = (
-                                        type(handoff.route)
-                                        in {RoutePlanV3, RoutePlanV4, RoutePlanV5}
-                                        and any(
-                                            item.outcome == "covered_not_ready"
-                                            for item in status.entries
-                                        )
-                                        and all(
-                                            item.outcome
-                                            in {
-                                                "covered_not_ready",
-                                                "failed",
-                                                "unsupported",
-                                                "blocked",
-                                            }
-                                            for item in status.entries
-                                        )
-                                    )
-                                    partial = partial or partial_v3
-                                    if not partial:
-                                        logger.info(
-                                            "subject clarification gate request_id=%s enabled=%s",
-                                            request_id,
-                                            route_plan_service.subject_clarification_enabled,
-                                        )
-                                        if route_plan_service.subject_clarification_enabled:
-                                            from app.application.evidence.subject_clarification_evidence import (
-                                                build_subject_clarification_evidence,
-                                            )
-
-                                            proof = build_subject_clarification_evidence(
-                                                handoff,
-                                                outcome,
-                                                processing=processing,
-                                                admission=admission,
-                                                governance=governance,
-                                                assessed_at=assessed_at,
-                                            )
-                                            if proof is not None:
-                                                clarification = (
-                                                    route_plan_service.open_subject_clarification(
-                                                        handoff=handoff,
-                                                        proof=proof,
-                                                        now=assessed_at,
-                                                    )
-                                                )
-                                                if clarification is not None:
-                                                    logger.info(
-                                                        "subject clarification request_id=%s pending_id=%s goal_id=%s options=%s",
-                                                        request_id,
-                                                        clarification.pending_route_state_ref,
-                                                        proof.goal_id,
-                                                        len(proof.sources),
-                                                    )
-                                                    return (
-                                                        None,
-                                                        "SUBJECT_CLARIFICATION_REQUIRED",
-                                                        clarification.safe_question,
-                                                    )
-                                        logger.warning(
-                                            "multi-goal evidence refused request_id=%s goals=%s admission=%s coverage=%s",
-                                            handoff.grant.request_id,
-                                            [
-                                                (item.ordinal, item.outcome, item.reason_code)
-                                                for item in status.entries
-                                            ],
-                                            sorted(
-                                                {
-                                                    (item.outcome, reason)
-                                                    for item in admission.decisions
-                                                    for reason in item.reason_codes
-                                                }
-                                            ),
-                                            [
-                                                (
-                                                    item.status,
-                                                    item.reason_codes,
-                                                    len(item.matching_item_ids),
-                                                    len(item.mismatched_item_ids),
-                                                )
-                                                for item in (
-                                                    *governance.requirement_coverage,
-                                                    *(
-                                                        entry.coverage
-                                                        for entry in getattr(
-                                                            governance, "subject_coverage", ()
-                                                        )
-                                                    ),
-                                                )
-                                            ]
-                                            if governance is not None
-                                            else [],
-                                        )
-                                        return (
-                                            None,
-                                            "GOAL_EVIDENCE_INSUFFICIENT",
-                                            _goal_terminal_status_message(status),
-                                        )
-                                if full_text:
-                                    if (
-                                        goal_catalog_snapshot_service is None
-                                        or goal_revision_date_reader is None
-                                    ):
-                                        raise ValueError(
-                                            "GOAL_FULLTEXT_EVIDENCE_SOURCE_UNAVAILABLE"
-                                        )
-                                    full_evidence = build_goal_revision_full_text_evidence(
-                                        handoff,
-                                        outcome,
-                                        goal_catalog_snapshot_service,
-                                        goal_revision_date_reader,
-                                        datetime.now(timezone.utc),
-                                        clock=lambda: datetime.now(timezone.utc),
-                                        undated_content_enabled=get_settings().flags.knowledge_undated_content_v1,
-                                    )
-                                    if any(
-                                        entry.outcome == "refused"
-                                        for entry in full_evidence.entries
-                                    ):
-                                        reason_code = (
-                                            "DOCUMENT_BUSINESS_DATE_UNKNOWN"
-                                            if any(
-                                                "DOCUMENT_BUSINESS_DATE_UNKNOWN"
-                                                in entry.reason_codes
-                                                for entry in full_evidence.entries
-                                            )
-                                            else "GOAL_EVIDENCE_INSUFFICIENT"
-                                        )
-                                        return (
-                                            None,
-                                            reason_code,
-                                            _goal_stage_terminal_message(
-                                                handoff.route, reason_code
-                                            ),
-                                        )
-                                    if not full_evidence.items and (
-                                        governance is None or governance.sufficiency != "sufficient"
-                                    ):
-                                        status = build_goal_evidence_status_batch(
-                                            handoff.route,
-                                            outcome.compilation,
-                                            batch,
-                                            handoff.grant,
-                                            assessed_at=datetime.now(timezone.utc),
-                                            processing=processing,
-                                            admission=admission,
-                                            admission_context=context,
-                                            governance=governance,
-                                            scopes=outcome.knowledge_scopes,
-                                        )
-                                        delivery = compose_delivery(status)
-                                        if delivery.outcome in {"ready", "partial"}:
-                                            return delivery, "GOAL_DELIVERY_READY", ""
-                                        return (
-                                            None,
-                                            "GOAL_EVIDENCE_NOT_READY",
-                                            _goal_terminal_status_message(status),
-                                        )
-                                    view = assembler.build_goal_document_evidence_view_v4(
-                                        handoff.route,
-                                        outcome.compilation,
-                                        batch,
-                                        handoff.grant,
-                                        full_evidence,
-                                        built_at=datetime.now(timezone.utc),
-                                        processing=processing,
-                                        admission=admission,
-                                        admission_context=context,
-                                        governance=governance,
-                                        scopes=outcome.knowledge_scopes,
-                                    )
-                                elif (
-                                    partial_v3
-                                    and getattr(get_settings().flags, "product_linkage_v1", False)
-                                    and any(
-                                        g.goal_type == "knowledge.question_answer"
-                                        and any(
-                                            parent.goal_type == "business.order_grade"
-                                            and parent.goal_id in g.depends_on_goal_ids
-                                            for parent in handoff.route.goals
-                                        )
-                                        for g in handoff.route.goals
-                                    )
-                                ):
-                                    product_dependency_evidence = build_goal_business_evidence(
-                                        handoff,
-                                        outcome.compilation,
-                                        batch,
-                                        goal_database_query_access_factory,
-                                        assessed_at=datetime.now(timezone.utc),
-                                        lf_detail_execution=lf_detail_execution,
-                                    )
-                                    view = assembler.build_goal_document_evidence_view_v7(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                        governance,
-                                        handoff.grant,
-                                        batch,
-                                        outcome.compilation,
-                                        outcome.knowledge_scopes,
-                                        product_dependency_evidence,
-                                        built_at=datetime.now(timezone.utc),
-                                        result_relations=lf_detail_execution.result_relations,
-                                    )
-                                elif (
-                                    partial_v3
-                                    and goal_document_catalog_enabled
-                                    and getattr(
-                                        get_settings().flags, "goal_result_binding_v1", False
-                                    )
-                                    and any(
-                                        goal.depends_on_goal_ids
-                                        for goal in handoff.route.goals
-                                        if goal.goal_id
-                                        in {
-                                            item.goal_id
-                                            for item in status.entries
-                                            if item.outcome == "covered_not_ready"
-                                        }
-                                    )
-                                ):
-                                    catalog_dependency_evidence = read_catalog_evidence()
-                                    view = assembler.build_goal_document_evidence_view_v5(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                        governance,
-                                        handoff.grant,
-                                        batch,
-                                        outcome.compilation,
-                                        outcome.knowledge_scopes,
-                                        catalog_dependency_evidence,
-                                        built_at=datetime.now(timezone.utc),
-                                    )
-                                elif partial_v3:
-                                    view = assembler.build_goal_document_partial_evidence_view_v3(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                        governance,
-                                        handoff.grant,
-                                        batch,
-                                        outcome.compilation,
-                                        outcome.knowledge_scopes,
-                                        built_at=datetime.now(timezone.utc),
-                                    )
-                                elif partial:
-                                    eligible = tuple(
-                                        item.goal_id
-                                        for item in status.entries
-                                        if item.outcome == "covered_not_ready"
-                                    )
-                                    view = assembler.build_goal_document_partial_evidence_view(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                        governance,
-                                        handoff.grant,
-                                        batch,
-                                        outcome.knowledge_scopes,
-                                        eligible_goal_ids=eligible,
-                                        built_at=datetime.now(timezone.utc),
-                                    )
-                                else:
-                                    view = assembler.build_goal_document_evidence_view(
-                                        processing,
-                                        admission,
-                                        context,
-                                        handoff.route,
-                                        governance,
-                                        handoff.grant,
-                                        built_at=datetime.now(timezone.utc),
-                                    )
-                                status = build_goal_evidence_status_batch(
-                                    handoff.route,
-                                    outcome.compilation,
-                                    batch,
-                                    handoff.grant,
-                                    assessed_at=datetime.now(timezone.utc),
-                                    processing=processing,
-                                    admission=admission,
-                                    admission_context=context,
-                                    governance=governance,
-                                    view=view,
-                                    scopes=outcome.knowledge_scopes,
-                                )
-                                if (
-                                    status.outcome not in {"ready", "not_ready"}
-                                    if full_text
-                                    else status.outcome != ("not_ready" if partial else "ready")
-                                ):
-                                    return (
-                                        None,
-                                        "GOAL_EVIDENCE_NOT_READY",
-                                        _goal_terminal_status_message(status),
-                                    )
-                                if (
-                                    goal_knowledge_strategy is None
-                                    or goal_knowledge_verifier is None
-                                    or goal_analysis_budget is None
-                                ):
-                                    stage = "analysis"
-                                    observe_phase(request_id, stage)
-                                    return (
-                                        None,
-                                        "GOAL_ANALYSIS_UNAVAILABLE",
-                                        _goal_stage_terminal_message(
-                                            handoff.route,
-                                            "GOAL_ANALYSIS_UNAVAILABLE",
-                                        ),
-                                    )
-                                stage = "analysis"
-                                observe_phase(request_id, stage)
-                                record_ids = {
-                                    goal.goal_id
-                                    for goal in handoff.route.goals
-                                    if goal.goal_type == "business.order.lookup"
-                                }
-                                record_times = {
-                                    handoff.goal_ids[local.candidate_id]: local.time_scope
-                                    for local in handoff.resolved.goal_resolutions
-                                    if local.time_scope is not None
-                                    and handoff.goal_ids[local.candidate_id] in record_ids
-                                }
-                                fact_partial = (
-                                    goal_fact_partial_delivery_enabled
-                                    and route_plan_service.subject_clarification_enabled
-                                    and status.outcome == "ready"
-                                    and all(e.outcome == "ready" for e in status.entries)
-                                    and all(
-                                        g.goal_type == "knowledge.question_answer"
-                                        and g.output_intent != "document_catalog"
-                                        and not (
-                                            getattr(
-                                                get_settings().flags,
-                                                "goal_document_synthesis_v1",
-                                                False,
-                                            )
-                                            and g.output_intent in {"summary", "comparison"}
-                                        )
-                                        and not g.depends_on_goal_ids
-                                        for g in handoff.route.goals
-                                    )
-                                )
-                                if view.schema_version == "goal-document-evidence-view.v7":
-                                    analysis_request = build_goal_analysis_request_v7(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                    )
-                                elif view.schema_version == "goal-document-evidence-view.v5":
-                                    analysis_request = build_goal_analysis_request_v5(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                    )
-                                elif full_text:
-                                    analysis_request = build_goal_analysis_request_v4(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                        record_time_scopes=record_times,
-                                    )
-                                elif partial_v3:
-                                    analysis_request = build_goal_analysis_request_v3(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                        record_time_scopes=record_times,
-                                    )
-                                elif partial:
-                                    analysis_request = build_goal_analysis_request_v2(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                    )
-                                else:
-                                    analysis_request = build_goal_analysis_request(
-                                        handoff.route,
-                                        handoff.grant,
-                                        status,
-                                        view,
-                                        goal_analysis_budget,
-                                        handoff_at=datetime.now(timezone.utc),
-                                        record_time_scopes=record_times,
-                                        allow_partial_facts=fact_partial,
-                                    )
-                                analysis = analyze_goal_documents(
-                                    analysis_request,
-                                    goal_knowledge_strategy,
-                                    goal_knowledge_verifier,
-                                    section_consumer=goal_verified_section_consumer(
-                                        analysis_request,
-                                        outcome.knowledge_scopes,
-                                        goal_section_access_revalidator,
-                                    ),
-                                    subject_clarification_v1=route_plan_service.subject_clarification_enabled,
-                                    fact_partial_delivery_v1=fact_partial,
-                                    record_range_lookup_v1=getattr(
-                                        route_plan_service, "record_range_lookup_enabled", False
-                                    ),
-                                    quality_v1=getattr(
-                                        get_settings().flags, "goal_analysis_quality_v1", False
-                                    ),
-                                    document_synthesis_v1=getattr(
-                                        get_settings().flags, "goal_document_synthesis_v1", False
-                                    ),
-                                )
-                                for entry in analysis.entries:
-                                    logger.info(
-                                        "goal analysis result request_id=%s goal_id=%s outcome=%s reason_codes=%s",
-                                        request_id,
-                                        entry.goal_id,
-                                        entry.outcome,
-                                        entry.reason_codes,
-                                    )
-                                stage = "delivery"
-                                observe_phase(request_id, stage)
-                                delivery_builder = (
-                                    build_goal_delivery_request_v7
-                                    if view.schema_version == "goal-document-evidence-view.v7"
-                                    else build_goal_delivery_request_v5
-                                    if view.schema_version == "goal-document-evidence-view.v5"
-                                    else build_goal_delivery_request_v4
-                                    if full_text
-                                    else build_goal_delivery_request_v3
-                                    if partial_v3
-                                    else build_goal_delivery_request_v2
-                                    if partial
-                                    else build_goal_delivery_request
-                                )
-                                delivery_request = delivery_builder(
-                                    analysis_request,
-                                    analysis,
-                                    handoff.grant,
-                                    requested_at=datetime.now(timezone.utc),
-                                )
-                                delivery = (
-                                    compose_delivery(status, delivery_request)
-                                    if full_text or partial_v3
-                                    else project_goal_delivery(delivery_request)
-                                )
-                                if delivery.outcome not in {"ready", "partial", "insufficient"}:
-                                    return (
-                                        None,
-                                        "GOAL_DELIVERY_NOT_READY",
-                                        delivery.text
-                                        if isinstance(delivery, GoalCompositeDeliveryProjectionV1)
-                                        else "\n\n".join(
-                                            render_goal_delivery_entry(entry, {})
-                                            for entry in delivery.entries
-                                        ),
-                                    )
-                                return delivery, "GOAL_DELIVERY_READY", ""
-
-                            async with aclosing(
-                                _primary_progress_events(
-                                    partial(anyio.to_thread.run_sync, finish_goal_delivery),
-                                    request,
-                                    request_id,
-                                    progress=goal_progress,
-                                )
-                            ) as updates:
-                                async for update in updates:
-                                    if isinstance(update, ObservedResult):
-                                        goal_progress = update.progress
-                                        if update.error is not None:
-                                            raise update.error
-                                        projection, reason, message = update.value
-                                    else:
-                                        yield update
-            except Exception as exc:
-                reason = (
-                    exc.code
-                    if isinstance(exc, KnowledgeBaseSnapshotError)
-                    else f"MULTI_GOAL_{stage.upper()}_FAILED"
-                )
-                message = _goal_stage_terminal_message(handoff.route, reason)
-                await anyio.to_thread.run_sync(
-                    lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
-                )
-                logger.error(
-                    "multi-goal request stopped request_id=%s stage=%s error_type=%s error_code=%s frames=%s",
-                    request_id,
-                    stage,
-                    type(exc).__name__,
-                    str(exc)
-                    if str(exc)
-                    in {
-                        "GOAL_FULLTEXT_SUBJECT_COVERAGE_INCOMPLETE",
-                        "GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH",
-                        "GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID",
-                        "GOAL_FULLTEXT_CURRENT_RELEASE_PROOF_INVALID",
-                    }
-                    else "UNCLASSIFIED",
-                    [
-                        (frame.f_code.co_name, line)
-                        for frame, line in traceback.walk_tb(exc.__traceback__)
-                    ],
-                )
-            except BaseException:
-                with anyio.CancelScope(shield=True):
-                    await anyio.to_thread.run_sync(
-                        lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
-                    )
-                raise
-            finally:
-                if goal_orchestration_runtime is not None:
-                    goal_orchestration_runtime.release(request_id)
-            if projection is not None:
-                catalog_projection = isinstance(projection, GoalCatalogDeliveryProjectionV1)
-                document_narrative = get_settings().flags.goal_document_synthesis_v1
-                answer_text = (
-                    projection.text
-                    if catalog_projection
-                    else render_goal_composite_delivery_text(
-                        projection, document_narrative=document_narrative
-                    )
-                    if isinstance(projection, GoalCompositeDeliveryProjectionV1)
-                    else render_goal_delivery_text(
-                        projection, document_narrative=document_narrative
-                    )
-                )
-                if goal_progress is None:
-                    yield StartEvent(
-                        request_id=request_id,
-                        session_id=request.session_id,
-                        timestamp=datetime.now(timezone.utc).isoformat(),
-                    )
-                yield ContextEvent(
-                    dialogue_act="new_question",
-                    standalone_query=handoff.packet.effective_query,
-                    inherits_previous_turn=False,
-                )
-                executed = {
-                    result.capability_id
-                    for result in outcome.batch.results
-                    if result.status != "blocked"
-                }
-                ran_business = bool(
-                    executed
-                    & (PROTECTED_DETAIL_RULES | {"business_lookup", "business_order_range_lookup"})
-                )
-                ran_documents = bool(
-                    executed
-                    & {
-                        "knowledge_search",
-                        "knowledge_catalog",
-                        "knowledge_document_full_text",
-                        "attachment_full_text_analysis",
-                        "attachment_targeted_retrieval",
-                    }
-                )
-                delivery_route = ("hybrid" if ran_documents else "db") if ran_business else "doc"
-                yield RouteEvent(route=delivery_route, reason="multi_goal_delivery_v1")
-                excerpts = tuple(
-                    excerpt
-                    for result in outcome.batch.results
-                    if result.capability_id == "knowledge_search" and result.status == "ok"
-                    for excerpt in result.typed_payload.excerpts
-                )
-                table_hits = sum(item.source_type == "table_fact" for item in excerpts)
-                vector_hits = sum(item.source_type == "chunk" for item in excerpts)
-                if delivery_route != "db":
-                    yield RetrievalEvent(
-                        planner="goal_execution_plan.v1",
-                        table_fact_hits=table_hits,
-                        vector_hits=vector_hits,
-                    )
-                for chunk in _answer_delta_chunks(answer_text):
-                    yield AnswerDeltaEvent(content=chunk)
-                    await anyio.lowlevel.checkpoint()
-                yield CitationsEvent(
-                    items=[]
-                    if catalog_projection
-                    else [_project_primary_citation(item) for item in projection.citation_catalog]
-                )
-                if goal_progress is not None:
-                    yield TaskProgressEvent(
-                        progress=goal_progress.finish_delivery(
-                            "refused"
-                            if projection.outcome == "insufficient"
-                            else projection.outcome,
-                        )
-                    )
-                done = DoneEvent(
-                    request_id=request_id,
-                    latency_ms=int((time.monotonic() - request_started) * 1000),
-                )
-                yield done
-                _record_query_after_done(
-                    sink,
-                    QueryLogRecord(
-                        request_id=request_id,
-                        route=delivery_route,
-                        query_type="multi_goal",
-                        kb_id=request.kb_id,
-                        release_id=release_id,
-                        latency_ms=done.latency_ms,
-                        table_fact_hits=table_hits,
-                        vector_hits=vector_hits,
-                        reason_codes=(
-                            ["GOAL_CATALOG_DELIVERY_READY"]
-                            if catalog_projection
-                            else list(projection.reason_codes)
-                        ),
-                        disposition="proceed",
-                        authorization_outcome="full",
-                        execution_invoked=invoked,
-                        retrieval_invoked=retrieved,
-                    ),
-                )
-                return
-            if goal_progress is not None and goal_progress.snapshot.status == "running":
-                yield TaskProgressEvent(progress=goal_progress.finish("failed"))
-            async for event in _route_plan_terminal_events(
+        if (
+            route_planning is not None
+            and route_planning.multi_goal_handoff is not None
+            and route_planning.status != "clarify"
+        ):
+            async for event in _stream_multi_goal_handoff(
+                route_planning=route_planning,
                 request=request,
                 request_id=request_id,
-                started=request_started,
-                disposition="clarify" if clarification else "reject",
-                message=message,
-                reason=reason,
-                clarification=clarification,
+                request_started=request_started,
+                release_id=release_id,
+                query_envelope=query_envelope,
+                route_plan_service=route_plan_service,
+                restored_knowledge_plan=restored_knowledge_plan,
+                knowledge_agent_exchange=knowledge_agent_exchange,
+                knowledge_material_finalization_consumer=knowledge_material_finalization_consumer,
+                supervisor_plan=supervisor_plan,
+                supervisor_goal_control=supervisor_goal_control,
+                goal_orchestration_runtime=goal_orchestration_runtime,
+                goal_evidence_assembler=goal_evidence_assembler,
+                goal_business_date_reader=goal_business_date_reader,
+                goal_business_date_review_enabled=goal_business_date_review_enabled,
+                goal_topic_review_reader=goal_topic_review_reader,
+                goal_document_topics_enabled=goal_document_topics_enabled,
+                goal_catalog_snapshot_service=goal_catalog_snapshot_service,
+                goal_catalog_topic_reader=goal_catalog_topic_reader,
+                goal_document_catalog_enabled=goal_document_catalog_enabled,
+                goal_database_query_access_factory=goal_database_query_access_factory,
+                lf_detail_execution=lf_detail_execution,
+                lf_detail_receipt_consumer=lf_detail_receipt_consumer,
+                goal_document_full_text_enabled=goal_document_full_text_enabled,
+                goal_revision_date_reader=goal_revision_date_reader,
+                goal_report_delivery_enabled=goal_report_delivery_enabled,
+                goal_report_artifact_enabled=goal_report_artifact_enabled,
+                goal_report_service=goal_report_service,
+                goal_report_actor=goal_report_actor,
+                goal_knowledge_strategy=goal_knowledge_strategy,
+                goal_knowledge_verifier=goal_knowledge_verifier,
+                goal_section_access_revalidator=goal_section_access_revalidator,
+                goal_analysis_budget=goal_analysis_budget,
+                goal_fact_partial_delivery_enabled=goal_fact_partial_delivery_enabled,
+                delivery_view_consumer=delivery_view_consumer,
                 sink=sink,
                 badcase_store=badcase_store,
-                release_id=release_id,
-                terminal_stage=stage,
-                authorization_outcome="full",
-                workspace_trace_id=str(request.routing_trace_id)
-                if request.routing_trace_id
-                else None,
-                execution_invoked=invoked,
-                retrieval_invoked=retrieved,
-                omit_content_from_log=True,
             ):
-                if not (goal_progress is not None and isinstance(event, StartEvent)):
-                    yield event
+                yield event
             return
         if route_planning is not None and route_planning.status == "clarify":
             clarification = route_planning.clarification
@@ -2140,15 +911,20 @@ async def run_chat_stream(
                     rejection is not None
                     and getattr(rejection, "safe_message_key", None) == "route.request.unsupported"
                 )
-                from app.application.reporting.report_request_resolver import (
-                    AD_HOC_REPORT_VERSION_UNSUPPORTED,
-                )
-
+                from app.application.reporting.report_request_resolver import AD_HOC_REPORT_VERSION_UNSUPPORTED
                 report_support_message = {
                     AD_HOC_REPORT_VERSION_UNSUPPORTED: "当前会话尚不支持将指定的历史分析重新生成为报表，本次未生成文件或重新查询数据。请在原分析中核对可用的报表操作。",
                     "REPORT_FAMILY_NOT_SUPPORTED": "当前请求的报表类别尚未支持或未启用，本次未生成文件。请核对当前已开放的标准报表范围。",
+                    "REPORT_FOCUS_BINDING_REQUIRED": "当前标准报告提供整个授权范围的汇总。要核算你指定的范围及其贡献，还缺少同一期间、同一指标口径的分项数据。本次未生成报表。",
+                    "REPORT_INVESTIGATION_REQUIRED": "当前标准报告可以呈现指标变化。要判断原因，还需要确认比较期间，并用相关明细核对变化集中在哪里。现有汇总数据不足以解释原因。",
                     "REPORT_GRANULARITY_NOT_SUPPORTED": "当前报表配置不支持所要求的统计周期，本次未生成文件。请核对该报表已开放的周期。",
                 }.get(getattr(rejection, "rejection_code", None))
+                if getattr(rejection, "rejection_code", None) in {"REPORT_FOCUS_BINDING_REQUIRED", "REPORT_INVESTIGATION_REQUIRED"}:
+                    flags = get_settings().flags
+                    if (getattr(flags, "supervisor_report_specialist_v1", False)
+                            and getattr(flags, "chat_attachment_full_text_analysis_v1", False)
+                            and getattr(flags, "office_table_processing_v1", False)):
+                        report_support_message += "可在本会话上传包含本期和基期的销售 CSV，再提出同一问题。区域按客户所属销售区域核算。"
                 routing_unavailable = (
                     semantic_understanding_unavailable
                     or semantic_uncertain
@@ -2336,506 +1112,50 @@ async def run_chat_stream(
         route_planning, primary_configured=fixed_e0_chat_primary is not None
     )
     if fixed_e0_cockpit_request:
-        record_fixed_e0_stage_span(
-            sink,
-            trace_id=request_id,
-            release_id=release_id,
-            stage="query_routing",
-            started_at=fixed_e0_routing_started_at,
-            completed_at=datetime.now(timezone.utc),
-            duration_ms=max(0, int((time.monotonic() - fixed_e0_routing_started) * 1000)),
-        )
-        if (
-            fixed_e0_chat_primary is not None
-            and query_envelope is not None
-            and shared_packet is not None
-            and route_planning is not None
-            and route_planning.status == "planned"
-            and route_planning.plan is not None
-            and route_planning.grant is not None
-            and resource_routing_decision is not None
-            and delivery_view_consumer is not None
-        ):
-            progress_started = False
-            observed_result = None
-            try:
-                if delivery_view_attempted is not None:
-                    delivery_view_attempted()
-                run_primary = partial(
-                    fixed_e0_chat_primary.run,
-                    query_envelope=query_envelope,
-                    context_packet=shared_packet,
-                    route_plan=route_planning.plan,
-                    grant=route_planning.grant,
-                    resource_routing=resource_routing_decision,
-                    analysis_directive=route_planning.analysis_directive,
-                    analysis_directive_decision=route_planning.analysis_directive_decision,
-                )
-                async with aclosing(
-                    _primary_progress_events(run_primary, request, request_id)
-                ) as progress_events:
-                    async for update in progress_events:
-                        if isinstance(update, ObservedResult):
-                            observed_result = update if update.progress is not None else None
-                            if update.error is not None:
-                                raise update.error
-                            primary = update.value
-                        else:
-                            progress_started = progress_started or isinstance(update, StartEvent)
-                            yield update
-                if not progress_started:
-                    yield StartEvent(
-                        request_id=request_id,
-                        session_id=request.session_id,
-                        timestamp=datetime.now(timezone.utc).isoformat(),
-                    )
-                yield ContextEvent(
-                    dialogue_act="new_question",
-                    standalone_query=shared_packet.effective_query,
-                    inherits_previous_turn=False,
-                )
-                yield RouteEvent(
-                    route="doc",
-                    reason="fixed_e0_skill_primary",
-                    flags={
-                        "fixed_e0_primary": True,
-                        "skill_id": primary.skill_id,
-                        "skill_version": primary.skill_version,
-                    },
-                )
-                yield RetrievalEvent(
-                    planner="fixed_e0_execution_plan.v1",
-                    table_fact_hits=0,
-                    vector_hits=0,
-                    rerank_hits=0,
-                )
-                try:
-                    delivery_view_consumer(primary.view_model)
-                except Exception as exc:
-                    raise AttachmentPrimaryDispatcherError(
-                        exc.code
-                        if isinstance(exc, AttachmentDeliveryAccessDenied)
-                        else "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
-                        terminal_stage="delivery",
-                        execution_invoked=True,
-                        retrieval_invoked=True,
-                    ) from exc
-                # Keep JSON responses and stored transcript text aligned with
-                # the same governed Delivery view rendered by SSE clients.
-                for chunk in _answer_delta_chunks(document_compatibility_text(primary.view_model)):
-                    yield AnswerDeltaEvent(content=chunk)
-                    # Give the ASGI transport a scheduling point between verified
-                    # chunks.  The content has already passed Analysis and Delivery;
-                    # this changes flush timing only, never verification semantics.
-                    await anyio.lowlevel.checkpoint()
-                yield CitationsEvent(
-                    items=[_project_primary_citation(item) for item in primary.citations]
-                )
-                if observed_result is not None:
-                    yield TaskProgressEvent(
-                        progress=observed_result.progress.finish_delivery(primary.view_model.status)
-                    )
-                yield DoneEvent(
-                    request_id=request_id,
-                    latency_ms=int((time.monotonic() - request_started) * 1000),
-                )
-                return
-            except Exception as exc:
-                if (
-                    observed_result is not None
-                    and observed_result.progress.snapshot.status == "running"
-                ):
-                    yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
-                logger.exception(
-                    "fixed E0 cockpit primary failed",
-                    extra={"request_id": request_id},
-                )
-                reason = getattr(exc, "code", "FIXED_E0_COCKPIT_PRIMARY_FAILED")
-                async for event in _route_plan_terminal_events(
-                    request=request,
-                    request_id=request_id,
-                    started=request_started,
-                    disposition="reject",
-                    message="受治理知识问答暂时无法完成，当前请求不会回退到未受控的执行路径。",
-                    reason=str(reason),
-                    sink=sink,
-                    badcase_store=badcase_store,
-                    release_id=release_id,
-                    terminal_stage=(
-                        observed_result.progress.snapshot.phase
-                        if observed_result is not None
-                        and observed_result.progress.snapshot.phase != "planning"
-                        else "execution"
-                    ),
-                    authorization_outcome=route_planning.grant.scope_outcome,
-                    workspace_trace_id=(
-                        str(request.routing_trace_id) if request.routing_trace_id else None
-                    ),
-                    additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
-                    execution_invoked=(
-                        observed_result is not None
-                        and observed_result.progress.snapshot.plan_revision > 0
-                    ),
-                    retrieval_invoked=(
-                        observed_result is not None and observed_result.progress.retrieval_invoked
-                    ),
-                ):
-                    if not (progress_started and isinstance(event, StartEvent)):
-                        yield event
-                return
-        async for event in _route_plan_terminal_events(
+        async for event in _stream_fixed_e0_cockpit(
             request=request,
             request_id=request_id,
-            started=request_started,
-            disposition="reject",
-            message="受治理知识问答主链尚未完成运行配置，当前请求不会回退到旧的知识问答路径。",
-            reason="FIXED_E0_COCKPIT_PRIMARY_NOT_CONFIGURED",
+            request_started=request_started,
+            release_id=release_id,
+            fixed_e0_routing_started_at=fixed_e0_routing_started_at,
+            fixed_e0_routing_started=fixed_e0_routing_started,
+            fixed_e0_chat_primary=fixed_e0_chat_primary,
+            query_envelope=query_envelope,
+            shared_packet=shared_packet,
+            route_planning=route_planning,
+            resource_routing_decision=resource_routing_decision,
+            delivery_view_consumer=delivery_view_consumer,
+            delivery_view_attempted=delivery_view_attempted,
             sink=sink,
             badcase_store=badcase_store,
-            release_id=release_id,
-            terminal_stage="execution",
-            authorization_outcome=(
-                route_planning.grant.scope_outcome
-                if route_planning is not None and route_planning.grant is not None
-                else "unavailable"
-            ),
-            workspace_trace_id=(
-                str(request.routing_trace_id) if request.routing_trace_id else None
-            ),
-            additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
         ):
             yield event
         return
 
     governed_attachment_request = _attachment_primary_interlock_required(route_planning)
     if governed_attachment_request:
-        attachment_goal = _attachment_primary_goal(route_planning)
-        targeted_attachment_request = attachment_goal == "knowledge.attachment_targeted_question"
-        if (
-            (attachment_primary_dispatcher is not None or attachment_full_text_primary is not None)
-            and query_envelope is not None
-            and shared_packet is not None
-            and route_planning is not None
-            and route_planning.status == "planned"
-            and route_planning.plan is not None
-            and route_planning.grant is not None
-            and delivery_view_consumer is not None
-        ):
-            progress_started = False
-            observed_result = None
-            try:
-                if delivery_view_attempted is not None:
-                    delivery_view_attempted()
-                mixed = route_planning.attachment_shipment
-                attachment_envelope, attachment_packet = (
-                    mixed.attachment_input(query_envelope, shared_packet)
-                    if mixed
-                    else (query_envelope, shared_packet)
-                )
-                if mixed:
-                    # A draft for the entire original request cannot be evidence for the isolated child.
-                    attachment_analysis_draft = None
-                if attachment_primary_dispatcher is not None:
-
-                    async def _run_attachment_profile(profile: Any):
-                        return await profile.run(
-                            query_envelope=attachment_envelope,
-                            context_packet=attachment_packet,
-                            route_plan=route_planning.plan,
-                            grant=route_planning.grant,
-                            session_id=request.session_id,
-                            **(
-                                {"analysis_draft": attachment_analysis_draft}
-                                if attachment_analysis_draft is not None
-                                else {}
-                            ),
-                            **(
-                                {
-                                    "attachment_draft_review_consumer": attachment_draft_review_consumer
-                                }
-                                if attachment_analysis_draft is not None
-                                and attachment_draft_review_consumer is not None
-                                else {}
-                            ),
-                        )
-
-                    run_primary = partial(
-                        attachment_primary_dispatcher.dispatch,
-                        route_plan=route_planning.plan,
-                        run_profile=_run_attachment_profile,
-                    )
-                else:
-                    # Compatibility injection is intentionally restricted to
-                    # the frozen full-text Goal. A selected targeted Goal must
-                    # never be reinterpreted as the full-text primary.
-                    if (
-                        _attachment_primary_goal(route_planning)
-                        != "knowledge.attachment_full_text_analysis"
-                    ):
-                        raise AttachmentPrimaryDispatcherError(
-                            "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
-                        )
-                    run_primary = partial(
-                        attachment_full_text_primary.run,
-                        query_envelope=attachment_envelope,
-                        context_packet=attachment_packet,
-                        route_plan=route_planning.plan,
-                        grant=route_planning.grant,
-                        session_id=request.session_id,
-                        **(
-                            {"analysis_draft": attachment_analysis_draft}
-                            if attachment_analysis_draft is not None
-                            else {}
-                        ),
-                        **(
-                            {"attachment_draft_review_consumer": attachment_draft_review_consumer}
-                            if attachment_analysis_draft is not None
-                            and attachment_draft_review_consumer is not None
-                            else {}
-                        ),
-                    )
-                async with aclosing(
-                    _primary_progress_events(run_primary, request, request_id)
-                ) as progress_events:
-                    async for update in progress_events:
-                        if isinstance(update, ObservedResult):
-                            observed_result = update if update.progress is not None else None
-                            if update.error is not None:
-                                raise update.error
-                            primary = update.value
-                        else:
-                            progress_started = progress_started or isinstance(update, StartEvent)
-                            yield update
-                compatibility_text = str(getattr(primary, "compatibility_text", "")).strip()
-                if not compatibility_text:
-                    raise AttachmentPrimaryDispatcherError(
-                        "ATTACHMENT_PRIMARY_EMPTY_DELIVERY",
-                        terminal_stage="delivery",
-                        execution_invoked=True,
-                        retrieval_invoked=True,
-                    )
-                try:
-                    delivery_view_consumer(primary.view_model)
-                except Exception as exc:
-                    raise AttachmentPrimaryDispatcherError(
-                        exc.code
-                        if isinstance(exc, AttachmentDeliveryAccessDenied)
-                        else "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
-                        terminal_stage="delivery",
-                        execution_invoked=True,
-                        retrieval_invoked=True,
-                    ) from exc
-                # This request-local primary owns Execution -> Evidence -> Analysis
-                # -> Delivery.  The frozen chat wire contract only receives its
-                # deterministic Delivery projection; it never receives raw chunks.
-                if not progress_started:
-                    yield StartEvent(
-                        request_id=request_id,
-                        session_id=request.session_id,
-                        timestamp=datetime.now(timezone.utc).isoformat(),
-                    )
-                yield ContextEvent(
-                    dialogue_act="new_question",
-                    standalone_query=shared_packet.effective_query,
-                    inherits_previous_turn=False,
-                )
-                yield RouteEvent(
-                    route="doc",
-                    reason=(
-                        "attachment_targeted_primary"
-                        if _attachment_primary_goal(route_planning)
-                        == "knowledge.attachment_targeted_question"
-                        else "attachment_full_text_primary"
-                    ),
-                    flags=(
-                        {"attachment_targeted_primary": True}
-                        if _attachment_primary_goal(route_planning)
-                        == "knowledge.attachment_targeted_question"
-                        else {"attachment_full_text_primary": True}
-                    ),
-                )
-                yield RetrievalEvent(
-                    planner=(
-                        "attachment_targeted_primary"
-                        if _attachment_primary_goal(route_planning)
-                        == "knowledge.attachment_targeted_question"
-                        else "attachment_full_text_primary"
-                    ),
-                    table_fact_hits=0,
-                    vector_hits=0,
-                    rerank_hits=0,
-                )
-                if primary.view_model.status == "partial":
-                    yield WarningEvent(
-                        code="attachment_analysis_partial",
-                        message="附件分析仅完成部分内容，请查看结果中的限制说明。",
-                    )
-                yield AnswerDeltaEvent(content=compatibility_text)
-                mixed_complete = False
-                if mixed:
-                    next_step, message = await anyio.to_thread.run_sync(
-                        route_plan_service.finish_attachment_shipment,
-                        query_envelope,
-                        shared_packet,
-                        route_planning,
-                        primary.view_model,
-                    )
-                    mixed_citations = []
-                    if isinstance(next_step, MultiGoalRouteHandoffV1):
-                        message = "物流明细未能核实，本次仅交付附件摘要。"
-                        if goal_orchestration_runtime is not None:
-                            try:
-                                result = await goal_orchestration_runtime.execute_goal_handoff(
-                                    next_step, max_calls=1, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS
-                                )
-                                if result.batch and all(
-                                    r.status in {"ok", "empty"} for r in result.batch.results
-                                ):
-                                    verified = await anyio.to_thread.run_sync(
-                                        _project_business_handoff,
-                                        next_step,
-                                        result,
-                                        goal_database_query_access_factory,
-                                        lf_detail_execution,
-                                        lf_detail_receipt_consumer,
-                                    )
-                                    status = build_goal_evidence_status_batch(
-                                        next_step.route,
-                                        result.compilation,
-                                        result.batch,
-                                        next_step.grant,
-                                        assessed_at=datetime.now(timezone.utc),
-                                    )
-                                    composite = GoalCompositeDeliveryProjectionV1.build(
-                                        route_plan=next_step.route,
-                                        grant=next_step.grant,
-                                        status=status,
-                                        business=verified,
-                                        projected_at=datetime.now(timezone.utc),
-                                    )
-                                    message = composite.text
-                                    mixed_complete = composite.outcome == "ready"
-                                    mixed_citations = [
-                                        _project_primary_citation(c)
-                                        for c in composite.citation_catalog
-                                    ]
-                            except (ValueError, PermissionError, RuntimeError):
-                                logger.info("mixed logistics unavailable request_id=%s", request_id)
-                            finally:
-                                goal_orchestration_runtime.release(request_id)
-                    elif isinstance(next_step, ClarificationRequest):
-                        pending = next_step
-                        yield RouteEvent(
-                            route="clarify",
-                            reason="mixed_shipment_order_required",
-                            clarification=RouteClarificationEvent(
-                                pending_route_state_id=pending.pending_route_state_ref,
-                                resume_token=pending.resume_token,
-                                attempt=pending.attempt,
-                                max_attempts=pending.max_attempts,
-                                expires_at=pending.expires_at,
-                            ),
-                        )
-                    yield (
-                        RouteEvent(route="db", reason="mixed_shipment_result")
-                        if isinstance(next_step, MultiGoalRouteHandoffV1)
-                        else WarningEvent(
-                            code="MIXED_TASK_ORDER_REQUIRED"
-                            if next_step
-                            else "MIXED_TASK_SHIPMENT_UNDELIVERED",
-                            message=message,
-                        )
-                    )
-                    yield AnswerDeltaEvent(content="\n\n" + message)
-                # Temporary-attachment CitationItemV2 is intentionally carried
-                # only by AnswerView.  The legacy CitationsEvent cannot represent
-                # its source type without a contract change.
-                yield CitationsEvent(items=mixed_citations if mixed else [])
-                if observed_result is not None:
-                    yield TaskProgressEvent(
-                        progress=observed_result.progress.finish_delivery(
-                            "partial" if mixed and not mixed_complete else primary.view_model.status
-                        )
-                    )
-                yield DoneEvent(
-                    request_id=request_id,
-                    latency_ms=int((time.monotonic() - request_started) * 1000),
-                )
-                return
-            except Exception as exc:
-                if (
-                    observed_result is not None
-                    and observed_result.progress.snapshot.status == "running"
-                ):
-                    yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
-                failure_reason_codes = _safe_attachment_failure_reason_codes(exc)
-                failure_projection = _safe_attachment_failure_projection(exc)
-                reason = (
-                    failure_reason_codes[0] if failure_reason_codes else "ATTACHMENT_PRIMARY_FAILED"
-                )
-                logger.exception(
-                    "attachment primary failed",
-                    extra={
-                        "request_id": request_id,
-                        "failure_code": reason,
-                        "failure_reason_codes": failure_reason_codes,
-                    },
-                )
-                async for event in _route_plan_terminal_events(
-                    request=request,
-                    request_id=request_id,
-                    started=request_started,
-                    disposition="reject",
-                    message=attachment_failure_message(failure_reason_codes),
-                    reason=str(reason),
-                    sink=sink,
-                    badcase_store=badcase_store,
-                    release_id=release_id,
-                    terminal_stage=failure_projection.terminal_stage,
-                    authorization_outcome=route_planning.grant.scope_outcome,
-                    execution_invoked=failure_projection.execution_invoked,
-                    retrieval_invoked=failure_projection.retrieval_invoked,
-                    workspace_trace_id=(
-                        str(request.routing_trace_id) if request.routing_trace_id else None
-                    ),
-                    additional_reason_codes=(
-                        *failure_reason_codes,
-                        "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
-                        if targeted_attachment_request
-                        else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
-                    ),
-                ):
-                    if not (progress_started and isinstance(event, StartEvent)):
-                        yield event
-                return
-        async for event in _route_plan_terminal_events(
+        async for event in _stream_governed_attachment_primary(
             request=request,
             request_id=request_id,
-            started=request_started,
-            disposition="reject",
-            message="附件全文分析主链尚未完成运行配置，当前请求不会回退到旧的截断预览路径。",
-            reason=(
-                "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
-                if targeted_attachment_request
-                else "ATTACHMENT_FULL_TEXT_PRIMARY_NOT_CONFIGURED"
-            ),
+            request_started=request_started,
+            release_id=release_id,
+            attachment_primary_dispatcher=attachment_primary_dispatcher,
+            attachment_full_text_primary=attachment_full_text_primary,
+            attachment_analysis_draft=attachment_analysis_draft,
+            attachment_draft_needed=attachment_draft_needed,
+            attachment_draft_review_consumer=attachment_draft_review_consumer,
+            query_envelope=query_envelope,
+            shared_packet=shared_packet,
+            route_plan_service=route_plan_service,
+            route_planning=route_planning,
+            goal_orchestration_runtime=goal_orchestration_runtime,
+            goal_database_query_access_factory=goal_database_query_access_factory,
+            lf_detail_execution=lf_detail_execution,
+            lf_detail_receipt_consumer=lf_detail_receipt_consumer,
+            delivery_view_consumer=delivery_view_consumer,
+            delivery_view_attempted=delivery_view_attempted,
             sink=sink,
             badcase_store=badcase_store,
-            release_id=release_id,
-            terminal_stage="execution",
-            authorization_outcome=(
-                route_planning.grant.scope_outcome
-                if route_planning is not None and route_planning.grant is not None
-                else "unavailable"
-            ),
-            workspace_trace_id=(
-                str(request.routing_trace_id) if request.routing_trace_id else None
-            ),
-            additional_reason_codes=(
-                "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
-                if targeted_attachment_request
-                else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
-            ),
         ):
             yield event
         return
@@ -2853,216 +1173,2430 @@ async def run_chat_stream(
         execution_target == "business_analysis"
         or (execution_intent is None and request.workspace_mode == "business")
     ):
-        if governed_lf_request:
-            if (
-                governed_analytics_chat_primary is not None
-                and query_envelope is not None
-                and shared_packet is not None
-                and route_planning is not None
-                and route_planning.status == "planned"
-                and route_planning.plan is not None
-                and route_planning.grant is not None
-                and delivery_view_consumer is not None
-            ):
-                progress_started = False
-                observed_result = None
-                try:
-                    if delivery_view_attempted is not None:
-                        delivery_view_attempted()
-                    run_primary = partial(
-                        governed_analytics_chat_primary.run,
-                        query_envelope=query_envelope,
-                        context_packet=shared_packet,
-                        route_plan=route_planning.plan,
-                        grant=route_planning.grant,
-                    )
-                    if (
-                        getattr(get_settings().flags, "sales_report_interaction_v1", False)
-                        and route_planning.plan.delivery_intent.mode == "report"
-                    ):
-                        progress_started = True
-                        yield StartEvent(
-                            request_id=request_id,
-                            session_id=request.session_id,
-                            timestamp=datetime.now(timezone.utc).isoformat(),
-                        )
-                        yield RouteEvent(
-                            route="db",
-                            reason="governed_lf_analytics",
-                            flags={"governed_analytics": True, "report_task": True},
-                        )
-                    async with aclosing(
-                        _primary_progress_events(
-                            run_primary,
-                            request,
-                            request_id,
-                            continue_on_disconnect=(
-                                getattr(
-                                    getattr(route_planning.plan, "delivery_intent", None),
-                                    "mode",
-                                    None,
-                                )
-                                == "report"
-                            ),
-                            start_emitted=progress_started,
-                        )
-                    ) as progress_events:
-                        async for update in progress_events:
-                            if isinstance(update, ObservedResult):
-                                observed_result = update if update.progress is not None else None
-                                if update.error is not None:
-                                    raise update.error
-                                answer_view = update.value
-                            else:
-                                progress_started = progress_started or isinstance(
-                                    update, StartEvent
-                                )
-                                yield update
-                    if not progress_started:
-                        yield StartEvent(
-                            request_id=request_id,
-                            session_id=request.session_id,
-                            timestamp=datetime.now(timezone.utc).isoformat(),
-                        )
-                    yield ContextEvent(
-                        dialogue_act="new_question",
-                        standalone_query=shared_packet.effective_query,
-                        inherits_previous_turn=False,
-                    )
-                    yield RouteEvent(
-                        route="db",
-                        reason="governed_lf_analytics",
-                        flags={"governed_analytics": True},
-                    )
-                    delivery_view_consumer(answer_view)
-                    # Stream only the narrative accepted by the same Delivery view.
-                    narrative = "\n\n".join(
-                        block.body for block in answer_view.blocks if block.kind == "summary"
-                    )
-                    for chunk in _answer_delta_chunks(narrative) if narrative else ():
-                        yield AnswerDeltaEvent(content=chunk)
-                        await anyio.lowlevel.checkpoint()
-                    yield CitationsEvent(items=[])
-                    if observed_result is not None:
-                        yield TaskProgressEvent(
-                            progress=observed_result.progress.finish_delivery(answer_view.status)
-                        )
-                    yield DoneEvent(
-                        request_id=request_id,
-                        latency_ms=int((time.monotonic() - request_started) * 1000),
-                    )
-                    return
-                except Exception as exc:
-                    if (
-                        observed_result is not None
-                        and observed_result.progress.snapshot.status == "running"
-                    ):
-                        yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
-                    logger.exception(
-                        "governed LF analytics primary failed",
-                        extra={"request_id": request_id},
-                    )
-                    reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
-                    if isinstance(exc, ValidationError):
-                        reason = "GOVERNED_ANALYTICS_CONTRACT_INVALID"
-                    async for event in _route_plan_terminal_events(
-                        request=request,
-                        request_id=request_id,
-                        started=request_started,
-                        disposition="reject",
-                        message=(
-                            "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
-                            if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
-                            else "业务分析请求或数据未通过接口一致性校验，本次未生成结果。请联系管理员核对接口版本和授权绑定。"
-                            if reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
-                            else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"
-                        ),
-                        reason=str(reason),
-                        sink=sink,
-                        badcase_store=badcase_store,
-                        release_id=release_id,
-                        terminal_stage="execution",
-                        authorization_outcome=route_planning.grant.scope_outcome,
-                        workspace_trace_id=(
-                            str(request.routing_trace_id) if request.routing_trace_id else None
-                        ),
-                        additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
-                    ):
-                        if not (progress_started and isinstance(event, StartEvent)):
-                            yield event
-                    return
-            async for event in _route_plan_terminal_events(
-                request=request,
-                request_id=request_id,
-                started=request_started,
-                disposition="reject",
-                message=("受治理销售分析主链尚未完成运行配置，当前请求不会回退到旧数据画像。"),
-                reason="GOVERNED_SALES_PRIMARY_NOT_CONFIGURED",
-                sink=sink,
-                badcase_store=badcase_store,
-                release_id=release_id,
-                terminal_stage="execution",
-                authorization_outcome=(
-                    route_planning.grant.scope_outcome
-                    if route_planning is not None and route_planning.grant is not None
-                    else "unavailable"
-                ),
-                workspace_trace_id=(
-                    str(request.routing_trace_id) if request.routing_trace_id else None
-                ),
-                additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
-            ):
-                yield event
-            return
-        service = business_service or BusinessService(generator=generator)
+        async for event in _stream_governed_business_primary(
+            governed_lf_request=governed_lf_request,
+            request=request,
+            request_id=request_id,
+            request_started=request_started,
+            release_id=release_id,
+            execution_role=execution_role,
+            governed_analytics_chat_primary=governed_analytics_chat_primary,
+            business_service=business_service,
+            generator=generator,
+            query_envelope=query_envelope,
+            shared_packet=shared_packet,
+            route_planning=route_planning,
+            delivery_view_consumer=delivery_view_consumer,
+            delivery_view_attempted=delivery_view_attempted,
+            replay_capture_service=replay_capture_service,
+            replay_capture_context=replay_capture_context,
+            lineage=lineage,
+            sink=sink,
+            badcase_store=badcase_store,
+        ):
+            yield event
+        return
+
+    async for event in _stream_standard_chat_pipeline(
+        request=request,
+        request_id=request_id,
+        release_id=release_id,
+        shared_started=shared_started,
+        shared_memory_span=shared_memory_span,
+        shared_packet=shared_packet,
+        memory_comparison=memory_comparison,
+        query_envelope=query_envelope,
+        route_plan_service=route_plan_service,
+        route_planning=route_planning,
+        resource_routing_decision=resource_routing_decision,
+        execution_intent=execution_intent,
+        execution_target=execution_target,
+        execution_role=execution_role,
+        emit_retrieval_progress=emit_retrieval_progress,
+        answer_service=answer_service,
+        db_service=db_service,
+        generator=generator,
+        question_decomposer=question_decomposer,
+        query_rewriter=query_rewriter,
+        query_agent=query_agent,
+        document_rag_primary_runtime=document_rag_primary_runtime,
+        web_search_primary=web_search_primary,
+        governed_record_lookup_primary=governed_record_lookup_primary,
+        governed_knowledge_record_primary=governed_knowledge_record_primary,
+        governed_database_required=governed_database_required,
+        delivery_view_consumer=delivery_view_consumer,
+        delivery_view_attempted=delivery_view_attempted,
+        recall_source_authorizer=recall_source_authorizer,
+        replay_capture_service=replay_capture_service,
+        replay_capture_context=replay_capture_context,
+        evidence_store=evidence_store,
+        badcase_store=badcase_store,
+        lineage=lineage,
+        sink=sink,
+    ):
+        yield event
+
+
+async def _build_shared_context_packet(
+    *,
+    request: ChatRequest,
+    request_id: str,
+    release_id: str | None,
+    query_envelope: QueryEnvelope | None,
+    shared_context_enabled: bool,
+    knowledge_agent_exchange: Any,
+    supervisor_plan: SupervisorTaskPlanV1 | None,
+    goal_selection_parent: MultiGoalRouteHandoffV1 | None,
+    execution_goal_selection: GoalSelectionRequestV1 | None,
+    query_agent: ConversationQueryAgent | None,
+    query_rewriter: QueryRewriter | None,
+    query_plan_override: QueryPlan | None,
+    memory_config_override: Mapping[str, Any] | None,
+    route_plan_service: RoutePlanService | None,
+    shadow_history: list[Any] | None,
+    lineage: TraceLineageRecorder,
+) -> tuple[Any, ContextPacket | None, MemoryPacketComparison | None]:
+    restored_knowledge_plan = (knowledge_agent_exchange.restore(query_envelope, request)
+                               if knowledge_agent_exchange is not None else None)
+    shared_packet: ContextPacket | None = None
+    memory_comparison: MemoryPacketComparison | None = None
+    if supervisor_plan is not None:
+        if (restored_knowledge_plan is not None
+                and restored_knowledge_plan != supervisor_plan.planning):
+            raise ValueError('SUPERVISOR_PLAN_KNOWLEDGE_CONFLICT')
+        if goal_selection_parent is not None and goal_selection_parent != supervisor_plan.planning.multi_goal_handoff:
+            raise ValueError('SUPERVISOR_PLAN_SELECTION_CONFLICT')
+        shared_packet = supervisor_plan.packet
+    elif restored_knowledge_plan is not None:
+        shared_packet = restored_knowledge_plan.multi_goal_handoff.packet
+    elif goal_selection_parent is not None:
+        if execution_goal_selection is None or goal_selection_parent.envelope != query_envelope:
+            raise ValueError('GOAL_SELECTION_PARENT_CONTEXT_MISMATCH')
+        shared_packet = goal_selection_parent.packet
+    elif shared_context_enabled:
+        context_agent = query_agent or ConversationQueryAgent(
+            query_rewriter, resolver=resolve_context
+        )
+        memory_config = dict(_working_memory_config())
+        memory_config.update(memory_config_override or {})
+        context_tool = ConversationContextTool(
+            query_agent=context_agent,
+            memory_config=memory_config,
+        )
+        envelope = AgentRunEnvelope(
+            request_id=request_id,
+            session_id=request.session_id,
+            workspace_mode=request.workspace_mode,
+            raw_query=request.message,
+            release_id=release_id,
+        )
         try:
-            replay = await _capture_replay_snapshot(
-                replay_capture_service,
-                replay_capture_context,
-                request_id=request_id,
-                route_ref="business",
-                effective_query=(
-                    shared_packet.effective_query if shared_packet is not None else request.message
-                ),
-                selected_history=(
-                    shared_packet.selected_turns if shared_packet is not None else []
-                ),
-                context_packet=shared_packet,
-                release_id=release_id,
-                query_envelope=query_envelope,
-            )
-            _record_replay_lineage(lineage, replay)
-            business_stream_kwargs = {
-                "role": execution_role or "system",
-                "context_packet": shared_packet,
-                "request_id": request_id,
-            }
-            stream = service.stream(request, **business_stream_kwargs)
-            async for event in stream:
-                yield event
-            _record_lineage(
-                lineage,
-                "legacy.execution.adapted",
-                LineageProjection(
-                    schema="legacy_execution",
-                    ref="execution:business",
-                    reason="LEGACY_ADAPTED",
-                ),
+            shared_packet = await anyio.to_thread.run_sync(
+                lambda: context_tool.build_packet(
+                    envelope=envelope, full_history=request.history, query_plan=query_plan_override
+                )
             )
         except Exception:
             _record_lineage(
                 lineage,
-                "legacy.execution.adapted",
+                "context.packet.created",
                 LineageProjection(
-                    schema="legacy_execution",
-                    ref="execution:business",
+                    schema="context_packet",
                     reason="STAGE_FAILED",
                     status="error",
                 ),
             )
             raise
-        return
+        _record_lineage(
+            lineage,
+            "context.packet.created",
+            LineageProjection(
+                schema="context_packet",
+                ref=f"context:{shared_packet.context_packet_id}",
+                count=shared_packet.selected_count,
+                reason="CONTEXT_BUILT",
+            ),
+        )
+        logger.info(
+            "chat context request_id=%s session_revision=%s packet_id=%s action=%s selection=%s reason=%s selected=%s",
+            request_id,
+            query_envelope.conversation_context.message_store_revision if query_envelope is not None else None,
+            shared_packet.context_packet_id, shared_packet.query_plan.action, shared_packet.selection_mode,
+            shared_packet.relevance_reason, shared_packet.selected_count,
+        )
+        if route_plan_service is None:
+            _record_lineage(
+                lineage,
+                "understanding.candidate.created",
+                LineageProjection(
+                    schema="understanding_candidate",
+                    ref=f"action:{shared_packet.query_plan.action}",
+                    reason="UNDERSTANDING_RESOLVED",
+                ),
+            )
+        if shadow_history is not None:
+            shadow_packet = await anyio.to_thread.run_sync(
+                lambda: context_tool.build_packet(
+                    envelope=envelope,
+                    full_history=shadow_history,
+                    query_plan=shared_packet.query_plan,
+                )
+            )
+            memory_comparison = compare_memory_packets(shared_packet, shadow_packet)
+    return restored_knowledge_plan, shared_packet, memory_comparison
 
+
+async def _emit_multi_goal_projection_events(
+    *,
+    projection: GoalCatalogDeliveryProjectionV1 | GoalCompositeDeliveryProjectionV1 | GoalDeliveryProjectionV1,
+    handoff: MultiGoalRouteHandoffV1,
+    outcome: Any,
+    goal_progress: ExecutionProgress | None,
+    request: ChatRequest,
+    request_id: str,
+    request_started: float,
+    release_id: str | None,
+    query_envelope: QueryEnvelope | None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    sink: ObservabilitySink,
+    invoked: bool,
+    retrieved: bool,
+) -> AsyncIterator[BaseModel]:
+    catalog_projection = isinstance(projection, GoalCatalogDeliveryProjectionV1)
+    document_narrative = get_settings().flags.goal_document_synthesis_v1
+    answer_text = (
+        projection.text
+        if catalog_projection
+        else render_goal_composite_delivery_text(
+            projection, document_narrative=document_narrative
+        )
+        if isinstance(projection, GoalCompositeDeliveryProjectionV1)
+        else render_goal_delivery_text(
+            projection, document_narrative=document_narrative
+        )
+    )
+    if goal_progress is None:
+        yield StartEvent(
+            request_id=request_id,
+            session_id=request.session_id,
+            timestamp=datetime.now(timezone.utc).isoformat(),
+        )
+    yield ContextEvent(
+        dialogue_act="new_question",
+        standalone_query=handoff.packet.effective_query,
+        inherits_previous_turn=False,
+    )
+    executed = {result.capability_id for result in outcome.batch.results if result.status != "blocked"}
+    ran_business = bool(executed & (PROTECTED_DETAIL_RULES | {"business_lookup", "business_order_range_lookup"}))
+    ran_documents = bool(executed & {"knowledge_search", "knowledge_catalog", "knowledge_document_full_text",
+        "attachment_full_text_analysis", "attachment_targeted_retrieval"})
+    delivery_route = ("hybrid" if ran_documents else "db") if ran_business else "doc"
+    yield RouteEvent(
+        route=delivery_route,
+        reason="multi_goal_delivery_v1",
+        flags={"answer_view_expected": delivery_view_consumer is not None and not catalog_projection},
+    )
+    if delivery_view_consumer is not None:
+        if isinstance(projection, GoalCompositeDeliveryProjectionV1):
+            delivery_view_consumer(
+                project_goal_composite_answer_view(
+                    projection,
+                    locale=query_envelope.query_input.locale,
+                    timezone=query_envelope.query_input.timezone,
+                    document_narrative=document_narrative,
+                )
+            )
+        elif isinstance(projection, GoalDeliveryProjectionV1):
+            delivery_view_consumer(
+                project_goal_delivery_answer_view(
+                    projection,
+                    locale=query_envelope.query_input.locale,
+                    timezone=query_envelope.query_input.timezone,
+                    document_narrative=document_narrative,
+                )
+            )
+    excerpts = tuple(
+        excerpt
+        for result in outcome.batch.results
+        if result.capability_id == "knowledge_search" and result.status == "ok"
+        for excerpt in result.typed_payload.excerpts
+    )
+    table_hits = sum(item.source_type == "table_fact" for item in excerpts)
+    vector_hits = sum(item.source_type == "chunk" for item in excerpts)
+    if delivery_route != "db":
+        yield RetrievalEvent(
+            planner="goal_execution_plan.v1",
+            table_fact_hits=table_hits,
+            vector_hits=vector_hits,
+        )
+    for chunk in _answer_delta_chunks(answer_text):
+        yield AnswerDeltaEvent(content=chunk)
+        await anyio.lowlevel.checkpoint()
+    yield CitationsEvent(
+        items=[]
+        if catalog_projection
+        else [_project_primary_citation(item) for item in projection.citation_catalog]
+    )
+    if goal_progress is not None:
+        yield TaskProgressEvent(
+            progress=goal_progress.finish_delivery(
+                "refused"
+                if projection.outcome == "insufficient"
+                else projection.outcome,
+            )
+        )
+    done = DoneEvent(
+        request_id=request_id,
+        latency_ms=int((time.monotonic() - request_started) * 1000),
+    )
+    yield done
+    _record_query_after_done(
+        sink,
+        QueryLogRecord(
+            request_id=request_id,
+            route=delivery_route,
+            query_type="multi_goal",
+            kb_id=request.kb_id,
+            release_id=release_id,
+            latency_ms=done.latency_ms,
+            table_fact_hits=table_hits,
+            vector_hits=vector_hits,
+            reason_codes=(
+                ["GOAL_CATALOG_DELIVERY_READY"]
+                if catalog_projection
+                else list(projection.reason_codes)
+            ),
+            disposition="proceed",
+            authorization_outcome="full",
+            execution_invoked=invoked,
+            retrieval_invoked=retrieved,
+        ),
+    )
+
+
+async def _stream_multi_goal_handoff(
+    *,
+    route_planning: RoutePlanningResult,
+    request: ChatRequest,
+    request_id: str,
+    request_started: float,
+    release_id: str | None,
+    query_envelope: QueryEnvelope | None,
+    route_plan_service: RoutePlanService,
+    restored_knowledge_plan: Any,
+    knowledge_agent_exchange: Any,
+    knowledge_material_finalization_consumer: Callable[[Mapping[str, Any]], None] | None,
+    supervisor_plan: SupervisorTaskPlanV1 | None,
+    supervisor_goal_control: GoalExecutionControl | None,
+    goal_orchestration_runtime: GoalOrchestrationRuntime | None,
+    goal_evidence_assembler: EvidenceAssembler | None,
+    goal_business_date_reader: GoalBusinessDateReader | None,
+    goal_business_date_review_enabled: bool,
+    goal_topic_review_reader: GoalTopicReviewReader | None,
+    goal_document_topics_enabled: bool,
+    goal_catalog_snapshot_service: AuthorizedKnowledgeBaseSnapshotService | None,
+    goal_catalog_topic_reader: CatalogTopicReviewReader | None,
+    goal_document_catalog_enabled: bool,
+    goal_database_query_access_factory: GoalDatabaseQueryAccessFactory | None,
+    lf_detail_execution: Any,
+    lf_detail_receipt_consumer: Any,
+    goal_document_full_text_enabled: bool,
+    goal_revision_date_reader: GoalRevisionDateReviewReader | None,
+    goal_report_delivery_enabled: bool,
+    goal_report_artifact_enabled: bool,
+    goal_report_service: Any | None,
+    goal_report_actor: Any | None,
+    goal_knowledge_strategy: KnowledgeQuestionAnswerStrategy | None,
+    goal_knowledge_verifier: KnowledgeSemanticEntailmentVerifier | None,
+    goal_section_access_revalidator: Callable[..., None] | None,
+    goal_analysis_budget: AnalysisBudget | None,
+    goal_fact_partial_delivery_enabled: bool,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    sink: ObservabilitySink,
+    badcase_store: Any | None,
+) -> AsyncIterator[BaseModel]:
+    handoff = route_planning.multi_goal_handoff
+    clarification = None
+    projection = None
+    invoked = False
+    retrieved = False
+    stage = "execution"
+    reason = "MULTI_GOAL_EXECUTION_UNAVAILABLE"
+    message = "多目标执行当前不可用，请稍后重试。"
+    goal_progress = None
+    terminal_progress = "failed"
+    terminal_authorization = "full"
+    execution_reason_codes: tuple[str, ...] = ()
+    try:
+        if goal_orchestration_runtime is not None:
+            invoked = True
+
+            async def execute_goals():
+                if restored_knowledge_plan is not None:
+                    knowledge_agent_exchange.check()
+                    return knowledge_agent_exchange.outcome
+                observe_phase(request_id, "execution")
+                return await goal_orchestration_runtime.execute_goal_handoff(
+                    handoff,
+                    max_calls=len(handoff.route.goals)
+                    + int(
+                        getattr(get_settings().flags, "goal_execution_feedback_v1", False)
+                    ),
+                    max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS,
+                    **({'goal_control': supervisor_goal_control}
+                       if supervisor_goal_control is not None else {}),
+                )
+
+            async with aclosing(
+                _primary_progress_events(execute_goals, request, request_id)
+            ) as updates:
+                async for update in updates:
+                    if isinstance(update, ObservedResult):
+                        goal_progress = update.progress
+                        if update.error is not None:
+                            raise update.error
+                        outcome = update.value
+                    else:
+                        yield update
+            invoked = outcome.batch is not None and outcome.batch.used_calls > 0
+            retrieved = outcome.batch is not None and any(
+                result.capability_id == "knowledge_search"
+                for result in outcome.batch.results
+            )
+            clarification = handoff.route.clarification
+            if clarification is not None:
+                reason, message = "ROUTE_PLAN_CLARIFY", clarification.safe_question
+            else:
+                stage = "evidence"
+                catalog_only = (
+                    goal_document_catalog_enabled
+                    and not handoff.route.unmapped_requirements
+                    and all(
+                        goal.goal_type == "knowledge.question_answer"
+                        and goal.output_intent == "document_catalog"
+                        for goal in handoff.route.goals
+                    )
+                )
+                full_text = (
+                    goal_document_full_text_enabled
+                    and outcome.batch is not None
+                    and any(
+                        result.capability_id == "knowledge_document_full_text"
+                        for result in outcome.batch.results
+                    )
+                )
+
+                product_dependency_evidence = None
+
+                def finish_business_delivery():
+                    nonlocal stage
+                    if goal_database_query_access_factory is None and lf_detail_execution is None:
+                        raise ValueError("GOAL_BUSINESS_EVIDENCE_SOURCE_UNAVAILABLE")
+                    stage = "delivery"
+                    return _project_business_handoff(handoff, outcome, goal_database_query_access_factory,
+                        lf_detail_execution, lf_detail_receipt_consumer, approved_evidence=product_dependency_evidence)
+
+                def compose_delivery(status, knowledge_request=None):
+                    catalog = (
+                        finish_catalog_delivery()
+                        if goal_document_catalog_enabled
+                        and any(
+                            goal.output_intent == "document_catalog"
+                            for goal in handoff.route.goals
+                        )
+                        else None
+                    )
+                    business = (
+                        finish_business_delivery()
+                        if any(
+                            (
+                                result.capability_id in {"business_lookup", "business_order_range_lookup"}
+                                and goal_database_query_access_factory is not None
+                                or result.capability_id == "descriptive_analytics"
+                                or result.capability_id in PROTECTED_DETAIL_RULES and lf_detail_execution is not None
+                            )
+                            and result.status in {"ok", "empty"}
+                            for result in outcome.batch.results
+                        )
+                        else None
+                    )
+                    composite_type = (
+                        GoalCompositeDeliveryProjectionV2
+                        if type(knowledge_request) is GoalDeliveryRequestV3
+                        else GoalCompositeDeliveryProjectionV1
+                    )
+                    composite = composite_type.build(
+                        route_plan=handoff.route,
+                        grant=handoff.grant,
+                        status=status,
+                        knowledge_request=knowledge_request,
+                        catalog=catalog,
+                        business=business,
+                        projected_at=datetime.now(timezone.utc),
+                        report_enabled=goal_report_delivery_enabled
+                        and composite_type is GoalCompositeDeliveryProjectionV1,
+                    )
+                    if (
+                        composite_type is GoalCompositeDeliveryProjectionV2
+                        or not goal_report_delivery_enabled
+                        or not goal_report_artifact_enabled
+                        or goal_report_service is None
+                        or goal_report_actor is None
+                    ):
+                        return composite
+                    from app.domain.reporting.goal_report_artifact import (
+                        GoalReportArtifactRequestV1,
+                    )
+
+                    results = []
+                    # One original request budget covers every artifact; a report cannot reset it.
+                    report_started = time.monotonic()
+                    for goal in handoff.route.goals:
+                        if goal.goal_type != "delivery.report_request":
+                            continue
+                        if time.monotonic() - report_started >= 10:
+                            from app.domain.reporting.goal_report_result import (
+                                GoalReportArtifactResultV1,
+                            )
+
+                            results.append(
+                                GoalReportArtifactResultV1(
+                                    request_id=handoff.grant.request_id,
+                                    trace_id=handoff.grant.trace_id,
+                                    report_goal_id=goal.goal_id,
+                                    outcome="failed",
+                                    reason_code="GOAL_REPORT_TIMEOUT",
+                                )
+                            )
+                            continue
+                        selected = set(goal.depends_on_goal_ids)
+                        report_request = GoalReportArtifactRequestV1.build(
+                            composite=composite,
+                            report_goal_id=goal.goal_id,
+                            actor_context=handoff.envelope.actor_context,
+                            runtime_snapshot=handoff.envelope.runtime_snapshot,
+                            compilation=outcome.compilation,
+                            execution_batch=outcome.batch,
+                            knowledge_scopes=tuple(
+                                scope
+                                for scope in outcome.knowledge_scopes
+                                if scope.node_scope.goal_id in selected
+                            ),
+                            requested_at=datetime.now(timezone.utc),
+                        )
+                        results.append(
+                            goal_report_service.create_goal_report_html(
+                                report_request,
+                                goal_report_actor,
+                                remaining_duration_seconds=max(
+                                    0, 10 - (time.monotonic() - report_started)
+                                ),
+                            )
+                        )
+                    return GoalCompositeDeliveryProjectionV1.build(
+                        route_plan=composite.route_plan,
+                        grant=composite.grant,
+                        status=composite.status,
+                        knowledge_request=composite.knowledge_request,
+                        catalog=composite.catalog,
+                        business=composite.business,
+                        report_enabled=composite.report_enabled,
+                        projected_at=composite.projected_at,
+                        report_artifacts=tuple(results),
+                    )
+
+                def read_catalog_evidence():
+                    observe_phase(request_id, "evidence")
+                    if (
+                        goal_catalog_snapshot_service is None
+                        or goal_catalog_topic_reader is None
+                    ):
+                        raise ValueError("GOAL_CATALOG_EVIDENCE_SOURCE_UNAVAILABLE")
+
+                    capture = goal_catalog_snapshot_service.capture(
+                        request_id=handoff.grant.request_id,
+                        trace_id=handoff.grant.trace_id,
+                        grant=handoff.grant,
+                        retrieval_target_ids=tuple(
+                            sorted(handoff.grant.knowledge_base_ids)
+                        ),
+                        include_document_identities=True,
+                    )
+                    refs = {ref.kb_id: ref for ref in capture.snapshot.knowledge_bases}
+                    reviewed = {
+                        (
+                            item.kb_id,
+                            item.document_id,
+                        ): goal_catalog_topic_reader.active_topic_review_for_identity(
+                            item,
+                            refs[item.kb_id],
+                        )
+                        for item in capture.document_identities
+                    }
+                    return govern_goal_catalog(
+                        handoff.route,
+                        handoff.grant,
+                        outcome.batch,
+                        outcome.knowledge_scopes,
+                        capture.snapshot,
+                        capture.document_identities,
+                        reviewed,
+                        contract_version=2,
+                    )
+
+                catalog_dependency_evidence = None
+
+                def finish_catalog_delivery():
+                    nonlocal stage
+                    evidence = read_catalog_evidence()
+                    if catalog_dependency_evidence is not None:
+                        # Fresh captures have new timestamps; revalidate selection, not time hashes.
+                        excluded = {"current_snapshot_hash", "content_hash"}
+                        if evidence.model_dump(exclude=excluded) != (
+                            catalog_dependency_evidence.model_dump(exclude=excluded)
+                        ):
+                            raise ValueError("GOAL_CATALOG_DEPENDENCY_PROOF_CHANGED")
+                        evidence = catalog_dependency_evidence
+                    stage = "analysis"
+                    observe_phase(request_id, stage)
+                    analysis = analyze_goal_catalog(
+                        evidence,
+                        handoff.route,
+                        handoff.grant,
+                        analyzed_at=datetime.now(timezone.utc),
+                    )
+                    stage = "delivery"
+                    observe_phase(request_id, stage)
+                    return project_goal_catalog(
+                        analysis,
+                        handoff.grant,
+                        projected_at=datetime.now(timezone.utc),
+                    )
+
+                if catalog_only and type(outcome.batch) is GoalExecutionBatchV1:
+                    async with aclosing(
+                        _primary_progress_events(
+                            partial(anyio.to_thread.run_sync, finish_catalog_delivery),
+                            request,
+                            request_id,
+                            progress=goal_progress,
+                        )
+                    ) as updates:
+                        async for update in updates:
+                            if isinstance(update, ObservedResult):
+                                goal_progress = update.progress
+                                if update.error is not None:
+                                    raise update.error
+                                projection = update.value
+                            else:
+                                yield update
+                    reason = (
+                        f"GOAL_CATALOG_DELIVERY_{projection.outcome.upper()}"
+                        if projection.outcome in {"ready", "partial", "failed"}
+                        else "GOAL_CATALOG_EVIDENCE_INSUFFICIENT"
+                    )
+                    message = _goal_stage_terminal_message(handoff.route, reason)
+                    if projection.outcome == "refused":
+                        projection = None
+                elif outcome.batch is None and outcome.compilation.plan is None:
+                    stage = "execution"
+                    reason = "MULTI_GOAL_NO_EXECUTABLE_GOALS"
+                    message = _goal_unexecuted_status_message(
+                        outcome.compilation,
+                        handoff.route,
+                        handoff.grant,
+                    )
+                elif (
+                    type(outcome.batch) not in {GoalExecutionBatchV1, GoalExecutionBatchV2}
+                    or outcome.admission_context is None
+                    and not full_text
+                    or goal_evidence_assembler is None
+                ):
+                    reason = "MULTI_GOAL_EVIDENCE_DELIVERY_NOT_READY"
+                    message = "多目标执行缺少可核验的证据交接，本次不能生成可靠答案。"
+                    if type(outcome.batch) in {GoalExecutionBatchV1, GoalExecutionBatchV2}:
+                        status = await anyio.to_thread.run_sync(
+                            lambda: build_goal_evidence_status_batch(
+                                handoff.route,
+                                outcome.compilation,
+                                outcome.batch,
+                                handoff.grant,
+                                assessed_at=datetime.now(timezone.utc),
+                            )
+                        )
+                        message = _goal_terminal_status_message(status)
+                        execution_reason_codes = tuple(dict.fromkeys(
+                            entry.reason_code for entry in status.entries
+                            if entry.outcome == "failed" and entry.reason_code in GOAL_FAILURE_MESSAGES
+                        ))
+                        if len(execution_reason_codes) == 1 and all(
+                            entry.reason_code == execution_reason_codes[0] for entry in status.entries
+                        ):
+                            stage, reason = "execution", execution_reason_codes[0]
+                        if outcome.admission_context is None and any(
+                            result.status in {"ok", "empty"}
+                            and (
+                                result.capability_id == "knowledge_catalog"
+                                and goal_document_catalog_enabled
+                                or result.capability_id
+                                in {"business_lookup", "business_order_range_lookup"}
+                                and goal_database_query_access_factory is not None
+                                or result.capability_id == "descriptive_analytics"
+                                or result.capability_id in PROTECTED_DETAIL_RULES and lf_detail_execution is not None
+                            )
+                            for result in outcome.batch.results
+                        ):
+                            async with aclosing(
+                                _primary_progress_events(
+                                    partial(
+                                        anyio.to_thread.run_sync,
+                                        lambda: compose_delivery(status),
+                                    ),
+                                    request,
+                                    request_id,
+                                    progress=goal_progress,
+                                )
+                            ) as updates:
+                                async for update in updates:
+                                    if isinstance(update, ObservedResult):
+                                        goal_progress = update.progress
+                                        if update.error is not None:
+                                            raise update.error
+                                        projection = update.value
+                                    else:
+                                        yield update
+                            if projection.outcome == "refused":
+                                projection = None
+                else:
+
+                    def finish_supplement_delivery():
+                        nonlocal stage, terminal_progress
+                        exchange = knowledge_agent_exchange
+                        if exchange is None or exchange.supplement is None:
+                            raise ValueError("GOAL_SUPPLEMENT_MATERIAL_MISSING")
+                        exchange.check()
+                        parent_request = exchange.analysis_request
+                        if parent_request is None:
+                            raise ValueError("GOAL_SUPPLEMENT_PARENT_ANALYSIS_MISSING")
+                        supplement = exchange.supplement
+                        batch = GoalKnowledgeSupplementBatchV1.model_validate(
+                            supplement["batch"]
+                        )
+                        context = TypeAdapter(
+                            GoalDocumentAdmissionContextV1
+                            | GoalDocumentAdmissionContextV2
+                            | GoalDocumentAdmissionContextV3
+                            | GoalDocumentAdmissionContextV4
+                            | GoalDocumentAdmissionContextV5
+                            | GoalDocumentAdmissionContextV6
+                        ).validate_python(supplement["admission_context"])
+                        from app.domain.skill_runtime.knowledge_scope import (
+                            GoalKnowledgeScopeV1,
+                        )
+
+                        supplement_scopes = tuple(
+                            GoalKnowledgeScopeV1.model_validate(item)
+                            for item in supplement.get("knowledge_scopes", ())
+                        )
+                        if not supplement_scopes:
+                            raise ValueError(
+                                "GOAL_SUPPLEMENT_KNOWLEDGE_SCOPE_MISSING"
+                            )
+                        assembler = goal_evidence_assembler
+                        if assembler is None:
+                            raise ValueError("GOAL_SUPPLEMENT_EVIDENCE_UNAVAILABLE")
+                        if getattr(parent_request, "schema_version", None) not in {
+                            "goal-analysis-request.v1",
+                            "goal-analysis-request.v3",
+                            "goal-analysis-request.v8",
+                        }:
+                            raise ValueError(
+                                "GOAL_SUPPLEMENT_ANALYSIS_VERSION_UNSUPPORTED"
+                            )
+                        if (
+                            goal_knowledge_strategy is None
+                            or goal_knowledge_verifier is None
+                            or goal_analysis_budget is None
+                        ):
+                            return (
+                                None,
+                                "GOAL_ANALYSIS_UNAVAILABLE",
+                                _goal_stage_terminal_message(
+                                    handoff.route,
+                                    "GOAL_ANALYSIS_UNAVAILABLE",
+                                ),
+                            )
+                        assessed_at = datetime.now(timezone.utc)
+                        for scope in supplement_scopes:
+                            scope.require_current(assessed_at)
+                            revalidate_goal_knowledge_scope(
+                                scope,
+                                goal_section_access_revalidator,
+                                stage="evidence_ingress",
+                            )
+                        exchange.check()
+                        processing = assembler.ingest_goal_documents(
+                            batch,
+                            compilation=outcome.compilation,
+                            grant=handoff.grant,
+                            scopes=supplement_scopes,
+                            assessed_at=assessed_at,
+                            admission_context=context,
+                            route=handoff.route,
+                        )
+                        admission = EvidenceAdmissionGate(
+                            default_admission_policy(
+                                policy_snapshot_version=context.runtime_ref.policy_snapshot_version,
+                            )
+                        ).admit_goal_documents(
+                            processing,
+                            admission_context=context,
+                            batch=batch,
+                            grant=handoff.grant,
+                            route=handoff.route,
+                            scopes=supplement_scopes,
+                            assessed_at=assessed_at,
+                        )
+                        governance = assembler.assemble_goal_governance(
+                            processing,
+                            admission,
+                            context,
+                            handoff.route,
+                        )
+                        supplement_view = assembler._build_goal_document_evidence_view(
+                            processing,
+                            admission,
+                            context,
+                            handoff.route,
+                            governance,
+                            handoff.grant,
+                            built_at=assessed_at,
+                            eligible_goal_ids=None,
+                        )
+                        merged_view = assembler.merge_goal_document_supplement_view(
+                            parent_request.evidence_view,
+                            supplement_view,
+                            batch,
+                            built_at=assessed_at,
+                        )
+                        revised_request = build_goal_supplement_analysis_request(
+                            parent_request,
+                            merged_view,
+                            route_plan=handoff.route,
+                            handoff_at=assessed_at,
+                        )
+                        exchange.check()
+                        # The prior draft only knows the parent evidence IDs. Draft again from the merged view.
+                        supplement_fact_partial = (
+                            goal_fact_partial_delivery_enabled
+                            and route_plan_service.subject_clarification_enabled
+                            and revised_request.status_batch.outcome == "ready"
+                            and all(
+                                entry.outcome == "ready"
+                                for entry in revised_request.status_batch.entries
+                            )
+                            and all(
+                                goal.goal_type == "knowledge.question_answer"
+                                and goal.output_intent != "document_catalog"
+                                and not (
+                                    getattr(
+                                        get_settings().flags,
+                                        "goal_document_synthesis_v1",
+                                        False,
+                                    )
+                                    and goal.output_intent in {"summary", "comparison"}
+                                )
+                                and not goal.depends_on_goal_ids
+                                for goal in handoff.route.goals
+                            )
+                        )
+                        stage = "analysis"
+                        observe_phase(request_id, stage)
+                        analysis = analyze_goal_documents(
+                            revised_request,
+                            goal_knowledge_strategy,
+                            goal_knowledge_verifier,
+                            section_consumer=goal_verified_section_consumer(
+                                revised_request,
+                                supplement_scopes,
+                                goal_section_access_revalidator,
+                            ),
+                            subject_clarification_v1=route_plan_service.subject_clarification_enabled,
+                            fact_partial_delivery_v1=supplement_fact_partial,
+                            record_range_lookup_v1=getattr(
+                                route_plan_service,
+                                "record_range_lookup_enabled",
+                                False,
+                            ),
+                            quality_v1=getattr(
+                                get_settings().flags,
+                                "goal_analysis_quality_v1",
+                                False,
+                            ),
+                            document_synthesis_v1=getattr(
+                                get_settings().flags,
+                                "goal_document_synthesis_v1",
+                                False,
+                            ),
+                            **(
+                                {
+                                    "coverage_consumer": exchange.receive_coverage,
+                                    "evidence_gap_consumer": exchange.receive_evidence_assessment,
+                                }
+                                if supervisor_plan is not None
+                                else {}
+                            ),
+                        )
+                        exchange.receive_analysis(analysis)
+                        exchange.check()
+                        stage = "delivery"
+                        observe_phase(request_id, stage)
+                        delivery_request = build_goal_supplement_delivery_request(
+                            revised_request,
+                            analysis,
+                            handoff.grant,
+                            requested_at=datetime.now(timezone.utc),
+                        )
+                        delivery = project_goal_delivery(delivery_request)
+                        if delivery.outcome not in {
+                            "ready",
+                            "partial",
+                            "insufficient",
+                        }:
+                            terminal_progress = (
+                                "refused"
+                                if delivery.outcome == "refused"
+                                else "failed"
+                            )
+                            return (
+                                None,
+                                "GOAL_SUPPLEMENT_DELIVERY_NOT_READY",
+                                "\n\n".join(
+                                    render_goal_delivery_entry(entry, {})
+                                    for entry in delivery.entries
+                                ),
+                            )
+                        exchange.commit_supplement(
+                            revised_request,
+                            delivery_request,
+                            delivery,
+                            persist_finalization=knowledge_material_finalization_consumer,
+                        )
+                        return delivery, "GOAL_DELIVERY_READY", ""
+
+                    def finish_goal_delivery():
+                        nonlocal stage, clarification, catalog_dependency_evidence, terminal_progress
+                        if (
+                            knowledge_agent_exchange is not None
+                            and knowledge_agent_exchange.finalization is not None
+                        ):
+                            exchange = knowledge_agent_exchange
+                            exchange.check()
+                            assessed_at = datetime.now(timezone.utc)
+                            for scope in exchange.finalized_scopes():
+                                scope.require_current(assessed_at)
+                                revalidate_goal_knowledge_scope(
+                                    scope,
+                                    goal_section_access_revalidator,
+                                    stage="delivery",
+                                )
+                            exchange.check()
+                            stage = "delivery"
+                            observe_phase(request_id, stage)
+                            return (
+                                exchange.finalized_delivery(),
+                                "GOAL_DELIVERY_READY",
+                                "",
+                            )
+                        if (
+                            knowledge_agent_exchange is not None
+                            and knowledge_agent_exchange.supplement is not None
+                        ):
+                            return finish_supplement_delivery()
+                        observe_phase(request_id, "evidence")
+                        assessed_at = datetime.now(timezone.utc)
+                        batch = outcome.batch
+                        context = outcome.admission_context
+                        assembler = goal_evidence_assembler
+                        processing = admission = governance = None
+                        if context is not None:
+                            if goal_document_topics_enabled and type(context) in {
+                                GoalDocumentAdmissionContextV3,
+                                GoalDocumentAdmissionContextV4,
+                                GoalDocumentAdmissionContextV5,
+                                GoalDocumentAdmissionContextV6,
+                            }:
+                                if goal_topic_review_reader is None:
+                                    raise ValueError("GOAL_TOPIC_REVIEW_READER_UNAVAILABLE")
+                                require_current_goal_topics(
+                                    context, batch, goal_topic_review_reader
+                                )
+                            if goal_business_date_review_enabled and any(
+                                item.freshness.status == "known" for item in context.items
+                            ):
+                                if goal_business_date_reader is None:
+                                    raise ValueError(
+                                        "GOAL_BUSINESS_DATE_READER_UNAVAILABLE"
+                                    )
+                                require_current_goal_business_dates(
+                                    context,
+                                    batch,
+                                    goal_business_date_reader,
+                                )
+                            processing = assembler.ingest_goal_documents(
+                                batch,
+                                compilation=outcome.compilation,
+                                grant=handoff.grant,
+                                scopes=outcome.knowledge_scopes,
+                                assessed_at=assessed_at,
+                                admission_context=context,
+                                route=handoff.route,
+                                **(
+                                    {
+                                        "continuation_checkpoint": outcome.continuation_checkpoint,
+                                        "continuation_context": GoalToolExecutionContext(
+                                            compilation=outcome.compilation,
+                                            route=handoff.route,
+                                            grant=handoff.grant,
+                                        ),
+                                        "original_request_id": (
+                                            handoff.pending_state
+                                            or handoff.previous_pending_state
+                                        ).original_request_id,
+                                        "conversation_session_id": (
+                                            handoff.pending_state
+                                            or handoff.previous_pending_state
+                                        ).session_id,
+                                    }
+                                    if type(batch) is GoalExecutionBatchV2
+                                    else {}
+                                ),
+                            )
+                            admission = EvidenceAdmissionGate(
+                                default_admission_policy(
+                                    policy_snapshot_version=context.runtime_ref.policy_snapshot_version,
+                                )
+                            ).admit_goal_documents(
+                                processing,
+                                admission_context=context,
+                                batch=batch,
+                                grant=handoff.grant,
+                                route=handoff.route,
+                                scopes=outcome.knowledge_scopes,
+                                assessed_at=assessed_at,
+                            )
+                            governance = assembler.assemble_goal_governance(
+                                processing,
+                                admission,
+                                context,
+                                handoff.route,
+                            )
+                        partial = False
+                        partial_v3 = False
+                        if not full_text and governance.sufficiency != "sufficient":
+                            status = build_goal_evidence_status_batch(
+                                handoff.route,
+                                outcome.compilation,
+                                batch,
+                                handoff.grant,
+                                assessed_at=assessed_at,
+                                processing=processing,
+                                admission=admission,
+                                admission_context=context,
+                                governance=governance,
+                                scopes=outcome.knowledge_scopes,
+                            )
+                            business_result_available = any(
+                                result.status in {"ok", "empty"}
+                                and (
+                                    (
+                                        result.capability_id
+                                        in {
+                                            "business_lookup",
+                                            "business_order_range_lookup",
+                                        }
+                                        and goal_database_query_access_factory
+                                        is not None
+                                    )
+                                    or (
+                                        result.capability_id in PROTECTED_DETAIL_RULES
+                                        and lf_detail_execution is not None
+                                    )
+                                )
+                                for result in outcome.batch.results
+                            )
+                            business_failure_partial = (
+                                business_result_available
+                                and any(
+                                    goal.goal_type
+                                    in {
+                                        "business.order.lookup",
+                                        "business.order_shipments",
+                                        *DETAIL_GOAL_RULES,
+                                    }
+                                    for goal in handoff.route.goals
+                                )
+                                and any(
+                                    entry.outcome == "failed"
+                                    for entry in status.entries
+                                )
+                                and all(
+                                    entry.outcome
+                                    in {"failed", "unsupported", "blocked"}
+                                    for entry in status.entries
+                                )
+                            )
+                            if business_failure_partial:
+                                projection = compose_delivery(status)
+                                if projection.outcome in {"ready", "partial"}:
+                                    return projection, "GOAL_DELIVERY_READY", ""
+                            partial = (
+                                type(context)
+                                in {
+                                    GoalDocumentAdmissionContextV1,
+                                    GoalDocumentAdmissionContextV3,
+                                }
+                                and batch.disposition == "partial"
+                                and not handoff.route.unmapped_requirements
+                                and all(
+                                    goal.goal_type == "knowledge.question_answer"
+                                    and not goal.depends_on_goal_ids
+                                    for goal in handoff.route.goals
+                                )
+                                and {item.outcome for item in status.entries}
+                                == {"failed", "covered_not_ready"}
+                            )
+                            partial_v3 = (
+                                type(handoff.route)
+                                in {RoutePlanV3, RoutePlanV4, RoutePlanV5}
+                                and any(
+                                    item.outcome == "covered_not_ready"
+                                    for item in status.entries
+                                )
+                                and all(
+                                    item.outcome
+                                    in {
+                                        "covered_not_ready",
+                                        "failed",
+                                        "unsupported",
+                                        "blocked",
+                                    }
+                                    for item in status.entries
+                                )
+                            )
+                            partial = partial or partial_v3
+                            if not partial:
+                                logger.info(
+                                    "subject clarification gate request_id=%s enabled=%s",
+                                    request_id,
+                                    route_plan_service.subject_clarification_enabled,
+                                )
+                                if route_plan_service.subject_clarification_enabled:
+                                    from app.application.evidence.subject_clarification_evidence import (
+                                        build_subject_clarification_evidence,
+                                    )
+
+                                    proof = build_subject_clarification_evidence(
+                                        handoff,
+                                        outcome,
+                                        processing=processing,
+                                        admission=admission,
+                                        governance=governance,
+                                        assessed_at=assessed_at,
+                                    )
+                                    if proof is not None:
+                                        clarification = (
+                                            route_plan_service.open_subject_clarification(
+                                                handoff=handoff,
+                                                proof=proof,
+                                                now=assessed_at,
+                                            )
+                                        )
+                                        if clarification is not None:
+                                            logger.info(
+                                                "subject clarification request_id=%s pending_id=%s goal_id=%s options=%s",
+                                                request_id,
+                                                clarification.pending_route_state_ref,
+                                                proof.goal_id,
+                                                len(proof.sources),
+                                            )
+                                            return (
+                                                None,
+                                                "SUBJECT_CLARIFICATION_REQUIRED",
+                                                clarification.safe_question,
+                                            )
+                                logger.warning(
+                                    "multi-goal evidence refused request_id=%s goals=%s admission=%s coverage=%s",
+                                    handoff.grant.request_id,
+                                    [
+                                        (item.ordinal, item.outcome, item.reason_code)
+                                        for item in status.entries
+                                    ],
+                                    sorted(
+                                        {
+                                            (item.outcome, reason)
+                                            for item in admission.decisions
+                                            for reason in item.reason_codes
+                                        }
+                                    ),
+                                    [
+                                        (
+                                            item.status,
+                                            item.reason_codes,
+                                            len(item.matching_item_ids),
+                                            len(item.mismatched_item_ids),
+                                        )
+                                        for item in (
+                                            *governance.requirement_coverage,
+                                            *(
+                                                entry.coverage
+                                                for entry in getattr(
+                                                    governance, "subject_coverage", ()
+                                                )
+                                            ),
+                                        )
+                                    ]
+                                    if governance is not None
+                                    else [],
+                                )
+                                if all(entry.outcome == "insufficient" for entry in status.entries):
+                                    terminal_progress = "refused"
+                                return (
+                                    None,
+                                    "GOAL_EVIDENCE_INSUFFICIENT",
+                                    _goal_terminal_status_message(status),
+                                )
+                        if full_text:
+                            if (
+                                goal_catalog_snapshot_service is None
+                                or goal_revision_date_reader is None
+                            ):
+                                raise ValueError(
+                                    "GOAL_FULLTEXT_EVIDENCE_SOURCE_UNAVAILABLE"
+                                )
+                            full_evidence = build_goal_revision_full_text_evidence(
+                                handoff,
+                                outcome,
+                                goal_catalog_snapshot_service,
+                                goal_revision_date_reader,
+                                datetime.now(timezone.utc),
+                                clock=lambda: datetime.now(timezone.utc),
+                                undated_content_enabled=get_settings().flags.knowledge_undated_content_v1,
+                            )
+                            if any(
+                                entry.outcome == "refused"
+                                for entry in full_evidence.entries
+                            ):
+                                reason_code = (
+                                    "DOCUMENT_BUSINESS_DATE_UNKNOWN"
+                                    if any(
+                                        "DOCUMENT_BUSINESS_DATE_UNKNOWN"
+                                        in entry.reason_codes
+                                        for entry in full_evidence.entries
+                                    )
+                                    else "GOAL_EVIDENCE_INSUFFICIENT"
+                                )
+                                return (
+                                    None,
+                                    reason_code,
+                                    _goal_stage_terminal_message(
+                                        handoff.route, reason_code
+                                    ),
+                                )
+                            if not full_evidence.items and (
+                                governance is None or governance.sufficiency != "sufficient"
+                            ):
+                                status = build_goal_evidence_status_batch(
+                                    handoff.route,
+                                    outcome.compilation,
+                                    batch,
+                                    handoff.grant,
+                                    assessed_at=datetime.now(timezone.utc),
+                                    processing=processing,
+                                    admission=admission,
+                                    admission_context=context,
+                                    governance=governance,
+                                    scopes=outcome.knowledge_scopes,
+                                )
+                                delivery = compose_delivery(status)
+                                if delivery.outcome in {"ready", "partial"}:
+                                    return delivery, "GOAL_DELIVERY_READY", ""
+                                return (
+                                    None,
+                                    "GOAL_EVIDENCE_NOT_READY",
+                                    _goal_terminal_status_message(status),
+                                )
+                            view = assembler.build_goal_document_evidence_view_v4(
+                                handoff.route,
+                                outcome.compilation,
+                                batch,
+                                handoff.grant,
+                                full_evidence,
+                                built_at=datetime.now(timezone.utc),
+                                processing=processing,
+                                admission=admission,
+                                admission_context=context,
+                                governance=governance,
+                                scopes=outcome.knowledge_scopes,
+                            )
+                        elif (partial_v3 and getattr(get_settings().flags, "product_linkage_v1", False)
+                              and any(g.goal_type == "knowledge.question_answer" and any(
+                                  parent.goal_type == "business.order_grade" and parent.goal_id in g.depends_on_goal_ids
+                                  for parent in handoff.route.goals) for g in handoff.route.goals)):
+                            product_dependency_evidence = build_goal_business_evidence(
+                                handoff, outcome.compilation, batch, goal_database_query_access_factory,
+                                assessed_at=datetime.now(timezone.utc), lf_detail_execution=lf_detail_execution)
+                            view = assembler.build_goal_document_evidence_view_v7(
+                                processing, admission, context, handoff.route, governance, handoff.grant,
+                                batch, outcome.compilation, outcome.knowledge_scopes, product_dependency_evidence,
+                                built_at=datetime.now(timezone.utc), result_relations=lf_detail_execution.result_relations)
+                        elif (
+                            partial_v3
+                            and goal_document_catalog_enabled
+                            and getattr(
+                                get_settings().flags, "goal_result_binding_v1", False
+                            )
+                            and any(
+                                goal.depends_on_goal_ids
+                                for goal in handoff.route.goals
+                                if goal.goal_id
+                                in {
+                                    item.goal_id
+                                    for item in status.entries
+                                    if item.outcome == "covered_not_ready"
+                                }
+                            )
+                        ):
+                            catalog_dependency_evidence = read_catalog_evidence()
+                            view = assembler.build_goal_document_evidence_view_v5(
+                                processing,
+                                admission,
+                                context,
+                                handoff.route,
+                                governance,
+                                handoff.grant,
+                                batch,
+                                outcome.compilation,
+                                outcome.knowledge_scopes,
+                                catalog_dependency_evidence,
+                                built_at=datetime.now(timezone.utc),
+                            )
+                        elif partial_v3:
+                            view = assembler.build_goal_document_partial_evidence_view_v3(
+                                processing,
+                                admission,
+                                context,
+                                handoff.route,
+                                governance,
+                                handoff.grant,
+                                batch,
+                                outcome.compilation,
+                                outcome.knowledge_scopes,
+                                built_at=datetime.now(timezone.utc),
+                            )
+                        elif partial:
+                            eligible = tuple(
+                                item.goal_id
+                                for item in status.entries
+                                if item.outcome == "covered_not_ready"
+                            )
+                            view = assembler.build_goal_document_partial_evidence_view(
+                                processing,
+                                admission,
+                                context,
+                                handoff.route,
+                                governance,
+                                handoff.grant,
+                                batch,
+                                outcome.knowledge_scopes,
+                                eligible_goal_ids=eligible,
+                                built_at=datetime.now(timezone.utc),
+                            )
+                        else:
+                            view = assembler.build_goal_document_evidence_view(
+                                processing,
+                                admission,
+                                context,
+                                handoff.route,
+                                governance,
+                                handoff.grant,
+                                built_at=datetime.now(timezone.utc),
+                            )
+                        status = build_goal_evidence_status_batch(
+                            handoff.route,
+                            outcome.compilation,
+                            batch,
+                            handoff.grant,
+                            assessed_at=datetime.now(timezone.utc),
+                            processing=processing,
+                            admission=admission,
+                            admission_context=context,
+                            governance=governance,
+                            view=view,
+                            scopes=outcome.knowledge_scopes,
+                        )
+                        if (
+                            status.outcome not in {"ready", "not_ready"}
+                            if full_text
+                            else status.outcome != ("not_ready" if partial else "ready")
+                        ):
+                            return (
+                                None,
+                                "GOAL_EVIDENCE_NOT_READY",
+                                _goal_terminal_status_message(status),
+                            )
+                        if (
+                            goal_knowledge_strategy is None
+                            or goal_knowledge_verifier is None
+                            or goal_analysis_budget is None
+                        ):
+                            stage = "analysis"
+                            observe_phase(request_id, stage)
+                            return (
+                                None,
+                                "GOAL_ANALYSIS_UNAVAILABLE",
+                                _goal_stage_terminal_message(
+                                    handoff.route,
+                                    "GOAL_ANALYSIS_UNAVAILABLE",
+                                ),
+                            )
+                        stage = "analysis"
+                        observe_phase(request_id, stage)
+                        record_ids = {
+                            goal.goal_id
+                            for goal in handoff.route.goals
+                            if goal.goal_type == "business.order.lookup"
+                        }
+                        record_times = {
+                            handoff.goal_ids[local.candidate_id]: local.time_scope
+                            for local in handoff.resolved.goal_resolutions
+                            if local.time_scope is not None
+                            and handoff.goal_ids[local.candidate_id] in record_ids
+                        }
+                        fact_partial = (
+                            goal_fact_partial_delivery_enabled
+                            and route_plan_service.subject_clarification_enabled
+                            and status.outcome == "ready"
+                            and all(e.outcome == "ready" for e in status.entries)
+                            and all(
+                                g.goal_type == "knowledge.question_answer"
+                                and g.output_intent != "document_catalog"
+                                and not (
+                                    getattr(
+                                        get_settings().flags,
+                                        "goal_document_synthesis_v1",
+                                        False,
+                                    )
+                                    and g.output_intent in {"summary", "comparison"}
+                                )
+                                and not g.depends_on_goal_ids
+                                for g in handoff.route.goals
+                            )
+                        )
+                        if view.schema_version == "goal-document-evidence-view.v7":
+                            analysis_request = build_goal_analysis_request_v7(
+                                handoff.route, handoff.grant, status, view, goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc))
+                        elif view.schema_version == "goal-document-evidence-view.v5":
+                            analysis_request = build_goal_analysis_request_v5(
+                                handoff.route,
+                                handoff.grant,
+                                status,
+                                view,
+                                goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc),
+                            )
+                        elif full_text:
+                            analysis_request = build_goal_analysis_request_v4(
+                                handoff.route,
+                                handoff.grant,
+                                status,
+                                view,
+                                goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc),
+                                record_time_scopes=record_times,
+                            )
+                        elif partial_v3:
+                            analysis_request = build_goal_analysis_request_v3(
+                                handoff.route,
+                                handoff.grant,
+                                status,
+                                view,
+                                goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc),
+                                record_time_scopes=record_times,
+                            )
+                        elif partial:
+                            analysis_request = build_goal_analysis_request_v2(
+                                handoff.route,
+                                handoff.grant,
+                                status,
+                                view,
+                                goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc),
+                            )
+                        else:
+                            analysis_request = build_goal_analysis_request(
+                                handoff.route,
+                                handoff.grant,
+                                status,
+                                view,
+                                goal_analysis_budget,
+                                handoff_at=datetime.now(timezone.utc),
+                                record_time_scopes=record_times,
+                                allow_partial_facts=fact_partial,
+                            )
+                        knowledge_strategy = goal_knowledge_strategy
+                        if knowledge_agent_exchange is not None:
+                            analysis_request = knowledge_agent_exchange.admit(
+                                route_planning, outcome, analysis_request, fact_partial=fact_partial
+                            )
+                            status = analysis_request.status_batch
+                            if knowledge_agent_exchange.proposals is not None:
+                                knowledge_strategy = goal_knowledge_strategy.with_proposals(
+                                    knowledge_agent_exchange.proposals)
+                        analysis = analyze_goal_documents(
+                            analysis_request,
+                            knowledge_strategy,
+                            goal_knowledge_verifier,
+                            section_consumer=goal_verified_section_consumer(
+                                analysis_request, outcome.knowledge_scopes, goal_section_access_revalidator),
+                            subject_clarification_v1=route_plan_service.subject_clarification_enabled,
+                            fact_partial_delivery_v1=fact_partial,
+                            record_range_lookup_v1=getattr(
+                                route_plan_service, "record_range_lookup_enabled", False
+                            ),
+                            quality_v1=getattr(
+                                get_settings().flags, "goal_analysis_quality_v1", False
+                            ),
+                            document_synthesis_v1=getattr(
+                                get_settings().flags, "goal_document_synthesis_v1", False
+                            ),
+                            **({"coverage_consumer": knowledge_agent_exchange.receive_coverage,
+                                "evidence_gap_consumer": knowledge_agent_exchange.receive_evidence_assessment}
+                               if supervisor_plan is not None
+                               and knowledge_agent_exchange is not None else {}),
+                        )
+                        for entry in analysis.entries:
+                            logger.info(
+                                "goal analysis result request_id=%s goal_id=%s outcome=%s reason_codes=%s",
+                                request_id,
+                                entry.goal_id,
+                                entry.outcome,
+                                entry.reason_codes,
+                            )
+                        if knowledge_agent_exchange is not None:
+                            knowledge_agent_exchange.receive_analysis(analysis)
+                        stage = "delivery"
+                        observe_phase(request_id, stage)
+                        delivery_builder = (
+                            build_goal_delivery_request_v7
+                            if view.schema_version == "goal-document-evidence-view.v7"
+                            else build_goal_delivery_request_v5
+                            if view.schema_version == "goal-document-evidence-view.v5"
+                            else build_goal_delivery_request_v4
+                            if full_text
+                            else build_goal_delivery_request_v3
+                            if partial_v3
+                            else build_goal_delivery_request_v2
+                            if partial
+                            else build_goal_delivery_request
+                        )
+                        delivery_request = delivery_builder(
+                            analysis_request,
+                            analysis,
+                            handoff.grant,
+                            requested_at=datetime.now(timezone.utc),
+                        )
+                        delivery = (
+                            compose_delivery(status, delivery_request)
+                            if full_text or partial_v3
+                            else project_goal_delivery(delivery_request)
+                        )
+                        if delivery.outcome not in {"ready", "partial", "insufficient"}:
+                            terminal_progress = "refused" if delivery.outcome == "refused" else "failed"
+                            return (
+                                None,
+                                "GOAL_DELIVERY_NOT_READY",
+                                delivery.text
+                                if isinstance(delivery, GoalCompositeDeliveryProjectionV1)
+                                else "\n\n".join(
+                                    render_goal_delivery_entry(entry, {})
+                                    for entry in delivery.entries
+                                ),
+                            )
+                        return delivery, "GOAL_DELIVERY_READY", ""
+
+                    async with aclosing(
+                        _primary_progress_events(
+                            partial(anyio.to_thread.run_sync, finish_goal_delivery),
+                            request,
+                            request_id,
+                            progress=goal_progress,
+                        )
+                    ) as updates:
+                        async for update in updates:
+                            if isinstance(update, ObservedResult):
+                                goal_progress = update.progress
+                                if update.error is not None:
+                                    raise update.error
+                                projection, reason, message = update.value
+                            else:
+                                yield update
+    except KnowledgeEvidenceReady:
+        return
+    except Exception as exc:
+        reason = (
+            GOAL_EXECUTION_REFUSED_REASON
+            if isinstance(exc, PermissionError)
+            else exc.code
+            if isinstance(exc, (KnowledgeBaseSnapshotError, KnowledgeBaseRealtimeAccessDenied))
+            else f"MULTI_GOAL_{stage.upper()}_FAILED"
+        )
+        if isinstance(exc, (PermissionError, KnowledgeBaseRealtimeAccessDenied)):
+            terminal_progress = "refused"
+            terminal_authorization = "denied"
+        message = _goal_stage_terminal_message(handoff.route, reason)
+        await anyio.to_thread.run_sync(
+            lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
+        )
+        logger.error(
+            "multi-goal request stopped request_id=%s stage=%s error_type=%s error_code=%s frames=%s",
+            request_id,
+            stage,
+            type(exc).__name__,
+            str(exc) if isinstance(exc, KnowledgeBaseRealtimeAccessDenied) or str(exc) in {
+                "GOAL_FULLTEXT_SUBJECT_COVERAGE_INCOMPLETE",
+                "GOAL_FULLTEXT_SUBJECT_DOCUMENT_MISMATCH",
+                "GOAL_FULLTEXT_DOCUMENT_DERIVATION_INVALID",
+                "GOAL_FULLTEXT_CURRENT_RELEASE_PROOF_INVALID",
+            }
+            else "UNCLASSIFIED",
+            [
+                (frame.f_code.co_name, line)
+                for frame, line in traceback.walk_tb(exc.__traceback__)
+            ],
+        )
+    except BaseException:
+        with anyio.CancelScope(shield=True):
+            await anyio.to_thread.run_sync(
+                lambda: route_plan_service.terminate_multi_goal_handoff(handoff)
+            )
+        raise
+    finally:
+        if goal_orchestration_runtime is not None:
+            goal_orchestration_runtime.release(request_id)
+    if projection is not None:
+        async for event in _emit_multi_goal_projection_events(
+            projection=projection,
+            handoff=handoff,
+            outcome=outcome,
+            goal_progress=goal_progress,
+            request=request,
+            request_id=request_id,
+            request_started=request_started,
+            release_id=release_id,
+            query_envelope=query_envelope,
+            delivery_view_consumer=delivery_view_consumer,
+            sink=sink,
+            invoked=invoked,
+            retrieved=retrieved,
+        ):
+            yield event
+        return
+    if goal_progress is not None and goal_progress.snapshot.status == "running":
+        yield TaskProgressEvent(progress=goal_progress.finish(terminal_progress))
+    async for event in _route_plan_terminal_events(
+        request=request,
+        request_id=request_id,
+        started=request_started,
+        disposition="clarify" if clarification else "reject",
+        message=message,
+        reason=reason,
+        clarification=clarification,
+        sink=sink,
+        badcase_store=badcase_store,
+        release_id=release_id,
+        terminal_stage=stage,
+        authorization_outcome=terminal_authorization,
+        additional_reason_codes=execution_reason_codes,
+        workspace_trace_id=str(request.routing_trace_id)
+        if request.routing_trace_id
+        else None,
+        execution_invoked=invoked,
+        retrieval_invoked=retrieved,
+        omit_content_from_log=True,
+    ):
+        if not (goal_progress is not None and isinstance(event, StartEvent)):
+            yield event
+    return
+
+
+async def _stream_fixed_e0_cockpit(
+    *,
+    request: ChatRequest,
+    request_id: str,
+    request_started: float,
+    release_id: str | None,
+    fixed_e0_routing_started_at: datetime,
+    fixed_e0_routing_started: float,
+    fixed_e0_chat_primary: Any | None,
+    query_envelope: QueryEnvelope | None,
+    shared_packet: ContextPacket | None,
+    route_planning: RoutePlanningResult | None,
+    resource_routing_decision: ResourceRoutingDecision | None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    delivery_view_attempted: Callable[[], None] | None,
+    sink: ObservabilitySink,
+    badcase_store: Any | None,
+) -> AsyncIterator[BaseModel]:
+    record_fixed_e0_stage_span(
+        sink,
+        trace_id=request_id,
+        release_id=release_id,
+        stage="query_routing",
+        started_at=fixed_e0_routing_started_at,
+        completed_at=datetime.now(timezone.utc),
+        duration_ms=max(0, int((time.monotonic() - fixed_e0_routing_started) * 1000)),
+    )
+    if (
+        fixed_e0_chat_primary is not None
+        and query_envelope is not None
+        and shared_packet is not None
+        and route_planning is not None
+        and route_planning.status == "planned"
+        and route_planning.plan is not None
+        and route_planning.grant is not None
+        and resource_routing_decision is not None
+        and delivery_view_consumer is not None
+    ):
+        progress_started = False
+        observed_result = None
+        try:
+            if delivery_view_attempted is not None:
+                delivery_view_attempted()
+            run_primary = partial(
+                fixed_e0_chat_primary.run,
+                query_envelope=query_envelope,
+                context_packet=shared_packet,
+                route_plan=route_planning.plan,
+                grant=route_planning.grant,
+                resource_routing=resource_routing_decision,
+                analysis_directive=route_planning.analysis_directive,
+                analysis_directive_decision=route_planning.analysis_directive_decision,
+            )
+            async with aclosing(
+                _primary_progress_events(run_primary, request, request_id)
+            ) as progress_events:
+                async for update in progress_events:
+                    if isinstance(update, ObservedResult):
+                        observed_result = update if update.progress is not None else None
+                        if update.error is not None:
+                            raise update.error
+                        primary = update.value
+                    else:
+                        progress_started = progress_started or isinstance(update, StartEvent)
+                        yield update
+            if not progress_started:
+                yield StartEvent(
+                    request_id=request_id,
+                    session_id=request.session_id,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                )
+            yield ContextEvent(
+                dialogue_act="new_question",
+                standalone_query=shared_packet.effective_query,
+                inherits_previous_turn=False,
+            )
+            yield RouteEvent(
+                route="doc",
+                reason="fixed_e0_skill_primary",
+                flags={
+                    "fixed_e0_primary": True,
+                    "skill_id": primary.skill_id,
+                    "skill_version": primary.skill_version,
+                },
+            )
+            yield RetrievalEvent(
+                planner="fixed_e0_execution_plan.v1",
+                table_fact_hits=0,
+                vector_hits=0,
+                rerank_hits=0,
+            )
+            try:
+                delivery_view_consumer(primary.view_model)
+            except Exception as exc:
+                raise AttachmentPrimaryDispatcherError(
+                    exc.code
+                    if isinstance(exc, AttachmentDeliveryAccessDenied)
+                    else "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
+                    terminal_stage="delivery",
+                    execution_invoked=True,
+                    retrieval_invoked=True,
+                ) from exc
+            # Keep JSON responses and stored transcript text aligned with
+            # the same governed Delivery view rendered by SSE clients.
+            for chunk in _answer_delta_chunks(document_compatibility_text(primary.view_model)):
+                yield AnswerDeltaEvent(content=chunk)
+                # Give the ASGI transport a scheduling point between verified
+                # chunks.  The content has already passed Analysis and Delivery;
+                # this changes flush timing only, never verification semantics.
+                await anyio.lowlevel.checkpoint()
+            yield CitationsEvent(
+                items=[_project_primary_citation(item) for item in primary.citations]
+            )
+            if observed_result is not None:
+                yield TaskProgressEvent(
+                    progress=observed_result.progress.finish_delivery(primary.view_model.status)
+                )
+            yield DoneEvent(
+                request_id=request_id,
+                latency_ms=int((time.monotonic() - request_started) * 1000),
+            )
+            return
+        except Exception as exc:
+            if (
+                observed_result is not None
+                and observed_result.progress.snapshot.status == "running"
+            ):
+                yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
+            logger.exception(
+                "fixed E0 cockpit primary failed",
+                extra={"request_id": request_id},
+            )
+            reason = getattr(exc, "code", "FIXED_E0_COCKPIT_PRIMARY_FAILED")
+            async for event in _route_plan_terminal_events(
+                request=request,
+                request_id=request_id,
+                started=request_started,
+                disposition="reject",
+                message="受治理知识问答暂时无法完成，当前请求不会回退到未受控的执行路径。",
+                reason=str(reason),
+                sink=sink,
+                badcase_store=badcase_store,
+                release_id=release_id,
+                terminal_stage=(
+                    observed_result.progress.snapshot.phase
+                    if observed_result is not None
+                    and observed_result.progress.snapshot.phase != "planning"
+                    else "execution"
+                ),
+                authorization_outcome=route_planning.grant.scope_outcome,
+                workspace_trace_id=(
+                    str(request.routing_trace_id) if request.routing_trace_id else None
+                ),
+                additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
+                execution_invoked=(
+                    observed_result is not None
+                    and observed_result.progress.snapshot.plan_revision > 0
+                ),
+                retrieval_invoked=(
+                    observed_result is not None and observed_result.progress.retrieval_invoked
+                ),
+            ):
+                if not (progress_started and isinstance(event, StartEvent)):
+                    yield event
+            return
+    async for event in _route_plan_terminal_events(
+        request=request,
+        request_id=request_id,
+        started=request_started,
+        disposition="reject",
+        message="受治理知识问答主链尚未完成运行配置，当前请求不会回退到旧的知识问答路径。",
+        reason="FIXED_E0_COCKPIT_PRIMARY_NOT_CONFIGURED",
+        sink=sink,
+        badcase_store=badcase_store,
+        release_id=release_id,
+        terminal_stage="execution",
+        authorization_outcome=(
+            route_planning.grant.scope_outcome
+            if route_planning is not None and route_planning.grant is not None
+            else "unavailable"
+        ),
+        workspace_trace_id=(
+            str(request.routing_trace_id) if request.routing_trace_id else None
+        ),
+        additional_reason_codes=("FIXED_E0_LEGACY_FALLBACK_BLOCKED",),
+    ):
+        yield event
+    return
+
+
+async def _stream_governed_attachment_primary(
+    *,
+    request: ChatRequest,
+    request_id: str,
+    request_started: float,
+    release_id: str | None,
+    attachment_primary_dispatcher: Any | None,
+    attachment_full_text_primary: Any | None,
+    attachment_analysis_draft: AttachmentAnalysisDraftV1 | None,
+    attachment_draft_needed: Callable[[], None] | None,
+    attachment_draft_review_consumer: Callable[[AttachmentDraftReviewV1], None] | None,
+    query_envelope: QueryEnvelope | None,
+    shared_packet: ContextPacket | None,
+    route_plan_service: RoutePlanService | None,
+    route_planning: RoutePlanningResult | None,
+    goal_orchestration_runtime: GoalOrchestrationRuntime | None,
+    goal_database_query_access_factory: GoalDatabaseQueryAccessFactory | None,
+    lf_detail_execution: Any,
+    lf_detail_receipt_consumer: Any,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    delivery_view_attempted: Callable[[], None] | None,
+    sink: ObservabilitySink,
+    badcase_store: Any | None,
+) -> AsyncIterator[BaseModel]:
+    attachment_goal = _attachment_primary_goal(route_planning)
+    targeted_attachment_request = attachment_goal == "knowledge.attachment_targeted_question"
+    if (
+        (attachment_primary_dispatcher is not None or attachment_full_text_primary is not None)
+        and query_envelope is not None
+        and shared_packet is not None
+        and route_planning is not None
+        and route_planning.status == "planned"
+        and route_planning.plan is not None
+        and route_planning.grant is not None
+        and delivery_view_consumer is not None
+    ):
+        if (attachment_draft_needed is not None and attachment_analysis_draft is None
+                and route_planning.attachment_shipment is None):
+            attachment_draft_needed()
+            return
+        progress_started = False
+        observed_result = None
+        try:
+            if delivery_view_attempted is not None:
+                delivery_view_attempted()
+            mixed = route_planning.attachment_shipment
+            attachment_envelope, attachment_packet = (mixed.attachment_input(query_envelope, shared_packet)
+                if mixed else (query_envelope, shared_packet))
+            if mixed:
+                # A draft for the entire original request cannot be evidence for the isolated child.
+                attachment_analysis_draft = None
+            if attachment_primary_dispatcher is not None:
+
+                async def _run_attachment_profile(profile: Any):
+                    return await profile.run(
+                        query_envelope=attachment_envelope,
+                        context_packet=attachment_packet,
+                        route_plan=route_planning.plan,
+                        grant=route_planning.grant,
+                        session_id=request.session_id,
+                        **({'analysis_draft': attachment_analysis_draft}
+                           if attachment_analysis_draft is not None else {}),
+                        **({'attachment_draft_review_consumer': attachment_draft_review_consumer}
+                           if attachment_analysis_draft is not None and attachment_draft_review_consumer is not None else {}),
+                    )
+
+                run_primary = partial(
+                    attachment_primary_dispatcher.dispatch,
+                    route_plan=route_planning.plan,
+                    run_profile=_run_attachment_profile,
+                )
+            else:
+                # Compatibility injection is intentionally restricted to
+                # the frozen full-text Goal. A selected targeted Goal must
+                # never be reinterpreted as the full-text primary.
+                if (
+                    _attachment_primary_goal(route_planning)
+                    != "knowledge.attachment_full_text_analysis"
+                ):
+                    raise AttachmentPrimaryDispatcherError(
+                        "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
+                    )
+                run_primary = partial(
+                    attachment_full_text_primary.run,
+                    query_envelope=attachment_envelope,
+                    context_packet=attachment_packet,
+                    route_plan=route_planning.plan,
+                    grant=route_planning.grant,
+                    session_id=request.session_id,
+                    **({'analysis_draft': attachment_analysis_draft}
+                       if attachment_analysis_draft is not None else {}),
+                    **({'attachment_draft_review_consumer': attachment_draft_review_consumer}
+                       if attachment_analysis_draft is not None and attachment_draft_review_consumer is not None else {}),
+                )
+            async with aclosing(
+                _primary_progress_events(run_primary, request, request_id)
+            ) as progress_events:
+                async for update in progress_events:
+                    if isinstance(update, ObservedResult):
+                        observed_result = update if update.progress is not None else None
+                        if update.error is not None:
+                            raise update.error
+                        primary = update.value
+                    else:
+                        progress_started = progress_started or isinstance(update, StartEvent)
+                        yield update
+            compatibility_text = str(getattr(primary, "compatibility_text", "")).strip()
+            if not compatibility_text:
+                raise AttachmentPrimaryDispatcherError(
+                    "ATTACHMENT_PRIMARY_EMPTY_DELIVERY",
+                    terminal_stage="delivery",
+                    execution_invoked=True,
+                    retrieval_invoked=True,
+                )
+            try:
+                delivery_view_consumer(primary.view_model)
+            except Exception as exc:
+                raise AttachmentPrimaryDispatcherError(
+                    exc.code
+                    if isinstance(exc, AttachmentDeliveryAccessDenied)
+                    else "ATTACHMENT_PRIMARY_DELIVERY_VIEW_CONSUMER_FAILED",
+                    terminal_stage="delivery",
+                    execution_invoked=True,
+                    retrieval_invoked=True,
+                ) from exc
+            # This request-local primary owns Execution -> Evidence -> Analysis
+            # -> Delivery.  The frozen chat wire contract only receives its
+            # deterministic Delivery projection; it never receives raw chunks.
+            if not progress_started:
+                yield StartEvent(
+                    request_id=request_id,
+                    session_id=request.session_id,
+                    timestamp=datetime.now(timezone.utc).isoformat(),
+                )
+            yield ContextEvent(
+                dialogue_act="new_question",
+                standalone_query=shared_packet.effective_query,
+                inherits_previous_turn=False,
+            )
+            yield RouteEvent(
+                route="doc",
+                reason=(
+                    "attachment_targeted_primary"
+                    if _attachment_primary_goal(route_planning)
+                    == "knowledge.attachment_targeted_question"
+                    else "attachment_full_text_primary"
+                ),
+                flags=(
+                    {"attachment_targeted_primary": True}
+                    if _attachment_primary_goal(route_planning)
+                    == "knowledge.attachment_targeted_question"
+                    else {"attachment_full_text_primary": True}
+                ),
+            )
+            yield RetrievalEvent(
+                planner=(
+                    "attachment_targeted_primary"
+                    if _attachment_primary_goal(route_planning)
+                    == "knowledge.attachment_targeted_question"
+                    else "attachment_full_text_primary"
+                ),
+                table_fact_hits=0,
+                vector_hits=0,
+                rerank_hits=0,
+            )
+            if primary.view_model.status == "partial":
+                yield WarningEvent(
+                    code="attachment_analysis_partial",
+                    message="附件分析仅完成部分内容，请查看结果中的限制说明。",
+                )
+            yield AnswerDeltaEvent(content=compatibility_text)
+            mixed_complete = False
+            if mixed:
+                next_step, message = await anyio.to_thread.run_sync(
+                    route_plan_service.finish_attachment_shipment, query_envelope, shared_packet, route_planning, primary.view_model)
+                mixed_citations = []
+                if isinstance(next_step, MultiGoalRouteHandoffV1):
+                    message = "物流明细未能核实，本次仅交付附件摘要。"
+                    if goal_orchestration_runtime is not None:
+                        try:
+                            result = await goal_orchestration_runtime.execute_goal_handoff(next_step,
+                                max_calls=1, max_elapsed_ms=MAX_EXECUTION_ELAPSED_MS)
+                            if result.batch and all(r.status in {"ok", "empty"} for r in result.batch.results):
+                                verified = await anyio.to_thread.run_sync(_project_business_handoff, next_step, result,
+                                    goal_database_query_access_factory, lf_detail_execution, lf_detail_receipt_consumer)
+                                status = build_goal_evidence_status_batch(next_step.route, result.compilation, result.batch,
+                                    next_step.grant, assessed_at=datetime.now(timezone.utc))
+                                composite = GoalCompositeDeliveryProjectionV1.build(route_plan=next_step.route,
+                                    grant=next_step.grant, status=status, business=verified, projected_at=datetime.now(timezone.utc))
+                                message = composite.text
+                                mixed_complete = composite.outcome == "ready"
+                                mixed_citations = [_project_primary_citation(c) for c in composite.citation_catalog]
+                        except (ValueError, PermissionError, RuntimeError):
+                            logger.info("mixed logistics unavailable request_id=%s", request_id)
+                        finally:
+                            goal_orchestration_runtime.release(request_id)
+                elif isinstance(next_step, ClarificationRequest):
+                    pending = next_step
+                    yield RouteEvent(route="clarify", reason="mixed_shipment_order_required",
+                        clarification=RouteClarificationEvent(pending_route_state_id=pending.pending_route_state_ref,
+                            resume_token=pending.resume_token, attempt=pending.attempt,
+                            max_attempts=pending.max_attempts, expires_at=pending.expires_at))
+                yield RouteEvent(route="db", reason="mixed_shipment_result") if isinstance(next_step, MultiGoalRouteHandoffV1) else WarningEvent(
+                    code="MIXED_TASK_ORDER_REQUIRED" if next_step else "MIXED_TASK_SHIPMENT_UNDELIVERED", message=message)
+                yield AnswerDeltaEvent(content="\n\n" + message)
+            # Temporary-attachment CitationItemV2 is intentionally carried
+            # only by AnswerView.  The legacy CitationsEvent cannot represent
+            # its source type without a contract change.
+            yield CitationsEvent(items=mixed_citations if mixed else [])
+            if observed_result is not None:
+                yield TaskProgressEvent(
+                    progress=observed_result.progress.finish_delivery(
+                        "partial" if mixed and not mixed_complete else primary.view_model.status)
+                )
+            yield DoneEvent(
+                request_id=request_id,
+                latency_ms=int((time.monotonic() - request_started) * 1000),
+            )
+            return
+        except Exception as exc:
+            if (
+                observed_result is not None
+                and observed_result.progress.snapshot.status == "running"
+            ):
+                yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
+            failure_reason_codes = _safe_attachment_failure_reason_codes(exc)
+            failure_projection = _safe_attachment_failure_projection(exc)
+            reason = (
+                failure_reason_codes[0] if failure_reason_codes else "ATTACHMENT_PRIMARY_FAILED"
+            )
+            logger.exception(
+                "attachment primary failed",
+                extra={
+                    "request_id": request_id,
+                    "failure_code": reason,
+                    "failure_reason_codes": failure_reason_codes,
+                },
+            )
+            async for event in _route_plan_terminal_events(
+                request=request,
+                request_id=request_id,
+                started=request_started,
+                disposition="reject",
+                message=attachment_failure_message(failure_reason_codes),
+                reason=str(reason),
+                sink=sink,
+                badcase_store=badcase_store,
+                release_id=release_id,
+                terminal_stage=failure_projection.terminal_stage,
+                authorization_outcome=route_planning.grant.scope_outcome,
+                execution_invoked=failure_projection.execution_invoked,
+                retrieval_invoked=failure_projection.retrieval_invoked,
+                workspace_trace_id=(
+                    str(request.routing_trace_id) if request.routing_trace_id else None
+                ),
+                additional_reason_codes=(
+                    *failure_reason_codes,
+                    "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
+                    if targeted_attachment_request
+                    else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
+                ),
+            ):
+                if not (progress_started and isinstance(event, StartEvent)):
+                    yield event
+            return
+    async for event in _route_plan_terminal_events(
+        request=request,
+        request_id=request_id,
+        started=request_started,
+        disposition="reject",
+        message="附件全文分析主链尚未完成运行配置，当前请求不会回退到旧的截断预览路径。",
+        reason=(
+            "ATTACHMENT_TARGETED_PRIMARY_NOT_CONFIGURED"
+            if targeted_attachment_request
+            else "ATTACHMENT_FULL_TEXT_PRIMARY_NOT_CONFIGURED"
+        ),
+        sink=sink,
+        badcase_store=badcase_store,
+        release_id=release_id,
+        terminal_stage="execution",
+        authorization_outcome=(
+            route_planning.grant.scope_outcome
+            if route_planning is not None and route_planning.grant is not None
+            else "unavailable"
+        ),
+        workspace_trace_id=(
+            str(request.routing_trace_id) if request.routing_trace_id else None
+        ),
+        additional_reason_codes=(
+            "ATTACHMENT_TARGETED_LEGACY_FALLBACK_BLOCKED"
+            if targeted_attachment_request
+            else "ATTACHMENT_FULL_TEXT_LEGACY_FALLBACK_BLOCKED",
+        ),
+    ):
+        yield event
+    return
+
+
+async def _stream_governed_business_primary(
+    *,
+    governed_lf_request: bool,
+    request: ChatRequest,
+    request_id: str,
+    request_started: float,
+    release_id: str | None,
+    execution_role: str | None,
+    governed_analytics_chat_primary: Any | None,
+    business_service: BusinessService | None,
+    generator: Any | None,
+    query_envelope: QueryEnvelope | None,
+    shared_packet: ContextPacket | None,
+    route_planning: RoutePlanningResult | None,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    delivery_view_attempted: Callable[[], None] | None,
+    replay_capture_service: ReplayCaptureService | None,
+    replay_capture_context: ReplayCaptureContext | None,
+    lineage: TraceLineageRecorder,
+    sink: ObservabilitySink,
+    badcase_store: Any | None,
+) -> AsyncIterator[BaseModel]:
+    if governed_lf_request:
+        if (
+            governed_analytics_chat_primary is not None
+            and query_envelope is not None
+            and shared_packet is not None
+            and route_planning is not None
+            and route_planning.status == "planned"
+            and route_planning.plan is not None
+            and route_planning.grant is not None
+            and delivery_view_consumer is not None
+        ):
+            progress_started = False
+            observed_result = None
+            try:
+                if delivery_view_attempted is not None:
+                    delivery_view_attempted()
+                run_primary = partial(
+                    governed_analytics_chat_primary.run,
+                    query_envelope=query_envelope,
+                    context_packet=shared_packet,
+                    route_plan=route_planning.plan,
+                    grant=route_planning.grant,
+                )
+                if (
+                    getattr(get_settings().flags, "sales_report_interaction_v1", False)
+                    and route_planning.plan.delivery_intent.mode == "report"
+                ):
+                    progress_started = True
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
+                    yield RouteEvent(
+                        route="db",
+                        reason="governed_lf_analytics",
+                        flags={"governed_analytics": True, "report_task": True},
+                    )
+                async with aclosing(
+                    _primary_progress_events(
+                        run_primary,
+                        request,
+                        request_id,
+                        continue_on_disconnect=(
+                            getattr(
+                                getattr(route_planning.plan, "delivery_intent", None),
+                                "mode",
+                                None,
+                            )
+                            == "report"
+                        ),
+                        start_emitted=progress_started,
+                    )
+                ) as progress_events:
+                    async for update in progress_events:
+                        if isinstance(update, ObservedResult):
+                            observed_result = update if update.progress is not None else None
+                            if update.error is not None:
+                                raise update.error
+                            answer_view = update.value
+                        else:
+                            progress_started = progress_started or isinstance(
+                                update, StartEvent
+                            )
+                            yield update
+                if not progress_started:
+                    yield StartEvent(
+                        request_id=request_id,
+                        session_id=request.session_id,
+                        timestamp=datetime.now(timezone.utc).isoformat(),
+                    )
+                yield ContextEvent(
+                    dialogue_act="new_question",
+                    standalone_query=shared_packet.effective_query,
+                    inherits_previous_turn=False,
+                )
+                yield RouteEvent(
+                    route="db",
+                    reason="governed_lf_analytics",
+                    flags={"governed_analytics": True},
+                )
+                delivery_view_consumer(answer_view)
+                # Stream only the narrative accepted by the same Delivery view.
+                narrative = "\n\n".join(
+                    block.body for block in answer_view.blocks if block.kind == "summary"
+                )
+                for chunk in (_answer_delta_chunks(narrative) if narrative else ()):
+                    yield AnswerDeltaEvent(content=chunk)
+                    await anyio.lowlevel.checkpoint()
+                yield CitationsEvent(items=[])
+                if observed_result is not None:
+                    yield TaskProgressEvent(
+                        progress=observed_result.progress.finish_delivery(answer_view.status)
+                    )
+                yield DoneEvent(
+                    request_id=request_id,
+                    latency_ms=int((time.monotonic() - request_started) * 1000),
+                )
+                return
+            except Exception as exc:
+                if (
+                    observed_result is not None
+                    and observed_result.progress.snapshot.status == "running"
+                ):
+                    yield TaskProgressEvent(progress=observed_result.progress.finish("failed"))
+                logger.exception(
+                    "governed LF analytics primary failed",
+                    extra={"request_id": request_id},
+                )
+                from app.application.data_services.lf_runtime_closure import LfAnalyticsPeriodOutsideCoverageError
+
+                reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
+                if isinstance(exc, ValidationError):
+                    reason = "GOVERNED_ANALYTICS_CONTRACT_INVALID"
+                async for event in _route_plan_terminal_events(
+                    request=request,
+                    request_id=request_id,
+                    started=request_started,
+                    disposition="reject",
+                    message=(
+                        lf_period_coverage_message(exc.period_coverage)
+                        if isinstance(exc, LfAnalyticsPeriodOutsideCoverageError)
+                        else "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
+                        if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
+                        else "业务分析请求或数据未通过接口一致性校验，本次未生成结果。请联系管理员核对接口版本和授权绑定。"
+                        if reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
+                        else LF_ANALYTICS_FAILURE_MESSAGES.get(
+                            reason, "受治理销售物流分析暂时无法完成，且不会回退到旧数据源"
+                        ) + "。"
+                    ),
+                    reason=str(reason),
+                    sink=sink,
+                    badcase_store=badcase_store,
+                    release_id=release_id,
+                    terminal_stage="execution",
+                    authorization_outcome=route_planning.grant.scope_outcome,
+                    workspace_trace_id=(
+                        str(request.routing_trace_id) if request.routing_trace_id else None
+                    ),
+                    additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
+                ):
+                    if not (progress_started and isinstance(event, StartEvent)):
+                        yield event
+                return
+        async for event in _route_plan_terminal_events(
+            request=request,
+            request_id=request_id,
+            started=request_started,
+            disposition="reject",
+            message=("受治理销售分析主链尚未完成运行配置，当前请求不会回退到旧数据画像。"),
+            reason="GOVERNED_SALES_PRIMARY_NOT_CONFIGURED",
+            sink=sink,
+            badcase_store=badcase_store,
+            release_id=release_id,
+            terminal_stage="execution",
+            authorization_outcome=(
+                route_planning.grant.scope_outcome
+                if route_planning is not None and route_planning.grant is not None
+                else "unavailable"
+            ),
+            workspace_trace_id=(
+                str(request.routing_trace_id) if request.routing_trace_id else None
+            ),
+            additional_reason_codes=("GOVERNED_SALES_LEGACY_FALLBACK_BLOCKED",),
+        ):
+            yield event
+        return
+    service = business_service or BusinessService(generator=generator)
+    try:
+        replay = await _capture_replay_snapshot(
+            replay_capture_service,
+            replay_capture_context,
+            request_id=request_id,
+            route_ref="business",
+            effective_query=(
+                shared_packet.effective_query if shared_packet is not None else request.message
+            ),
+            selected_history=(
+                shared_packet.selected_turns if shared_packet is not None else []
+            ),
+            context_packet=shared_packet,
+            release_id=release_id,
+            query_envelope=query_envelope,
+        )
+        _record_replay_lineage(lineage, replay)
+        business_stream_kwargs = {
+            "role": execution_role or "system",
+            "context_packet": shared_packet,
+            "request_id": request_id,
+        }
+        stream = service.stream(request, **business_stream_kwargs)
+        async for event in stream:
+            yield event
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                ref="execution:business",
+                reason="LEGACY_ADAPTED",
+            ),
+        )
+    except Exception:
+        _record_lineage(
+            lineage,
+            "legacy.execution.adapted",
+            LineageProjection(
+                schema="legacy_execution",
+                ref="execution:business",
+                reason="STAGE_FAILED",
+                status="error",
+            ),
+        )
+        raise
+    return
+
+
+async def _stream_standard_chat_pipeline(
+    *,
+    request: ChatRequest,
+    request_id: str,
+    release_id: str | None,
+    shared_started: float | None,
+    shared_memory_span: tuple[datetime, float] | None,
+    shared_packet: ContextPacket | None,
+    memory_comparison: MemoryPacketComparison | None,
+    query_envelope: QueryEnvelope | None,
+    route_plan_service: RoutePlanService | None,
+    route_planning: RoutePlanningResult | None,
+    resource_routing_decision: ResourceRoutingDecision | None,
+    execution_intent: LegacyExecutionIntent | GoalExecutionResolution | None,
+    execution_target: str | None,
+    execution_role: str | None,
+    emit_retrieval_progress: bool | None,
+    answer_service: AnswerService | None,
+    db_service: DbService | None,
+    generator: Any | None,
+    question_decomposer: QuestionDecomposer | None,
+    query_rewriter: QueryRewriter | None,
+    query_agent: ConversationQueryAgent | None,
+    document_rag_primary_runtime: DocumentRagPrimaryRuntime | None,
+    web_search_primary: Any | None,
+    governed_record_lookup_primary: Any | None,
+    governed_knowledge_record_primary: Any | None,
+    governed_database_required: bool,
+    delivery_view_consumer: Callable[[AnswerViewModelV1 | AnswerViewModelV2], None] | None,
+    delivery_view_attempted: Callable[[], None] | None,
+    recall_source_authorizer: Callable[[str, set[str | None]], bool] | None,
+    replay_capture_service: ReplayCaptureService | None,
+    replay_capture_context: ReplayCaptureContext | None,
+    evidence_store: Any | None,
+    badcase_store: Any | None,
+    lineage: TraceLineageRecorder,
+    sink: ObservabilitySink,
+) -> AsyncIterator[BaseModel]:
     started = shared_started or time.monotonic()
     query_log = _QueryLogState(
         kb_id=request.kb_id,
@@ -3092,14 +3626,15 @@ async def run_chat_stream(
             rag_context = RagConversationContextAdapter().adapt(shared_packet)
             history = rag_context.recent_window
             plan = rag_context.query_plan
+            resolved_edit = plan.rule_hit == EXPLICIT_CONDITION_EDIT
             selection = WorkingMemorySelection(
-                selected_turns=list(rag_context.selected_turns),
+                selected_turns=[] if resolved_edit else list(rag_context.selected_turns),
                 total_turns=shared_packet.total_turns,
-                selected_count=shared_packet.selected_count,
+                selected_count=0 if resolved_edit else shared_packet.selected_count,
                 selection_mode=shared_packet.selection_mode,
                 relevance_reason=shared_packet.relevance_reason,
                 memory_summary="",
-                memory_tokens=shared_packet.memory_tokens,
+                memory_tokens=0 if resolved_edit else shared_packet.memory_tokens,
             )
         else:
             history = select_memory_window(
@@ -3217,16 +3752,10 @@ async def run_chat_stream(
                 inherited_context={"history_recall": True},
             )
             history_executor = ConversationHistoryExecutor()
-            planned_indices = ",".join(
-                map(
-                    str,
-                    history_executor.selected_turn_indices(
-                        plan=plan,
-                        full_history=request.history,
-                        current_query=request.message,
-                    ),
-                )
+            recalled_indices = history_executor.selected_turn_indices(
+                plan=plan, full_history=request.history, current_query=request.message,
             )
+            planned_indices = ",".join(map(str, recalled_indices))
             query_log.standalone_query = resolution.standalone_query
             _finish_span(
                 sink,
@@ -3308,10 +3837,26 @@ async def run_chat_stream(
                 full_history=request.history,
                 current_query=request.message,
             )
+            # Reuse the selected message's citations so persisted quotations retain its access boundary.
+            recalled_citations = [
+                item
+                for index in recalled_indices
+                for item in request.history[index]._knowledge_citations
+            ]
+            try:
+                citation_event = CitationsEvent(items=recalled_citations)
+                if recall_source_authorizer is not None:
+                    document_ids = {item.file_id for item in citation_event.items}
+                    if not recall_source_authorizer(request_id, document_ids):
+                        reply = "历史回答的知识库来源当前不可访问。"
+                        citation_event = CitationsEvent(items=[])
+            except ValidationError:
+                reply = "历史回答的知识库来源无法验证。"
+                citation_event = CitationsEvent(items=[])
             event = AnswerDeltaEvent(content=reply)
             query_log.observe(event)
             yield event
-            yield CitationsEvent(items=[])
+            yield citation_event
             _finish_span(
                 sink,
                 request_id=request_id,
@@ -3864,22 +4409,16 @@ async def run_chat_stream(
             query_log.observe(event)
             yield event
             clock_started, clock_started_at = _start_span()
-            current_time_reply = (
-                _current_time_direct_reply(
-                    query=request.message,
-                    query_envelope=query_envelope,
-                )
-                if request.instruction_skill_selection is None
-                else None
+            current_time_reply = _current_time_direct_reply(
+                query=request.message,
+                query_envelope=query_envelope,
             )
             if current_time_reply is not None:
                 from app.domain.observability.sink import record_operation_stage
                 from app.domain.observability.operation_result_projection import stage_result
-
                 record_operation_stage(
                     stage_result("analysis", "ready", authority="legacy").model_copy(
-                        update={"reason_codes": ("DETERMINISTIC_CLOCK_REPLY",)}
-                    ),
+                        update={"reason_codes": ("DETERMINISTIC_CLOCK_REPLY",)}),
                     started_at=datetime.fromisoformat(clock_started_at),
                     duration_ms=max(0, int((time.monotonic() - clock_started) * 1000)),
                 )
@@ -3887,20 +4426,10 @@ async def run_chat_stream(
                 query_log.observe(event)
                 yield event
             else:
-                instruction_context = None
-                if instruction_skill_runtime is not None and instruction_request_eligible(request):
-                    instruction_context = await instruction_skill_runtime.prepare(
-                        request, generator
-                    )
                 async with aclosing(
                     _generate_reply(
-                        resolution,
-                        raw_query=request.message,
-                        generator=generator,
-                        history=memory,
+                        resolution, raw_query=request.message, generator=generator, history=memory,
                         query_envelope=query_envelope,
-                        instruction_context=instruction_context,
-                        instruction_runtime=instruction_skill_runtime,
                     )
                 ) as reply:
                     async for chunk in reply:
@@ -4034,14 +4563,6 @@ async def run_chat_stream(
             code=exc.code.lower(),
             message="授权知识资源暂时无法检索，请稍后重试。",
         )
-    except ManagedSkillError as exc:
-        query_log.refused = True
-        query_log.disposition = "reject"
-        query_log.terminal_stage = "execution"
-        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code.upper())))
-        yield ErrorEvent(
-            code=exc.code, message="指令技能暂不可用，请检查使用范围、模型范围或重新选择当前版本。"
-        )
     except EgressPolicyDenied as exc:
         query_log.refused = True
         query_log.disposition = "reject"
@@ -4050,6 +4571,12 @@ async def run_chat_stream(
         from app.application.model_access.model_runtime_stream import model_policy_error_event
 
         yield model_policy_error_event(exc.code)
+    except AuditPersistenceError as exc:
+        query_log.refused = True
+        query_log.disposition = "reject"
+        query_log.terminal_stage = "authorization"
+        query_log.reason_codes = list(dict.fromkeys((*query_log.reason_codes, exc.code)))
+        yield ErrorEvent(code=exc.code, message="授权审计不可用，本次请求已停止。")
     except Exception as exc:  # pragma: no cover - exact failure source varies by phase
         query_log.refused = True
         if locals().get("answer_target") == "knowledge_record":
@@ -4615,23 +5142,12 @@ def _attachment_full_text_primary_interlock_required(
     )
 
 
-def _project_business_handoff(
-    handoff, outcome, access_factory, detail_reader, receipt_consumer, *, approved_evidence=None
-):
+def _project_business_handoff(handoff, outcome, access_factory, detail_reader, receipt_consumer, *, approved_evidence=None):
     from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-
-    def now():
-        return datetime.now(timezone.utc)
-
+    now = lambda: datetime.now(timezone.utc)
     observe_phase(handoff.grant.request_id, "evidence")
-    evidence = build_goal_business_evidence(
-        handoff,
-        outcome.compilation,
-        outcome.batch,
-        access_factory,
-        assessed_at=now(),
-        lf_detail_execution=detail_reader,
-    )
+    evidence = build_goal_business_evidence(handoff, outcome.compilation, outcome.batch, access_factory,
+                                            assessed_at=now(), lf_detail_execution=detail_reader)
     if approved_evidence is not None:
         excluded = {"assessed_at", "content_hash"}
         if evidence.model_dump(exclude=excluded) != approved_evidence.model_dump(exclude=excluded):
@@ -4641,19 +5157,13 @@ def _project_business_handoff(
     analysis = analyze_goal_business(evidence, handoff.route, handoff.grant, analyzed_at=now())
     observe_phase(handoff.grant.request_id, "delivery")
     projection = project_goal_business(analysis, handoff.grant, projected_at=now())
-    detail_results = [
-        r
-        for r in outcome.batch.results
-        if r.capability_id in PROTECTED_DETAIL_RULES and r.status in {"ok", "empty"}
-    ]
+    detail_results = [r for r in outcome.batch.results if r.capability_id in PROTECTED_DETAIL_RULES and r.status in {"ok", "empty"}]
     if detail_results:
         context = GoalToolExecutionContext(outcome.compilation, handoff.route, handoff.grant)
         nodes = {n.node_id: n for n in outcome.compilation.plan.nodes}
         pins = {}
         for result in detail_results:
-            live = detail_reader.current_versions(
-                context, handoff, nodes[result.node_id], "detail_delivery"
-            )
+            live = detail_reader.current_versions(context, handoff, nodes[result.node_id], "detail_delivery")
             if live != result.source_versions:
                 raise PermissionError("LF_DETAIL_SOURCE_CHANGED")
             pins[result.capability_id] = live["definition"]
@@ -4791,6 +5301,10 @@ def _record_knowledge_base_snapshot_lineage(
 def _resource_routing_error_text(code: str) -> str:
     """Explain a typed failure without exposing catalog data or changing scope."""
 
+    if code == "KNOWLEDGE_BASE_RESOURCE_UNAVAILABLE":
+        return "当前发布版本包含已停用或不可用的资料。请联系知识库管理员核对变更并发布可用版本。"
+    if code in {"KNOWLEDGE_BASE_ACCESS_REVOKED", "KNOWLEDGE_BASE_SCOPE_EXPIRED"}:
+        return "本次检索的知识库授权已变化或过期，请重新确认账号权限。"
     if code in {
         "KNOWLEDGE_BASE_SEMANTIC_SELECTION_UNAVAILABLE",
         "MODEL_RESOURCE_SELECTION_UNAVAILABLE",
@@ -4862,11 +5376,8 @@ async def _primary_progress_events(
             request_id=request_id,
             continue_on_disconnect=continue_on_disconnect,
             progress=progress,
-            sections_enabled=(
-                request.stream
-                and request.verified_section_stream_version == "verified-section-stream.v1"
-                and get_settings().flags.verified_section_sse_v1
-            ),
+            sections_enabled=(request.stream and request.verified_section_stream_version == "verified-section-stream.v1"
+                              and get_settings().flags.verified_section_sse_v1),
         )
     ) as stream:
         async for update in stream:
@@ -4874,13 +5385,10 @@ async def _primary_progress_events(
                 yield update
             elif isinstance(update, VerifiedSectionReadyV1):
                 from app.schemas.events import VerifiedSectionEvent
-
                 view = update.pending.deliver()
                 yield VerifiedSectionEvent(
-                    request_id=request_id,
-                    trace_id=update.pending.trace_id,
-                    sequence=update.sequence,
-                    section=view,
+                    request_id=request_id, trace_id=update.pending.trace_id,
+                    sequence=update.sequence, section=view,
                 )
             elif isinstance(update, ReportSummaryReadyV1):
                 if request.report_delivery_progress_version == "report-delivery-progress.v1":
@@ -4993,6 +5501,7 @@ def _goal_stage_terminal_message(route, reason: str) -> str:
         "GOAL_ANALYSIS_UNAVAILABLE": "分析能力当前不可用，未形成已核验结论",
         "GOAL_DELIVERY_NOT_READY": "已核验结果未形成可交付输出",
         "MULTI_GOAL_EXECUTION_FAILED": "执行阶段失败，未形成可交付结果",
+        GOAL_EXECUTION_REFUSED_REASON: "当前身份、来源或授权不允许继续，未复用受保护结果",
         "MULTI_GOAL_EVIDENCE_FAILED": "证据阶段未通过核验，本次不交付事实结论",
         "MULTI_GOAL_ANALYSIS_FAILED": "分析阶段未通过核验，未形成已核验结论",
         "MULTI_GOAL_DELIVERY_FAILED": "交付阶段失败，未形成可交付结果",
@@ -5015,10 +5524,9 @@ def _goal_stage_terminal_message(route, reason: str) -> str:
     )
 
 
-def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1) -> str:
+def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1 | GoalEvidenceStatusBatchV2) -> str:
     """Explain each sealed Goal status without exposing tool payloads or citations."""
-    status = GoalEvidenceStatusBatchV1.model_validate(status.model_dump(mode="json"))
-    from app.application.delivery.goal_delivery_projection import GOAL_FAILURE_MESSAGES
+    status = type(status).model_validate(status.model_dump(mode="json"))
 
     reasons = {
         "GOAL_EXECUTION_TIMEOUT": "执行超时",
@@ -5043,6 +5551,10 @@ def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1) -> str:
             if entry.execution_disposition == "unmapped"
             else reasons.get(entry.reason_code, "该目标尚未形成可核验结论")
         )
+        if entry.period_coverage is not None:
+            detail = lf_period_coverage_message(entry.period_coverage).removesuffix("。")
+        if len(status.entries) == 1:
+            return f"{detail}。"
         lines.append(f"{entry.ordinal}. {detail}。")
     return "\n".join(lines)
 
@@ -5087,11 +5599,9 @@ def _goal_unexecuted_status_message(
     for item in compilation.decisions:
         goal = goals[item.goal_id]
         detail = explanations[item.disposition]
-        if (
-            item.disposition == "unavailable"
+        if (item.disposition == "unavailable"
             and goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
-            and analytical_metric_status(goal.standalone_query) == "unapproved"
-        ):
+            and analytical_metric_status(goal.standalone_query) == "unapproved"):
             detail = "已保留所请求的指标，但其业务口径尚未批准；未替换指标，也未执行查询"
         items.append((item.ordinal, detail))
     items.extend(
@@ -5099,24 +5609,18 @@ def _goal_unexecuted_status_message(
         for item in route.unmapped_requirements
     )
     delivery = (
-        "\n已保留交付要求："
-        + "、".join(route.delivery_intent.export_formats)
+        "\n已保留交付要求：" + "、".join(route.delivery_intent.export_formats)
         + "；本次未生成文件。"
-        if route.delivery_intent.export_formats
-        else ""
+        if route.delivery_intent.export_formats else ""
     )
-    return (
-        "本次请求尚未执行，逐项目标状态如下：\n"
-        + "\n".join(f"{ordinal}. {detail}。" for ordinal, detail in sorted(items))
-        + delivery
-    )
+    return "本次请求尚未执行，逐项目标状态如下：\n" + "\n".join(
+        f"{ordinal}. {detail}。" for ordinal, detail in sorted(items)
+    ) + delivery
 
 
 def _safe_attachment_failure_reason_codes(exc: Exception) -> tuple[str, ...]:
     """Return only stable, payload-free nested attachment failure codes."""
-    from app.application.analysis.attachment_semantic_failures import (
-        attachment_failure_reason_codes,
-    )
+    from app.application.analysis.attachment_semantic_failures import attachment_failure_reason_codes
 
     return attachment_failure_reason_codes(exc)
 
@@ -5374,6 +5878,7 @@ async def _run_doc_answer(
                     period_end=period_end,
                     context_assembly_enabled=context_assembly_enabled,
                     observe_context_assembly=observe_context_assembly,
+                    current_query=request.message,
                 )
             )
             await anyio.lowlevel.checkpoint()
@@ -5560,6 +6065,7 @@ async def _run_map_reduce_answer(
     generator: Any | None,
     *,
     config: MapReduceConfig,
+    current_query: str | None = None,
 ) -> MapReduceResult:
     empty_pack = EvidencePack(query=query, items=[])
 
@@ -5581,7 +6087,7 @@ async def _run_map_reduce_answer(
                 )
             )
 
-        return run_map_reduce(query, items, generate, config=config)
+        return run_map_reduce(query, items, generate, config=config, current_query=current_query)
 
     return await anyio.to_thread.run_sync(execute)
 
@@ -5634,12 +6140,6 @@ def _parse_kv_fields(text: str) -> dict[str, str]:
     return fields
 
 
-def _group_models_and_grades(items: Any) -> dict[str, list[str]]:
-    """Group table-fact evidence by 型号 and collect distinct 牌号 (order-preserving)."""
-
-    return {model: fields["牌号"] for model, fields in _group_models_and_fields(items).items()}
-
-
 def _group_models_and_fields(items: Any) -> dict[str, dict[str, list[str]]]:
     """Group table-fact evidence by 型号 and collect distinct 牌号/规格."""
 
@@ -5657,57 +6157,6 @@ def _group_models_and_fields(items: Any) -> dict[str, dict[str, list[str]]]:
             if value and value not in entry[key]:
                 entry[key].append(value)
     return groups
-
-
-async def _rewrite_with_context(
-    rewriter: QueryRewriter | None,
-    resolution: ContextResolution,
-    history: list[Any],
-) -> ContextResolution | None:
-    """LLM fallback for follow-up shapes the deterministic ladder missed.
-
-    The regex ladder stays the fast path; this only fires for the residual
-    "classified new_question, but history exists" case — the exact hole where
-    "在建产能有多少" lost its 日本东丽 topic. Guards: no-retrieval turns stay
-    conversational, and a raw query already carrying a valid DB slot is never
-    rewritten (iron law #5 — an explicit order number must not be mangled).
-    Returns the rewritten resolution, or None to keep the rules' verdict."""
-
-    if rewriter is None or not history:
-        return None
-    if resolution.dialogue_act != "new_question" or resolution.inherited_context is not None:
-        return None
-    if not resolution.must_retrieve:
-        return None
-    if extract_slots(resolution.standalone_query).has_valid_slot:
-        return None
-    try:
-        rewritten = await anyio.to_thread.run_sync(
-            rewriter.rewrite, resolution.standalone_query, history
-        )
-    except Exception:
-        return None
-    if not rewritten or not str(rewritten).strip():
-        return None
-    rewritten_query = str(rewritten).strip()
-    if rewritten_query == resolution.standalone_query:
-        return None
-    previous = next(
-        (
-            turn.content.strip()
-            for turn in reversed(history)
-            if getattr(turn, "role", "") == "user" and turn.content.strip()
-        ),
-        "",
-    )
-    return ContextResolution(
-        dialogue_act="follow_up",
-        standalone_query=rewritten_query,
-        entities=resolution.entities,
-        must_retrieve=True,
-        must_cite=True,
-        inherited_context={"previous_query": previous, "rewriter": "llm"},
-    )
 
 
 async def _decompose_if_multi(decomposer: QuestionDecomposer | None, query: str) -> list[str]:
@@ -5835,6 +6284,7 @@ async def _run_hybrid_answer(
                 period_end=period_end,
                 context_assembly_enabled=context_assembly_enabled,
                 observe_context_assembly=observe_context_assembly,
+                current_query=request.message,
             )
         )
         await anyio.lowlevel.checkpoint()
@@ -5929,6 +6379,7 @@ async def _run_hybrid_answer(
             doc_result.evidence.items,
             generator or getattr(answer_service, "_generator", None),
             config=_map_reduce_config(_answer_strategy_config()),
+            current_query=request.message,
         )
     if query_log is not None and map_result is not None:
         query_log.map_groups += map_result.map_groups
@@ -6008,6 +6459,7 @@ def _stream_answer_from_service(
     period_end: date | None = None,
     context_assembly_enabled: bool | None = None,
     observe_context_assembly: bool = False,
+    current_query: str | None = None,
 ) -> AnswerStream:
     stream_answer = getattr(answer_service, "stream_answer", None)
     if callable(stream_answer):
@@ -6021,6 +6473,7 @@ def _stream_answer_from_service(
                 period_end=period_end,
                 context_assembly_enabled=context_assembly_enabled,
                 observe_context_assembly=observe_context_assembly,
+                **({"current_query": current_query} if current_query else {}),
             )
         except TypeError:
             try:
@@ -6052,6 +6505,7 @@ def _stream_answer_from_service(
             period_end=period_end,
             context_assembly_enabled=context_assembly_enabled,
             observe_context_assembly=observe_context_assembly,
+            **({"current_query": current_query} if current_query else {}),
         )
     except TypeError:
         try:
@@ -6369,7 +6823,6 @@ class ChatStreamError(Exception):
 
 async def chat_response_from_stream(events: AsyncIterator[BaseModel]) -> ChatResponse:
     from app.schemas.events import OfficeSkillRunEventV1
-
     answer_parts: list[str] = []
     office_skill_run = None
     citations = []

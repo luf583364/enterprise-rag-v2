@@ -20,6 +20,7 @@ from app.domain.agent_run.analytics_explanation import (
     explanation_facts,
     number_tokens,
 )
+from app.domain.generation.answer_presentation import ANSWER_PRESENTATION_GUIDANCE
 from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.llm.generator import LLMGenerationError
 
@@ -48,10 +49,7 @@ def _candidate(raw, facts):
         candidate.render(facts)
         return candidate
     except ValidationError as exc:
-        raise ExplanationRejected(
-            "candidate_shape:"
-            + ",".join(error["type"] for error in exc.errors(include_input=False))
-        ) from exc
+        raise ExplanationRejected("candidate_shape:" + ",".join(error["type"] for error in exc.errors(include_input=False))) from exc
     except ValueError as exc:
         raise ExplanationRejected(str(exc)) from exc
 
@@ -64,9 +62,7 @@ def _verified(raw, candidate, snapshot):
         if len(verdict.supported) != len(candidate.paragraphs):
             raise ExplanationRejected("verdict_count")
         if not any(verdict.supported):
-            raise ExplanationRejected(
-                "semantic_rejected:" + ",".join(verdict.reason_codes or ("OTHER",))
-            )
+            raise ExplanationRejected("semantic_rejected:" + ",".join(verdict.reason_codes or ("OTHER",)))
         return AnalyticsExplanationV1(
             snapshot_hash=snapshot.content_hash,
             outcome="verified" if all(verdict.supported) else "partially_verified",
@@ -75,9 +71,7 @@ def _verified(raw, candidate, snapshot):
             reason_code="EXPLANATION_VERIFIED" if all(verdict.supported) else "EXPLANATION_PARTIAL",
         )
     except ValidationError as exc:
-        raise ExplanationRejected(
-            "verdict_shape:" + ",".join(error["type"] for error in exc.errors(include_input=False))
-        ) from exc
+        raise ExplanationRejected("verdict_shape:" + ",".join(error["type"] for error in exc.errors(include_input=False))) from exc
 
 
 class AnalyticsExplanationService:
@@ -107,8 +101,7 @@ class AnalyticsExplanationService:
             )
             # ContextVar propagation preserves model identity and evidence egress guards.
             scope = (
-                analytics_summary_scope(snapshot, prompt)
-                if self._summary_egress_enabled
+                analytics_summary_scope(snapshot, prompt) if self._summary_egress_enabled
                 else model_evidence_scope(snapshot.analysis_input.evidence)
             )
             with scope:
@@ -134,7 +127,7 @@ class AnalyticsExplanationService:
                 '"text":"正文","fact_ids":["f0"]}]}。一至五段，直接回答用户，先结论后依据。'
                 "只要总数就简短回答；问全年情况则解释规模、阶段变化和值得关注的月份。"
                 "把最有用的两三个事实串成解释：关键数字之后，用一两句说明它们的关系和关注点。"
-                "有事实支持时可提出一条具体的后续核对建议，明确哪些原因仍需更多资料判断。"
+                "仅在用户需要决策或后续行动时提出一条有依据的核对建议，明确哪些原因仍需更多资料判断。"
                 "建议只能说明下一步需要补充什么资料，不列出或预设未经证明的业务原因。"
                 "根据问题选择重点，不要求复述所有事实。"
                 "不复述整个表，不使用空洞开场、不宣称已经显示图表。"
@@ -142,7 +135,8 @@ class AnalyticsExplanationService:
                 "每段引用支持它的 fact_ids；interpretation 只能归纳数据体现的现象，"
                 "不能臆测市场、价格、客户等原因；建议标为 recommendation，不能当作事实。"
                 "同比需要同口径上年数据；月度汇总不能证明业务原因；币种未确认不能称人民币。"
-                "不用内部字段名或错误码。只输出 JSON。\n" + context
+                "不用内部字段名或错误码。遵守用户的表达要求；正文保持可独立核验的段落。只输出 JSON。"
+                + ANSWER_PRESENTATION_GUIDANCE + "\n" + context
             )
             candidate = _candidate(await complete("analytics_explanation_propose", prompt), facts)
             if len(candidate.paragraphs) > budget.max_claims:
@@ -154,6 +148,7 @@ class AnalyticsExplanationService:
                 "拒绝捏造原因、同比、增长趋势、现行效力或无依据的定性判断。"
                 "recommendation 只能是明确的后续建议，不得夹带未经证明的事实。"
                 "回答必须回应 question；只报总数的提问不得加入无关长篇分析。"
+                "用户只问事实或明确不要建议时，将额外建议标为 IRRELEVANT_QUESTION。"
                 "rendered_text 是数字 token 已确定性替换后的正文，优先检查它；candidate 保留段落分类与事实 ID。"
                 "逐段返回真正的 JSON 布尔值，不能省略任何段："
                 '{"candidate_hash":"原样返回输入哈希","supported":[true,false],'
@@ -181,11 +176,7 @@ class AnalyticsExplanationService:
         except TimeoutError:
             reason = "EXPLANATION_TIMEOUT"
         except LLMGenerationError as exc:
-            reason = (
-                "EXPLANATION_TIMEOUT"
-                if str(exc) == "MODEL_PROVIDER_TIMEOUT"
-                else "EXPLANATION_UNAVAILABLE"
-            )
+            reason = "EXPLANATION_TIMEOUT" if str(exc) == "MODEL_PROVIDER_TIMEOUT" else "EXPLANATION_UNAVAILABLE"
         except NetworkPolicyError as exc:
             if exc.code == "egress_source_denied":
                 # Deny the entire optional model interpretation, preserving local facts.
@@ -196,11 +187,7 @@ class AnalyticsExplanationService:
                 raise
         except ExplanationRejected as exc:
             reason = "EXPLANATION_UNVERIFIED"
-            logger.info(
-                "analytics explanation rejected request_id=%s diagnostic=%s",
-                output.request_ref.request_id,
-                str(exc),
-            )
+            logger.info("analytics explanation rejected request_id=%s diagnostic=%s", output.request_ref.request_id, str(exc))
         # Authorization, integrity and cancellation errors deliberately propagate.
         if result is None:
             result = AnalyticsExplanationV1(
@@ -215,9 +202,7 @@ class AnalyticsExplanationService:
             result.reason_code,
         )
         payload = output.model_dump(exclude={"schema_version", "content_hash"})
-        if any(
-            view.title_key.startswith("analysis.summary.") for view in output.verified_data_views
-        ):
+        if any(view.title_key.startswith("analysis.summary.") for view in output.verified_data_views):
             from app.domain.agent_run.analytics_explanation import analysis_finding_claims
 
             payload["findings"] = analysis_finding_claims(snapshot, result)

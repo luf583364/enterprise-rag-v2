@@ -4,6 +4,13 @@ Owner-approved scope: `2026-10-19-controlled-data-platform-execution-plan.md`.
 The independent application service lives in the existing backend. Agent and BI
 share the LF execution, Evidence, Analysis and Delivery chain.
 
+With `FF_V2_SALES_PROVIDER_V1` enabled, monthly sales amount uses the versioned
+business endpoint. The DHE execution process needs the endpoint binding, current
+authorization and release artifacts. Oracle access belongs to the business-side
+publisher. The sales BI consumes structured `detail.code`, `detail.message`
+and `detail.request_id` for recognized execution failures and retains support for
+existing string errors. [Sales provider contract and operational setup](business_sales_provider_v1.md)
+
 2026-10-20 extension: the owner confirmed the same access pattern for the two
 existing monthly logistics metrics. See [the logistics decision](../decisions/2026-10-20-controlled-logistics-data-v1.md).
 `POST /api/data/logistics/query` accepts `logistics-data-query.v1`, with

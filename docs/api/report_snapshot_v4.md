@@ -43,6 +43,12 @@ V4 retains the V3 audit closure and makes the five-layer artifacts explicit:
 
 ## Validation and client projection
 
+`GET /api/reports/export-jobs` includes `report_title` from the authorized frozen
+version bound to each export. The report center and download names use its reporting
+period and subject, including for historical snapshots. Downloads append the version
+and format (for example, `2025年6月销售经营月报_r1.xlsx`). Legacy audit CSVs keep the
+`_审计快照` suffix. Reading an existing export does not rewrite its bytes or storage path.
+
 Unknown fields and mutation are forbidden. Deserialization recomputes the canonical payload hash and fails closed on tampering. It also rejects mismatched creator/request identity, inactive creator authorization, mismatched runtime DataProfile or source-binding closure, misaligned layer refs, duplicate refs or semantic definitions, invalid supersession, ambiguous windows, and inconsistent `data_as_of`.
 
 The first projection validates the exact AnalysisOutput, VerifiedSnapshot, CitationCatalog, and DeliveryPlan closure and requires its projected presentation to equal `presentation_snapshot`. A recovery projection may then rebuild the same render model from the hash-validated V4 payload alone. Recovery does not recalculate values, resolve new evidence, or remap Citation identity.

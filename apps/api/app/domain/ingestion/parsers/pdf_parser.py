@@ -9,28 +9,47 @@ of creating an empty ready index.
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import dataclass
 import logging
 from pathlib import Path
+import re
 import unicodedata
 from typing import Any
 
 import fitz
 
 from app.domain.ingestion.parsers.base import NeedsOcrError, ParsedBlock, ParsedDocument
-from app.domain.ingestion.parsers.pdf_layout_noise import PdfLayoutNoiseFilter, PdfTextLine
+from app.domain.ingestion.parsers.pdf_layout_noise import (
+    DeterministicPdfLayoutNoiseFilter,
+    PdfLayoutNoiseFilter,
+    PdfTextLine,
+)
 
 _PDF_TYPES = {"application/pdf"}
-MIN_USABLE_PDF_TEXT_CHARS = 20
 PDF_LOW_QUALITY_BLOCK_KIND = "pdf_text_low_quality"
 _MIN_FONT_REPAIR_MAPPINGS = 2
 _MIN_UNMAPPED_GLYPHS = 3
 _MAX_UNMAPPED_GLYPH_RATIO = 0.05
+_BODY_MARGIN_RATIO = 0.10
+_MIN_BODY_RASTER_COVERAGE = 0.40
 # Fangzheng/BookMaker Identity-H PDFs have been observed mapping Latin glyphs
 # into this rare CJK animal-character band while retaining ASCII+1 glyph IDs.
 _BROKEN_LATIN_CJK_START = 0x7280
 _BROKEN_LATIN_CJK_END = 0x72FF
+_SENTENCE_END = re.compile(r"[。！？!?]|(?<!\d)\.(?=\s|$)")
+_NEW_SECTION = re.compile(r"^(?:\d+(?:[.、)）]|\s)|[（(][\d一二三四五六七八九十]+[）)]|第.{1,8}[章节条]|[A-Z])")
+_CJK = re.compile(r"[\u3400-\u9fff]")
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True, slots=True)
+class PdfMixedPageText:
+    """Native lines retained around the raster, with raw lines for OCR comparison."""
+
+    raw: str
+    before_image: str
+    after_image: str
 
 
 class PdfTextParser:
@@ -43,11 +62,37 @@ class PdfTextParser:
     def parse(
         self, path: str, *, file_id: str, file_name: str, content_type: str
     ) -> ParsedDocument:
+        parsed, ocr_pages, _ = self.read_pages(
+            path, file_id=file_id, file_name=file_name, content_type=content_type,
+        )
+        if ocr_pages:
+            raise NeedsOcrError("NEEDS_OCR: PDF 页面需要文字识别", pages=ocr_pages)
+        return parsed
+
+    def read_pages(
+        self, path: str, *, file_id: str, file_name: str, content_type: str
+    ) -> tuple[ParsedDocument, set[int], dict[int, PdfMixedPageText]]:
+        ocr_pages: set[int] = set()
+        mixed_image_tops: dict[int, float] = {}
+        extracted_pages: list[tuple[list[PdfTextLine], bool]] = []
         with fitz.open(path) as document:
-            extracted_pages = [
-                _extract_page(page, page_number=index)
-                for index, page in enumerate(document, start=1)
-            ]
+            for index, page in enumerate(document, start=1):
+                lines, is_low_quality = _extract_page(page, page_number=index)
+                # get_bboxlog uses unrotated page coordinates.
+                page_rect = page.rect * page.derotation_matrix
+                if is_low_quality:
+                    ocr_pages.add(index)
+                else:
+                    paint = page.get_bboxlog()
+                    if not lines and any(
+                        kind != "ignore-text" and fitz.Rect(bounds).intersects(page_rect)
+                        for kind, bounds in paint
+                    ):
+                        ocr_pages.add(index)
+                    elif lines and (image_top := _uncovered_body_image_top(page_rect, lines, paint)) is not None:
+                        ocr_pages.add(index)
+                        mixed_image_tops[index] = image_top
+                extracted_pages.append((lines, is_low_quality))
 
         raw_pages = [lines for lines, _ in extracted_pages]
         filtered_pages = (
@@ -70,17 +115,21 @@ class PdfTextParser:
             )
             filtered_pages = raw_pages
 
+        continuation_pages = (
+            filtered_pages
+            if isinstance(self._layout_noise_filter, DeterministicPdfLayoutNoiseFilter)
+            else DeterministicPdfLayoutNoiseFilter().filter_pages(filtered_pages)
+        )
         blocks: list[ParsedBlock] = []
-        total_text = ""
-        usable_text = ""
-        for index, (page_lines, is_low_quality) in enumerate(extracted_pages, start=1):
-            raw_text = _join_page_lines(page_lines)
+        for index, (_, is_low_quality) in enumerate(extracted_pages, start=1):
             text = _join_page_lines(filtered_pages[index - 1])
-            total_text += raw_text
-            if not is_low_quality:
-                usable_text += raw_text
             if not text:
                 continue
+            continuation = None
+            if not is_low_quality and index < len(extracted_pages) and not extracted_pages[index][1]:
+                continuation = _continuation_sentence(
+                    continuation_pages[index - 1], continuation_pages[index]
+                )
             blocks.append(
                 ParsedBlock(
                     block_id=f"p{index}",
@@ -88,25 +137,102 @@ class PdfTextParser:
                     text=text,
                     page=index,
                     source_span=f"page:{index}",
+                    page_continuation=continuation,
                 )
             )
 
-        if (
-            len(total_text.strip()) < MIN_USABLE_PDF_TEXT_CHARS
-            or len(usable_text.strip()) < MIN_USABLE_PDF_TEXT_CHARS
-        ):
-            raise NeedsOcrError(
-                "NEEDS_OCR: no reliable embedded text extracted; "
-                "the PDF may be scanned, image-based, or have a broken font map"
+        mixed_pages = {
+            page: PdfMixedPageText(
+                raw=_join_page_lines(raw_pages[page - 1]),
+                before_image=_join_page_lines([
+                    line for line in filtered_pages[page - 1] if line.bbox[3] <= image_top
+                ]),
+                after_image=_join_page_lines([
+                    line for line in filtered_pages[page - 1] if line.bbox[3] > image_top
+                ]),
             )
-
+            for page, image_top in mixed_image_tops.items()
+        }
         return ParsedDocument(
             file_id=file_id,
             file_name=file_name or Path(path).name,
             content_type=content_type,
             blocks=blocks,
             tables=[],
-        )
+        ), ocr_pages, mixed_pages
+
+
+def _uncovered_body_image_top(
+    page_rect: fitz.Rect, lines: list[PdfTextLine], paint: list[tuple[str, tuple[float, ...]]],
+) -> float | None:
+    margin = page_rect.height * _BODY_MARGIN_RATIO
+    body = fitz.Rect(page_rect.x0, page_rect.y0 + margin, page_rect.x1, page_rect.y1 - margin)
+    minimum_area = body.get_area() * _MIN_BODY_RASTER_COVERAGE
+    line_centers = []
+    for line in lines:
+        x0, y0, x1, y1 = line.bbox
+        line_centers.append(fitz.Point((x0 + x1) / 2, (y0 + y1) / 2))
+    tops: list[float] = []
+    for kind, bounds in paint:
+        if kind != "fill-image":
+            continue
+        raster = fitz.Rect(bounds) & body
+        if raster.is_empty or raster.get_area() < minimum_area:
+            continue
+        # A readable layer over the raster body already supplies evidence.
+        if not any(center in raster for center in line_centers):
+            tops.append(raster.y0)
+    return min(tops, default=None)
+
+
+def _continuation_sentence(previous: list[PdfTextLine], following: list[PdfTextLine]) -> str | None:
+    if not previous or not following:
+        return None
+    tail, head = previous[-1], following[0]
+    tail_text, head_text = tail.text.strip(), head.text.strip()
+    if not tail_text or not head_text or _NEW_SECTION.match(head_text):
+        return None
+    # A filled line at the page foot and a wide, aligned line at the next head
+    # support continuation without treating adjacent columns as one paragraph.
+    if (
+        min(tail.page_height, head.page_height, tail.page_width, head.page_width) <= 0
+        or tail.bbox[3] < 0.82 * tail.page_height
+        or head.bbox[1] > 0.18 * head.page_height
+        or abs(tail.bbox[0] - head.bbox[0]) > 0.025 * tail.page_width
+        or any(line.bbox[2] - line.bbox[0] < 0.43 * line.page_width for line in (tail, head))
+        or _has_parallel_line(tail, previous)
+        or _has_parallel_line(head, following)
+    ):
+        return None
+    if tail_text.endswith(("。", "！", "？", "!", "?", ".")):
+        return None
+    leading = _join_page_lines(previous)
+    sentence_ends = [match.end() for match in _SENTENCE_END.finditer(leading)]
+    trailing = _join_page_lines(following)
+    next_end = _SENTENCE_END.search(trailing)
+    if next_end is None:
+        return None
+    last_end = sentence_ends[-1] if sentence_ends else 0
+    left, right = leading[last_end:].strip(), trailing[:next_end.end()].strip()
+    if not left or not right:
+        return None
+    separator = "" if _CJK.fullmatch(left[-1]) and _CJK.fullmatch(right[0]) else " "
+    sentence = left + separator + right
+    if sentence_ends:
+        previous_start = sentence_ends[-2] if len(sentence_ends) > 1 else 0
+        context = leading[previous_start:last_end].strip()
+        if len(context) <= 160:
+            sentence = context + "\n" + sentence
+    return sentence
+
+
+def _has_parallel_line(line: PdfTextLine, lines: list[PdfTextLine]) -> bool:
+    x0, y0, x1, y1 = line.bbox
+    return any(
+        y0 < other.bbox[3] and other.bbox[1] < y1
+        and (other.bbox[2] < x0 or x1 < other.bbox[0])
+        for other in lines
+    )
 
 
 def _extract_page_text(page: Any) -> tuple[str, bool]:

@@ -11,7 +11,7 @@ def structural_chunk_ordinal(content: AttachmentChunkSupportContentV1) -> int | 
     """Only the current structural chunker's bound ID defines source order."""
     if content.chunker_version != CHUNKER_VERSION:
         return None
-    return chunk_ordinal(content.attachment_ref, content.chunk_id)
+    return chunk_ordinal(content.attachment_ref,content.chunk_id)
 
 
 class EvidencePromptScopeError(ValueError):

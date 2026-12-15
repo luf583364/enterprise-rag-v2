@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.domain.observability.models import utc_now_iso
 from app.infrastructure.persistence.db import SessionFactory
@@ -43,13 +43,18 @@ class SqliteOutboxStore:
             session.commit()
             return int(row.id)
 
-    def pending(self, *, limit: int = 100) -> list[dict[str, Any]]:
-        """Undelivered rows oldest-first: [{id, kind, payload, attempts}]."""
+    def latest_pending_id(self) -> int:
+        with self._sessions() as session:
+            return session.scalar(select(func.max(OutboxRow.id)).where(OutboxRow.delivered_at.is_(None))) or 0
+
+    def pending(self, *, limit: int = 100, after_id: int = 0, least_attempted_first: bool = False) -> list[dict[str, Any]]:
+        """Return undelivered rows by ID, or by fewest attempts then ID."""
+        order = (OutboxRow.attempts, OutboxRow.id) if least_attempted_first else (OutboxRow.id,)
         with self._sessions() as session:
             rows = session.scalars(
                 select(OutboxRow)
-                .where(OutboxRow.delivered_at.is_(None))
-                .order_by(OutboxRow.id.asc())
+                .where(OutboxRow.delivered_at.is_(None), OutboxRow.id > after_id)
+                .order_by(*order)
                 .limit(limit)
             ).all()
             return [

@@ -4,7 +4,7 @@ import yaml
 
 from app.core import app_config
 from app.core.app_config import get_app_config, load_app_config
-from app.core.config import FeatureFlags
+from app.core.config import FeatureFlags, Settings
 from app.application.data_services.database_source_catalog import database_query_source_bindings
 from app.application.data_services.db_service import DbService
 from app.domain.db.catalog import build_query_catalog
@@ -228,3 +228,9 @@ def test_resource_authorization_v2_flag_defaults_off_and_configuration_surfaces_
     )
     assert example["feature_flags"]["resource_authorization_v2"] is False
     assert local["feature_flags"]["resource_authorization_v2"] is True
+
+
+def test_settings_flags_are_cached_per_settings_instance() -> None:
+    settings = Settings(_env_file=None)
+
+    assert settings.flags is settings.flags

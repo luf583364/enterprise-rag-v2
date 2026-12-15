@@ -5,9 +5,7 @@ from datetime import datetime
 
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.understanding import retain_unregistered_requirements
@@ -93,7 +91,7 @@ def test_chat_preserves_cancelled_and_uncertain_unmapped_reasons(monkeypatch, en
     ]
     assert len(citations) == int(enabled)
     if enabled:
-        assert answer.count("- ORDERNUM：RD0792504250068") == 1
+        assert answer.splitlines().count("- ORDERNUM：RD0792504250068") == 1
         first = answer[: answer.index("### 3.")]
         assert "能力尚未就绪" not in first and "【" not in first and "- ORDERNUM：" not in first
     else:

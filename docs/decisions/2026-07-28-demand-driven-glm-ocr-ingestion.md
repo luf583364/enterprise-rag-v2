@@ -12,15 +12,28 @@ does not decide which documents need OCR.
 
 The existing text-first parser remains the single decision point:
 
-1. Normal PDF with reliable embedded text: parse locally; do not call OCR.
-2. Mixed PDF with only some low-quality pages: render and send only those pages
-   as PNG images, then replace only the marked blocks.
-3. Scanned/image-only PDF: call OCR after `NeedsOcrError`.
+1. Reliable embedded text is extracted locally, including on short text pages.
+2. Pages with unreadable text or visible content and no text are selected for
+   OCR by their original page numbers. A raster occupying at least 40% of the
+   page body also qualifies if no readable text line is positioned in that
+   region. Header/footer text outside the body and small illustrations are
+   evaluated separately from the raster. Empty pages are skipped.
+3. OCR text and tables are merged at the selected page positions. Each selected
+   page must produce retrievable evidence before the document can be indexed.
+   For mixed pages, the original readable text is kept and equivalent OCR lines
+   are removed before merging. Equivalence uses whole lines, normalized Unicode
+   and whitespace, and common Markdown heading/bold markers. A response that
+   only echoes native lines leaves the page incomplete. If only the OCR table
+   supplies new content, table evidence must survive normalization and indexing
+   checks for the page to count as complete.
 4. JPG/PNG upload: use OCR because no embedded text path exists.
-5. OCR disabled, missing credentials, timeout, or provider failure: never
-   silently pretend parsing succeeded. Preserve the existing `needs_ocr`
-   terminal state when no engine is available, or record an explicit job
-   failure when an enabled provider call fails.
+5. Missing OCR, an incomplete response, or a failed recognition request puts
+   PDF ingestion in `needs_ocr` with the outstanding page numbers. An interrupted
+   request reports the pages whose results are unconfirmed. Policy denials keep
+   their existing authorization handling. A blank document fails with no text evidence.
+6. Candidate index builds persist `DOCUMENT_INDEX_OCR_INCOMPLETE`. The build and
+   publish APIs return HTTP 409 with `detail.code=KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE`
+   and the page numbers in `detail.message`.
 
 ## Contract and data boundary
 

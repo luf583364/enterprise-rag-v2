@@ -235,6 +235,30 @@ class LogisticsDataQueryV1(SalesDataQueryV1):
     rule_id: Literal["shipment_count", "delivery_quantity_total"]
 
 
+class PeriodDataQueryV1(ContractModel):
+    schema_version: Literal["period-data-query.v1"] = "period-data-query.v1"
+    rule_id: Literal["period_sales_volume", "period_logistics_overview", "period_sales_amount",
+                     "period_sales_orders", "period_sales_payable"]
+    rule_version: Literal["1"] = "1"
+    definition_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+    period_start: date
+    period_end_exclusive: date
+    granularity: Literal["day", "week", "month"]
+
+    @model_validator(mode="after")
+    def _period(self):
+        days = (self.period_end_exclusive - self.period_start).days
+        if days <= 0 or days > 731:
+            raise ValueError("invalid period length")
+        if self.granularity == "day" and days != 1:
+            raise ValueError("select one business day")
+        if self.granularity == "week" and (days != 7 or self.period_start.weekday() != 0):
+            raise ValueError("select a Monday to Sunday week")
+        if self.granularity == "month" and (self.period_start.day != 1 or self.period_end_exclusive.day != 1):
+            raise ValueError("select complete months")
+        return self
+
+
 class StructuredDataQueryEnvelopeV1(QueryEnvelope):
     """Authenticated, memory-free Routing ingress for a published data rule."""
 
@@ -242,7 +266,7 @@ class StructuredDataQueryEnvelopeV1(QueryEnvelope):
         "structured-data-query-envelope.v1"
     )
     conversation_context: None = None
-    data_query: SalesDataQueryV1 | LogisticsDataQueryV1
+    data_query: SalesDataQueryV1 | LogisticsDataQueryV1 | PeriodDataQueryV1
 
     @model_validator(mode="after")
     def _structured_scope(self) -> "StructuredDataQueryEnvelopeV1":

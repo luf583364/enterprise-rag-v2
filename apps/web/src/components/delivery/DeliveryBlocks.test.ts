@@ -77,6 +77,21 @@ describe("delivery blocks", () => {
     expect(html.match(/class="katex"/g)).toHaveLength(2);
     expect(JSON.stringify(block)).toBe(before);
   });
+  it("preserves a continued list and separate formula in a governed document", async () => {
+    const block: AnswerBlockV1 = {
+      block_id: "steps", kind: "summary", order: 0, binding, citation_ids: [],
+      visibility: "primary", body: "3. 核对基准\n4. 计算变化率\n\n$$r=(x-y)/y$$",
+    };
+    const html = await renderToString(h(DeliveryNarrativeBlock, { block, documentMode: true }));
+    expect(html).toMatch(/<ol start="3"[^>]*>/);
+    expect(html).toContain('katex-display');
+    const formulaOnly = await renderToString(h(DeliveryNarrativeBlock, {
+      block: { ...block, body: "$$\\begin{aligned}\nr&=(x-y)/y\n\\end{aligned}$$" },
+      documentMode: true,
+    }));
+    expect(formulaOnly).toContain('class="safe-markdown"');
+    expect(formulaOnly).toContain('katex-display');
+  });
 
   it("uses one collapsed notice while keeping blocking limits directly visible", async () => {
     const block: AnswerBlockV1 = {

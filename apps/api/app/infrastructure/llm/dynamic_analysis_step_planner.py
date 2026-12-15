@@ -90,9 +90,7 @@ class DynamicAnalysisStepPlannerV1:
         try:
             if not isinstance(raw, str):
                 raise ValueError("model completion must be JSON text")
-            payload = json.loads(
-                raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant
-            )
+            payload = json.loads(raw, object_pairs_hook=_unique_object, parse_constant=_reject_constant)
             if not isinstance(payload, dict) or any(
                 key in payload and type(payload[key]) is not int
                 for key in ("revision", "step_index")

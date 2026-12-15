@@ -61,12 +61,7 @@ from app.schemas.authorization import RoleReferenceResponse
 
 
 def _client_ip(request: Request) -> str | None:
-    """Trust the first X-Forwarded-For hop when present (the app sits behind a
-    reverse proxy in deployment), else the direct peer."""
-
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()[:64] or None
+    """Use the ASGI peer after the server's trusted-proxy processing."""
     return request.client.host[:64] if request.client else None
 
 

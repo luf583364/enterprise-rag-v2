@@ -30,3 +30,8 @@ def canonical_sha256(value: BaseModel | Any) -> str:
     """Return the lowercase SHA-256 digest of the canonical UTF-8 payload."""
 
     return hashlib.sha256(canonical_json(value).encode("utf-8")).hexdigest()
+
+
+def resolved_slot_ref(slot_type: str, value: str) -> str:
+    digest = hashlib.sha256(value.encode("utf-8")).hexdigest()[:24]
+    return f"slot:{slot_type}:{digest}"

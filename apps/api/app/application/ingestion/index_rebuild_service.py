@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import re
 import tempfile
 from collections.abc import Callable
 from contextlib import nullcontext
@@ -22,6 +21,7 @@ from pydantic import BaseModel, ConfigDict
 from app.application.ingestion.ingestion_service import (
     IngestionArtifactBindingV1,
     IngestionService,
+    candidate_source_suffix,
 )
 from app.application.knowledge_base.knowledge_base_model_task_scope import (
     KnowledgeBaseDocumentModelScopeFactory,
@@ -29,6 +29,7 @@ from app.application.knowledge_base.knowledge_base_model_task_scope import (
     KnowledgeBaseDocumentSourceBindingV1,
 )
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.parsers.base import XlsxTableBoundaryReview
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.index_registry import (
     DocumentIndexArtifactInspectionV1,
@@ -145,7 +146,7 @@ class IndexRebuildService:
                     on_stage=_log,
                 )
                 if result.chunk_count <= 0:
-                    reason = str(getattr(result, "error", "") or "").strip()
+                    reason = str(getattr(result, "error", "") or job.error or "").strip()
                     if reason:
                         raise ValueError(reason)
                     raise ValueError(f"rebuild produced no chunks for file {existing.file_id}")
@@ -413,8 +414,16 @@ def _read_fact_artifact(
 class CandidateIndexBuildError(ValueError):
     """Typed fail-closed candidate build error safe for persisted failure_code."""
 
-    def __init__(self, code: str) -> None:
+    def __init__(
+        self, code: str, *, ocr_pages: tuple[int, ...] = (),
+        xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
+        document_name: str | None = None, document_id: str | None = None,
+    ) -> None:
         self.code = code
+        self.ocr_pages = ocr_pages
+        self.document_name = document_name
+        self.document_id = document_id
+        self.xlsx_boundary_review = xlsx_boundary_review
         super().__init__(code)
 
 
@@ -821,6 +830,8 @@ class KnowledgeBaseCandidateIndexBuilder:
                 authorization=authorization,
                 expected_state=expected_state,
             )
+            if isinstance(exc, CandidateIndexBuildError):
+                raise
             raise CandidateIndexBuildError(code) from exc
 
         # The adapter owns one transaction for both terminal rows. If that
@@ -916,7 +927,7 @@ class KnowledgeBaseCandidateIndexBuilder:
                 )
                 if hashlib.sha256(payload).hexdigest() != item.content_hash:
                     raise CandidateIndexBuildError("REVISION_BLOB_HASH_DRIFT")
-                suffix = _safe_candidate_suffix(item.display_name)
+                suffix = candidate_source_suffix(item.display_name)
                 path = temporary_root / f"source-{ordinal}{suffix}"
                 path.write_bytes(payload)
                 job = IngestionJob(
@@ -967,11 +978,23 @@ class KnowledgeBaseCandidateIndexBuilder:
                         ),
                     )
                 result_job = getattr(result, "job", job)
+                if getattr(result_job, "status", None) == IngestionStatus.needs_ocr:
+                    raise CandidateIndexBuildError(
+                        "DOCUMENT_INDEX_OCR_INCOMPLETE", ocr_pages=getattr(result, "ocr_pages", ()),
+                        document_name=item.display_name, document_id=item.document_id,
+                    )
+                if getattr(result, "text_decode_failed", False):
+                    raise CandidateIndexBuildError("DOCUMENT_INDEX_TEXT_DECODE_FAILED")
+                if review := getattr(result, "xlsx_boundary_review", None):
+                    raise CandidateIndexBuildError(
+                        "DOCUMENT_INDEX_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED",
+                        xlsx_boundary_review=review,
+                    )
                 if getattr(result_job, "status", None) not in {
                     IngestionStatus.pending_activation,
                     IngestionStatus.ready,
                 }:
-                    raise CandidateIndexBuildError("DOCUMENT_INDEX_INGESTION_FAILED")
+                    raise CandidateIndexBuildError("DOCUMENT_INDEX_INGESTION_FAILED", document_name=item.display_name, document_id=item.document_id)
                 if int(getattr(result, "chunk_count", 0)) <= 0:
                     raise CandidateIndexBuildError("DOCUMENT_INDEX_EMPTY_DOCUMENT")
                 error = str(getattr(result, "error", "") or "")
@@ -1306,13 +1329,6 @@ def _candidate_collection_name(
 def _require_aware_candidate_time(value: datetime, field_name: str) -> None:
     if value.tzinfo is None or value.utcoffset() is None:
         raise CandidateIndexBuildError(f"CANDIDATE_INDEX_{field_name.upper()}_INVALID")
-
-
-def _safe_candidate_suffix(display_name: str) -> str:
-    suffix = Path(display_name).suffix.lower()
-    if suffix and len(suffix) <= 16 and re.fullmatch(r"\.[a-z0-9_-]+", suffix):
-        return suffix
-    return ".bin"
 
 
 def _write_candidate_descriptor(path: Path, payload: dict[str, Any]) -> None:

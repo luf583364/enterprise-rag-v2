@@ -9,9 +9,9 @@
 | 业务指标比较与澄清 | 核对季度数据和口径，补齐时间条件后继续查询 |
 | 模型选择与用途分配 | 切换模拟回答模型和推理等级，在配置页调整临时草稿 |
 
-演示数据在浏览器内运行，覆盖 336 笔订单、420 票发运、168 条外贸记录和两座知识库。也可以试用业务看板、知识库试检索和管理页面。
+演示数据在浏览器内运行，覆盖 336 笔订单、420 票发运、168 条外贸记录和两座知识库。业务看板、知识库试检索及管理页面也可体验。详见 [演示说明](apps/web/showcase/README.md)。
 
-**Current release: `v0.5.1`** · Enterprise AI assistant for governed RAG,
+**Current release: `v0.5.2`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 `v1-baseline`).
@@ -37,12 +37,13 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 [Browse the GitHub version tags](https://github.com/luf583364/enterprise-rag-v2/tags) ·
 [Integration history since v0.5.1](CHANGELOG.md#integration-history-since-v051).
 
-### v0.5.2 — 2026-12-11 · release candidate
+### v0.5.2 — 2026-12-15 · current public release
 
 - Adds Supervisor task orchestration, delegated report generation, and traceable answer evidence.
 - Updates sales and logistics snapshot queries, knowledge-base publishing and recovery, and model configuration.
 - Expands the public demo with cross-library Q&A, multi-agent reports, and simulated model selection.
-- [Candidate source](https://github.com/luf583364/enterprise-rag-v2/tree/codex/v0.5.2-integration) · [Candidate changelog](https://github.com/luf583364/enterprise-rag-v2/blob/codex/v0.5.2-integration/CHANGELOG.md#052--2026-12-11--release-candidate)
+- Refreshes model names when the official version changes, keeps custom names and supports search by version.
+- [Release tag](https://github.com/luf583364/enterprise-rag-v2/tree/v0.5.2) · [Changes since v0.5.1](https://github.com/luf583364/enterprise-rag-v2/compare/v0.5.1...v0.5.2)
 
 ### Main branch integration milestones since v0.5.1
 
@@ -51,7 +52,7 @@ of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag
 - **2026-11-11** · Integrated Agent task resumption, attachment reading and verification, governed business queries, and updates to the chat, admin, and desktop workspaces. [PR #4](https://github.com/luf583364/enterprise-rag-v2/pull/4)
 - **2026-11-12 to 2026-12-11** · Stabilized navigation and workbook regression tests and added the public demo entry to the project homepage. [Changes and verification](CHANGELOG.md#main-branch)
 
-### v0.5.1 — 2026-10-10 · current public release
+### v0.5.1 — 2026-10-10
 
 - Added reviewed Skill-package ingress and a default-off read-only AIHOT adapter.
 - Added authorized chat Skill shortcuts, Thinking Orb beside the assistant label,

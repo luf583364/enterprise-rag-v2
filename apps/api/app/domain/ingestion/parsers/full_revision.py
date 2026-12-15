@@ -19,7 +19,43 @@ from app.domain.ingestion.parsers.base import (
     MergedRange,
 )
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
-from app.domain.ingestion.parsers.pdf_parser import PDF_LOW_QUALITY_BLOCK_KIND
+from app.domain.ingestion.parsers.pdf_parser import PDF_LOW_QUALITY_BLOCK_KIND, PdfTextParser
+from app.domain.ingestion.parsers.text_parser import read_document_text
+from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
+
+
+def candidate_topic_full_text(raw: bytes, *, file_id: str, file_name: str, content_type: str, local_router) -> str:
+    """Serialize the complete locally parsed body; never substitute retrieval chunks for it."""
+    suffix = Path(file_name).suffix.lower()
+    identity = dict(file_id=file_id, file_name=file_name, content_type=content_type)
+    if suffix == ".docx":
+        result = FullRevisionDocumentParser(pdf_parser=PdfTextParser()).parse(raw, **identity)
+        return "\n\n".join(unit.text for unit in result.units)
+    with TemporaryDirectory(prefix="kb-topic-text-") as directory:
+        path = Path(directory) / ("source" + suffix)
+        path.write_bytes(raw)
+        if suffix in {".txt", ".md"}:
+            return read_document_text(str(path))
+        # Preserve all embedded page text, including repeated margins. The PDF
+        # parser rejects pages that still need OCR, including mixed body images.
+        parser = PdfTextParser() if suffix == ".pdf" else local_router.select(content_type, file_name)
+        if isinstance(parser, XlsxParser):
+            parsed = parser.parse(str(path), **identity, preserve_formulas=True)
+        else:
+            parsed = parser.parse(str(path), **identity)
+        if any(block.kind == PDF_LOW_QUALITY_BLOCK_KIND for block in parsed.blocks):
+            raise FullRevisionParseError("KNOWLEDGE_FULLTEXT_NEEDS_OCR")
+        if suffix == ".pdf":
+            # Retrieval blocks can normalize or omit lines. Read the text layer
+            # verbatim after the parser's per-page OCR completeness check.
+            with fitz.open(path) as pdf:
+                return "\n\n".join(page.get_text("text") for page in pdf)
+        parts = [block.text for block in parsed.blocks]
+        for table in parsed.tables:
+            if table.context and table.context.sheet_name:
+                parts.append(table.context.sheet_name)
+            parts.extend("\t".join(row) for row in table.raw_matrix)
+        return "\n\n".join(parts)
 
 
 class FullRevisionParseError(ValueError):

@@ -10,6 +10,8 @@ factory initializes makes ``tmp_path`` write under the repo instead.
 import os
 from pathlib import Path
 
-_LOCAL_TMP_RUN = Path(__file__).resolve().parent / f".pytest_local_tmp_run_{os.getpid()}"
-_LOCAL_TMP_RUN.mkdir(exist_ok=True)
+_LOCAL_TMP_RUN = (
+    Path(__file__).resolve().parent / ".tmp" / "pytest_runs" / f"run_{os.getpid()}"
+)
+_LOCAL_TMP_RUN.mkdir(parents=True, exist_ok=True)
 os.environ.setdefault("PYTEST_DEBUG_TEMPROOT", str(_LOCAL_TMP_RUN))

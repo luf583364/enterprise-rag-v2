@@ -10,9 +10,7 @@ from fastapi import HTTPException, Request
 from app.api.auth import get_identity_service
 from app.api.model_access import get_model_access_service
 from app.application.model_access.model_access_runtime import ModelAccessRuntime
-from app.application.model_access.model_purpose_requirements import (
-    required_model_publication_purposes,
-)
+from app.application.model_access.model_purpose_requirements import required_model_publication_purposes
 from app.application.model_access.model_access_service import ModelAccessError
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.access.network_policy_service import NetworkPolicyError, NetworkPolicyService
@@ -64,9 +62,7 @@ def network_control_service(
     identity = get_identity_service(settings)
     # Configuration is a process snapshot; do not reparse .env for each model call.
     attachment_rules = (
-        settings.attachment_model_preauth_rules
-        if settings.flags.attachment_model_preauth_v1
-        else ()
+        settings.attachment_model_preauth_rules if settings.flags.attachment_model_preauth_v1 else ()
     )
 
     def current_actor(actor_id: str) -> AuthorizationContext:

@@ -6,9 +6,7 @@ from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,
 )
-from app.application.ingestion.index_rebuild_service import (
-    KnowledgeBaseCandidateIndexArtifactReader,
-)
+from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexArtifactReader
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.ports import KnowledgeBaseVersionReader
 from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef

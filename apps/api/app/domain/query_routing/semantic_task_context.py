@@ -19,6 +19,7 @@ from app.domain.agent_run.understanding import (
     requested_export_formats,
 )
 from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
+from app.domain.query_routing.knowledge_overview import OVERVIEW_PLANNING_GUIDANCE, OverviewPoints
 from app.domain.query_routing.intent_taxonomy import (
     NAMED_FILE_REFERENCE_RE,
     DIRECT_GOAL_BY_INTENT_FAMILY,
@@ -31,9 +32,9 @@ from app.domain.query_routing.intent_taxonomy import (
 # Describes semantic outcomes only; registry membership still decides availability.
 GOAL_DESCRIPTIONS = {
     "conversation.social_reply": "不依赖企业私有资料的普通回答，包括致谢、上传前交流、能力说明、讨论思路、公开知识、文学默写、翻译、写作及概念讲解。对未来上传或执行的能力询问可先自然回应，等待资料；不是立即执行该任务。解释、举例不自动构成业务分析。",
-    "knowledge.question_answer": "依据企业资料回答事实、归纳全文或比较文档内容/条款；归纳/比较用output_intent表达，subjects绑定文档原名，内容焦点写objective；来源名和报告标题不等于订单或生成报告。",
+    "knowledge.question_answer": "从企业资料回答事实，包括对象介绍、条款解释、作业记录、表格字段与实测值，用answer。用户指定某文件作为依据，只限定来源，不等于要求总结整份文件。仅当任务对象是文档整体、要求归纳全文或比较文档本身时用summary/comparison；subjects保留指定文档原名，内容焦点写objective。",
     "business.order.lookup": "查询已有业务订单/销售记录及其字段；多个字段、总额列不等于统计分析。",
-    "business.descriptive_analysis": "对业务数据做汇总、统计或趋势分析；与列出现有明细记录区分。",
+    "business.descriptive_analysis": "对业务数据做汇总、统计或趋势分析（如销售额、订单数、实际应付金额、出库吨数、运单数等业务指标统计，即使未给出时间范围或带有企业主体名称，也应归为此类以便澄清缺失条件）；与列出现有明细记录或查阅企业文档区分。",
     "business.comparison": "对业务数据的明确对象、时期或数值指标进行比较；文档内容差异属于知识目标，各目标条件保持独立。",
     "business.customer_orders": "查某一买方在指定订单日期范围内登记的销售订单明细，包含各种登记状态。subjects记录买方的精确原文与位置，日期记录在本目标。",
     "business.order_shipments": "按明确的订单号查登记的关联运单。用户指‘这些订单’时声明依赖返回订单集合的销售目标；没有引用集合或订单号时只对本目标澄清。",
@@ -73,6 +74,7 @@ class TaskRequirementV1(_ClosedModel):
     objective: str = Field(default="", max_length=1000)
     output_intent: GoalOutputIntent = "answer"
     document_answer_purpose: DocumentAnswerPurpose | None = None
+    overview_points: OverviewPoints = ()
     subjects: tuple[SubjectMentionV1, ...] = Field(default=(), max_length=16)
     constraints: tuple[GoalConstraintCandidateV1, ...] = Field(default=(), max_length=16)
     depends_on: tuple[StrictInt, ...] = Field(default=(), max_length=16)
@@ -152,7 +154,8 @@ def semantic_catalog(goal_types: tuple[str, ...]) -> str:
 
 
 def task_prompt(
-    query: str, history: str, goal_types: tuple[str, ...], *, attachment_context: bool = False
+    query: str, history: str, goal_types: tuple[str, ...], *,
+    attachment_context: bool = False, knowledge_context: bool = False,
 ) -> str:
     schema = SemanticTaskCandidateV1.model_json_schema()
     schema["$defs"]["TaskRequirementV1"]["properties"]["goal_type"] = {
@@ -185,26 +188,38 @@ def task_prompt(
         "多个requirement的span不能重叠；一个需求的额外要求并入同一片段，不重复创建重叠片段。"
         "知识问答出现《文件名.pdf/docx等》时，subjects必须包含完整原始文件名及准确span，不能只给文件内主题；"
         "文件名里的年份、版号属于文件身份，不是额外的version条件。内容焦点放objective。"
+        "只解释指定文档中的内容时，subjects以指定文档为对象，文中要了解的公司、产品或指标保留在objective和需求原话中，"
+        "不额外声明为需要独立身份归属证明的查询主体；另有跨文档查询、业务查询或实际适用性判断时仍保留相应主体与约束。"
         "每项constraints的span须在该requirement.span内部；跨目标共享必须使用合法shared_constraints，不能引用另一个目标的局部条件。"
         "desired_output是整体answer/analysis/report；analysis只属于整体desired_output，绝不能填写到requirement.output_intent。"
         "每个output_intent严格使用schema中TaskRequirementV1.output_intent的枚举；分析目标通常用answer/summary，比较目标用comparison。"
         '例如分析原因：desired_output="analysis"，requirements[0].output_intent="summary"；两者不是同一个枚举。'
-        "deliverable_spec.inline_components是展示组件枚举，不是操作或意图；比较表使用table_preview，不能把comparison填入inline_components。"
+        'deliverable_spec.inline_components是展示组件枚举，不是操作或意图；比较表使用table_preview，不能把comparison填入inline_components。'
         "企业资料/业务目标用output_intent表达列表或汇总，"
         "只要求导出Excel等格式时，保留在deliverable_spec.export_formats，不为格式单独创建报告或分析目标；"
         "只有独立报告才用delivery.report_request。比较和客户拆分可属于同一分析结果，适用的时间条件和客户维度不可遗漏。"
         "constraints的kind区分time和comparison_basis：主期及基期日期均是time，比较操作和关系才是comparison_basis。"
         "普通回答遵守任务来源边界保持answer；独立报告交付要求保留在deliverable_spec。"
+        "保留用户对篇幅、焦点、完整性、格式和建议的要求，将其留在对应需求原文span中；"
+        "追问保持已有任务关系，格式调整本身不新增查询或报告目标。"
         "仅输出符合schema的一个JSON对象。\n语义目录："
         + semantic_catalog(goal_types)
         + "\n任务来源边界："
         + QUERY_SOURCE_BOUNDARY_RULES
         + DOCUMENT_ANSWER_PURPOSE_RULES
+        + OVERVIEW_PLANNING_GUIDANCE
+        + (
+            "\n服务端上下文已选择知识资料范围。结合当前任务判断是否需要内部资料；该选择不是授权，"
+            "也不改变用户的否定、取消、普通交流或其它独立需求。"
+            "用知识资料回答属性或指标时，subjects 必须保留明确写出的对象，包括通用材料类别或型号。"
+            "例如询问‘铝合金的屈服强度和延伸率’，subjects 记录‘铝合金’，两个指标保留在 objective。"
+            "通用类别不是待确认的专名，不补全为某个公司或牌号。"
+            if knowledge_context else ""
+        )
         + (
             "\n服务器上下文已选择本会话临时附件。对所选文件的整体总结用knowledge.attachment_full_text_analysis，具体条款用knowledge.attachment_targeted_question。"
             "附件目标的subjects和constraints留空，文件名保留在原文；独立的业务要求保留为另一个目标。"
-            if attachment_context
-            else ""
+            if attachment_context else ""
         )
         + "\n输出schema："
         + json.dumps(schema, ensure_ascii=False)
@@ -212,7 +227,7 @@ def task_prompt(
         + history
         + "\n当前输入："
         + json.dumps(query, ensure_ascii=False)
-        + f"\n当前输入Unicode字符数：{len(query)}；仅一个需求时完整span为[0,{len(query)})，end是末字符位置加1。"
+        + f'\n当前输入Unicode字符数：{len(query)}；仅一个需求时完整span为[0,{len(query)})，end是末字符位置加1。'
         + (
             "\n字符位置：" + json.dumps(list(enumerate(query)), ensure_ascii=False)
             if len(query) <= 512
@@ -238,19 +253,12 @@ def adapt_task_candidate(
             for named in NAMED_FILE_REFERENCE_RE.finditer(text):
                 start = item.span.start + named.start("name")
                 end = item.span.start + named.end("name")
-                if not any(
-                    subject.label == named.group("name")
-                    and subject.span is not None
-                    and subject.span.start == start
-                    and subject.span.end == end
-                    for subject in item.subjects
-                ):
+                if not any(subject.label == named.group("name") and subject.span is not None
+                           and subject.span.start == start and subject.span.end == end
+                           for subject in item.subjects):
                     raise MultiGoalUnderstandingError("NAMED_DOCUMENT_IDENTITY_REQUIRED")
-        if any(
-            c.span is not None
-            and not (item.span.start <= c.span.start < c.span.end <= item.span.end)
-            for c in item.constraints
-        ):
+        if any(c.span is not None and not (item.span.start <= c.span.start < c.span.end <= item.span.end)
+               for c in item.constraints):
             raise MultiGoalUnderstandingError("SHARED_CONDITION_SCOPE_AMBIGUOUS")
         if (
             len(proposal.requirements) == 1
@@ -296,6 +304,7 @@ def adapt_task_candidate(
                 per_goal_constraints=[c.model_dump() for c in item.constraints],
                 output_intent=item.output_intent,
                 document_answer_purpose=item.document_answer_purpose,
+                overview_points=item.overview_points,
                 confidence=proposal.confidence,
             )
         )
@@ -327,7 +336,6 @@ def adapt_task_candidate(
         json.dumps(candidate, ensure_ascii=False), effective_query=query
     )
     from app.domain.agent_run.resolver import validate_requirement_spans
-
     validate_requirement_spans(result, query)
     return result
 

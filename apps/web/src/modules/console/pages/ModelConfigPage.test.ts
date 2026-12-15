@@ -38,6 +38,7 @@ interface State {
   providerSearch: Ref<string>;
   load(): Promise<void>; saveConnection(value: ConnectionWriteV1, testedModels?: (string | null)[], activation?: { defaultModelId: string }): Promise<void>; saveBindings(): Promise<void>;
   reloadDestinations(): Promise<void>;
+  restorePublishedEmbeddings(): void;
   destinations: Ref<import("@/api/modelAccess").ModelDestination[]>;
   assign(purpose: ModelPurposeId, mode: ModelNetworkMode, model: string): void;
   setDefaultModel(mode: ModelNetworkMode, model: string): void;
@@ -161,7 +162,9 @@ describe("model access configuration behavior", () => {
       ...structuredClone(initial), revision: input.expected_revision + 1,
       purpose_bindings: input.purpose_bindings.map(binding => ({ ...binding, model_revision: 1, required_capabilities: [] })),
     }));
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 4, status: outcome === "validation_failed" ? "validation_failed" : "ready", issues: outcome === "validation_failed" ? [{ code: "MODEL_NOT_CONFIGURED", field_path: "purpose_bindings" }] : [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 4, status: "validation_failed", issues: outcome === "validation_failed"
+      ? [{ code: "MODEL_NOT_CONFIGURED", field_path: "purpose_bindings" }]
+      : [{ code: "MODEL_TEST_REQUIRED", field_path: "purpose_bindings.1" }] });
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: outcome === "test_failed" ? "failed" : "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     vi.mocked(modelAccessApi.publish).mockResolvedValue({ release, state: { activation_revision: 1, active_release_id: release.release_id, disabled_connection_ids: [] } });
     await page.saveConnection({ connection_id: "conn-1", input: initial.connections[0], credential: { action: "retain" }, models: initial.models }, ["test-model"], { defaultModelId: "test-model" });
@@ -433,7 +436,8 @@ describe("model access configuration behavior", () => {
     page.assign("analysis_planning", "connected", "model-1");
     const saved = { ...structuredClone(initial), revision: 3, purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: ["structured_output" as const] })) };
     vi.mocked(modelAccessApi.save).mockResolvedValue(saved);
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "validation_failed",
+      issues: saved.purpose_bindings.map((_, index) => ({ code: "MODEL_TEST_REQUIRED", field_path: `purpose_bindings.${index}` })) });
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     vi.mocked(modelAccessApi.publish).mockResolvedValue({ release: { ...saved, release_id: "release-1", created_at: "2026-10-21T00:00:00Z", created_by: "owner", source_draft_revision: 3, change_reason: "显式分配规划模型" }, state: { activation_revision: 1, active_release_id: "release-1", disabled_connection_ids: [] } });
     expect(modelAccessApi.save).not.toHaveBeenCalled(); expect(modelAccessApi.test).not.toHaveBeenCalled();
@@ -448,7 +452,8 @@ describe("model access configuration behavior", () => {
     const page = setup(); await settle(); page.setDefaultModel("connected", "model-1");
     const saved = { ...structuredClone(initial), revision: 3, purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) };
     vi.mocked(modelAccessApi.save).mockResolvedValue(saved);
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "validation_failed",
+      issues: saved.purpose_bindings.map((_, index) => ({ code: "MODEL_TEST_REQUIRED", field_path: `purpose_bindings.${index}` })) });
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "passed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     const release = { ...saved, release_id: "release-1", created_at: "2026-09-14T00:00:00Z", created_by: "admin", source_draft_revision: 3, change_reason: "更新模型配置" };
     vi.mocked(modelAccessApi.publish).mockResolvedValue({ release, state: { activation_revision: 1, active_release_id: "release-1", disabled_connection_ids: [] } });
@@ -465,8 +470,10 @@ describe("model access configuration behavior", () => {
     await page.publish();
     expect(modelAccessApi.publish).toHaveBeenCalledOnce();
     page.assign("answer", "connected", "model-1");
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 3, status: "ready", issues: [] });
     await page.publish();
     expect(modelAccessApi.publish).toHaveBeenCalledTimes(2);
+    expect(modelAccessApi.test).toHaveBeenCalledTimes(2);
   });
   it("retains saved configuration and stops enabling on failed test or incomplete parameters", async () => {
     const page = setup(); await settle(); page.assign("answer", "connected", "model-1");
@@ -475,10 +482,19 @@ describe("model access configuration behavior", () => {
     await page.publish();
     expect(page.error.value).toContain("需先完成兼容索引准备（向量化）");
     expect(modelAccessApi.test).not.toHaveBeenCalled(); expect(modelAccessApi.publish).not.toHaveBeenCalled();
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "validation_failed", issues: [{ code: "MODEL_TEST_REQUIRED", field_path: "purpose_bindings.0" }] });
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     await page.publish(); expect(modelAccessApi.publish).not.toHaveBeenCalled();
     expect(page.error.value).toContain("回答生成测试失败");
+  });
+  it("identifies the shared JSON probe when the title binding fails verification", async () => {
+    const page = setup(); await settle(); page.assign("conversation_title", "connected", "model-1");
+    vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "validation_failed", issues: [{ code: "MODEL_TEST_REQUIRED", field_path: "purpose_bindings.0" }] });
+    vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "MODEL_PROBE_INVALID_JSON_REPLY" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
+    await page.publish();
+    expect(page.error.value).toContain("结构化 JSON 回复测试失败（MODEL_PROBE_INVALID_JSON_REPLY）");
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
   });
   it.each([
     ["egress_destination_denied", "模型服务地址未通过安全校验，请检查服务地址、DNS 解析及代理设置。"],
@@ -486,7 +502,7 @@ describe("model access configuration behavior", () => {
   ])("distinguishes %s and clears stale connection progress", async (code, message) => {
     const page = setup(); await settle(); page.assign("answer", "connected", "model-1");
     vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) });
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "validation_failed", issues: [{ code: "MODEL_TEST_REQUIRED", field_path: "purpose_bindings.0" }] });
     vi.mocked(modelAccessApi.test).mockRejectedValue(new IdentityApiError("denied", 403, code));
     await page.publish();
     expect(page.error.value).toBe(message);
@@ -497,7 +513,7 @@ describe("model access configuration behavior", () => {
   it("reports an OCR timeout without publishing or leaving stale progress", async () => {
     const page = setup(); await settle(); page.assign("ocr", "connected", "model-1");
     vi.mocked(modelAccessApi.save).mockResolvedValue({ ...structuredClone(initial), purpose_bindings: page.bindings.value.map(item => ({ ...item, model_revision: 1, required_capabilities: [] })) });
-    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "ready", issues: [] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "validation_failed", issues: [{ code: "MODEL_TEST_REQUIRED", field_path: "purpose_bindings.0" }] });
     vi.mocked(modelAccessApi.test).mockResolvedValue({ status: "failed", error_code: "MODEL_PROVIDER_TIMEOUT" } as Awaited<ReturnType<typeof modelAccessApi.test>>);
     await page.publish();
     expect(page.error.value).toBe("文字识别测试超时，服务未在测试时限内响应，请稍后重试。");
@@ -516,7 +532,32 @@ describe("model access configuration behavior", () => {
     });
     await page.publish();
     expect(modelAccessApi.validate).toHaveBeenCalledWith(2);
-    expect(page.error.value).toBe("暂不能发布：请选择模型（默认模型、向量化）");
+    expect(page.error.value).toBe("暂不能发布：请选择模型（默认模型）；云端问答 · 请选择模型（向量化）");
+    expect(modelAccessApi.publish).not.toHaveBeenCalled();
+  });
+  it("restores only the published embedding assignments and reports the failing mode", async () => {
+    const page = setup(); await settle();
+    const vector = { ...initial.models[0], model_entry_id: "cloud-vector", model_kind: "embedding" as const };
+    page.draft.value!.models.push(vector);
+    const binding = { purpose_id: "embedding" as const, network_mode: "connected" as const, model_entry_id: vector.model_entry_id,
+      timeout_seconds: 34, model_revision: 1, required_capabilities: [] };
+    page.active.value = { ...initial, release_id: "active", purpose_bindings: [binding],
+      created_at: initial.updated_at, created_by: "owner", source_draft_revision: 1, change_reason: "initial" };
+    page.assign("analysis_planning", "connected", "model-1");
+    page.assign("embedding", "intranet", "local-vector");
+    vi.mocked(modelAccessApi.save).mockResolvedValue({ ...initial, purpose_bindings: page.bindings.value.map(b => ({ ...b, model_revision: 1, required_capabilities: [] })), models: [vector] });
+    vi.mocked(modelAccessApi.validate).mockResolvedValue({ draft_revision: 2, status: "validation_failed", issues: [
+      { code: "MODEL_INDEX_INCOMPATIBLE", field_path: "purpose_bindings.1" },
+      { code: "MODEL_NOT_CONFIGURED", field_path: "purpose_bindings.connected.embedding" },
+    ] });
+    await page.publish();
+    expect(page.error.value).toContain("内网问答 · 需先完成兼容索引准备（向量化）");
+    expect(page.error.value).toContain("云端问答 · 请选择模型（向量化）");
+    page.restorePublishedEmbeddings();
+    expect(page.bindings.value.map(b => [b.network_mode, b.purpose_id, b.model_entry_id, b.timeout_seconds])).toEqual([
+      ["connected", "analysis_planning", "model-1", 60], ["connected", "embedding", "cloud-vector", 34],
+    ]);
+    expect(page.pendingBindings.value).toBe(true);
     expect(modelAccessApi.publish).not.toHaveBeenCalled();
   });
 });

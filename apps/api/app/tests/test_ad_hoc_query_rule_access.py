@@ -8,9 +8,7 @@ import pytest
 from app.application.reporting.governed_ad_hoc_report_coordinator import (
     GovernedAdHocReportCoordinator,
 )
-from app.application.orchestration.governed_analytics_chat_primary import (
-    GovernedAnalyticsChatPrimary,
-)
+from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
 from app.application.access.current_historical_analysis_scope import historical_sales_query_rule_ids
 from app.domain.agent_run.governed_analytics_query_spec import GovernedAnalyticsQuerySpecV2
 from app.domain.db.catalog import LF_SALES_SOURCE_ID

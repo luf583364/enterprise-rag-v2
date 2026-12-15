@@ -5,11 +5,12 @@ from __future__ import annotations
 import re
 from datetime import date, timedelta
 from typing import Literal
-from zoneinfo import ZoneInfoNotFoundError
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
+from app.domain.analytics.time_model import named_calendar_month_start
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.lf_metric_intent import classify_lf_report_intent
 from app.domain.query_routing.lf_metric_intent import report_response_mode
@@ -43,10 +44,8 @@ def report_request_version_error(envelope: QueryEnvelope) -> str | None:
         return AD_HOC_REPORT_VERSION_UNSUPPORTED
     return None
 
-
 _CN_DATE_RE = re.compile(r"(?P<year>\d{4})年(?P<month>\d{1,2})月(?P<day>\d{1,2})日")
 _ISO_DATE_RE = re.compile(r"(?<!\d)(?P<year>\d{4})-(?P<month>\d{1,2})-(?P<day>\d{1,2})(?!\d)")
-_CN_MONTH_RE = re.compile(r"(?P<year>\d{4})年(?P<month>\d{1,2})月")
 _ISO_MONTH_RE = re.compile(r"(?<!\d)(?P<year>\d{4})-(?P<month>\d{1,2})(?!-?\d)")
 _CURRENT_TO_DATE_TERMS = ("截至当前", "截至目前", "至今", "currenttodate")
 
@@ -217,7 +216,12 @@ class ReportRequestResolver:
             )
 
         query = "".join(envelope.query_input.raw_query.split()).lower()
-        exact_date = _extract_exact_date(query, granularity=signal.granularity)
+        exact_date = _extract_exact_date(
+            query, granularity=signal.granularity,
+            reference_date=envelope.request_context.received_at.astimezone(
+                ZoneInfo(envelope.query_input.timezone)
+            ).date(),
+        )
         current_to_date = any(term in query for term in _CURRENT_TO_DATE_TERMS)
         if exact_date is _INVALID_EXACT_DATE:
             return ReportRequestResolution(
@@ -315,6 +319,7 @@ def _extract_exact_date(
     query: str,
     *,
     granularity: Literal["day", "week", "month"],
+    reference_date: date,
 ) -> date | _InvalidExactDate | None:
     date_matches = [*_CN_DATE_RE.finditer(query), *_ISO_DATE_RE.finditer(query)]
     if len(date_matches) > 1:
@@ -329,12 +334,14 @@ def _extract_exact_date(
             )
         except ValueError:
             return _INVALID_EXACT_DATE
-    month_match = _CN_MONTH_RE.search(query) or _ISO_MONTH_RE.search(query)
-    if month_match is None:
-        return None
-    if granularity != "month":
-        return _INVALID_EXACT_DATE
+    month_match = _ISO_MONTH_RE.search(query)
     try:
-        return date(int(month_match.group("year")), int(month_match.group("month")), 1)
+        month_start = (
+            date(int(month_match["year"]), int(month_match["month"]), 1)
+            if month_match else named_calendar_month_start(query, reference_date)
+        )
     except ValueError:
         return _INVALID_EXACT_DATE
+    if month_start is not None and granularity != "month":
+        return _INVALID_EXACT_DATE
+    return month_start

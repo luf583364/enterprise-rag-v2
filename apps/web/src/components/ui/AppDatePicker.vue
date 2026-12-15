@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { CalendarDays, Check, ChevronDown, ChevronLeft, ChevronRight, Clock3, X } from "@lucide/vue";
-import { dateValue, localDate, monthDays, monthInRange, monthValue, parseDateValue, shiftMonth, validTime } from "./calendar";
+import { dateValue, localDate, monthDays, monthInRange, monthValue, parseDateValue, shiftMonth, validTime, weekRange } from "./calendar";
 
 const props = withDefaults(defineProps<{
   modelValue?: string;
   withTime?: boolean;
   monthOnly?: boolean;
+  weekOnly?: boolean;
   min?: string;
   max?: string;
   ariaLabel?: string;
@@ -31,9 +32,17 @@ const minute = ref("00");
 const position = ref({ left: "12px", top: "12px" });
 const today = ref("");
 const yearInput = ref("2000");
-const title = computed(() => props.monthOnly ? "选择月份" : props.withTime ? "选择日期与时间" : "选择日期");
-const display = computed(() => props.monthOnly && props.modelValue
-  ? `${props.modelValue.replace("-", " 年 ")} 月` : props.modelValue.replace("T", "  "));
+const title = computed(() => props.weekOnly ? "选择整周" : props.monthOnly ? "选择月份" : props.withTime ? "选择日期与时间" : "选择日期");
+function weekLabel(value: string) {
+  const date = parseDateValue(value);
+  if (!date) return "";
+  const { start, end } = weekRange(date);
+  return `${start} 至 ${end}`;
+}
+const display = computed(() => {
+  if (props.weekOnly) return weekLabel(props.modelValue);
+  return props.monthOnly && props.modelValue ? `${props.modelValue.replace("-", " 年 ")} 月` : props.modelValue.replace("T", "  ");
+});
 const monthTitle = computed(() => `${cursor.value.getFullYear()} 年 ${cursor.value.getMonth() + 1} 月`);
 const weeks = computed(() => {
   const days = monthDays(cursor.value);
@@ -42,6 +51,11 @@ const weeks = computed(() => {
 const timeValid = computed(() => !props.withTime || validTime(hour.value, minute.value));
 const yearValid = computed(() => /^\d{1,4}$/.test(yearInput.value) && Number(yearInput.value) >= 1);
 const dateInRange = (date: Date) => date.getFullYear() >= 1 && date.getFullYear() <= 9999;
+const monthWeeks = computed(() => weeks.value.flatMap(week => {
+  const inMonth = week.find(day => day.getMonth() === cursor.value.getMonth());
+  if (!inMonth || !dateInRange(week[0]) || !dateInRange(week[6])) return [];
+  return [{ ...weekRange(inMonth), inMonth }];
+}));
 const monthAllowed = (value: string) => monthInRange(value, props.min, props.max);
 const canCommit = computed(() => Boolean(selected.value && timeValid.value
   && (props.monthOnly ? monthAllowed(selected.value.slice(0, 7)) : !choosingMonth.value)));
@@ -90,7 +104,8 @@ function placePanel(): void {
 
 async function focusDay(): Promise<void> {
   await nextTick();
-  const selector = props.monthOnly ? `[data-month="${monthValue(cursor.value)}"]` : `[data-date="${dateValue(cursor.value)}"]`;
+  const selector = props.monthOnly ? `[data-month="${monthValue(cursor.value)}"]`
+    : props.weekOnly ? `[data-week="${weekRange(cursor.value).start}"]` : `[data-date="${dateValue(cursor.value)}"]`;
   panel.value?.querySelector<HTMLButtonElement>(selector)?.focus();
 }
 
@@ -120,7 +135,7 @@ function commit(clear = false): void {
 
 function pick(date: Date): void {
   if (!dateInRange(date)) return;
-  selected.value = dateValue(date);
+  selected.value = props.weekOnly ? weekRange(date).start : dateValue(date);
   cursor.value = date;
   void focusDay();
 }
@@ -245,18 +260,18 @@ onBeforeUnmount(() => {
       @click="show" @keydown.down.prevent="show"
     >
       <CalendarDays :size="16" aria-hidden="true" />
-      <span>{{ display || placeholder || (monthOnly ? '请选择月份' : withTime ? '请选择日期与时间' : '请选择日期') }}</span>
+      <span>{{ display || placeholder || (weekOnly ? '请选择统计周' : monthOnly ? '请选择月份' : withTime ? '请选择日期与时间' : '请选择日期') }}</span>
       <ChevronDown :size="14" aria-hidden="true" />
     </button>
     <Teleport to="body">
       <div
         :id="uid" ref="panel" class="date-picker__panel" popover="auto" role="dialog"
-        :class="{ 'is-month-only': monthOnly }"
+        :class="{ 'is-month-only': monthOnly, 'is-week-only': weekOnly }"
         :aria-label="`${ariaLabel} · ${title}`" :style="position" @toggle="onToggle" @keydown="panelKey"
       >
         <header class="date-picker__header">
           <h3 v-if="monthOnly" aria-live="polite">{{ yearInput }} 年</h3>
-          <div v-else><span class="date-picker__eyebrow">{{ ariaLabel }}</span><h3>{{ title }}</h3></div>
+          <div v-else><span v-if="!weekOnly" class="date-picker__eyebrow">{{ ariaLabel }}</span><h3>{{ title }}</h3></div>
           <div class="date-picker__header-actions">
             <template v-if="monthOnly">
               <button type="button" class="date-picker__icon" aria-label="上一年" :disabled="!yearAvailable(Number(yearInput) - 1)" @click="navigateYear(-1)"><ChevronLeft :size="16" /></button>
@@ -293,6 +308,13 @@ onBeforeUnmount(() => {
             </div>
             <p v-if="!yearValid" class="date-picker__error" role="alert">请输入 1–9999 之间的年份。</p>
           </template>
+          <div v-else-if="weekOnly" class="date-picker__week-options" role="group" aria-label="统计周（周一至周日）">
+            <button v-for="week in monthWeeks" :key="week.start" type="button"
+              :data-week="week.start" :aria-pressed="selected === week.start" @click="pick(week.inMonth)">
+              {{ week.start }} 至 {{ week.end }}
+              <Check :size="16" aria-hidden="true" />
+            </button>
+          </div>
           <div v-else class="date-picker__calendar" role="grid" :aria-label="monthTitle">
             <div class="date-picker__week" role="row"><span v-for="day in ['一', '二', '三', '四', '五', '六', '日']" :key="day" role="columnheader">{{ day }}</span></div>
             <div v-for="(week, i) in weeks" :key="i" class="date-picker__week" role="row">
@@ -317,8 +339,9 @@ onBeforeUnmount(() => {
           <p v-if="!timeValid && !choosingMonth" :id="`${uid}-error`" class="date-picker__error" role="alert">小时为 0–23，分钟为 0–59。</p>
           <div class="date-picker__selection">
             <span v-if="monthOnly" class="date-picker__range">{{ min || max ? `${min || '不限'} — ${max || '不限'}` : '选择所需月份' }}</span>
+            <span v-else-if="weekOnly">周一至周日</span>
             <span v-else>{{ selected || '尚未选择日期' }}</span>
-            <button type="button" :disabled="monthOnly && !monthAllowed(today.slice(0, 7))" @click="pickToday">{{ monthOnly ? '本月' : '今天' }}</button>
+            <button type="button" :disabled="monthOnly && !monthAllowed(today.slice(0, 7))" @click="pickToday">{{ weekOnly ? '本周' : monthOnly ? '本月' : '今天' }}</button>
           </div>
         </div>
         <footer class="date-picker__footer">
@@ -344,6 +367,10 @@ onBeforeUnmount(() => {
 .date-picker__panel { position: fixed; inset: auto; margin: 0; width: min(336px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto; padding: 0; border: 0; border-radius: var(--r-lg); background: var(--c-surface); color: var(--c-text); box-shadow: var(--elevation-panel); font: var(--weight-regular) var(--text-label)/1.5 var(--font-sans); }
 .date-picker__panel::backdrop { background: transparent; }
 .date-picker__panel button { font: inherit; }
+.date-picker__week-options { display: grid; gap: var(--sp-1); }
+.date-picker__week-options button { display: flex; align-items: center; justify-content: space-between; min-height: 36px; padding: var(--sp-2) var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--c-text); font-variant-numeric: tabular-nums; cursor: pointer; }
+.date-picker__week-options button:hover { background: var(--c-surface-hover); }
+.date-picker__week-options button[aria-pressed="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .date-picker__header { display: flex; align-items: center; justify-content: space-between; padding: 16px 18px 13px; border-bottom: var(--border-width) solid var(--c-border); background: var(--c-surface); }
 .date-picker__eyebrow { color: var(--c-brand-link); font-size: var(--text-caption); }
 .date-picker__header h3 { margin: 3px 0 0; font-size: var(--text-chat); font-weight: var(--weight-semibold); letter-spacing: .02em; }
@@ -386,6 +413,20 @@ onBeforeUnmount(() => {
 .date-picker__months button { min-height: 40px; border: var(--border-width) solid var(--c-border); border-radius: var(--r-md); background: var(--c-surface); color: var(--c-text); }
 .date-picker__months button:hover:not(:disabled), .date-picker__months .is-selected { border-color: var(--c-brand-link); background: var(--c-brand-soft); color: var(--c-brand-link); }
 .date-picker__months button:disabled, .date-picker__selection button:disabled { opacity: .38; cursor: not-allowed; }
+.date-picker__panel.is-week-only { width: max-content; max-width: calc(100vw - 24px); }
+.is-week-only .date-picker__header,
+.is-week-only .date-picker__footer { padding: var(--sp-2) var(--sp-4); }
+.is-week-only .date-picker__header h3 { margin: 0; font-size: var(--text-body); }
+.is-week-only .date-picker__body { padding: var(--sp-2) var(--sp-2) 0; }
+.is-week-only .date-picker__navigation { margin-bottom: var(--sp-1); }
+.is-week-only .date-picker__month,
+.is-week-only .date-picker__week-options button,
+.is-week-only .date-picker__selection { padding-inline: var(--sp-2); }
+.is-week-only .date-picker__week-options button { gap: var(--sp-2); text-align: left; }
+.is-week-only .date-picker__selection { gap: var(--sp-1); }
+.is-week-only .date-picker__selection button,
+.is-week-only .date-picker__week-options svg { flex-shrink: 0; }
+.is-week-only .date-picker__week-options button[aria-pressed="false"] svg { visibility: hidden; }
 .date-picker__panel.is-month-only { width: min(288px, calc(100vw - 24px)); border-color: var(--c-border); border-radius: var(--r-lg); background: var(--c-surface); box-shadow: var(--elevation-panel); }
 .is-month-only .date-picker__header { padding: var(--sp-3) var(--sp-4) var(--sp-2); border-bottom: 0; background: transparent; }
 .is-month-only .date-picker__header h3 { margin: 0; font-size: var(--text-body); letter-spacing: 0; font-variant-numeric: tabular-nums; }

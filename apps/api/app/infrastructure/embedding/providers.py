@@ -9,6 +9,7 @@ path/name and install the optional embedding dependency.
 from __future__ import annotations
 
 from app.domain.network_policy.errors import EgressPolicyDenied
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget, zhipu_input_budget
 from app.infrastructure.llm.model_runtime_scope import require_legacy_model_access
 
 import json
@@ -57,13 +58,21 @@ class ZhipuEmbeddingProvider:
     def fingerprint(self) -> str:
         return f"zhipu:{self._config.model}"
 
+    @property
+    def input_budget(self) -> EmbeddingInputBudget | None:
+        return zhipu_input_budget(self._config.model)
+
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         clean_texts = [str(text or "") for text in texts]
         if not clean_texts:
             return []
 
+        budget = self.input_budget
+        if budget is not None and any(not budget.fits(text) for text in clean_texts):
+            raise EmbeddingError("MODEL_INPUT_TOO_LARGE")
+
         embeddings: list[list[float]] = []
-        for batch in _batches(clean_texts, self._config.batch_size):
+        for batch in _batches(clean_texts, min(64, self._config.batch_size)):
             embeddings.extend(self._request_batch(batch))
 
         ensure_embedding_count(clean_texts, embeddings, provider="zhipu")
@@ -176,12 +185,22 @@ class FallbackEmbeddingProvider:
         self._fallback = fallback
 
     @property
+    def input_budget(self) -> EmbeddingInputBudget | None:
+        return getattr(self._primary, "input_budget", None)
+
+    def _validate_input_size(self, texts: list[str]) -> None:
+        budget = self.input_budget
+        if budget is not None and any(not budget.fits(text) for text in texts):
+            raise EmbeddingError("MODEL_INPUT_TOO_LARGE")
+
+    @property
     def fingerprint(self) -> str:
         primary = getattr(self._primary, "fingerprint", "unknown")
         fallback = getattr(self._fallback, "fingerprint", "unknown")
         return f"fallback:{primary}|{fallback}"
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
+        self._validate_input_size(texts)
         try:
             return self._primary.embed_documents(texts)
         except EgressPolicyDenied:
@@ -191,6 +210,7 @@ class FallbackEmbeddingProvider:
             return self._fallback.embed_documents(texts)
 
     def embed_query(self, text: str) -> list[float]:
+        self._validate_input_size([text])
         try:
             return self._primary.embed_query(text)
         except EgressPolicyDenied:

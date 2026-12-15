@@ -74,19 +74,7 @@ class PendingGoalSection:
             if binding.document_ids and lineage.document_id not in binding.document_ids:
                 raise PermissionError("Goal section document is outside selected scope")
             citations.append(CitationItemV2.model_validate(item.citation.model_dump()))
-        self.revalidate(
-            stage="delivery",
-            scope_grant=scope.grant,
-            auth_session_id=scope.auth_session_id,
-            identity_version=scope.identity_version,
-            snapshot_refs=scope.snapshot.knowledge_bases,
-            source_bindings=tuple(
-                sorted(
-                    (KnowledgeBaseSourceBinding(**item.model_dump()) for item in scope.sources),
-                    key=lambda item: (item.source_id, item.kb_id, item.document_ids),
-                )
-            ),
-        )
+        revalidate_goal_knowledge_scope(scope, self.revalidate, stage="delivery")
         identity = canonical_sha256(
             {"request": source.content_hash, "claim": self.claim.model_dump(mode="json")}
         )
@@ -138,3 +126,26 @@ def goal_verified_section_consumer(
                 )
 
     return consume
+
+
+def revalidate_goal_knowledge_scope(
+    scope: GoalKnowledgeScopeV1,
+    revalidate: Callable[..., None] | None,
+    *,
+    stage: str,
+) -> None:
+    if revalidate is None:
+        return
+    revalidate(
+        stage=stage,
+        scope_grant=scope.grant,
+        auth_session_id=scope.auth_session_id,
+        identity_version=scope.identity_version,
+        snapshot_refs=scope.snapshot.knowledge_bases,
+        source_bindings=tuple(
+            sorted(
+                (KnowledgeBaseSourceBinding(**item.model_dump()) for item in scope.sources),
+                key=lambda item: (item.source_id, item.kb_id, item.document_ids),
+            )
+        ),
+    )

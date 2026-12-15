@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import re
 import time
 import uuid
 from collections import defaultdict
@@ -62,6 +61,7 @@ from app.domain.reporting.snapshot_v4 import ReportSnapshotSummaryV4, ReportSnap
 from app.domain.reporting.integrity import ReportSnapshotIntegrityError
 from app.infrastructure.reporting.business_csv_renderer import render_business_csv
 from app.domain.reporting.render_model import ReportPreviewModel
+from app.domain.reporting.report_naming import report_filename, report_title
 from app.domain.reporting.snapshot import ReportJob, ReportRequest, ReportSnapshot
 from app.infrastructure.persistence.tables import ExportArtifactRow, OutboxRow
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
@@ -750,11 +750,10 @@ def download_report_export(
         release_id=_snapshot_release_id(snapshot),
         started=started,
     )
-    filename = path.name.removeprefix(f"{artifact.artifact_id}-")
     return FileResponse(
         path,
         media_type=media_type_for(artifact.format),
-        filename=filename,
+        filename=report_filename(snapshot, artifact.format.value),
     )
 
 
@@ -804,18 +803,17 @@ def list_report_export_jobs(
     actor: AuthorizationContext = Depends(require_report_export),
 ) -> ReportExportJobListResponse:
     visible = _visible_report_versions(container, actor, action="report.export_jobs")
-    visible_by_hash = {item.content_hash: item for item in visible}
+    visible_versions = {(item.report_id, item.content_hash): item for item in visible}
     visible_ids = {item.report_id for item in visible}
     if report_id is not None:
         visible_ids &= {report_id}
     artifacts = _list_artifacts(container, tuple(sorted(visible_ids)))
     return ReportExportJobListResponse(
         items=tuple(
-            _export_job_response(
-                artifact, visible_by_hash.get(artifact.snapshot_content_hash or "")
-            )
+            _export_job_response(artifact, version)
             for artifact in artifacts
-            if artifact.snapshot_content_hash in visible_by_hash
+            if artifact.snapshot_content_hash in (None, artifact.content_hash)
+            and (version := visible_versions.get((artifact.report_id, artifact.content_hash))) is not None
         )
     )
 
@@ -1296,7 +1294,7 @@ def _report_center_version(snapshot, metadata) -> _VisibleReportVersion:
             report_family=snapshot.report_family,
             report_profile_id=profile.artifact_id,
             report_profile_revision=profile.revision,
-            title=_report_title(snapshot.report_family, period.granularity, profile.artifact_id),
+            title=report_title(snapshot),
             granularity=period.granularity,
             period_mode=period.period_mode,
             period_label=period.period_label,
@@ -1332,7 +1330,7 @@ def _report_center_version(snapshot, metadata) -> _VisibleReportVersion:
         report_family=family,
         report_profile_id=profile_id,
         report_profile_revision=profile_revision,
-        title=_report_title(family, snapshot.period_type, profile_id),
+        title=report_title(snapshot),
         granularity=snapshot.period_type,
         period_mode="completed",
         period_label=f"{snapshot.period_start.isoformat()} – {snapshot.period_end.isoformat()}",
@@ -1351,6 +1349,9 @@ def _report_center_version(snapshot, metadata) -> _VisibleReportVersion:
 
 
 def _report_group_key(item: _VisibleReportVersion) -> str:
+    # Independent legacy analyses have no revision chain, even in the same period.
+    if item.legacy_read_only and item.report_family == "analysis_result":
+        return hashlib.sha256(item.report_id.encode("utf-8")).hexdigest()
     material = "|".join(
         (
             item.definition_id,
@@ -1360,18 +1361,6 @@ def _report_group_key(item: _VisibleReportVersion) -> str:
         )
     )
     return hashlib.sha256(material.encode("utf-8")).hexdigest()
-
-
-def _report_title(family: str, granularity: str, profile_id: str) -> str:
-    period_name = {"day": "日报", "week": "周报", "month": "月报"}.get(granularity, "报告")
-    family_name = {
-        "sales_standard_v1": "销售经营",
-        "logistics_standard_v1": "物流经营",
-        "ad_hoc": "分析结果",
-        "fixed_sales_monthly": "历史销售",
-        "sales_summary": "历史销售",
-    }.get(family)
-    return f"{family_name or profile_id}{period_name}"
 
 
 def _authorized_integrity_failure_count(container, actor: AuthorizationContext) -> int:
@@ -1616,7 +1605,7 @@ def _run_v4_export(
             raise ExportLimitExceeded("report export exceeds the configured size limit")
         export_dir = _export_dir(container)
         export_dir.mkdir(parents=True, exist_ok=True)
-        filename = f"{report_id.replace(':', '-')}-r{revision}.{artifact.format.value}"
+        filename = report_filename(snapshot, artifact.format.value)
         path = export_dir / f"{artifact_id}-{filename}"
         temp_path = export_dir / f".{artifact_id}-{uuid.uuid4().hex}.tmp"
         try:
@@ -1757,7 +1746,7 @@ def _artifact_report_revision(container, artifact: ExportArtifact) -> int | None
         snapshot = result.snapshot
         if (
             isinstance(snapshot, ReportSnapshotV4)
-            and snapshot.content_hash == artifact.snapshot_content_hash
+            and snapshot.content_hash == (artifact.snapshot_content_hash or artifact.content_hash)
         ):
             return snapshot.revision
     return None
@@ -1765,12 +1754,13 @@ def _artifact_report_revision(container, artifact: ExportArtifact) -> int | None
 
 def _export_job_response(
     artifact: ExportArtifact,
-    report: ReportCenterVersion | None,
+    report: ReportCenterVersion,
 ) -> ReportExportJobResponse:
     return ReportExportJobResponse(
         artifact_id=artifact.artifact_id,
         report_id=artifact.report_id,
-        report_revision=report.revision if report is not None else None,
+        report_revision=report.revision,
+        report_title=report.title,
         format=artifact.format.value,
         status=artifact.status,
         created_at=artifact.created_at,
@@ -1832,7 +1822,7 @@ def _run_pdf_export(container, artifact_id: str, report_id: str) -> None:
             raise PdfRenderError("PDF 文件超过大小上限，请缩小范围后重试")
         export_dir = _export_dir(container)
         export_dir.mkdir(parents=True, exist_ok=True)
-        filename = _pdf_filename(snapshot)
+        filename = report_filename(snapshot, "pdf")
         path = export_dir / f"{artifact_id}-{filename}"
         temp_path = export_dir / f".{artifact_id}-{uuid.uuid4().hex}.tmp"
         try:
@@ -1893,25 +1883,6 @@ def _run_pdf_export(container, artifact_id: str, report_id: str) -> None:
             )
 
 
-def _pdf_filename(snapshot: ReportSnapshot | ReportSnapshotV3) -> str:
-    report_names = {"sales_summary": "销售经营报告"}
-    period_names = {
-        "day": "日报",
-        "week": "周报",
-        "month": "月报",
-        "quarter": "季报",
-        "year": "年报",
-        "yoy": "同比报告",
-    }
-    raw = (
-        f"{report_names.get(snapshot.report_type, snapshot.report_type)}"
-        f"{period_names.get(snapshot.period_type, snapshot.period_type)}_"
-        f"{snapshot.period_start.isoformat()}_{snapshot.period_end.isoformat()}"
-    )
-    safe = re.sub(r'[<>:"/\\|?*]', "_", raw).strip(" .")
-    return f"{safe}.pdf"
-
-
 def _export_dir(container) -> Path:
     return Path(getattr(container, "report_export_dir", DEFAULT_EXPORT_DIR))
 
@@ -1938,22 +1909,18 @@ def _render_v3_export(
             max_detail_rows=20,
             include_technical_lineage=False,
         )
-        extension = "html"
     elif export_format is ExportFormat.xlsx:
         content = xlsx.render(render_model, include_technical_lineage=False)
-        extension = "xlsx"
     elif export_format is ExportFormat.csv:
         content = render_business_csv(render_model, include_technical_lineage=False)
-        extension = "csv"
     else:
         raise UnsupportedExportFormat(str(export_format))
     max_bytes = getattr(container, "report_export_max_file_size_bytes", 25 * 1024 * 1024)
     if len(content) > max_bytes:
         raise ExportLimitExceeded("report export file size limit exceeded")
-    filename = f"sales_monthly_{snapshot.period_start.isoformat()}_{snapshot.period_end.isoformat()}.{extension}"
     return RenderedExport(
         format=export_format,
-        filename=filename,
+        filename=report_filename(snapshot, export_format.value),
         content=content,
         media_type=media_type_for(export_format),
         row_count=row_count,

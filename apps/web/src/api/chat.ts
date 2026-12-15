@@ -1,6 +1,8 @@
 import type { ChatEvent, ChatRequest, ChatResponse } from "@/types/events";
 import { SseContractError, SseParser, validateOfficeSkillRun } from "@/utils/sseParser";
 
+export const AGENT_SCOPE_CHANGED = "agent_scope_changed";
+
 // Transport silence only; active task heartbeats keep server-owned budgets in charge.
 const STREAM_IDLE_TIMEOUT_MS = 90_000;
 
@@ -123,11 +125,20 @@ export async function streamChat(
           throw new SseContractError("Agent download run identity changed");
         }
         onEvent(event);
+        if ((runId || options.observeRunId) && event.type === "error" && event.code === AGENT_SCOPE_CHANGED) {
+          cancelReader();
+          return { status: response.status };
+        }
         if (event.type === "done") {
           parser.finish();
           cancelReader();
           return { status: response.status };
         }
+      }
+      // Bounded runs commit the failure before publishing it. Deliver done if it arrived in the same chunk.
+      if ((runId || options.observeRunId) && events.some(event => event.type === "error")) {
+        cancelReader();
+        return { status: response.status };
       }
       if (done) {
         for (const event of parser.finish()) options.onEvent(event);

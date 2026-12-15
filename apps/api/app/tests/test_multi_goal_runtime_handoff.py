@@ -13,9 +13,7 @@ from app.application.knowledge_base.authorized_knowledge_base_snapshot_service i
 )
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence.goal_document_admission_context import (
-    build_goal_document_admission_context,
-)
+from app.application.evidence.goal_document_admission_context import build_goal_document_admission_context
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 from app.domain.agent_run.budget import ExecutionCancellation
@@ -29,9 +27,7 @@ from app.application.execution.multi_goal_execution_context import (
     GoalToolExecutionContext,
 )
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
@@ -815,9 +811,11 @@ def test_chat_multi_document_goal_refuses_unknown_freshness(tmp_path, monkeypatc
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
 
 
+@pytest.mark.parametrize("structured", [False, True])
 def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
     tmp_path,
     monkeypatch,
+    structured,
 ):
     import app.application.conversation.chat_service as chat_service
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -911,11 +909,13 @@ def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
 
     monkeypatch.setattr(chat_service, "datetime", _FixtureDateTime)
     completion = _Completion()
+    views = []
     events = _collect(
         ChatRequest(message=envelope.query_input.raw_query, kb_id="kb-a"),
         query_envelope=envelope,
         route_plan_service=routing,
         goal_orchestration_runtime=_KnownSourceRuntime(),
+        delivery_view_consumer=views.append if structured else None,
         goal_evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
         goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(completion),
         goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(completion),
@@ -927,6 +927,8 @@ def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
     )
     route = next(event for event in events if isinstance(event, RouteEvent))
     assert route.reason == "multi_goal_delivery_v1"
+    assert route.flags["answer_view_expected"] is structured
+    assert len(views) == int(structured)
     assert len(retrieval.calls) == 2
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     assert {item.file_id for item in citations.items} == {"doc-a", "doc-b"}

@@ -208,19 +208,26 @@ button.primary { border-color: var(--brand); background: var(--brand); color: wh
 button.primary:hover { background: #255a46; }
 button:focus-visible { outline: 2px solid rgba(47, 109, 85, 0.42); outline-offset: 2px; }
 button:disabled { cursor: wait; opacity: 0.58; }
-.background-toggle {
+.background-options {
   position: absolute;
   z-index: 1;
   inset: 16px 20px auto auto;
-  min-height: 34px;
-  border-color: #dfe3e8;
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #dfe3e8;
   border-radius: 12px;
   background: #fff;
+}
+.background-options button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border-color: transparent;
+  border-radius: 8px;
   color: var(--brand-deep);
   font-weight: 600;
 }
-.background-toggle[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); }
-.background-toggle:focus-visible { outline: 2px solid var(--brand); outline-offset: -1px; }
+.background-options button[aria-pressed="true"] { background: var(--brand-soft); }
 footer { padding-top: 2px; color: #8b897f; font-size: 11px; text-align: center; }
 
 @media (max-width: 1040px) {

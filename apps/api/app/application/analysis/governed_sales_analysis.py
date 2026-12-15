@@ -196,9 +196,7 @@ class GovernedSalesAnalysisCoordinator:
             if analysis_input.directive.period_comparison == "calendar_halves":
                 if not adaptive_delivery:
                     raise ValueError("calendar half comparison requires adaptive Delivery")
-                snapshot = with_monthly_summary(
-                    with_period_sum_calculation(snapshot, metric_id=metric_id)
-                )
+                snapshot = with_monthly_summary(with_period_sum_calculation(snapshot, metric_id=metric_id))
             elif is_lf_two_month_comparison_request(analysis_input.directive.resolved_query):
                 snapshot = with_two_month_comparison(snapshot, metric_id=metric_id)
             else:
@@ -217,11 +215,8 @@ class GovernedSalesAnalysisCoordinator:
             "verification_ref": verification.to_ref().model_dump(mode="json"),
             "snapshot_ref": snapshot.to_ref().model_dump(mode="json"),
             "data_view_hash": data_view.content_hash,
-            **(
-                {"metric_view_hashes": tuple(view.content_hash for view in data_views[1:])}
-                if adaptive_delivery
-                else {}
-            ),
+            **({"metric_view_hashes": tuple(view.content_hash for view in data_views[1:])}
+               if adaptive_delivery else {}),
             "produced_at": produced_at.isoformat(),
         }
         return AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
@@ -252,61 +247,39 @@ def _build_calculation_metric_views(
     (metric,) = snapshot.analysis_input.directive.metric_refs
     views = []
     for calculation in snapshot.calculations:
-        observations = tuple(
-            evidence[key].candidate.content.observation for key in calculation.input_evidence_ids
-        )
-        subjects = tuple(
-            dict.fromkeys(
-                subject
-                for key in calculation.input_evidence_ids
-                for subject in evidence[key].candidate.subject_refs
-            )
-        )
-        views.append(
-            VerifiedDataViewV2.create(
-                data_view_id=_stable_id(
-                    "analysis-calculation-view",
-                    {
-                        "snapshot": snapshot.content_hash,
-                        "calculation": calculation.calculation_id,
-                    },
-                ),
-                kind="metric_set",
-                title_key="analysis.summary." + calculation.formula_id,
-                subject_refs=subjects,
-                columns=(
-                    VerifiedDataColumnV1(
-                        column_id=calculation.formula_id,
-                        semantic_field_id=metric.metric_id,
-                        label_key=f"metric.{metric.metric_id}",
-                        value_type="decimal",
-                        unit=calculation.unit,
-                        sensitivity="internal",
-                    ),
-                ),
-                rows=(
-                    VerifiedDataRowV2(
-                        row_id=calculation.calculation_id,
-                        subject_ref=subjects[0] if len(subjects) == 1 else None,
-                        cells=(
-                            VerifiedDataCellV2(
-                                column_id=calculation.formula_id,
-                                value_type="decimal",
-                                value=calculation.result_decimal,
-                                status="supported",
-                                evidence_ids=calculation.input_evidence_ids,
-                                calculation_id=calculation.calculation_id,
-                                metric_id=metric.metric_id,
-                                metric_definition_version=metric.definition_version,
-                                period_start=min(item.period_start for item in observations),
-                                period_end=max(item.period_end for item in observations),
-                            ),
-                        ),
-                    ),
-                ),
-                source_calculation_ids=(calculation.calculation_id,),
-            )
-        )
+        observations = tuple(evidence[key].candidate.content.observation
+                             for key in calculation.input_evidence_ids)
+        subjects = tuple(dict.fromkeys(
+            subject for key in calculation.input_evidence_ids
+            for subject in evidence[key].candidate.subject_refs
+        ))
+        views.append(VerifiedDataViewV2.create(
+            data_view_id=_stable_id("analysis-calculation-view", {
+                "snapshot": snapshot.content_hash, "calculation": calculation.calculation_id,
+            }),
+            kind="metric_set",
+            title_key="analysis.summary." + calculation.formula_id,
+            subject_refs=subjects,
+            columns=(VerifiedDataColumnV1(
+                column_id=calculation.formula_id, semantic_field_id=metric.metric_id,
+                label_key=f"metric.{metric.metric_id}", value_type="decimal",
+                unit=calculation.unit, sensitivity="internal",
+            ),),
+            rows=(VerifiedDataRowV2(
+                row_id=calculation.calculation_id,
+                subject_ref=subjects[0] if len(subjects) == 1 else None,
+                cells=(VerifiedDataCellV2(
+                    column_id=calculation.formula_id, value_type="decimal",
+                    value=calculation.result_decimal, status="supported",
+                    evidence_ids=calculation.input_evidence_ids,
+                    calculation_id=calculation.calculation_id,
+                    metric_id=metric.metric_id, metric_definition_version=metric.definition_version,
+                    period_start=min(item.period_start for item in observations),
+                    period_end=max(item.period_end for item in observations),
+                ),),
+            ),),
+            source_calculation_ids=(calculation.calculation_id,),
+        ))
     return tuple(views)
 
 

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from app.domain.generation.answer_presentation import CHAT_PRESENTATION_GUIDANCE
 from app.domain.retrieval.evidence import EvidenceItem
 from app.domain.tokens.estimator import estimate_tokens
 
@@ -31,6 +32,7 @@ def run_map_reduce(
     generate: Callable[[str], str],
     *,
     config: MapReduceConfig,
+    current_query: str | None = None,
 ) -> MapReduceResult:
     """Map evidence to partial summaries, then reduce them deterministically.
 
@@ -63,6 +65,7 @@ def run_map_reduce(
             partials,
             generate,
             config=config,
+            current_query=current_query,
         )
         if not reduced:
             return _degraded(map_groups=len(map_groups), partials=len(partials))
@@ -82,6 +85,7 @@ def _reduce_partials(
     generate: Callable[[str], str],
     *,
     config: MapReduceConfig,
+    current_query: str | None,
 ) -> str:
     current = list(partials)
     reduce_budget = _positive_budget(config.reduce_token_budget)
@@ -91,7 +95,7 @@ def _reduce_partials(
         for group in groups:
             reduced = _generate_nonempty(
                 generate,
-                _reduce_prompt(query, group),
+                _reduce_prompt(query, group, final=len(groups) == 1, current_query=current_query),
             )
             if not reduced:
                 return ""
@@ -139,12 +143,20 @@ def _map_prompt(query: str, evidence: list[str]) -> str:
     )
 
 
-def _reduce_prompt(query: str, partials: list[str]) -> str:
+def _reduce_prompt(
+    query: str, partials: list[str], *, final: bool, current_query: str | None,
+) -> str:
     numbered = "\n".join(f"[{index}] {text}" for index, text in enumerate(partials, start=1))
+    presentation = ""
+    if final:
+        presentation = CHAT_PRESENTATION_GUIDANCE + "\n"
+        if current_query and current_query != query:
+            presentation += f"本轮原话（仅用于落实表达要求）：{current_query}\n"
     return (
         "[REDUCE]\n"
-        "请综合以下要点，针对用户问题形成完整、准确且不重复的最终回答。"
+        "请综合以下要点，保留与问题相关的事实、重要条件和不确定性。"
         "不得引入要点之外的信息。\n"
+        f"{presentation}"
         f"问题：{query}\n"
         f"要点：\n{numbered}"
     )

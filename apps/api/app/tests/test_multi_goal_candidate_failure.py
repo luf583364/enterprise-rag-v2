@@ -7,9 +7,7 @@ import pytest
 
 from app.application.query_routing.goal_routing_service import GoalRoutingResult
 from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
-from app.application.conversation.legacy_execution_intent_adapter import (
-    LegacyExecutionIntentAdapter,
-)
+from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
@@ -18,7 +16,7 @@ from app.domain.agent_run.understanding import (
     parse_understanding_candidate_v2,
 )
 from app.domain.context.rewriter import build_understanding_prompt
-from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied, KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.eligibility import EligibleKnowledgeBaseSet
 from app.domain.query_routing.query_envelope import RequestedResources
 from app.schemas.chat import ChatRequest
@@ -115,6 +113,10 @@ def test_original_three_fact_query_keeps_weekly_report_date_in_its_own_goal():
     [
         (ValueError("secret-model-body-do-not-log"), "MULTI_GOAL_EXECUTION_FAILED"),
         (
+            KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_RESOURCE_UNAVAILABLE"),
+            "KNOWLEDGE_BASE_RESOURCE_UNAVAILABLE",
+        ),
+        (
             KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_LEGACY_RELEASE_MIX_FORBIDDEN"),
             "KNOWLEDGE_BASE_LEGACY_RELEASE_MIX_FORBIDDEN",
         ),
@@ -158,6 +160,8 @@ def test_multi_goal_execution_failure_logs_only_type_and_frame_names(
     assert f"error_type={type(error).__name__}" in caplog.text and "fail_execution" in caplog.text
     assert "secret-model-body-do-not-log" not in caplog.text
     assert code in sink.queries[-1].reason_codes
+    if isinstance(error, KnowledgeBaseRealtimeAccessDenied):
+        assert any(isinstance(event, AnswerDeltaEvent) and "不可用的资料" in event.content for event in events)
     if isinstance(error, KnowledgeBaseSnapshotError):
         assert any(
             isinstance(event, AnswerDeltaEvent) and "尚未完成版本发布" in event.content
@@ -176,9 +180,7 @@ def test_default_multi_goal_grants_use_eligible_scope_but_explicit_and_rollback_
     unready,
 ):
     from dataclasses import replace
-    from app.application.query_routing.eligible_knowledge_base_resolver import (
-        EligibleKnowledgeBaseResolver,
-    )
+    from app.application.query_routing.eligible_knowledge_base_resolver import EligibleKnowledgeBaseResolver
     from app.domain.knowledge_base.registry import KnowledgeBaseClassificationStatus
     from app.tests.test_knowledge_base_eligibility import _Catalog, _Artifacts
     from app.tests.test_multi_goal_document_authorization import _registry_for_documents, _source

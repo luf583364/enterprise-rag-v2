@@ -999,17 +999,6 @@ def require_analytics_observation_semantic_closure(
             raise ValueError("calculation method/version does not match typed formula")
 
 
-def _require_definition_refs(
-    actual: Iterable[tuple[str, str]],
-    expected: Iterable[tuple[str, str]],
-    label: str,
-) -> None:
-    actual_values = tuple(actual)
-    expected_values = tuple(expected)
-    if len(actual_values) != len(set(actual_values)) or set(actual_values) != set(expected_values):
-        raise ValueError(f"resolved {label} definitions must exactly match QuerySpec")
-
-
 _UNSAFE_PROJECTION_IDENTIFIERS = {
     "address",
     "buycompanyname",

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -217,7 +217,7 @@ def _install_test_policy(
             profile=profile,
             policy=policy_artifact,
         )
-        query_ids = ("sales_order_count_by_month",)
+        query_ids = ("sales_order_count_by_month", "sales_amount_total_by_month")
         fact_grain = "sales_order_head"
         dedupe_keys = ("source_order_id",)
         source_role = "sales"
@@ -362,6 +362,7 @@ def test_fixed_report_source_closure_comparison_allows_distinct_query_ids() -> N
         "source_binding": object(),
         "data_quality_gate": object(),
         "schema_fingerprint": "schema-hash",
+        "provider_data_version": None,
         "row_policy_refs": ("row-policy",),
         "field_policy_refs": ("field-policy",),
     }
@@ -369,6 +370,7 @@ def test_fixed_report_source_closure_comparison_allows_distinct_query_ids() -> N
     amount = SimpleNamespace(query_id="sales_amount_total_by_month", **shared)
 
     assert _same_source_closure(count, amount)
+    assert not _same_source_closure(count, SimpleNamespace(**{**shared, "provider_data_version": "d" * 64}))
     assert not _same_source_closure(
         count,
         SimpleNamespace(
@@ -393,21 +395,26 @@ def test_scope_failure_happens_before_registry_or_oracle(
         rows=rows,
         calls=calls,
     )
-    wrong_grant = _grant(
+    grant = _grant(
         source_id=LF_SALES_SOURCE_ID,
         profile_version=exact.profile_version,
         binding_version=exact.binding_version,
-    ).model_copy(update={"authorized_source_ids": (LF_LOGISTICS_SOURCE_ID,)})
-
-    with pytest.raises(LfRuntimeClosureError) as failure:
-        provider.resolve(
-            query_id="sales_order_count_by_month",
-            scope_grant=wrong_grant,
-            request_id="request-1",
-            now=NOW,
-        )
-
-    assert failure.value.code == "LF_RUNTIME_SCOPE_INVALID"
+    )
+    query = dict(query_id="sales_order_count_by_month", request_id="request-1", now=NOW,
+                 period_bounds=((date(2019, 1, 1), date(2020, 1, 1)),))
+    for update, code in (
+        ({"authorized_source_ids": (LF_LOGISTICS_SOURCE_ID,)}, "LF_RUNTIME_SCOPE_SOURCE_MISMATCH"),
+        ({"data_profile_version": "stale"}, "LF_RUNTIME_SCOPE_PROFILE_VERSION_MISMATCH"),
+        ({"source_binding_version": "stale"}, "LF_RUNTIME_SCOPE_BINDING_VERSION_MISMATCH"),
+        ({"field_policy_refs": ()}, "LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID"),
+    ):
+        with pytest.raises(LfRuntimeClosureError) as failure:
+            provider.resolve(scope_grant=grant.model_copy(update=update), **query)
+        assert failure.value.code == code
+    with pytest.raises(runtime_module.LfAnalyticsPeriodOutsideCoverageError) as outside:
+        provider.resolve(scope_grant=grant, **query)
+    assert outside.value.period_coverage.requested_first_month == date(2019, 1, 1)
+    assert outside.value.period_coverage.covered_last_month == date(2025, 12, 1)
     assert calls == []
 
 
@@ -542,4 +549,4 @@ def test_policy_refs_are_deterministic_and_unknown_grant_ids_fail_closed() -> No
     unknown = grant.model_copy(update={"row_policy_refs": ("row-policy:unpublished-lf",)})
     with pytest.raises(LfRuntimeClosureError) as failure:
         resolve_lf_policy_refs(grant=unknown, source_id=LF_SALES_SOURCE_ID)
-    assert failure.value.code == "LF_RUNTIME_SCOPE_INVALID"
+    assert failure.value.code == "LF_RUNTIME_SCOPE_ROW_POLICY_INVALID"

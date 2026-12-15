@@ -71,10 +71,13 @@ from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.sql_builder import SqlQuery
 from app.domain.observability.models import AuditRecord
 from app.domain.observability.sink import NullSink, ObservabilitySink
+from app.domain.generation.answer_presentation import CHAT_PRESENTATION_GUIDANCE
+from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
 from app.domain.workspace.models import BusinessCapability
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
+    ErrorEvent,
     AnswerDeltaEvent,
     DoneEvent,
     StartEvent,
@@ -469,8 +472,13 @@ class BusinessService:
         elif capability == "clarify":
             yield AnswerDeltaEvent(content=_CLARIFY_TEXT)
         else:
-            async for content in self._general_chat(request):
-                yield AnswerDeltaEvent(content=content)
+            try:
+                async for content in self._general_chat(request):
+                    yield AnswerDeltaEvent(content=content)
+            except EgressPolicyDenied:
+                raise
+            except Exception:
+                yield ErrorEvent(code="BUSINESS_CHAT_GENERATION_FAILED", message="本次回答未生成完整，请稍后再试。")
 
         yield DoneEvent(request_id=request_id, latency_ms=_elapsed_ms(started))
 
@@ -1207,24 +1215,21 @@ class BusinessService:
             return
         prompt = (
             "你是企业智能助手的业务工作区通用对话模式。不要查询知识库或数据库。"
-            "使用清晰 Markdown：先给出“结论：”的直接答复；需要展开时再用项目符号逐条说明。"
             "不要编造业务事实、数据、引用或无依据建议。\n"
+            + CHAT_PRESENTATION_GUIDANCE + "\n"
             f"user: {request.message}"
         )
         evidence = EvidencePack(query=request.message, items=[])
-        try:
-            stream_generate = getattr(self._generator, "stream_generate", None)
-            if callable(stream_generate):
-                for chunk in stream_generate(prompt, evidence):
-                    if chunk:
-                        yield str(chunk)
-                        await anyio.lowlevel.checkpoint()
-                return
-            text = await anyio.to_thread.run_sync(self._generator.generate, prompt, evidence)
-            if text:
-                yield str(text)
-        except Exception:
-            yield "当前模型服务暂时不可用，请稍后再试。"
+        stream_generate = getattr(self._generator, "stream_generate", None)
+        if callable(stream_generate):
+            for chunk in stream_generate(prompt, evidence):
+                if chunk:
+                    yield str(chunk)
+                    await anyio.lowlevel.checkpoint()
+            return
+        text = await anyio.to_thread.run_sync(self._generator.generate, prompt, evidence)
+        if text:
+            yield str(text)
 
 
 def _warning_text(code: str) -> str:

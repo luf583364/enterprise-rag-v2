@@ -6,10 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
-from app.application.execution.execution_control_context import (
-    ExecutionScopeViolation,
-    bind_execution_plan,
-)
+from app.application.execution.execution_control_context import ExecutionScopeViolation, bind_execution_plan
 from app.domain.agent_run.execution_plan import (
     WEB_SEARCH_EXECUTION_MAX_CALLS,
     WEB_SEARCH_EXECUTION_MAX_ELAPSED_MS,

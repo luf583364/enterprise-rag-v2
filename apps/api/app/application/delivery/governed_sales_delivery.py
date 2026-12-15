@@ -337,11 +337,7 @@ def _project_sections(
     degraded: list[str] = []
     citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
     compose_chat = compose_chat and request.surface == "chat"
-    shapes = (
-        output.verified_snapshot.analysis_input.directive.requested_output_shapes
-        if compose_chat
-        else ()
-    )
+    shapes = output.verified_snapshot.analysis_input.directive.requested_output_shapes if compose_chat else ()
     concise = compose_chat and shapes == ("answer",)
 
     if include_period_sums:
@@ -351,33 +347,21 @@ def _project_sections(
             degraded.append(output.explanation.reason_code)
         narrative_sections = (
             output_narrative_sections(output, concise=concise)
-            if compose_chat
-            else (("结果解读", narrative),)
-            if narrative is not None
-            else ()
+            if compose_chat else (("结果解读", narrative),) if narrative is not None else ()
         )
         for label, body in narrative_sections:
-            if (
-                compose_chat
-                and output.findings
-                and label == "核心发现"
-                and (output.explanation is None or output.explanation.outcome == "degraded")
-            ):
+            if (compose_chat and output.findings and label == "核心发现"
+                    and (output.explanation is None or output.explanation.outcome == "degraded")):
                 continue
-            evidence_ids = tuple(
-                dict.fromkeys(
-                    key for item in snapshot.calculations for key in item.input_evidence_ids
-                )
-            )
+            evidence_ids = tuple(dict.fromkeys(
+                key for item in snapshot.calculations for key in item.input_evidence_ids
+            ))
             section = _section(
                 kind="summary",
                 label_key=label,
                 binding=ContentBindingV1(
-                    claim_ids=tuple(
-                        item.claim_id
-                        for item in output.findings
-                        if item.statement_kind != "calculation" and item.text in body
-                    ),
+                    claim_ids=tuple(item.claim_id for item in output.findings
+                                    if item.statement_kind != "calculation" and item.text in body),
                     calculation_ids=tuple(item.calculation_id for item in snapshot.calculations),
                     evidence_ids=evidence_ids,
                 ),
@@ -385,67 +369,43 @@ def _project_sections(
                 suffix=label if compose_chat else None,
             ).model_copy(update={"order": len(sections)})
             sections.append(section)
-            blocks.append(
-                SummaryBlockV1(
-                    block_id=section.section_id,
-                    label=section.label_key,
-                    headline=label if compose_chat else None,
-                    order=section.order,
-                    binding=section.binding,
-                    citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
-                    body=body,
-                )
-            )
-        display_findings = tuple(
-            item for item in output.findings if item.statement_kind == "calculation"
-        )
+            blocks.append(SummaryBlockV1(
+                block_id=section.section_id,
+                label=section.label_key,
+                headline=label if compose_chat else None,
+                order=section.order,
+                binding=section.binding,
+                citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
+                body=body,
+            ))
+        display_findings = tuple(item for item in output.findings if item.statement_kind == "calculation")
         if compose_chat and not concise and display_findings:
-            finding_evidence = tuple(
-                dict.fromkeys(
-                    ref.evidence_id for item in display_findings for ref in item.evidence_refs
-                )
-            )
+            finding_evidence = tuple(dict.fromkeys(
+                ref.evidence_id for item in display_findings for ref in item.evidence_refs
+            ))
             finding_calculations = tuple(item.calculation_ref for item in display_findings)
-            finding_views = tuple(
-                view.data_view_id
-                for view in output.verified_data_views
-                if any(key in finding_calculations for key in view.source_calculation_ids)
-            )
+            finding_views = tuple(view.data_view_id for view in output.verified_data_views
+                                  if any(key in finding_calculations for key in view.source_calculation_ids))
             section = _section(
-                kind="key_findings",
-                label_key="核心发现",
+                kind="key_findings", label_key="核心发现",
                 binding=ContentBindingV1(
                     claim_ids=tuple(item.claim_id for item in display_findings),
-                    calculation_ids=finding_calculations,
-                    data_view_ids=finding_views,
+                    calculation_ids=finding_calculations, data_view_ids=finding_views,
                     evidence_ids=finding_evidence,
                 ),
                 options=KeyFindingsOptionsV1(),
             ).model_copy(update={"order": len(sections)})
             sections.append(section)
-            blocks.append(
-                KeyFindingsBlockV1(
-                    block_id=section.section_id,
-                    label=section.label_key,
-                    order=section.order,
-                    binding=section.binding,
-                    citation_ids=_citation_ids(finding_evidence, citation_by_evidence),
-                    items=tuple(
-                        FindingItemV1(
-                            finding_id=item.claim_id,
-                            claim_id=item.claim_id,
-                            text=item.text,
-                            statement_kind=item.statement_kind,
-                            evidence_ids=tuple(ref.evidence_id for ref in item.evidence_refs),
-                            citation_ids=_citation_ids(
-                                tuple(ref.evidence_id for ref in item.evidence_refs),
-                                citation_by_evidence,
-                            ),
-                        )
-                        for item in display_findings
-                    ),
-                )
-            )
+            blocks.append(KeyFindingsBlockV1(
+                block_id=section.section_id, label=section.label_key, order=section.order,
+                binding=section.binding, citation_ids=_citation_ids(finding_evidence, citation_by_evidence),
+                items=tuple(FindingItemV1(
+                    finding_id=item.claim_id, claim_id=item.claim_id,
+                    text=item.text, statement_kind=item.statement_kind,
+                    evidence_ids=tuple(ref.evidence_id for ref in item.evidence_refs),
+                    citation_ids=_citation_ids(tuple(ref.evidence_id for ref in item.evidence_refs), citation_by_evidence),
+                ) for item in display_findings),
+            ))
         _append_calculation_metric_grid(
             output,
             citation_by_evidence,
@@ -475,9 +435,7 @@ def _project_sections(
             suffix=view.data_view_id,
         )
         table = _table_block(table_section, view, citation_by_evidence)
-        chart = (
-            _chart_block(view, table, binding) if not compose_chat or "chart" in shapes else None
-        )
+        chart = _chart_block(view, table, binding) if not compose_chat or "chart" in shapes else None
         if chart is not None:
             chart_section = _section(
                 kind="chart",
@@ -498,12 +456,10 @@ def _project_sections(
         elif not compose_chat or "chart" in shapes:
             degraded.append("DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE")
         table_section = table_section.model_copy(update={"order": len(sections)})
-        table = table.model_copy(
-            update={
-                "order": len(sections),
-                **({"visibility": "details"} if compose_chat else {}),
-            }
-        )
+        table = table.model_copy(update={
+            "order": len(sections),
+            **({"visibility": "details"} if compose_chat else {}),
+        })
         sections.append(table_section)
         blocks.append(table)
 
@@ -568,34 +524,16 @@ def _project_sections(
         for label, anchor_kind, anchor_label in (
             ("补充指标说明", "metric_grid", "delivery.metrics.supplementary"),
             ("季度对照说明", "metric_grid", "delivery.metrics.quarters"),
-            (
-                "月度走势说明",
-                "chart" if any(block.kind == "chart" for block in blocks) else "data_table",
-                None,
-            ),
+            ("月度走势说明", "chart" if any(block.kind == "chart" for block in blocks) else "data_table", None),
         ):
-            explanation = next(
-                (pair for pair in pairs if pair[1].kind == "summary" and pair[1].label == label),
-                None,
-            )
-            anchor = next(
-                (
-                    pair
-                    for pair in pairs
-                    if pair[1].kind == anchor_kind
-                    and (anchor_label is None or pair[1].label == anchor_label)
-                ),
-                None,
-            )
+            explanation = next((pair for pair in pairs if pair[1].kind == "summary" and pair[1].label == label), None)
+            anchor = next((pair for pair in pairs if pair[1].kind == anchor_kind
+                           and (anchor_label is None or pair[1].label == anchor_label)), None)
             if explanation is not None and anchor is not None:
                 pairs.remove(explanation)
                 pairs.insert(pairs.index(anchor) + 1, explanation)
-        sections = [
-            section.model_copy(update={"order": order}) for order, (section, _) in enumerate(pairs)
-        ]
-        blocks = [
-            block.model_copy(update={"order": order}) for order, (_, block) in enumerate(pairs)
-        ]
+        sections = [section.model_copy(update={"order": order}) for order, (section, _) in enumerate(pairs)]
+        blocks = [block.model_copy(update={"order": order}) for order, (_, block) in enumerate(pairs)]
     return tuple(sections), tuple(blocks), tuple(dict.fromkeys(degraded))
 
 
@@ -634,18 +572,11 @@ def _append_calculation_metric_grid(
     snapshot = output.verified_snapshot
     if snapshot is None or not snapshot.calculations:
         return
-    calculations = tuple(
-        item
-        for item in snapshot.calculations
-        if not only_sums or item.calculation_kind == "period_sum"
-    )
+    calculations = tuple(item for item in snapshot.calculations if not only_sums or item.calculation_kind == "period_sum")
     approved_registered = {
         PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
         PERIOD_PERCENT_CHANGE_FORMULA_ID,
-        "calendar_half.baseline",
-        "calendar_half.current",
-        "calendar_half.difference",
-        "calendar_half.rate",
+        "calendar_half.baseline", "calendar_half.current", "calendar_half.difference", "calendar_half.rate",
     }
     summary_labels = {
         "calendar_half.baseline": "上半年合计（基准）",
@@ -731,100 +662,69 @@ def _append_calculation_metric_grid(
             raise ValueError("unconfirmed amount period_sum cannot expose a currency unit")
         if item.formula_id == "delivery_quantity_total" and item.unit != "tonne":
             raise ValueError("delivery quantity period_sum must be presented in tonne")
-    metric_views = (
-        {
-            cell.calculation_id: (view, cell)
-            for view in output.verified_data_views
-            if view.kind == "metric_set" and view.title_key.startswith("analysis.summary.")
-            for row in view.rows
-            for cell in row.cells
-        }
-        if compose_chat
-        else {}
-    )
+    metric_views = {
+        cell.calculation_id: (view, cell)
+        for view in output.verified_data_views
+        if view.kind == "metric_set" and view.title_key.startswith("analysis.summary.")
+        for row in view.rows for cell in row.cells
+    } if compose_chat else {}
     groups = (("delivery.period_sum_metrics", calculations),)
     if metric_views:
         if any(item.calculation_id not in metric_views for item in calculations):
             raise ValueError("adaptive metric requires its verified DataView")
         primary = {"monthly_summary.mean", "monthly_summary.peak", "monthly_summary.low"}
-        quarters = tuple(
-            item
-            for item in calculations
-            if item.formula_id.startswith(
-                ("monthly_summary.quarter.", "monthly_summary.quarter_change.")
-            )
-        )
-        core = tuple(
-            item
-            for item in calculations
-            if not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX) or item.formula_id in primary
-        )
+        quarters = tuple(item for item in calculations if item.formula_id.startswith(
+            ("monthly_summary.quarter.", "monthly_summary.quarter_change.")
+        ))
+        core = tuple(item for item in calculations
+                     if not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
+                     or item.formula_id in primary)
         if snapshot.analysis_input.directive.period_comparison == "calendar_halves":
-            core = tuple(
-                item for item in calculations if item.formula_id.startswith("calendar_half.")
-            )
+            core = tuple(item for item in calculations if item.formula_id.startswith("calendar_half."))
         groups = (
             ("delivery.metrics.primary", core),
-            (
-                "delivery.metrics.supplementary",
-                tuple(item for item in calculations if item not in core and item not in quarters),
-            ),
+            ("delivery.metrics.supplementary", tuple(item for item in calculations
+                                                    if item not in core and item not in quarters)),
             ("delivery.metrics.quarters", quarters),
         )
     for label, selected in groups:
         if not selected:
             continue
-        evidence_ids = tuple(
-            dict.fromkeys(
-                evidence_id
-                for calculation in selected
-                for evidence_id in calculation.input_evidence_ids
-            )
-        )
+        evidence_ids = tuple(dict.fromkeys(
+            evidence_id for calculation in selected for evidence_id in calculation.input_evidence_ids
+        ))
         binding = ContentBindingV1(
             calculation_ids=tuple(item.calculation_id for item in selected),
             evidence_ids=evidence_ids,
-            data_view_ids=tuple(
-                metric_views[item.calculation_id][0].data_view_id for item in selected
-            )
-            if metric_views
-            else (),
+            data_view_ids=tuple(metric_views[item.calculation_id][0].data_view_id for item in selected)
+            if metric_views else (),
         )
         section = _section(
-            kind="metric_grid",
-            label_key=label,
-            binding=binding,
-            options=MetricGridOptionsV1(),
+            kind="metric_grid", label_key=label, binding=binding, options=MetricGridOptionsV1(),
             suffix=canonical_sha256(binding),
         ).model_copy(update={"order": len(sections)})
         sections.append(section)
-        blocks.append(
-            MetricGridBlockV2(
-                block_id=section.section_id,
-                label=section.label_key,
-                order=section.order,
-                binding=binding,
-                citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
-                visibility="details"
-                if label in {"delivery.metrics.supplementary", "delivery.metrics.quarters"}
-                else "primary",
-                items=tuple(
-                    MetricItemV2(
-                        metric_id=item.formula_id,
-                        label=summary_labels.get(item.formula_id, f"metric.{item.formula_id}"),
-                        value_type="decimal",
-                        value=metric_views[item.calculation_id][1].value
-                        if metric_views
-                        else item.result_decimal,
-                        formatted_value=_format_calculation(item),
-                        unit=item.unit,
-                        calculation_id=item.calculation_id,
-                        evidence_ids=item.input_evidence_ids,
-                    )
-                    for item in selected
-                ),
-            )
-        )
+        blocks.append(MetricGridBlockV2(
+            block_id=section.section_id,
+            label=section.label_key,
+            order=section.order,
+            binding=binding,
+            citation_ids=_citation_ids(evidence_ids, citation_by_evidence),
+            visibility="details" if label in {"delivery.metrics.supplementary", "delivery.metrics.quarters"} else "primary",
+            items=tuple(
+                MetricItemV2(
+                    metric_id=item.formula_id,
+                    label=summary_labels.get(item.formula_id, f"metric.{item.formula_id}"),
+                    value_type="decimal",
+                    value=metric_views[item.calculation_id][1].value if metric_views else item.result_decimal,
+                    formatted_value=_format_calculation(item),
+                    unit=item.unit,
+                    calculation_id=item.calculation_id,
+                    evidence_ids=item.input_evidence_ids,
+                )
+                for item in selected
+            ),
+        ))
 
 
 def _format_calculation(item) -> str:

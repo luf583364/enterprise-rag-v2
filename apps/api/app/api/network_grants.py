@@ -250,7 +250,7 @@ def build_network_source_service(
             raise NetworkPolicyError("network_policy_unavailable", 503)
         publication = snapshot or models.freeze()
         method = "web_search" if publication.release.search_service else "cloud"
-        bindings = publication.policy_bindings(method)
+        bindings = publication.policy_bindings(method, include_document_topics=True)
         connections = {item.connection_id: item for item in publication.release.connections}
         for binding in bindings:
             models.destination(connections[binding.connection_id])

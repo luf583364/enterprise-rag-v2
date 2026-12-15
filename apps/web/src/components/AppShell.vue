@@ -9,6 +9,7 @@ import {
 } from "@lucide/vue";
 
 import { useAuthStore } from "@/stores/auth";
+import { useColorTheme } from "@/composables/useColorTheme";
 import { useResizableRail } from "@/composables/useResizableRail";
 import { isPrimaryNavigationActive, primaryNavigationForCapabilities } from "@/navigation/registry";
 import type { PrimaryNavigationItem } from "@/navigation/registry";
@@ -22,6 +23,7 @@ import { listReportNotifications } from "@/api/reportNotifications";
 import NotificationBell from "@/components/notifications/NotificationBell.vue";
 
 const auth = useAuthStore();
+const { workspaceBackground } = useColorTheme();
 const route = useRoute();
 const router = useRouter();
 const sessionsStore = useSessionsStore();
@@ -249,13 +251,15 @@ async function signOut(): Promise<void> {
 </script>
 
 <template>
-  <main v-if="isAuthRoute" class="auth-panel">
-    <RouterView v-slot="{ Component, route: renderedRoute }">
-      <Transition name="route-page" mode="out-in" appear>
-        <component :is="Component" :key="renderedRoute.path" />
-      </Transition>
-    </RouterView>
-  </main>
+  <div v-if="isAuthRoute" class="auth-screen">
+    <main class="workspace-card auth-panel">
+      <RouterView v-slot="{ Component, route: renderedRoute }">
+        <Transition name="route-page" mode="out-in" appear>
+          <component :is="Component" :key="renderedRoute.path" />
+        </Transition>
+      </RouterView>
+    </main>
+  </div>
 
   <div
     v-else-if="auth.isAuthenticated"
@@ -429,12 +433,19 @@ async function signOut(): Promise<void> {
       @pointerdown="startPrimaryResize"
     />
 
-    <main class="main-panel" :class="{ 'is-dialogue': route.name === 'dialogue' }">
+    <main class="main-panel workspace-card" :class="{ 'is-dialogue': route.name === 'dialogue' }">
+      <div v-if="workspaceBackground === 'gradient'" class="workspace-atmosphere" aria-hidden="true">
+        <div class="workspace-grid" />
+        <span class="workspace-orbit workspace-orbit-a" />
+        <span class="workspace-orbit workspace-orbit-b" />
+        <i class="workspace-node workspace-node-a" />
+        <i class="workspace-node workspace-node-b" />
+        <i class="workspace-node workspace-node-c" />
+      </div>
       <header class="app-topbar">
         <div v-if="route.name === 'dialogue'" id="dialogue-header-start" class="dialogue-header-start" />
         <div class="topbar-actions">
-          <div v-if="route.name === 'dialogue'" id="dialogue-header-actions" />
-          <ThemePicker />
+          <ThemePicker workspace />
           <NotificationBell :fallback-unread="reportNotificationUnread" />
           <button v-if="!isRefinedLayout" class="topbar-profile" type="button" title="个人中心" @click="openProfile">
             <span>{{ avatarLetter }}</span>
@@ -445,7 +456,7 @@ async function signOut(): Promise<void> {
       <div class="route-stage" :class="{ 'is-workspace': route.name === 'dialogue' }">
         <RouterView v-slot="{ Component, route: renderedRoute }">
           <Transition name="route-page" mode="out-in" appear>
-            <component :is="Component" :key="renderedRoute.path" @welcome="collapsed = true" />
+            <component :is="Component" :key="renderedRoute.path" />
           </Transition>
         </RouterView>
       </div>
@@ -454,14 +465,24 @@ async function signOut(): Promise<void> {
 </template>
 
 <style scoped>
-.dialogue-header-start { margin-right: auto; }
+.dialogue-header-start { display: flex; align-items: center; gap: var(--sp-1); margin-right: auto; }
 @media (max-width: 600px) {
+  .workspace-card {
+    --workspace-card-gap: var(--sp-1);
+    --workspace-card-radius: var(--r-md);
+  }
   .main-panel.is-dialogue .app-topbar { padding-inline: 8px; gap: 4px; }
   .main-panel.is-dialogue .topbar-actions { gap: 2px; }
 }
-.auth-panel {
+.auth-screen {
+  display: grid;
   min-height: 100dvh;
-  background: var(--c-bg);
+}
+
+.auth-panel {
+  display: grid;
+  min-width: 0;
+  background: var(--app-canvas);
 }
 
 .app-shell {
@@ -494,8 +515,8 @@ async function signOut(): Promise<void> {
   gap: 24px;
   width: var(--chat-sidebar-w);
   height: 100dvh;
-  border-right: var(--border-width) solid var(--c-border);
-  background: var(--c-surface);
+  border-inline-end: var(--border-width) solid transparent;
+  background: var(--c-bg);
   color: var(--side-ink);
   padding: 20px 16px 16px;
   transition:
@@ -530,13 +551,145 @@ async function signOut(): Promise<void> {
   position: relative;
   flex: 1;
   min-width: 0;
-  height: 100dvh;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  overflow: hidden;
   isolation: isolate;
   background: var(--app-canvas);
+}
+
+.workspace-card {
+  margin-block: var(--workspace-card-gap, var(--sp-3)) 0;
+  margin-inline: var(--workspace-card-gap, var(--sp-3)) 0;
+  border: var(--panel-border);
+  border-block-end: 0;
+  border-inline-end: 0;
+  border-start-start-radius: var(--workspace-card-radius, var(--r-xl));
+  box-shadow: var(--sh-1);
+  overflow: hidden;
+}
+
+.workspace-atmosphere {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.workspace-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(
+    --workspace-ambient,
+    radial-gradient(circle at 12% 26%, rgba(125, 181, 153, 0.16), transparent 24%),
+    radial-gradient(circle at 84% 8%, rgba(202, 171, 119, 0.12), transparent 27%),
+    radial-gradient(circle at 58% 84%, rgba(255, 254, 248, 0.76), transparent 35%)
+  );
+}
+
+.workspace-grid {
+  position: absolute;
+  inset: -24% -15%;
+  opacity: 0.36;
+  transform: rotate(-8deg);
+  background-image:
+    linear-gradient(rgba(var(--c-brand-rgb), 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(var(--c-brand-rgb), 0.045) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: linear-gradient(90deg, rgba(0, 0, 0, 0.7), transparent 84%);
+}
+
+.workspace-orbit {
+  position: absolute;
+  border: 1px solid rgba(64, 122, 94, 0.11);
+  border-radius: 50%;
+  transform: rotate(-12deg);
+}
+
+.workspace-orbit-a {
+  top: -31%;
+  left: -19%;
+  width: 75%;
+  height: 67%;
+}
+
+.workspace-orbit-b {
+  right: -18%;
+  bottom: -29%;
+  width: 67%;
+  height: 62%;
+  border-color: rgba(172, 130, 77, 0.1);
+  transform: rotate(13deg);
+}
+
+.workspace-node {
+  position: absolute;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(var(--c-brand-rgb), 0.3);
+  box-shadow: 0 0 0 5px rgba(var(--c-brand-rgb), 0.06);
+}
+
+.workspace-node-a {
+  top: 18%;
+  left: 24%;
+}
+
+.workspace-node-b {
+  top: 42%;
+  right: 9%;
+}
+
+.workspace-node-c {
+  bottom: 13%;
+  left: 46%;
+}
+
+/* Only the existing decorative orbits and dots move; content and grid stay still. */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace-orbit-a {
+    animation: workspace-orbit-a-drift 56s ease-in-out infinite alternate;
+  }
+  .workspace-orbit-b {
+    animation: workspace-orbit-b-drift 68s ease-in-out infinite alternate;
+  }
+  .workspace-node {
+    animation: workspace-node-breathe 14s ease-in-out infinite alternate;
+  }
+  .workspace-node-b {
+    animation-delay: -5s;
+  }
+  .workspace-node-c {
+    animation-delay: -9s;
+  }
+}
+
+@keyframes workspace-orbit-a-drift {
+  from {
+    transform: rotate(-12deg) translate(0, 0);
+  }
+  to {
+    transform: rotate(-12deg) translate(3px, 2px);
+  }
+}
+@keyframes workspace-orbit-b-drift {
+  from {
+    transform: rotate(13deg) translate(0, 0);
+  }
+  to {
+    transform: rotate(13deg) translate(-3px, -2px);
+  }
+}
+@keyframes workspace-node-breathe {
+  from {
+    opacity: 0.75;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .app-topbar {

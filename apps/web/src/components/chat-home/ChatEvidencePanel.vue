@@ -1,11 +1,14 @@
 <script setup lang="ts">
+import { retrievalHitSummary } from "@/components/dialogue/dialogueActivity";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 
 import DriverContactView from "@/components/DriverContactView.vue";
 import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { RouteTerminalStage } from "@/types/events";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
+import { accessRecovery } from "@/utils/messageRecovery";
 import {
   citationPreview,
   citationWebUrl,
@@ -80,12 +83,7 @@ const retrievalTotal = computed(() => {
 });
 const retrievalSummary = computed(() => {
   if (!props.trace.retrieval || legacyBusinessRoute.value || props.trace.route?.route === "db") return "";
-  const parts = [
-    `向量 ${props.trace.retrieval.vector_hits}`,
-    `表事实 ${props.trace.retrieval.table_fact_hits}`,
-    `重排 ${props.trace.retrieval.rerank_hits}`,
-  ];
-  return parts.join(" / ");
+  return retrievalHitSummary(props.trace.retrieval);
 });
 const resourceSelection = computed(() => props.trace.retrieval?.resource_selection ?? null);
 const resourceModeLabel = computed(() => {
@@ -276,10 +274,10 @@ const runningSeconds = computed(() => {
   if (!panelIsStreaming.value || !props.trace.startedAt) {
     return "";
   }
-  return `${Math.floor(Math.max(0, (now.value - props.trace.startedAt) / 1000))} 秒`;
+  return formatElapsedTime(Math.max(0, now.value - props.trace.startedAt));
 });
 const finalLatency = computed(() =>
-  props.trace.latencyMs !== null ? `${Math.round(props.trace.latencyMs / 1000)} 秒` : "",
+  props.trace.latencyMs !== null ? formatElapsedTime(props.trace.latencyMs) : "",
 );
 const processStatus = computed(() => {
   if (terminalFailure.value) {
@@ -302,10 +300,13 @@ const processStatus = computed(() => {
 const badCaseHint = computed(() => {
   const content = props.latestAssistant?.content ?? "";
   const looksLikeNoAnswer = /未在知识库中找到|未找到|暂无相关|没有找到|引用来源：无/.test(content);
-  if (props.trace.error.startsWith("egress_source_denied:")) {
-    return "资料许可检查未通过，请核对当前资料及历史对话来源的访问权限与用途许可。";
-  }
   if (props.trace.error || props.latestAssistant?.status === "error") {
+    const traceCode = props.trace.error !== content && props.trace.error.includes(":")
+      ? props.trace.error.split(":", 1)[0] : "";
+    const access = accessRecovery(props.latestAssistant?.business?.status, [
+      props.latestAssistant?.errorCode ?? "", props.latestAssistant?.business?.diagnostics.error_code ?? "", traceCode,
+    ]);
+    if (access) return access.hint;
     return "建议收入异常案例：执行错误，需要排查接口、数据库或检索链路。";
   }
   if (looksLikeNoAnswer && retrievalTotal.value > 0) {
@@ -520,7 +521,7 @@ function sourceMeta(item: CitationItem): string {
             <small>
               {{ group.count }} 个引用<template v-if="group.meta"> · {{ group.meta }}</template>
             </small>
-            <div v-if="activeSourceGroup?.key === group.key" class="source-detail-list">
+            <div v-if="!selectedCitationId || activeSourceGroup?.key === group.key" class="source-detail-list">
               <details v-for="(item, itemIndex) in group.items" :key="item.citation_id" class="citation-detail">
                 <summary>
                   <b>引用 {{ itemIndex + 1 }}</b>

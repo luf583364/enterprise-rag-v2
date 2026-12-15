@@ -165,76 +165,47 @@ class OperationSnapshotService:
 
         for candidate in (*recorded_stages(query, spans), *query_terminal_stages(query)):
             current = stages[candidate.layer]
-            if (
-                candidate.source_kinds == ("query_log",)
-                and current.authority != "none"
-                and candidate.status == "limited"
-            ):
+            if (candidate.source_kinds == ("query_log",) and current.authority != "none"
+                    and candidate.status == "limited"):
                 continue
             # Explicit boundary outcomes outrank a handoff/normalization sub-operation.
             if candidate.authority == "primary" or current.authority != "primary":
                 if candidate.authority == current.authority == "primary":
                     metrics = {m.name: m for m in (*current.metrics, *candidate.metrics)}
-                    candidate = candidate.model_copy(
-                        update={
-                            "artifact_refs": _unique_artifacts(
-                                (*current.artifact_refs, *candidate.artifact_refs)
-                            ),
-                            "metrics": tuple(metrics.values()),
-                        }
-                    )
+                    candidate = candidate.model_copy(update={
+                        "artifact_refs": _unique_artifacts((*current.artifact_refs, *candidate.artifact_refs)),
+                        "metrics": tuple(metrics.values()),
+                    })
                 stages[candidate.layer] = candidate
             elif candidate.status in {"failed", "rejected"}:
-                stages[candidate.layer] = current.model_copy(
-                    update={
-                        "status": candidate.status,
-                        "reason_codes": tuple(
-                            dict.fromkeys((*current.reason_codes, *candidate.reason_codes))
-                        ),
-                    }
-                )
+                stages[candidate.layer] = current.model_copy(update={
+                    "status": candidate.status,
+                    "reason_codes": tuple(dict.fromkeys((*current.reason_codes, *candidate.reason_codes))),
+                })
             elif candidate.layer == "query_routing":
-                stages[candidate.layer] = current.model_copy(
-                    update={
-                        "status": current.status
-                        if current.status in {"failed", "rejected"}
-                        else candidate.status,
-                        "duration_ms": candidate.duration_ms,
-                        "reason_codes": tuple(
-                            dict.fromkeys((*current.reason_codes, *candidate.reason_codes))
-                        ),
-                    }
-                )
+                stages[candidate.layer] = current.model_copy(update={
+                    "status": current.status if current.status in {"failed", "rejected"} else candidate.status,
+                    "duration_ms": candidate.duration_ms,
+                    "reason_codes": tuple(dict.fromkeys((*current.reason_codes, *candidate.reason_codes))),
+                })
 
-        if (
-            query.disposition in {"reject", "clarify"}
-            and query.terminal_stage in {"routing", "authorization"}
-            and "execution_invoked" in query.model_fields_set
-            and not query.execution_invoked
-        ):
+        if (query.disposition in {"reject", "clarify"}
+                and query.terminal_stage in {"routing", "authorization"}
+                and "execution_invoked" in query.model_fields_set and not query.execution_invoked):
             for layer in ("execution", "evidence", "analysis"):
                 if stages[layer].status == "not_recorded":
                     stages[layer] = OperationStageV1(
-                        layer=layer,
-                        status="not_applicable",
-                        authority="legacy",
-                        source_kinds=("query_log",),
-                        reason_codes=("STOPPED_BEFORE_EXECUTION",),
+                        layer=layer, status="not_applicable", authority="legacy",
+                        source_kinds=("query_log",), reason_codes=("STOPPED_BEFORE_EXECUTION",),
                     )
 
         if "REQUEST_OUTCOME_PENDING" in query.reason_codes:
             # An unfinished append is not proof of success, failure, or process death.
             for layer, stage in stages.items():
-                stages[layer] = stage.model_copy(
-                    update={
-                        "status": "limited"
-                        if stage.status in {"succeeded", "not_recorded"}
-                        else stage.status,
-                        "reason_codes": tuple(
-                            dict.fromkeys(("REQUEST_OUTCOME_PENDING", *stage.reason_codes))
-                        ),
-                    }
-                )
+                stages[layer] = stage.model_copy(update={
+                    "status": "limited" if stage.status in {"succeeded", "not_recorded"} else stage.status,
+                    "reason_codes": tuple(dict.fromkeys(("REQUEST_OUTCOME_PENDING", *stage.reason_codes))),
+                })
 
         availability = (
             _availability("query_log", "available"),
@@ -276,11 +247,8 @@ class OperationSnapshotService:
             direct = getattr(self._audit_reader, "read_request_audit", None)
             records = [
                 item
-                for item in (
-                    direct(request_id)
-                    if callable(direct)
-                    else self._audit_reader.read_audit(limit=_READ_LIMIT)
-                )
+                for item in (direct(request_id) if callable(direct)
+                             else self._audit_reader.read_audit(limit=_READ_LIMIT))
                 if item.request_id == request_id
             ]
         except Exception:
@@ -292,15 +260,9 @@ class OperationSnapshotService:
             return [], "disabled"
         try:
             direct = getattr(self._span_reader, "read_request_spans", None)
-            records = [
-                item
-                for item in (
-                    direct(request_id)
-                    if callable(direct)
-                    else self._span_reader.read_spans(request_id, limit=_READ_LIMIT)
-                )
-                if item.trace_id == request_id
-            ]
+            records = [item for item in (direct(request_id) if callable(direct)
+                       else self._span_reader.read_spans(request_id, limit=_READ_LIMIT))
+                       if item.trace_id == request_id]
         except Exception:
             return [], "unavailable"
         return records, ("available" if records else "not_recorded")
@@ -338,11 +300,8 @@ def _legacy_route(query: QueryLogRecord) -> OperationStageV1:
         "clarify": "clarification_required",
         "reject": "rejected",
     }[query.disposition]
-    if (
-        query.disposition != "proceed"
-        and "terminal_stage" in query.model_fields_set
-        and query.terminal_stage not in {"routing", "authorization"}
-    ):
+    if (query.disposition != "proceed" and "terminal_stage" in query.model_fields_set
+            and query.terminal_stage not in {"routing", "authorization"}):
         status = "limited"
     return OperationStageV1(
         layer="query_routing",
@@ -365,8 +324,7 @@ def _primary_span_stages(
     typed_spans: list[tuple[SpanRecord, ExecutionEvidenceSpanProjection]] = []
     for span in spans:
         if span.name in LINEAGE_STAGE_ORDER and span.name not in {
-            "legacy.execution.adapted",
-            "replay.snapshot.created",
+            "legacy.execution.adapted", "replay.snapshot.created",
         }:
             try:
                 projection = LineageProjection.model_validate(
@@ -425,27 +383,12 @@ def _routing_stage(
         duration_ms=None,  # Lineage events prove identity, not layer elapsed time.
         artifact_refs=_unique_artifacts(artifacts),
         metrics=tuple(
-            [
-                _metric(
-                    "routing.goal_count",
-                    max(
-                        p.count
-                        for s, p in items
-                        if s.name == "route.plan.created"
-                        and p.schema_name == "route_plan"
-                        and p.object_hash is not None
-                        and p.count is not None
-                    ),
-                )
-            ]
-            if any(
-                s.name == "route.plan.created"
-                and p.schema_name == "route_plan"
-                and p.object_hash is not None
-                and p.count is not None
-                for s, p in items
-            )
-            else []
+            [_metric("routing.goal_count", max(
+                p.count for s, p in items if s.name == "route.plan.created"
+                and p.schema_name == "route_plan" and p.object_hash is not None and p.count is not None
+            ))]
+            if any(s.name == "route.plan.created" and p.schema_name == "route_plan"
+                   and p.object_hash is not None and p.count is not None for s, p in items) else []
         ),
         reason_codes=("ROUTING_RUNTIME_SPAN_RECORDED",),
     )
@@ -502,11 +445,8 @@ def _typed_stage(
     }[layer]
     return OperationStageV1(
         layer=layer,
-        status=(
-            "limited"
-            if layer == "analysis" and _span_status(spans) == "succeeded"
-            else _span_status(spans)
-        ),
+        status=("limited" if layer == "analysis" and _span_status(spans) == "succeeded"
+                else _span_status(spans)),
         authority="primary",
         source_kinds=("runtime_span",),
         duration_ms=elapsed_union(spans),
@@ -541,9 +481,7 @@ def _merge_stage(current: OperationStageV1, candidate: OperationStageV1) -> Oper
     if candidate_priority > current_priority:
         return candidate
     status = max((current.status, candidate.status), key=_STATUS_PRIORITY.__getitem__)
-    duration_values = [
-        value for value in (current.duration_ms, candidate.duration_ms) if value is not None
-    ]
+    duration_values = [value for value in (current.duration_ms, candidate.duration_ms) if value is not None]
     metrics = _merge_metrics((*current.metrics, *candidate.metrics))
     return OperationStageV1(
         layer=current.layer,

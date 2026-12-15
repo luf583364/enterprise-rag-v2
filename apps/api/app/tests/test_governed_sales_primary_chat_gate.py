@@ -264,12 +264,25 @@ def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
     )
 
 
+def test_goal_analytics_preserves_public_failures_and_filters_unregistered_errors():
+    from app.application.delivery.goal_delivery_projection import LF_ANALYTICS_FAILURE_MESSAGES
+    from app.application.evidence.goal_evidence_status import _status_for_goal
+    from app.domain.db.catalog import LF_ANALYTICS_EXECUTION_FAILURE_CODES
+
+    goal = SimpleNamespace(goal_type="business.descriptive_analysis")
+    for code in LF_ANALYTICS_EXECUTION_FAILURE_CODES | {"private driver error"}:
+        result = SimpleNamespace(status="failed", capability_id="descriptive_analytics", error_code=code)
+        _, public_code = _status_for_goal(goal, "scheduled", result, None, ())
+        if code in LF_ANALYTICS_EXECUTION_FAILURE_CODES:
+            assert public_code == code and LF_ANALYTICS_FAILURE_MESSAGES[code]
+        else:
+            assert public_code == "GOAL_EXECUTION_FAILED"
+
+
 @pytest.mark.parametrize("goal_type", ["business.descriptive_analysis", "business.comparison"])
 @pytest.mark.parametrize("progress_enabled", [False, True])
 def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_boundary(
-    monkeypatch,
-    goal_type,
-    progress_enabled,
+    monkeypatch, goal_type, progress_enabled,
 ) -> None:
     from app.application.delivery.sse import _with_initial_start
 
@@ -278,11 +291,9 @@ def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_bound
     error = RuntimeError("provider secret")
     error.code = "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH"
     events = _collect(
-        goal_type=goal_type,
-        business_service=legacy,
+        goal_type=goal_type, business_service=legacy,
         governed_analytics_chat_primary=_AnalyticsPrimary(error=error),
-        delivery_view_consumer=lambda _answer: None,
-        execution_progress=True,
+        delivery_view_consumer=lambda _answer: None, execution_progress=True,
     )
 
     async def wire():
@@ -296,34 +307,24 @@ def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_bound
     assert sum(isinstance(event, StartEvent) for event in delivered) == 1
     assert isinstance(delivered[-1], DoneEvent)
     assert next(event for event in delivered if isinstance(event, RouteEvent)).reason == error.code
-    assert any(isinstance(event, AnswerDeltaEvent) and event.content for event in delivered)
+    assert "业务表结构与已发布的版本不一致" in "".join(
+        event.content for event in delivered if isinstance(event, AnswerDeltaEvent)
+    )
     assert legacy.calls == 0
 
 
 def test_primary_validation_failure_explains_the_contract_error_without_leaking_input(monkeypatch):
     _configure(monkeypatch, enabled=True, progress_enabled=True)
-    error = ValidationError.from_exception_data(
-        "ExecutionInput",
-        [
-            {
-                "type": "value_error",
-                "loc": ("query_envelope_ref",),
-                "input": "private-input",
-                "ctx": {"error": ValueError("private-provider-details")},
-            }
-        ],
-    )
+    error = ValidationError.from_exception_data("ExecutionInput", [{
+        "type": "value_error", "loc": ("query_envelope_ref",),
+        "input": "private-input", "ctx": {"error": ValueError("private-provider-details")},
+    }])
     events = _collect(
-        goal_type="business.descriptive_analysis",
-        business_service=_CountingBusinessService(),
+        goal_type="business.descriptive_analysis", business_service=_CountingBusinessService(),
         governed_analytics_chat_primary=_AnalyticsPrimary(error=error),
-        delivery_view_consumer=lambda _answer: None,
-        execution_progress=True,
+        delivery_view_consumer=lambda _answer: None, execution_progress=True,
     )
-    assert (
-        next(event for event in events if isinstance(event, RouteEvent)).reason
-        == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
-    )
+    assert next(event for event in events if isinstance(event, RouteEvent)).reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
     answer = "".join(event.content for event in events if isinstance(event, AnswerDeltaEvent))
     assert "接口一致性校验" in answer and "授权绑定" in answer
     assert "private-" not in answer
@@ -434,12 +435,9 @@ def _configure(monkeypatch, *, enabled: bool, progress_enabled: bool = False) ->
             )
         ),
     )
+    monkeypatch.setattr("app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True)
     monkeypatch.setattr(
-        "app.application.conversation.chat_service._shared_context_tool_enabled", lambda: True
-    )
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._conversation_memory_actions_enabled",
-        lambda: True,
+        "app.application.conversation.chat_service._conversation_memory_actions_enabled", lambda: True
     )
 
 

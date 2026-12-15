@@ -1,5 +1,11 @@
 import { citationSourceTitle, citationWebUrl, type SourceCitation } from "./citationSources";
 
+const renderedMarkdown = new WeakMap<HTMLElement, string>();
+
+export function rememberRenderedMarkdown(element: HTMLElement, content: string): void {
+  renderedMarkdown.set(element, content);
+}
+
 export interface ClipboardWriter {
   writeText(value: string): Promise<void>;
 }
@@ -18,6 +24,14 @@ export function renderedAnswerText(element: HTMLElement | null, citations: Sourc
   const clone = element.cloneNode(true) as HTMLElement;
   clone.setAttribute("aria-hidden", "true");
   clone.style.cssText = `position:fixed;left:-10000px;top:0;opacity:0;pointer-events:none;width:${element.getBoundingClientRect().width}px`;
+  const markdownClones = clone.querySelectorAll<HTMLElement>(".safe-markdown");
+  element.querySelectorAll<HTMLElement>(".safe-markdown").forEach((node, index) => {
+    const source = renderedMarkdown.get(node);
+    if (source === undefined) return;
+    const target = markdownClones[index];
+    target.textContent = source;
+    target.style.whiteSpace = "pre-wrap";
+  });
   clone.querySelectorAll("details").forEach(details => { details.open = true; });
   clone.querySelectorAll("button, [role='dialog'], [role='status'], [data-copy-omit]").forEach(control => control.remove());
   clone.querySelectorAll<HTMLElement>("[data-copy-value]").forEach(node => { node.textContent = node.dataset.copyValue ?? node.textContent; });

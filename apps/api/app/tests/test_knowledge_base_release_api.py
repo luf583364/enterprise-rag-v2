@@ -30,9 +30,7 @@ from app.application.knowledge_base.knowledge_base_operations_service import (
     RegistryKnowledgeBaseOperationsAuthorizer,
 )
 from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base.knowledge_base_release_service import (
-    KnowledgeBaseReleaseService,
-)
+from app.application.knowledge_base.knowledge_base_release_service import KnowledgeBaseReleaseService
 from app.cli import knowledge_base_release as release_cli
 from app.core.config import get_settings
 from app.domain.knowledge_base.change_jobs import (

@@ -80,28 +80,14 @@ class SqliteEntityRegistryStore:
 
     def list_associations(self) -> tuple[AssociationDraft, ...]:
         with self._sessions() as session:
-            return tuple(
-                AssociationDraft(
-                    definition=AssociationDefinition.model_validate(row.definition_json),
-                    revision=row.revision,
-                    updated_at=row.updated_at,
-                    updated_by=row.updated_by,
-                )
-                for row in session.scalars(
-                    select(EntityRegistryAssociationDraftRow).order_by(
-                        EntityRegistryAssociationDraftRow.association_id
-                    )
-                ).all()
-            )
+            return tuple(AssociationDraft(
+                definition=AssociationDefinition.model_validate(row.definition_json),
+                revision=row.revision, updated_at=row.updated_at, updated_by=row.updated_by,
+            ) for row in session.scalars(select(EntityRegistryAssociationDraftRow).order_by(
+                EntityRegistryAssociationDraftRow.association_id)).all())
 
-    def save_association(
-        self,
-        definition: AssociationDefinition,
-        *,
-        expected_revision: int | None,
-        actor_id: str,
-        now: str,
-    ) -> AssociationDraft:
+    def save_association(self, definition: AssociationDefinition, *, expected_revision: int | None,
+                         actor_id: str, now: str) -> AssociationDraft:
         with self._sessions() as session:
             _begin_immediate(session)
             row = session.get(EntityRegistryAssociationDraftRow, definition.association_id)
@@ -113,23 +99,11 @@ class SqliteEntityRegistryStore:
                 session.add(row)
             row.revision, row.definition_json = revision, definition.model_dump(mode="json")
             row.updated_at, row.updated_by = now, actor_id
-            _audit(
-                session,
-                action="association_saved",
-                actor_id=actor_id,
-                entity_id=None,
-                release_id=None,
-                detail_json={
-                    "association_id": definition.association_id,
-                    "revision": revision,
-                    "definition_hash": definition.content_hash,
-                },
-                created_at=now,
-            )
+            _audit(session, action="association_saved", actor_id=actor_id, entity_id=None,
+                   release_id=None, detail_json={"association_id": definition.association_id,
+                   "revision": revision, "definition_hash": definition.content_hash}, created_at=now)
             session.commit()
-            return AssociationDraft(
-                definition=definition, revision=revision, updated_at=now, updated_by=actor_id
-            )
+            return AssociationDraft(definition=definition, revision=revision, updated_at=now, updated_by=actor_id)
 
     def list_drafts(self) -> list[StoredEntityRegistryDraft]:
         with self._sessions() as session:
@@ -231,14 +205,8 @@ class SqliteEntityRegistryStore:
             _begin_immediate(session)
             _assert_draft_revisions(session, expected_draft_revisions)
             if expected_association_revisions is not None:
-                actual = dict(
-                    session.execute(
-                        select(
-                            EntityRegistryAssociationDraftRow.association_id,
-                            EntityRegistryAssociationDraftRow.revision,
-                        )
-                    ).all()
-                )
+                actual = dict(session.execute(select(EntityRegistryAssociationDraftRow.association_id,
+                                                     EntityRegistryAssociationDraftRow.revision)).all())
                 if actual != expected_association_revisions:
                     raise EntityRegistryStoreConflict("association draft revisions changed")
             pointer = session.get(EntityRegistryRuntimePointerRow, _POINTER_ID)
@@ -363,9 +331,7 @@ def _begin_immediate(session: Any) -> None:
 
 
 def _assert_draft_revisions(session: Any, expected: dict[str, int]) -> None:
-    actual = {
-        row.entity_id: row.revision for row in session.scalars(select(EntityRegistryDraftRow)).all()
-    }
+    actual = {row.entity_id: row.revision for row in session.scalars(select(EntityRegistryDraftRow)).all()}
     if actual != expected:
         session.rollback()
         raise EntityRegistryStoreConflict("draft revision conflict")

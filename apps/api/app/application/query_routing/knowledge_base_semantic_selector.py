@@ -31,8 +31,18 @@ class KnowledgeBaseSemanticSelectorError(ValueError):
 class KnowledgeBaseSemanticSelector:
     """Search exact snapshot-bound ProfileIndex versions within an authorized allowlist."""
 
-    def __init__(self, semantic_index: KnowledgeBaseProfileSemanticIndex) -> None:
+    def __init__(
+        self,
+        semantic_index: KnowledgeBaseProfileSemanticIndex,
+        *,
+        min_similarity_score: float = 0.35,
+        max_score_drop: float = 0.15,
+    ) -> None:
+        if not 0.0 <= min_similarity_score <= 1.0 or not 0.0 <= max_score_drop <= 2.0:
+            raise ValueError("semantic selector threshold bounds are invalid")
         self._semantic_index = semantic_index
+        self._min_similarity_score = min_similarity_score
+        self._max_score_drop = max_score_drop
 
     def select(
         self,
@@ -116,7 +126,7 @@ class KnowledgeBaseSemanticSelector:
             raise KnowledgeBaseSemanticSelectorError(
                 "KNOWLEDGE_BASE_SEMANTIC_SELECTION_OUT_OF_BOUNDS"
             )
-        return tuple(
+        ordered = tuple(
             sorted(
                 exact_matches,
                 key=lambda match: (
@@ -126,3 +136,14 @@ class KnowledgeBaseSemanticSelector:
                 ),
             )
         )
+        if not ordered:
+            return ()
+        top_score = ordered[0].similarity_score
+        selected = [ordered[0]]
+        for match in ordered[1:bounded_top_k]:
+            if (
+                match.similarity_score >= self._min_similarity_score
+                and (top_score - match.similarity_score) <= self._max_score_drop
+            ):
+                selected.append(match)
+        return tuple(selected)

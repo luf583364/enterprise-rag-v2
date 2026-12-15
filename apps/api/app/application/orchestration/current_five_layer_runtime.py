@@ -428,32 +428,20 @@ class CurrentFiveLayerRuntime:
             lifecycle = updated.lifecycle
             attributes["run_lifecycle"] = lifecycle
             outcome = {
-                "route_ready": "ready",
-                "execution_ready": "ready",
-                "evidence_ready": "ready",
-                "analysis_ready": "ready",
-                "delivery_ready": "ready",
-                "persisted": "ready",
-                "completed": "ready",
-                "refused": "refused",
-                "failed": "failed",
+                "route_ready": "ready", "execution_ready": "ready", "evidence_ready": "ready",
+                "analysis_ready": "ready", "delivery_ready": "ready", "persisted": "ready",
+                "completed": "ready", "refused": "refused", "failed": "failed",
                 "cancelled": "cancelled",
-                "evidence_ready_limited": "partial",
-                "analysis_ready_limited": "partial",
-                "delivery_ready_degraded": "partial",
-                "delta_required": "partial",
+                "evidence_ready_limited": "partial", "analysis_ready_limited": "partial",
+                "delivery_ready_degraded": "partial", "delta_required": "partial",
                 "clarification_required": "partial",
             }.get(lifecycle)
             if outcome is not None:
                 stage = stage_result(layer, outcome)
-                stage = stage.model_copy(
-                    update={
-                        "artifact_refs": state_artifact_refs(updated, layer),
-                        "reason_codes": tuple(
-                            dict.fromkeys((*stage.reason_codes, *updated.reason_codes))
-                        )[:64],
-                    }
-                )
+                stage = stage.model_copy(update={
+                    "artifact_refs": state_artifact_refs(updated, layer),
+                    "reason_codes": tuple(dict.fromkeys((*stage.reason_codes, *updated.reason_codes)))[:64],
+                })
                 if lifecycle == "clarification_required":
                     stage = stage.model_copy(update={"status": "clarification_required"})
                 attributes["operation_stage"] = stage.model_dump_json()

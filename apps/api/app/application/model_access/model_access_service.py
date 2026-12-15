@@ -20,6 +20,7 @@ from app.domain.model_access.catalog import (
     STRUCTURED_PURPOSES,
     builtin_catalog,
     provider_for,
+    supports_catalog,
 )
 from app.domain.model_access.contracts import (
     CatalogRefreshRequestV1,
@@ -38,6 +39,7 @@ from app.domain.model_access.embedding_snapshots import (
     EmbeddingSnapshotActivationTargetV1,
     EmbeddingSnapshotReadinessError,
     ModelAccessEmbeddingSnapshotBindingV1,
+    intranet_embedding_candidate,
 )
 from app.domain.network_policy.targets import DestinationDenied, DestinationPolicy
 from app.domain.network_policy.contracts import PurposeDestinationBindingV1
@@ -120,6 +122,22 @@ class FrozenEmbeddingSnapshotResolver:
         self._store = store
         self._scope = scope
         self._destinations = {item.destination_id: item for item in destinations}
+
+    def allows_kb_publish(self, snapshot_id: str, network_mode: str) -> bool:
+        state = self._store.get_state(self._scope)
+        if state.get("active_release_id") != snapshot_id:
+            if network_mode != "intranet":
+                return False
+            snapshot = self._store.get_release(self._scope, snapshot_id)
+            if snapshot is None or snapshot.get("search_service"):
+                return False
+            bindings = snapshot.get("purpose_bindings", ())
+            if len(bindings) != 1 or (
+                bindings[0].get("purpose_id"), bindings[0].get("network_mode")
+            ) != ("embedding", "intranet"):
+                return False
+        resolved = self.resolve(snapshot_id, network_mode)
+        return resolved.connection.connection_id not in state.get("disabled_connection_ids", ())
 
     def resolve(
         self,
@@ -463,11 +481,8 @@ class ModelAccessService:
                     raise ModelAccessError("MODEL_CONFIG_INVALID")
                 model_ids.add(model_entry_id)
                 from app.domain.model_access.reasoning import validate_reasoning
-
                 try:
-                    validate_reasoning(
-                        connection["provider_key"], model.model_id, model.reasoning_effort
-                    )
+                    validate_reasoning(connection["provider_key"], model.model_id, model.reasoning_effort)
                     if model.model_kind != "chat" and model.reasoning_effort is not None:
                         raise ValueError()
                 except ValueError:
@@ -477,13 +492,7 @@ class ModelAccessService:
                     existing
                     and all(
                         existing.get(key) == item[key]
-                        for key in (
-                            "model_id",
-                            "display_name",
-                            "model_kind",
-                            "capabilities",
-                            "reasoning_effort",
-                        )
+                        for key in ("model_id", "display_name", "model_kind", "capabilities", "reasoning_effort")
                     )
                     and existing["metadata_provenance"].get("source_ref")
                     == model.metadata_provenance.source_ref
@@ -691,7 +700,7 @@ class ModelAccessService:
             and payload.expected_catalog_version != previous["catalog_version"]
         ):
             raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
-        if provider_for(connection["provider_key"]).catalog_discovery == "unsupported":
+        if not supports_catalog(provider_for(connection["provider_key"]), connection["adapter_id"]):
             return {**previous, "refresh_state": "unsupported"}
         self._authorize_call(connection, actor)
         self.store.record_operation(
@@ -746,7 +755,9 @@ class ModelAccessService:
             )
         return result
 
-    def validation(self, snapshot: dict) -> dict:
+    def validation(
+        self, snapshot: dict, *, required_purposes: tuple[str, ...] | None = None,
+    ) -> dict:
         issues = []
 
         def issue(code: str, field: str) -> None:
@@ -762,7 +773,8 @@ class ModelAccessService:
                 for item in snapshot["purpose_bindings"]
                 if item["network_mode"] == mode
             }
-            for purpose in set(self.required_purposes) - bound:
+            required = self.required_purposes if required_purposes is None else required_purposes
+            for purpose in set(required) - bound:
                 issue("MODEL_NOT_CONFIGURED", f"purpose_bindings.{mode}.{purpose}")
         for index, binding in enumerate(snapshot["purpose_bindings"]):
             field = f"purpose_bindings.{index}"
@@ -883,9 +895,13 @@ class ModelAccessService:
         if draft["revision"] != expected_draft_revision:
             raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
         self._embedding_snapshot_binding(draft, network_mode=network_mode, snapshot_id="draft")
+        intranet_only = network_mode == "intranet"
+        candidate = intranet_embedding_candidate(draft) if intranet_only else draft
         issues = [
             issue
-            for issue in self.validation(draft)["issues"]
+            for issue in self.validation(
+                candidate, required_purposes=("embedding",) if intranet_only else None,
+            )["issues"]
             if issue["code"] != "MODEL_INDEX_INCOMPATIBLE"
         ]
         if issues:
@@ -894,6 +910,7 @@ class ModelAccessService:
             self.scope,
             expected_draft_revision,
             change_reason=change_reason,
+            intranet_embedding_only=intranet_only,
             **self._audit_args(actor, request_id),
         )
         public = ModelAccessReleaseV1.model_validate(_public_snapshot(release, release=True))
@@ -1045,6 +1062,8 @@ class ModelAccessService:
         if not rollback and snapshot["revision"] != payload.expected_draft_revision:
             raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
         if rollback:
+            if self.store.get_state(self.scope)["activation_revision"] != payload.expected_activation_revision:
+                raise ModelAccessError("MODEL_RELEASE_CONFLICT", 409)
             self._retest_snapshot(snapshot, actor, request_id)
         if self.validation(snapshot)["issues"]:
             raise ModelAccessError("MODEL_TEST_REQUIRED")

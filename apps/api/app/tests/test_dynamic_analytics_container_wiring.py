@@ -60,32 +60,22 @@ def _wiring(configured, monkeypatch, scenario="drop", *, omit_artifact=None):
         now=h.clock,
     )
     return SimpleNamespace(
-        env=env,
-        binding=binding,
-        factories=factories,
-        oracle_runtime=SimpleNamespace(execute_v2=oracle_bomb),
-        oracle_calls=oracle_calls,
+        env=env, binding=binding, factories=factories,
+        oracle_runtime=SimpleNamespace(execute_v2=oracle_bomb), oracle_calls=oracle_calls,
     )
 
 
 def _build(wiring):
     env, h = wiring.env, wiring.env.synthetic
     return _build_governed_dynamic_loop(
-        anchor=h.anchor,
-        root_input=h.root_input,
-        artifacts=h.artifacts,
-        budget=env.budget,
-        runtime=wiring.oracle_runtime,
-        cancellation=h.cancellation,
+        anchor=h.anchor, root_input=h.root_input, artifacts=h.artifacts,
+        budget=env.budget, runtime=wiring.oracle_runtime, cancellation=h.cancellation,
     )
 
 
 @pytest.mark.parametrize("scenario,second_month", [("steady", 11), ("drop", 9)])
 def test_container_uses_one_budget_and_planning_purpose_with_native_synthetic_runtime(
-    configured,
-    monkeypatch,
-    scenario,
-    second_month,
+    configured, monkeypatch, scenario, second_month,
 ):
     wiring = _wiring(configured, monkeypatch, scenario)
     env, h = wiring.env, wiring.env.synthetic
@@ -110,16 +100,14 @@ def test_container_uses_one_budget_and_planning_purpose_with_native_synthetic_ru
 
     batches = [
         h.artifacts.resolve(
-            step.batch_ref,
-            expected_kind="execution-result-batch.v2",
+            step.batch_ref, expected_kind="execution-result-batch.v2",
             expected_type=ExecutionResultBatchV2,
         )
         for step in outcome.receipt.steps
     ]
     assert sum(batch.budget_usage.used_calls for batch in batches) == 2
     assert [batch.results[0].payload.observations[0].period_start.month for batch in batches] == [
-        10,
-        second_month,
+        10, second_month,
     ]
     for index, batch in enumerate(batches, 1):
         result = batch.results[0]
@@ -131,8 +119,7 @@ def test_container_uses_one_budget_and_planning_purpose_with_native_synthetic_ru
             VersionedArtifactRefV1.model_validate(
                 env.client.inputs[index]["observations"][index - 1]["observation_ref"],
             ),
-            expected_kind="safe-tool-observation.v1",
-            expected_type=SafeToolObservationV1,
+            expected_kind="safe-tool-observation.v1", expected_type=SafeToolObservationV1,
         )
         assert observation.result_ref == result.to_ref()
         h.producer.require_observation(observation)
@@ -151,20 +138,16 @@ def test_container_request_admission_denies_missing_binding(configured, monkeypa
     wiring = _wiring(configured, monkeypatch)
     with pytest.raises(PermissionError, match="not authorized"):
         _require_dynamic_planning_request(
-            query_envelope=_envelope(),
-            grant=wiring.env.synthetic.root_input.scope_grant,
+            query_envelope=_envelope(), grant=wiring.env.synthetic.root_input.scope_grant,
         )
     assert wiring.factories == wiring.oracle_calls == wiring.env.client.calls == []
 
 
 @pytest.mark.parametrize(
-    "missing",
-    ["governed-analytics-execution-input.v2", "execution-plan.v1"],
+    "missing", ["governed-analytics-execution-input.v2", "execution-plan.v1"],
 )
 def test_container_requires_resolved_root_artifacts_before_native_source_factory(
-    configured,
-    monkeypatch,
-    missing,
+    configured, monkeypatch, missing,
 ):
     wiring = _wiring(configured, monkeypatch, omit_artifact=missing)
     with execution_planning_request_binding(wiring.binding):

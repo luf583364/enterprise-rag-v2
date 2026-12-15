@@ -83,20 +83,10 @@ def extract_brand_identifiers(query: str) -> tuple[str, ...]:
     """Reuse the deterministic selector grammar, retaining all explicitly named products."""
     text = mask_order_identifiers(query)
     explicit = tuple(_BRAND_KEYWORD_RE.finditer(text))
-    matches = [
-        *explicit,
-        *(
-            m
-            for m in _BRAND_RE.finditer(text)
-            if not any(e.start() <= m.start() and m.end() <= e.end() for e in explicit)
-        ),
-    ]
-    return tuple(
-        dict.fromkeys(
-            (m.groupdict().get("brand") or m.group(0)).upper().replace("\uff0d", "-")
-            for m in sorted(matches, key=lambda m: m.start())
-        )
-    )
+    matches = [*explicit, *(m for m in _BRAND_RE.finditer(text)
+        if not any(e.start() <= m.start() and m.end() <= e.end() for e in explicit))]
+    return tuple(dict.fromkeys((m.groupdict().get("brand") or m.group(0)).upper().replace("\uff0d", "-")
+                              for m in sorted(matches, key=lambda m: m.start())))
 
 
 class DbSlots(BaseModel):

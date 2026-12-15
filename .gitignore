@@ -93,6 +93,13 @@ Thumbs.db
 .vscode/
 
 # Local test workspaces, database rehearsals and release scratch output
+/.audit/
+/.archify/
+/.aoci/
+/.taste-skill/
+/.t/
+/.rr*/
+/.ps15/
 **/.p/
 **/.pef*/
 **/.pf*/
@@ -105,9 +112,37 @@ Thumbs.db
 /.tmp-*.json
 /_backups/
 /docs/learning/backups/
+/apps/api/pytest-of-*/
+/apps/api/enterprise-rag-test-runtime-*/
+/apps/api/.test-*/
+/apps/api/.test-*.xml
+/apps/api/.managed-skills-pytest-*/
+/apps/api/.mst-*/
+/apps/api/.oa-*/
+/apps/api/.dsh-*/
+/apps/api/.r3-ppt-temp/
+/apps/api/v/
+/tests/.seams*/
+/tests/tmp-*/
+/tests/tmp_*/
+# Preserved local acceptance workspace copies and snapshot rehearsals (not formal unit/integration suites)
+/tests/ca27/
+/tests/agent_comprehensive_runtime/
+/tests/dsh_comparison_runtime/
+/tests/asset-review-20261027/
+/tests/attachment_budget_20261109/
+/tests/attachment_round_20261109/
+/tests/step_modeling_20261109/
 
 # Private uploaded content and real-data report acceptance artifacts
 /data/chat_attachments/
+/data/bounded-chat-runs/
+/data/office_artifacts/
+/data/test-*/
+/data/*-test-*/
+/data/*-check-*/
+/data/title-*-*/
+/data/fb-*-*/
 /data/model-access-logos/
 /data/quarantine/
 /data/*.bak

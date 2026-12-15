@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import type { TraceState } from "@/stores/chat";
 
 const props = defineProps<{
@@ -49,7 +50,7 @@ const reasonCodes = computed(() => {
       </div>
       <div>
         <dt>latency</dt>
-        <dd>{{ trace.latencyMs === null ? "-" : `${trace.latencyMs} ms` }}</dd>
+        <dd>{{ trace.latencyMs === null ? "-" : formatElapsedTime(trace.latencyMs) }}</dd>
       </div>
     </dl>
     <p v-if="trace.error" class="trace__error">{{ trace.error }}</p>

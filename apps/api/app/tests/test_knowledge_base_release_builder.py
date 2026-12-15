@@ -5,9 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-from app.application.knowledge_base.knowledge_base_release_builder import (
-    KnowledgeBaseReleaseBuilder,
-)
+from app.application.knowledge_base.knowledge_base_release_builder import KnowledgeBaseReleaseBuilder
 from app.domain.knowledge_base.releases import (
     KnowledgeBaseRelease,
     KnowledgeBaseReleaseCandidate,

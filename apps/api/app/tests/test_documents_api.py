@@ -195,7 +195,7 @@ def test_sync_upload_persists_terminal_state_to_copying_job_store(tmp_path: Path
         app.dependency_overrides.clear()
 
 
-def test_upload_blank_pdf_returns_needs_ocr_without_empty_index(tmp_path: Path):
+def test_upload_blank_pdf_returns_no_text_evidence_without_empty_index(tmp_path: Path):
     container, _upload_root = _container_with_upload_root(tmp_path)
     _enable(container)
     try:
@@ -204,9 +204,54 @@ def test_upload_blank_pdf_returns_needs_ocr_without_empty_index(tmp_path: Path):
 
         assert response.status_code == 200
         body = response.json()
-        assert body["status"] == "needs_ocr"
-        assert "NEEDS_OCR" in body["error"]
+        assert body["status"] == "failed"
+        assert "NO_TEXT_EVIDENCE" in body["error"]
         assert container.vector_store.count(COLLECTION) == 0
+        assert container.table_fact_repo.all("kb1") == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize(("name", "media_type"), [("broken.txt", "text/plain"), ("broken.md", "text/markdown")])
+def test_text_decode_failure_is_returned_and_persisted_by_upload(tmp_path, name, media_type):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    try:
+        container.kb_registry.create("kb1", "KB")
+        response = _post_file(name, b"A readable prefix of a corrupted document.\n\xff\xfe\xff", media_type)
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "failed"
+        assert "另存为 UTF-8" in body["error"]
+        assert container.jobs[body["job_id"]].error == body["error"]
+        assert container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_ambiguous_xlsx_upload_preserves_review_location_without_indexing(tmp_path: Path):
+    container, _upload_root = _container_with_upload_root(tmp_path)
+    _enable(container)
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = "台账"
+    worksheet.append(["岗位", "负责人", None, "项目", "阶段"])
+    worksheet.append(["仓库", "张三", None, "盘点", "完成"])
+    buffer = BytesIO()
+    workbook.save(buffer)
+    workbook.close()
+    try:
+        container.kb_registry.create("kb1", "KB")
+        response = _post_file("review.xlsx", buffer.getvalue(), XLSX_TYPE)
+
+        assert response.status_code == 200
+        body = response.json()
+        assert body["status"] == "failed"
+        assert "review.xlsx" in body["error"] and "台账!A1:E2" in body["error"]
+        assert "人工确认" in body["error"]
+        assert container.jobs[body["job_id"]].error == body["error"]
+        assert container.vector_store.count(container.ingestion_service.collection_for_kb("kb1")) == 0
         assert container.table_fact_repo.all("kb1") == []
     finally:
         app.dependency_overrides.clear()
@@ -223,6 +268,30 @@ def test_upload_rejects_unsupported_type_without_saving(tmp_path: Path):
         assert response.json()["detail"]["code"] == "UNSUPPORTED_FILE_TYPE"
         assert container.jobs == {}
         assert _stored_files(upload_root) == []
+    finally:
+        app.dependency_overrides.clear()
+
+
+@pytest.mark.parametrize("release_pipeline", [False, True])
+def test_rtf_renamed_to_markdown_is_rejected_before_ingestion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, release_pipeline: bool,
+):
+    container, upload_root = _container_with_upload_root(tmp_path)
+    container.kb_registry.create("kb1", "KB")
+    if release_pipeline:
+        service = _FakeChangeService()
+        _enable_release_pipeline(monkeypatch, container, service)
+    _enable(container)
+    try:
+        response = _post_file(
+            "manual.md", b"\xef\xbb\xbf\n{\\rtf1\\ansi Training manual}", "text/markdown"
+        )
+        assert response.status_code == 415
+        assert response.json()["detail"]["code"] == "FILE_SIGNATURE_MISMATCH"
+        assert container.jobs == {}
+        assert _stored_files(upload_root) == []
+        if release_pipeline:
+            assert service.calls == []
     finally:
         app.dependency_overrides.clear()
 

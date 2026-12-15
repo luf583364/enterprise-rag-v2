@@ -1,5 +1,8 @@
 # Office 表格计划准备与试运行验收
 
+> 2026-11-16 已从当前源码移除本入口。本文保留为历史合同；旧记录及数据库迁移不在本次删除范围。
+
+
 批准来源：2026-10-26 [自然语言具体接线 ADR](../decisions/2026-10-26-office-natural-language-plan-proposal-v1.md)，负责人回复“批准该具体接线范围”；[管理员效果验收 ADR](../decisions/2026-10-26-office-trial-business-acceptance-v1.md)。实现合同位于 `domain/skill_runtime/workbook_preparation.py`、`managed.py`、`schemas/managed_skills.py`、`schemas/chat.py` 与 `packages/shared-types/src/{chat,managed-skills}.ts`。
 
 ## 准备请求

@@ -6,9 +6,7 @@ import pytest
 from pydantic import ValidationError
 
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.execution.multi_goal_execution_plan_compiler import (
     GoalPlanCompilationError,
     MultiGoalExecutionPlanCompiler,

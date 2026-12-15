@@ -16,6 +16,7 @@ const props = defineProps<{
   initialProviderKey?: string;
   initialView?: "connection" | "models" | "model";
   initialModelId?: string;
+  openingCatalog?: Promise<CatalogSnapshotV1>;
   connection?: ConnectionDraftV1;
   existingConnections?: ConnectionDraftV1[];
   models: ModelEntryV1[];
@@ -29,7 +30,7 @@ const props = defineProps<{
   hasDefaultModel?: boolean;
   defaultModes?: string[];
 }>();
-const emit = defineEmits<{ close: []; "refresh-destinations": []; save: [value: ConnectionWrite, testedModels: (string | null)[], activation?: { defaultModelId: string }] }>();
+const emit = defineEmits<{ close: []; "refresh-destinations": []; "catalog-refreshed": [connection: ConnectionDraftV1, snapshot: CatalogSnapshotV1]; save: [value: ConnectionWrite, testedModels: (string | null)[], activation?: { defaultModelId: string }] }>();
 const drawer = ref<HTMLElement>();
 const step = ref<"connection" | "models">(props.initialView === "models" || props.initialView === "model" ? "models" : "connection");
 const feedback = ref<HTMLElement>();
@@ -67,6 +68,7 @@ let catalogContext = 0;
 let lastAutomaticContext = -1;
 let disposed = false;
 const provider = computed(() => props.providers.find(item => item.provider_key === value.value.input.provider_key));
+const supportsCatalog = computed(() => provider.value && provider.value.catalog_discovery !== "unsupported" && value.value.input.adapter_id !== "jina_rerank");
 // Presentation hints only: an official origin never adds a server-approved destination.
 const officialOrigins: Record<string, string> = {
   "https://api.deepseek.com": "deepseek", "https://open.bigmodel.cn": "glm",
@@ -138,7 +140,7 @@ const supportsNoKey = computed(() => ["ollama", "bing_browser", "so_browser"].in
 const kindOptions = [{ value: "chat", label: "对话" }, { value: "embedding", label: "向量化" }, { value: "rerank", label: "重排" }, { value: "ocr", label: "文字识别" }];
 const readOnlyCredential = computed(() => props.connection?.credential_source === "env_compat");
 const canDiscover = computed(() => Boolean(
-  provider.value && provider.value.catalog_discovery !== "unsupported" &&
+  provider.value && supportsCatalog.value &&
   value.value.input.service_kind === "model" && value.value.input.adapter_id &&
   destination.value && value.value.input.base_url &&
   (credentialAction.value === "replace" ? key.value.trim() :
@@ -175,7 +177,20 @@ watch(() => value.value.input.adapter_id, adapter => {
 onMounted(async () => {
   await nextTick();
   drawer.value?.focus();
-  if (value.value.input.provider_key && step.value === "models") { await loadCatalog(); await autoDiscover(); }
+  if (!value.value.input.provider_key || step.value !== "models") return;
+  if (props.openingCatalog) {
+    lastAutomaticContext = catalogContext;
+    const request = ++catalogRequest;
+    try {
+      const result = await props.openingCatalog;
+      if (!disposed && request === catalogRequest) catalog.value = result;
+    } catch {
+      if (!disposed && request === catalogRequest) {
+        localError.value = "账号目录检查失败，可重新获取。";
+        await loadCatalog();
+      }
+    }
+  } else { await loadCatalog(); await autoDiscover(); }
 });
 onScopeDispose(() => { disposed = true; catalogRequest += 1; key.value = ""; });
 watch(() => [props.error, localError.value, props.saving], async () => {
@@ -278,14 +293,21 @@ async function refreshCatalog() {
   await run(async () => {
     try {
       validateConnection();
-      const result = await modelAccessApi.refreshCatalog(probe());
-      if (!disposed && request === catalogRequest && providerKey === value.value.input.provider_key) catalog.value = result;
+      const saved = props.connection, input = value.value.input;
+      const sameConnection = saved && credentialAction.value === "retain" &&
+        (["provider_key", "adapter_id", "base_url", "destination_id", "destination_revision"] as const).every(key => saved[key] === input[key]);
+      const result = await modelAccessApi.refreshCatalog(sameConnection
+        ? { connection_id: saved.connection_id, connection_revision: saved.revision } : probe());
+      if (!disposed && request === catalogRequest && providerKey === value.value.input.provider_key) {
+        catalog.value = result;
+        if (sameConnection) emit("catalog-refreshed", saved, result);
+      }
     } catch (error) { if (!disposed && request === catalogRequest) throw error; }
   });
 }
 async function autoDiscover() {
   if (disposed || busy.value || props.saving || !value.value.input.provider_key) return;
-  if (provider.value?.catalog_discovery === "unsupported") {
+  if (!supportsCatalog.value) {
     if (!catalog.value) await loadCatalog();
     return;
   }
@@ -401,11 +423,12 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
       </template>
       <template v-else-if="value.input.service_kind === 'model'">
         <section class="catalog" aria-label="模型目录" :aria-busy="busy">
-          <div class="section-heading"><h3>模型目录 <small v-if="catalog">{{ catalog.entries.length }} 个候选模型</small></h3><ConsoleRefreshButton v-if="provider?.catalog_discovery !== 'unsupported'" :disabled="busy || saving || !canDiscover" :loading="busy" label="重新获取" @refresh="refreshCatalog" /></div>
-          <p v-if="provider?.catalog_discovery === 'unsupported'" class="muted">该厂商暂未接入账号模型查询；下方为内置官方模型候选，非当前 Key 的可用性结果。可补充其他模型。</p>
+          <div class="section-heading"><h3>模型目录 <small v-if="catalog">{{ catalog.entries.length }} 个候选模型</small></h3><ConsoleRefreshButton v-if="supportsCatalog" :disabled="busy || saving || !canDiscover" :loading="busy" label="重新获取" @refresh="refreshCatalog" /></div>
+          <p v-if="!supportsCatalog" class="muted">当前连接协议暂未接入账号模型查询，可从内置候选中选择或填写模型 ID。</p>
           <p v-else class="muted">根据连接信息获取模型；选择需要的模型加入下方列表，目录列出不代表调用成功。</p>
           <p v-if="value.input.provider_key === 'deepseek'" class="muted">重新获取会同步官方返回的模型名称；未提供具体版本日期时不补写日期。已有自定义名称和已发布配置保持不变。</p>
           <p v-if="catalog?.error_code" role="status" class="notice">获取失败（{{ catalog.error_code }}）。保留的旧目录仅供参考，可重试或手动填写。</p>
+          <p v-if="catalog?.entries.some(item => item.account_listed && item.needs_review && (!item.model_kind || item.model_kind === 'chat'))" class="muted">部分型号缺少容量参数。选择后可在“编辑模型”中查看来源并补齐参数。</p>
           <input v-if="catalog?.entries.length" v-model="filter" aria-label="筛选模型" placeholder="筛选名称或 ID">
           <p v-if="!candidates.length" class="muted">{{ busy ? '正在读取模型目录…' : '暂无匹配模型，可手动填写 ID。' }}</p>
           <button v-if="candidates.length" type="button" class="text-button" :disabled="busy || saving" @click="selectVisible">选择当前结果</button><div class="catalog-list"><button v-for="item in candidates" :key="item.model_id" type="button" :aria-pressed="value.models.some(model => model.model_id === item.model_id)" :disabled="busy || saving" @click="toggleModel(item.model_id, item.display_name)"><strong>{{ item.display_name }}</strong><span>{{ item.display_name !== item.model_id ? item.model_id + " · " : "" }}{{ item.source === 'builtin' ? '官方候选 · 待测试' : item.account_listed ? '接口已列出 · 待测试' : '旧记录 · 待核验' }}</span><Check v-if="value.models.some(model => model.model_id === item.model_id)" :size="16" aria-label="已选择" /><Plus v-else :size="16" aria-label="选择" /></button></div>

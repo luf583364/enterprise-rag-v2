@@ -115,18 +115,13 @@ class EntityRegistryService:
     def list_associations(self) -> tuple[AssociationDraft, ...]:
         return self._store.list_associations() if self.associations_enabled else ()
 
-    def save_association(
-        self, definition: AssociationDefinition, *, expected_revision: int | None, actor_id: str
-    ) -> AssociationDraft:
+    def save_association(self, definition: AssociationDefinition, *, expected_revision: int | None,
+                         actor_id: str) -> AssociationDraft:
         if not self.associations_enabled:
             raise EntityRegistryConflict("association management is disabled")
         try:
-            return self._store.save_association(
-                definition,
-                expected_revision=expected_revision,
-                actor_id=_nonempty(actor_id, "actor id"),
-                now=_now_iso(self._clock),
-            )
+            return self._store.save_association(definition, expected_revision=expected_revision,
+                actor_id=_nonempty(actor_id, "actor id"), now=_now_iso(self._clock))
         except EntityRegistryStoreConflict as exc:
             raise EntityRegistryConflict(str(exc)) from exc
 
@@ -140,10 +135,8 @@ class EntityRegistryService:
         if pointer is None or not pointer.active_release_id:
             return EntityRegistrySnapshot(entities=())
         release = self.get_release(pointer.active_release_id)
-        if release is None or (
-            release.entity_content_version != pointer.entity_content_version
-            or release.release_version != pointer.active_release_version
-        ):
+        if release is None or (release.entity_content_version != pointer.entity_content_version
+                               or release.release_version != pointer.active_release_version):
             raise EntityRegistryConflict("active association release unavailable")
         snapshot = EntityRegistrySnapshot.model_validate(release.snapshot_json)
         if _runtime_snapshot_hash(snapshot) != release.content_sha256:
@@ -212,18 +205,9 @@ class EntityRegistryService:
         current_entities = _runtime_entities(snapshot.model_dump(mode="json"))
         active_ids = set(active_entities)
         current_ids = set(current_entities)
-        old_associations = (
-            {
-                item.definition.association_id: item.definition.content_hash
-                for item in EntityRegistrySnapshot.model_validate(active.snapshot_json).associations
-            }
-            if active
-            else {}
-        )
-        new_associations = {
-            item.definition.association_id: item.definition.content_hash
-            for item in snapshot.associations
-        }
+        old_associations = {item.definition.association_id: item.definition.content_hash for item in
+                            EntityRegistrySnapshot.model_validate(active.snapshot_json).associations} if active else {}
+        new_associations = {item.definition.association_id: item.definition.content_hash for item in snapshot.associations}
         return EntityRegistryPublicationPreview(
             validation=self._validate_snapshot(snapshot),
             active_release_id=pointer.active_release_id if pointer is not None else None,
@@ -237,16 +221,9 @@ class EntityRegistryService:
                 )
             ),
             removed_entity_ids=tuple(sorted(active_ids - current_ids)),
-            changed_association_ids=tuple(
-                sorted(
-                    key
-                    for key in old_associations.keys() | new_associations.keys()
-                    if old_associations.get(key) != new_associations.get(key)
-                )
-            ),
-            association_revisions={
-                item.definition.association_id: item.revision for item in snapshot.associations
-            },
+            changed_association_ids=tuple(sorted(key for key in old_associations.keys() | new_associations.keys()
+                if old_associations.get(key) != new_associations.get(key))),
+            association_revisions={item.definition.association_id: item.revision for item in snapshot.associations},
         )
 
     def get_release(self, release_id: str) -> StoredEntityRegistryRelease | None:
@@ -270,9 +247,7 @@ class EntityRegistryService:
         idempotency_key = _nonempty(idempotency_key, "idempotency key")
         actor_id = _nonempty(actor_id, "actor id")
         snapshot = self._current_snapshot()
-        actual_associations = {
-            item.definition.association_id: item.revision for item in snapshot.associations
-        }
+        actual_associations = {item.definition.association_id: item.revision for item in snapshot.associations}
         if actual_associations != (expected_association_revisions or {}):
             raise EntityRegistryConflict("association revisions do not match the publish request")
         _assert_exact_draft_revisions(snapshot, expected_draft_revisions)
@@ -317,9 +292,7 @@ class EntityRegistryService:
                 release=release,
                 expected_draft_revisions=dict(expected_draft_revisions),
                 expected_active_release_id=expected_active_release_id,
-                expected_association_revisions=actual_associations
-                if self.associations_enabled
-                else None,
+                expected_association_revisions=actual_associations if self.associations_enabled else None,
             )
         except EntityRegistryStoreConflict as exc:
             raise EntityRegistryConflict(str(exc)) from exc
@@ -390,18 +363,10 @@ class EntityRegistryService:
     def _current_snapshot(self) -> EntityRegistrySnapshot:
         if not self.associations_enabled:
             pointer = self.runtime_state()
-            active = (
-                self.get_release(pointer.active_release_id)
-                if pointer and pointer.active_release_id
-                else None
-            )
+            active = self.get_release(pointer.active_release_id) if pointer and pointer.active_release_id else None
             if active and active.snapshot_json.get("associations"):
-                raise EntityRegistryConflict(
-                    "enable association management before editing this release"
-                )
-        return EntityRegistrySnapshot(
-            entities=self.list_drafts(), associations=self.list_associations()
-        )
+                raise EntityRegistryConflict("enable association management before editing this release")
+        return EntityRegistrySnapshot(entities=self.list_drafts(), associations=self.list_associations())
 
     def _validate_snapshot(
         self, snapshot: EntityRegistrySnapshot
@@ -418,32 +383,18 @@ class EntityRegistryService:
                 continue
             codes = []
             if definition.state != "confirmed":
-                warnings.append(
-                    EntityRegistryValidationIssue(
-                        code="ASSOCIATION_CONFIRMATION_REQUIRED",
-                        path=f"associations.{definition.association_id}",
-                        message="候选尚未确认，不参与执行。",
-                    )
-                )
+                warnings.append(EntityRegistryValidationIssue(code="ASSOCIATION_CONFIRMATION_REQUIRED",
+                    path=f"associations.{definition.association_id}", message="候选尚未确认，不参与执行。"))
                 continue
             if definition.document_scope and definition.document_scope.entity_id not in entity_ids:
                 codes.append("ASSOCIATION_ENTITY_UNAVAILABLE")
-            codes.extend(
-                self.association_validator(definition)
-                if self.association_validator
-                else ("ASSOCIATION_VALIDATOR_UNAVAILABLE",)
-            )
-            issues.extend(
-                EntityRegistryValidationIssue(
-                    code=code,
-                    path=f"associations.{definition.association_id}",
-                    message="关联尚未满足发布条件，请检查依据、来源版本和对象范围。",
-                )
-                for code in codes
-            )
-        return EntityRegistryValidationResult(
-            valid=not issues, blocking_issues=tuple(issues), warnings=tuple(warnings)
-        )
+            codes.extend(self.association_validator(definition) if self.association_validator else
+                         ("ASSOCIATION_VALIDATOR_UNAVAILABLE",))
+            issues.extend(EntityRegistryValidationIssue(code=code,
+                path=f"associations.{definition.association_id}",
+                message="关联尚未满足发布条件，请检查依据、来源版本和对象范围。") for code in codes)
+        return EntityRegistryValidationResult(valid=not issues, blocking_issues=tuple(issues),
+                                              warnings=tuple(warnings))
 
 
 def _validated_change(change: EntityDraftChange) -> EntityDraftChange:
@@ -495,9 +446,7 @@ def _assert_exact_draft_revisions(
 def _change_summary(snapshot: EntityRegistrySnapshot) -> str:
     enabled = sum(1 for entity in snapshot.entities if entity.enabled)
     summary = f"发布 {len(snapshot.entities)} 个实体草稿，其中 {enabled} 个启用。"
-    return summary + (
-        f"关联定义 {len(snapshot.associations)} 项。" if snapshot.associations else ""
-    )
+    return summary + (f"关联定义 {len(snapshot.associations)} 项。" if snapshot.associations else "")
 
 
 def _runtime_entities(payload: dict) -> dict[str, dict]:
@@ -520,9 +469,7 @@ def _runtime_entities(payload: dict) -> dict[str, dict]:
 def _runtime_snapshot_hash(snapshot: EntityRegistrySnapshot) -> str:
     payload = {"entities": list(_runtime_entities(snapshot.model_dump(mode="json")).values())}
     if snapshot.associations:
-        payload["associations"] = [
-            item.definition.model_dump(mode="json") for item in snapshot.associations
-        ]
+        payload["associations"] = [item.definition.model_dump(mode="json") for item in snapshot.associations]
     return canonical_sha256(payload)
 
 

@@ -79,6 +79,15 @@ class GoalAgentTool(Protocol):
     ) -> GoalToolResponseV1: ...
 
 
+@runtime_checkable
+class GoalResultReadmissionTool(Protocol):
+    def membership_receipt_for(self, result: GoalToolResultV1) -> GoalMembershipReceiptV1: ...
+
+    async def readmit_result(
+        self, result: GoalToolResultV1, receipt: GoalMembershipReceiptV1,
+    ) -> None: ...
+
+
 @dataclass(frozen=True, slots=True)
 class GoalToolBinding:
     tool: GoalAgentTool

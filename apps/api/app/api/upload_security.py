@@ -11,6 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath, PureWindowsPath
 
+from app.domain.ingestion.parsers.text_parser import RTF_AS_TEXT_MESSAGE, is_rtf_document
+
 # Owner pending confirmation: current text-first/OCR parsers support these formats.
 ALLOWED_UPLOAD_SUFFIXES = frozenset(
     {".xlsx", ".docx", ".pdf", ".txt", ".md", ".png", ".jpg", ".jpeg"}
@@ -97,6 +99,12 @@ def validate_upload(
         raise UploadRejected(
             code="UNSUPPORTED_MEDIA_TYPE",
             message=f"unsupported content type {normalized_type!r} for {suffix}",
+            status_code=415,
+        )
+    if suffix in {".txt", ".md"} and is_rtf_document(data):
+        raise UploadRejected(
+            code="FILE_SIGNATURE_MISMATCH",
+            message=RTF_AS_TEXT_MESSAGE,
             status_code=415,
         )
 

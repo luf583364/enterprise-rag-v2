@@ -17,6 +17,7 @@ KnowledgeBaseEligibilityExclusionReason = Literal[
     "EMERGENCY",
     "NO_ACTIVE_RELEASE",
     "RELEASE_NOT_READY",
+    "RELEASE_CONTAINS_DELETED_DOCUMENTS",
     "ARTIFACT_NOT_REOPENABLE",
 ]
 

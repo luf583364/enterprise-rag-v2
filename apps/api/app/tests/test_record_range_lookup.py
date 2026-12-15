@@ -357,9 +357,7 @@ def test_slot_preflight_keeps_invalid_continuations_closed(changed, monkeypatch)
             }
         )
     else:
-        from app.application.access.authorized_scope_service import (
-            MultiGoalAuthorizationUnavailable,
-        )
+        from app.application.access.authorized_scope_service import MultiGoalAuthorizationUnavailable
 
         def unavailable(*args):
             raise MultiGoalAuthorizationUnavailable("KNOWLEDGE_BASE_ELIGIBILITY_EMPTY")

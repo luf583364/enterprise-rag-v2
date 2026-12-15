@@ -1,7 +1,6 @@
-"""P11-1: trace export projector (skeleton — Codex implements; the HMAC
-helper below is WORKING and is the only permitted hashing primitive here).
+"""Trace-export HMAC primitive; the P11 projector remains unimplemented.
 
-Pipeline per record (order matters):
+Required pipeline for a future projector (order matters):
 1. classify_record(kind): restricted kind → return None (never exported).
 2. Per field, field_policy(kind, field): allowed → keep; redact → value
    becomes "[redacted]"; hash → hmac_token(key, str(value)); forbidden →
@@ -27,13 +26,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-from typing import Any
-
-from app.domain.governance.classification import (  # noqa: F401  (spec: use these)
-    ExportPolicy,
-    classify_record,
-    field_policy,
-)
 
 
 def hmac_token(key: str, value: str) -> str:
@@ -41,19 +33,3 @@ def hmac_token(key: str, value: str) -> str:
     (key, value); NOT equal to sha256(value) — the P11 gate pins both."""
     digest = hmac.new(key.encode("utf-8"), value.encode("utf-8"), hashlib.sha256).hexdigest()
     return f"hmac:{digest}"
-
-
-class TraceExportProjector:
-    def __init__(self, secret_provider: Any, *, sample_pct: int = 0) -> None:
-        self._secrets = secret_provider
-        self._sample_pct = max(0, min(100, sample_pct))
-
-    def enabled(self) -> bool:
-        """True iff the HMAC key is present AND sample_pct > 0."""
-        raise NotImplementedError("P11-1 Codex")
-
-    def project(self, kind: str, record: dict[str, Any]) -> dict[str, Any] | None:
-        """Apply the module-docstring pipeline. Returns the export-safe dict,
-        or None (restricted kind / sampled out / projector disabled). Output
-        additionally carries {"_kind": kind} so adapters can route."""
-        raise NotImplementedError("P11-1 Codex")

@@ -12,7 +12,7 @@ contract, mirroring the in-memory store exactly:
   embedding_json=None and rely on the lexical fallback at query time.
 - query: provider present → cosine over embedding_json rows (skip rows with
   no embedding); no provider → the same lexical overlap scoring as the
-  in-memory store (reuse its _overlap_score semantics — extract, don't fork).
+  in-memory store.
 - `where` filters apply BEFORE scoring; the special-case `enabled: True`
   matches rows whose metadata lacks the key (see _matches in memory_store).
 - delete_by_file / list_by_file key off metadata file_id (denormalized column).
@@ -30,6 +30,7 @@ import time
 from typing import Any
 
 from sqlalchemy import delete, func, or_, select
+from sqlalchemy.engine import Row
 from sqlalchemy.exc import OperationalError
 
 from app.domain.retrieval.errors import RetrievalOperationalError
@@ -49,6 +50,7 @@ from app.infrastructure.vector.base import (
     VectorRecord,
     VectorRecordArtifactInspection,
     VectorStore,
+    limit_identifier_candidates,
     term_candidates,
 )
 from app.domain.retrieval.identifiers import identifier_match_fraction
@@ -56,7 +58,8 @@ from app.domain.retrieval.request_context import (
     RetrievalRequestContext,
     normalize_retrieval_query,
 )
-from app.infrastructure.vector.memory_store import _matches, _overlap_score
+from app.domain.retrieval.lexical import lexical_scores
+from app.infrastructure.vector.memory_store import _matches
 from app.infrastructure.vector.memory_store import _validate_file_replacement
 
 
@@ -218,18 +221,13 @@ class SqliteVectorStore(VectorStore):
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        statement = select(VectorRecordRow).where(
-            VectorRecordRow.collection == collection,
-            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)),
-        )
+        statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection,
+            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)))
         statement = _scope_statement(statement, _where_kb_id(where))
         try:
             with self._sessions() as session:
-                records = (
-                    _to_record(row)
-                    for row in session.scalars(statement)
-                    if _matches(row.metadata_json or {}, where)
-                )
+                records = (_to_record(row) for row in session.scalars(statement)
+                           if _matches(row.metadata_json or {}, where))
                 return term_candidates(records, query, terms, top_k)
         except OperationalError as exc:
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
@@ -241,14 +239,18 @@ class SqliteVectorStore(VectorStore):
         *,
         top_k: int = 5,
         where: dict[str, Any] | None = None,
+        diversify_sources: bool = False,
     ) -> list[ScoredRecord]:
         if top_k <= 0:
             return []
         try:
             with self._sessions() as session:
-                statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
+                statement = select(
+                    VectorRecordRow.record_id, VectorRecordRow.kb_id,
+                    VectorRecordRow.text, VectorRecordRow.metadata_json,
+                ).where(VectorRecordRow.collection == collection)
                 statement = _scope_statement(statement, _where_kb_id(where))
-                rows = session.scalars(
+                rows = session.execute(
                     statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
                 ).all()
         except OperationalError as exc:
@@ -262,7 +264,7 @@ class SqliteVectorStore(VectorStore):
             and identifier_match_fraction(text, row.text) > 0
         ]
         scored.sort(key=lambda item: (-item.score, item.record.id))
-        return scored[:top_k]
+        return limit_identifier_candidates(scored, top_k, diversify_sources=diversify_sources)
 
     def delete_by_file(self, collection: str, file_id: str, *, kb_id: str | None = None) -> int:
         with self._sessions() as session:
@@ -350,10 +352,28 @@ class SqliteVectorStore(VectorStore):
             rows = session.scalars(statement).all()
             return [_to_record(row) for row in rows]
 
+    def list_by_ids(
+        self, collection: str, record_ids: tuple[str, ...], *, kb_id: str
+    ) -> list[VectorRecord]:
+        with self._sessions() as session:
+            rows = session.scalars(select(VectorRecordRow).where(
+                VectorRecordRow.collection == collection,
+                VectorRecordRow.kb_id == kb_id,
+                VectorRecordRow.record_id.in_(record_ids),
+            ))
+            return [_to_record(row) for row in rows]
+
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         with self._sessions() as session:
-            rows = session.scalars(
-                select(VectorRecordRow)
+            rows = session.execute(
+                select(
+                    VectorRecordRow.record_id, VectorRecordRow.kb_id,
+                    VectorRecordRow.text, VectorRecordRow.metadata_json,
+                    VectorRecordRow.embedding_fingerprint,
+                    func.coalesce(
+                        func.json_type(VectorRecordRow.embedding_json) != "null", False
+                    ).label("embedded"),
+                )
                 .where(VectorRecordRow.collection == collection)
                 .order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
@@ -362,7 +382,7 @@ class SqliteVectorStore(VectorStore):
             records=tuple(
                 VectorRecordArtifactInspection.from_record(
                     _to_record(row),
-                    embedded=row.embedding_json is not None,
+                    embedded=row.embedded,
                     embedding_fingerprint=row.embedding_fingerprint,
                 )
                 for row in rows
@@ -396,16 +416,18 @@ class SqliteVectorStore(VectorStore):
         where: dict[str, Any] | None,
     ) -> list[ScoredRecord]:
         with self._sessions() as session:
-            statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection)
+            statement = select(
+                VectorRecordRow.record_id, VectorRecordRow.kb_id,
+                VectorRecordRow.text, VectorRecordRow.metadata_json,
+            ).where(VectorRecordRow.collection == collection)
             statement = _scope_statement(statement, _where_kb_id(where))
-            rows = session.scalars(
+            rows = session.execute(
                 statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
-        scored = [
-            ScoredRecord(record=_to_record(row), score=_overlap_score(text, row.text))
-            for row in rows
-            if _matches(row.metadata_json or {}, where)
-        ]
+        rows = [row for row in rows if _matches(row.metadata_json or {}, where)]
+        scored = [ScoredRecord(record=_to_record(row), score=score) for row, score in zip(
+            rows, lexical_scores(text, [row.text for row in rows]), strict=True,
+        )]
         scored = [item for item in scored if item.score > 0]
         scored.sort(key=lambda item: item.score, reverse=True)
         return scored[:top_k]
@@ -512,7 +534,7 @@ def _scope_statement(statement, kb_id: str | None):
     return statement.where(VectorRecordRow.kb_id == kb_id)
 
 
-def _to_record(row: VectorRecordRow) -> VectorRecord:
+def _to_record(row: VectorRecordRow | Row) -> VectorRecord:
     metadata = dict(row.metadata_json or {})
     if _kb_id(metadata) != row.kb_id:
         raise ValueError("VECTOR_RECORD_KB_OWNERSHIP_MISMATCH")

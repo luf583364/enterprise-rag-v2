@@ -17,10 +17,7 @@ from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.knowledge_inventory import INVENTORY_MISSING_PREFIX
 from app.domain.db.result_status import DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN
-from app.domain.agent_run.attachment_analysis_draft import (
-    ATTACHMENT_CITATION_SCOPE_INFO,
-    ATTACHMENT_SELECTED_RANGE_ONLY,
-)
+from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_CITATION_SCOPE_INFO, ATTACHMENT_SELECTED_RANGE_ONLY
 from app.domain.agent_run.attachment_document_proposal import attachment_record_from_view
 from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
 
@@ -33,49 +30,37 @@ def _attachment_check_summary(snapshot: VerifiedAnalysisSnapshotV2) -> str | Non
         return None
     groups = [
         ("缺少原文支持", counts.pop("ATTACHMENT_SEMANTIC_NOT_ENTAILED", 0)),
-        (
-            "未取得有效核验回执",
-            sum(
-                counts.pop("ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_" + suffix, 0)
-                for suffix in ("INVALID", "EMPTY", "INCOMPLETE")
-            ),
-        ),
+        ("未取得有效核验回执", sum(counts.pop("ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_" + suffix, 0)
+                              for suffix in ("INVALID", "EMPTY", "INCOMPLETE"))),
+        ("核验回执引用超出所选依据", counts.pop("ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH", 0)),
         ("核验超时", counts.pop("ATTACHMENT_SEMANTIC_VERIFIER_TIMEOUT", 0)),
-        (
-            "超出核验预算",
-            sum(
-                counts.pop(code, 0)
-                for code in (
-                    "ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED",
-                    "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
-                    "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED",
-                )
-            ),
-        ),
+        ("超出核验预算", sum(counts.pop(code, 0) for code in (
+            "ATTACHMENT_SEMANTIC_VERIFIER_INPUT_BUDGET_EXCEEDED", "ATTACHMENT_SEMANTIC_VERIFIER_OUTPUT_BUDGET_EXCEEDED",
+            "ATTACHMENT_SEMANTIC_VERIFICATION_BUDGET_EXCEEDED"))),
         ("核验服务不可用", counts.pop("ATTACHMENT_SEMANTIC_VERIFIER_PROVIDER_UNAVAILABLE", 0)),
     ]
     groups.append(("未通过其他核验要求", sum(counts.values())))
-    return (
-        "；".join(f"{count} 项{label}" for label, count in groups if count) + "。相关内容未交付。"
-    )
-
+    return "；".join(f"{count} 项{label}" for label, count in groups if count) + "。相关内容未交付。"
 
 _LIMITATION_MESSAGES = {
-    "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE": "本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。",
-    "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
+    "SALES_REPORT_EVIDENCE_LIMITED": "当前销售记录仅支持正文所列结论，待核对项见正文。",
+    'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE': '本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。',
+    'ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE': '本次仅交付已核验的部分内容，尚未完成的请求列在下方。',
     ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE: "当前已核验材料不足以回答该问题。",
-    ATTACHMENT_SELECTED_RANGE_ONLY: "正文中的陈述仅与引用的原文片段逐条核对。附件读取进度可在执行详情中查看。",
-    ATTACHMENT_CITATION_SCOPE_INFO: "已核对本次请求；引用标明各项结论的原文依据。",
+    ATTACHMENT_SELECTED_RANGE_ONLY: '正文中的陈述仅与引用的原文片段逐条核对。附件读取进度可在执行详情中查看。',
+    ATTACHMENT_CITATION_SCOPE_INFO: '已核对本次请求；引用标明各项结论的原文依据。',
     DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN: DB_RECORD_FRESHNESS_LIMITATION_MESSAGE,
     "RESULT_TRUNCATED": "结果已按当前查询的返回行数上限截断，仅展示本次允许交付的记录。",
     "KNOWLEDGE_SOURCE_UNAVAILABLE": "知识源暂时不可用，暂时无法生成可靠回答。",
     "KNOWLEDGE_SOURCES_PARTIALLY_UNAVAILABLE": "部分知识源暂时不可用，回答基于当前可用资料。",
-    "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE": ("部分内容未取得完整核验结果。"),
+    "ANALYSIS_SEMANTIC_VERIFICATION_INCOMPLETE": (
+        "部分内容未取得完整核验结果。"
+    ),
     "ANALYSIS_CANDIDATE_CLAIMS_REJECTED": "已移除缺少证据支持或不满足证据约束的候选内容。",
     "CANDIDATE_LIMITATIONS_PRESENT": "本次使用的资料存在限制，请结合下列说明阅读。",
     "FRESHNESS_UNKNOWN_NOT_COVERED": "部分资料未提供更新时间，无法核实其时效性。",
     "SOURCE_FRESHNESS_NOT_EXPOSED": "数据来源未提供更新时间。",
-    "REQUIREMENT_ONLY_PARTIALLY_USABLE": "现有证据只能支持本次问题的部分要求。",
+    "REQUIREMENT_ONLY_PARTIALLY_USABLE": "部分证据存在使用限制。",
     "ANALYSIS_DATA_AS_OF_UNKNOWN": "无法确定本次分析所依据数据的截至时间。",
     "DELTA_BUDGET_UNAVAILABLE": "本次未追加检索，回答基于已取得并核验的证据。",
     "PUBLIC_WEB_SNIPPET_ONLY": "当前回答依据搜索结果摘要，打开引用来源可查看网页原文。",
@@ -195,9 +180,11 @@ class AnalysisOutputAdapterV1:
             verified_snapshot_ref=snapshot_ref,
             verified_snapshot_hash=snapshot.snapshot_hash,
             outcome=outcome,
-            verified_data_views=verified_data_views
-            if all(attachment_record_from_view(view) is not None for view in verified_data_views)
-            else tuple(sorted(verified_data_views, key=lambda item: item.data_view_id)),
+            verified_data_views=verified_data_views if all(
+                attachment_record_from_view(view) is not None for view in verified_data_views
+            ) else tuple(
+                sorted(verified_data_views, key=lambda item: item.data_view_id)
+            ),
             limitations=limitations,
             reason_codes=(
                 "ANALYSIS_OUTPUT_VERIFIED_LIMITED" if limitations else "ANALYSIS_OUTPUT_VERIFIED",

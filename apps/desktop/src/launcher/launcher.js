@@ -29,30 +29,33 @@ const webStatus = document.querySelector("#web-status");
 const errorPanel = document.querySelector("#error-panel");
 const errorMessage = document.querySelector("#error-message");
 const buttons = [...document.querySelectorAll("[data-action]")];
-const backgroundToggle = document.querySelector("#background-toggle");
+const backgroundOptions = document.querySelectorAll("[data-background]");
 const backgroundKey = "dhe.launcher-background";
 
-function applyBackground(gradient) {
-  document.body.classList.toggle("has-gradient", gradient);
-  backgroundToggle.setAttribute("aria-pressed", String(gradient));
-  backgroundToggle.title = gradient ? "切换为纯白背景" : "启用浅绿暖金背景";
+function applyBackground(background) {
+  document.body.classList.toggle("has-gradient", background === "gradient");
+  for (const option of backgroundOptions) {
+    option.setAttribute("aria-pressed", String(option.dataset.background === background));
+  }
 }
 
 try {
-  applyBackground(window.localStorage.getItem(backgroundKey) === "gradient");
+  applyBackground(window.localStorage.getItem(backgroundKey) === "gradient" ? "gradient" : "white");
 } catch {
-  applyBackground(false);
+  applyBackground("white");
 }
 
-backgroundToggle.addEventListener("click", () => {
-  const gradient = !document.body.classList.contains("has-gradient");
-  applyBackground(gradient);
-  try {
-    window.localStorage.setItem(backgroundKey, gradient ? "gradient" : "white");
-  } catch {
-    // Keep the selection usable when storage is unavailable.
-  }
-});
+for (const option of backgroundOptions) {
+  option.addEventListener("click", () => {
+    const background = option.dataset.background;
+    applyBackground(background);
+    try {
+      window.localStorage.setItem(backgroundKey, background);
+    } catch {
+      // Keep the selection usable when storage is unavailable.
+    }
+  });
+}
 
 window.dheDesktop.onLauncherEvent((event) => render(event));
 

@@ -303,9 +303,6 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 .kpis :deep(.metric:last-child) {
   border-right: 0;
 }
-.kpis :deep(.metric::before) {
-  content: none;
-}
 .kpis :deep(.ic),
 .kpis :deep(.metric:hover .ic) {
   width: 22px;

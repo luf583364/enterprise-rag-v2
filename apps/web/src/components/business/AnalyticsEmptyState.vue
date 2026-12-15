@@ -45,7 +45,7 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   border: var(--border-width) solid var(--c-border);
   border-radius: 18px;
   background:
-
+    
     var(--c-surface-soft);
   padding: clamp(28px, 5vw, 58px) clamp(18px, 4vw, 48px);
   text-align: center;
@@ -59,7 +59,7 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
   border-radius: 15px;
   background: var(--c-brand);
   color: var(--c-on-brand);
-
+  
 }
 
 .empty-state__eyebrow {

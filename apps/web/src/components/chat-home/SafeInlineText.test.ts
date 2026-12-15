@@ -7,6 +7,13 @@ import SafeMarkdownContent from "./SafeMarkdownContent.vue";
 const base = "/api/reports/goal-artifacts/goal-report-0123456789abcdef0123456789abcdef";
 
 describe("governed report links", () => {
+  it("renders citation markers as small superscripts without changing code or source text", async () => {
+    const html = await renderToString(h(SafeInlineText, { text: "正文〔1〕，补充〔12〕，代码 `〔2〕`" }));
+    expect(html).toContain('class="citation-ref" aria-label="引用 1">[1]</sup>');
+    expect(html).toContain('class="citation-ref" aria-label="引用 12">[12]</sup>');
+    expect(html).toContain('<code>〔2〕</code>');
+    expect(html.match(/<sup /g)).toHaveLength(2);
+  });
   it("renders clickable native links through the complete Markdown chain", async () => {
     const content = `### 3. 合成报告\n\nHTML 报告已保存：[预览](${base}/preview) · [下载 HTML](${base}/export?format=html)`;
     const html = await renderToString(h(SafeMarkdownContent, { content }));

@@ -374,3 +374,34 @@ def _match(kb_id: str, *, score: float) -> KnowledgeBaseProfileMatch:
         entity_types=("采购单",),
         similarity_score=score,
     )
+
+
+@pytest.mark.parametrize(
+    ("scores", "expected_kbs"),
+    [
+        ((0.85, 0.25, 0.20), ("kb-a",)),
+        ((0.82, 0.78, 0.30), ("kb-a", "kb-b")),
+        ((0.82, 0.78, 0.72), ("kb-a", "kb-b", "kb-c")),
+        ((0.25, 0.20, 0.15), ("kb-a",)),
+    ],
+)
+def test_semantic_selector_dynamically_prunes_low_and_distant_matches(
+    scores: tuple[float, float, float],
+    expected_kbs: tuple[str, ...],
+) -> None:
+    index = _FakeSemanticIndex(
+        (
+            _match("kb-a", score=scores[0]),
+            _match("kb-b", score=scores[1]),
+            _match("kb-c", score=scores[2]),
+        )
+    )
+    selected = KnowledgeBaseSemanticSelector(
+        index, min_similarity_score=0.35, max_score_drop=0.15
+    ).select(
+        profile_index_version_id="profile-index-v7",
+        query="销售政策规定",
+        allowed_kb_ids=("kb-a", "kb-b", "kb-c"),
+        top_k=3,
+    )
+    assert tuple(item.kb_id for item in selected) == expected_kbs

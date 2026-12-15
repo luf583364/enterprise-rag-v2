@@ -25,6 +25,12 @@ const atLastColumn = ref(false);
 const copyNotice = ref("");
 const tableDialog = ref<HTMLDialogElement | null>(null);
 const expanded = ref(false);
+defineSlots<{
+  cellSuffix?(props: { rowIndex: number; columnIndex: number; closeExpanded?: () => void }): unknown;
+}>();
+function closeExpanded(): void {
+  tableDialog.value?.close();
+}
 let resizeObserver: ResizeObserver | undefined;
 function updateOverflow(): void {
   const element = scrollElement.value;
@@ -124,7 +130,7 @@ function cellText(value: unknown): string {
   <section class="result-table" :class="{ 'result-table--document': layout === 'document' }" :aria-label="props.title || '结构化查询结果'" :aria-busy="isRevealing">
     <header class="result-table__head">
       <strong v-if="layout !== 'document'">{{ props.title || '数据明细' }}</strong>
-      <div class="result-table__actions">
+      <div class="result-table__actions" data-copy-omit>
         <span v-if="layout !== 'document'">{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
         <button v-if="expandable" type="button" aria-label="展开表格" @click="expandTable"><Maximize2 :size="14" aria-hidden="true" /><span>展开</span></button>
         <button type="button" aria-label="复制表格" :title="copyNotice || '复制表格'" :disabled="isRevealing || !props.rows.length" @click="copyTable"><Copy :size="14" aria-hidden="true" /><span>{{ copyNotice ? (copyNotice === '表格已复制' ? '已复制' : '重试复制') : '复制' }}</span></button>
@@ -138,7 +144,7 @@ function cellText(value: unknown): string {
       @scroll="updateOverflow"
     >
       <table>
-        <caption class="sr-only">{{ props.title || '表格数据' }}</caption>
+        <caption class="sr-only" data-copy-omit>{{ props.title || '表格数据' }}</caption>
         <colgroup v-if="layout === 'document' && columns.length === 2">
           <col class="result-table__subject-column">
           <col>
@@ -166,13 +172,13 @@ function cellText(value: unknown): string {
               :title="cellText(row[columnIndex])"
               :class="{ 'is-numeric': numericCell(row[columnIndex]) }"
             >
-              {{ cellText(row[columnIndex]) }}
+              {{ cellText(row[columnIndex]) }}<slot name="cellSuffix" :row-index="rowIndex" :column-index="columnIndex" />
             </td>
           </tr>
         </tbody>
       </table>
     </div>
-    <div v-if="overflowing" class="result-table__navigation">
+    <div v-if="overflowing" class="result-table__navigation" data-copy-omit>
       <span>左右滑动查看完整表格</span>
       <button type="button" @click="nextColumns">{{ atLastColumn ? '返回首列' : '查看后续列' }}</button>
     </div>
@@ -180,7 +186,11 @@ function cellText(value: unknown): string {
     <Teleport to="body">
       <dialog v-if="expanded" ref="tableDialog" class="result-table-dialog" :aria-label="props.title || '表格详情'" @close="expanded = false">
         <header><strong>{{ props.title || '表格详情' }}</strong><button type="button" aria-label="关闭表格" @click="tableDialog?.close()"><X :size="18" aria-hidden="true" /></button></header>
-        <DynamicResultTable :title="props.title" :columns="props.columns" :rows="props.rows" :layout="layout" :expandable="false" />
+        <DynamicResultTable :title="props.title" :columns="props.columns" :rows="props.rows" :layout="layout" :expandable="false">
+          <template v-if="$slots.cellSuffix" #cellSuffix="cell">
+            <slot name="cellSuffix" v-bind="cell" :close-expanded="closeExpanded" />
+          </template>
+        </DynamicResultTable>
       </dialog>
     </Teleport>
   </section>

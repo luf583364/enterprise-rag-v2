@@ -40,11 +40,11 @@ describe("LoginView", () => {
     expect(source).toContain("color: var(--c-on-brand, white)");
   });
 
-  it("defaults to white and restores decorative motion only in the alternate background", () => {
+  it("defaults to white and retains decorative motion in both backgrounds", () => {
     expect(source).toContain('const gradientBackground = ref(false)');
     expect(source).toContain("background: var(--c-surface)");
     expect(source).toContain(':aria-pressed="gradientBackground"');
-    expect(source).toContain('v-if="gradientBackground" class="login-background" aria-hidden="true"');
+    expect(source).toContain('<div class="login-background" aria-hidden="true">');
     expect(source).toContain("@media (prefers-reduced-motion: reduce)");
     expect(source).toContain("animation: none !important");
   });

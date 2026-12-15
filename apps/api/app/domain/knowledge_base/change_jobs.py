@@ -51,12 +51,19 @@ class DeleteDocumentChange(ContractModel):
     document_id: DocumentId
 
 
+class RestoreDocumentChange(ContractModel):
+    change_type: Literal["restore_document"] = "restore_document"
+    document_id: DocumentId
+    source_content_version_id: ContractId
+
+
 KnowledgeBaseChangeSpec: TypeAlias = Annotated[
     AddDocumentChange
     | ReplaceDocumentChange
     | RenameDocumentChange
     | SetDocumentEnabledChange
-    | DeleteDocumentChange,
+    | DeleteDocumentChange
+    | RestoreDocumentChange,
     Field(discriminator="change_type"),
 ]
 

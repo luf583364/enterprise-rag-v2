@@ -27,9 +27,7 @@ from app.application.data_services import governance_service
 from app.application.observability import release_service
 from app.application.bootstrap.container import Container, get_container
 from app.application.access.identity_service import IdentityService
-from app.application.knowledge_base.knowledge_base_runtime_service import (
-    KnowledgeBaseRuntimeService,
-)
+from app.application.knowledge_base.knowledge_base_runtime_service import KnowledgeBaseRuntimeService
 from app.application.observability.overview_service import OverviewService
 from app.core.app_config import AppConfig, get_app_config
 from app.core.config import Settings, get_settings
@@ -197,9 +195,7 @@ def datasources(app_config: AppConfig = Depends(get_app_config)) -> list[Datasou
 
 @router.post("/exports")
 def export_data(
-    req: ExportRequest,
-    request: Request,
-    container: Container = Depends(get_container),
+    req: ExportRequest, request: Request, container: Container = Depends(get_container),
     settings: Settings = Depends(get_settings),
     actor: AuthorizationContext | None = Depends(optional_authorization_context_or_api_key),
     identity: IdentityService = Depends(get_identity_service),
@@ -211,11 +207,7 @@ def export_data(
     if req.kind == "operation_snapshot":
         if not settings.flags.operation_snapshot_export_v1:
             raise HTTPException(503, detail={"code": "diagnostic_export_disabled"})
-        if (
-            actor is None
-            or actor.credential_kind != "auth_session"
-            or not actor.has_capability("system.audit.read")
-        ):
+        if actor is None or actor.credential_kind != "auth_session" or not actor.has_capability("system.audit.read"):
             raise HTTPException(403, detail={"code": "diagnostic_export_forbidden"})
         require_trusted_origin(request, settings)
         try:
@@ -223,30 +215,18 @@ def export_data(
             content = OperationDiagnosticExportV1.from_snapshot(snapshot).model_dump_json()
             # IdentityService's convenience logger swallows failures; the durable store must not.
             identity.store.record_activity(
-                user_id=actor.actor_id,
-                username=actor.actor_username,
-                actor_user_id=actor.actor_id,
-                action="diagnostic_export",
-                module="observability",
-                outcome="ok",
-                metadata={
-                    "request_id": req.request_id,
-                    "schema_version": "operation-diagnostic-export.v1",
-                },
+                user_id=actor.actor_id, username=actor.actor_username, actor_user_id=actor.actor_id,
+                action="diagnostic_export", module="observability", outcome="ok",
+                metadata={"request_id": req.request_id, "schema_version": "operation-diagnostic-export.v1"},
             )
         except OperationSnapshotNotFound:
             raise HTTPException(404, detail={"code": "diagnostic_export_not_found"}) from None
         except Exception:
             raise HTTPException(503, detail={"code": "diagnostic_export_unavailable"}) from None
-        return Response(
-            content=content,
-            media_type="application/json",
-            headers={
-                "Content-Disposition": 'attachment; filename="operation-diagnostic.json"',
-                "Cache-Control": "no-store",
-                "Vary": "Cookie",
-            },
-        )
+        return Response(content=content, media_type="application/json", headers={
+            "Content-Disposition": 'attachment; filename="operation-diagnostic.json"',
+            "Cache-Control": "no-store", "Vary": "Cookie",
+        })
     content, media_type, filename = governance_service.build_export(
         req, badcase_store=container.badcase_store, observability_sink=container.observability_sink
     )

@@ -8,9 +8,7 @@ from hashlib import sha256
 
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.access.network_policy_service import NetworkPolicyError
-from app.application.query_routing.temporary_attachment_scope_resolver import (
-    TemporaryAttachmentScopeResolver,
-)
+from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
 from app.domain.context.chat_attachment import ChatAttachmentNotFound, ChatAttachmentRecord
 from app.domain.context.chat_attachment_catalog import AttachmentCatalogRepository
 from app.domain.context.temporary_attachment_scope import (
@@ -388,11 +386,7 @@ class NetworkSourceService:
                 parents=parents,
             )
         for fact in conversation_sources:
-            if fact.source.kind not in {
-                "conversation_turn",
-                "database_record",
-                "analytics_summary",
-            }:
+            if fact.source.kind not in {"conversation_turn", "database_record", "analytics_summary"}:
                 raise NetworkPolicyError("source_lineage_unresolved")
             facts[_key(fact.source)] = fact.model_copy(
                 update={
@@ -412,12 +406,10 @@ class NetworkSourceService:
         for fact in business_sources:
             if fact.source.kind != "business_tool_observation" or fact.parents:
                 raise NetworkPolicyError("source_lineage_unresolved")
-            facts[_key(fact.source)] = fact.model_copy(
-                update={
-                    "in_request_scope": fact.in_request_scope
-                    and self.original_scope_contains(call, fact.source, None),
-                }
-            )
+            facts[_key(fact.source)] = fact.model_copy(update={
+                "in_request_scope": fact.in_request_scope
+                and self.original_scope_contains(call, fact.source, None),
+            })
         for fact in skill_sources:
             try:
                 fact = SkillPackageSourceV1.model_validate(fact.model_dump())

@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
   height: 100%;
   min-height: 0;
   overflow: hidden;
-  background: var(--c-bg);
+  background: transparent;
   padding-bottom: 18px;
 }
 
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
   background: color-mix(in srgb, var(--c-surface) 94%, transparent);
   box-shadow: 0 20px 56px rgba(31, 31, 26, 0.16);
   padding: 13px 14px 9px;
-
+  
 }
 
 .business-composer label {

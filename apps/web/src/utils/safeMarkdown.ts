@@ -2,34 +2,40 @@ export type InlineToken =
   | { type: "text"; content: string }
   | { type: "strong"; content: string }
   | { type: "code"; content: string }
+  | { type: "citation"; content: string }
   | { type: "math"; content: string; source: string; display: boolean }
   | { type: "link"; content: string; href: string };
 
 export interface MarkdownListItem {
   text: string;
-  depth: number;
+  children?: MarkdownListBlock[];
 }
 
+export type MarkdownListBlock = { type: "list"; ordered: boolean; start?: number; items: MarkdownListItem[] };
+
 export type SafeMarkdownBlock =
-  | { type: "heading"; level: 2 | 3; text: string }
+  | { type: "heading"; level: number; text: string }
   | { type: "paragraph"; text: string }
   | { type: "blockquote"; text: string }
-  | { type: "list"; ordered: boolean; items: MarkdownListItem[] }
+  | MarkdownListBlock
   | { type: "table"; columns: string[]; rows: string[][] }
   | { type: "math"; text: string; source: string }
   | { type: "code"; text: string }
+  | { type: "diagram"; text: string }
   | { type: "rule" };
 
-const LIST_RE = /^(\s*)([-+*]|\d+[.)])\s+(.+)$/;
+const LIST_RE = /^(\s*)([-+*]|\d{1,9}[.)])\s+(.+)$/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
+const SOURCE_HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const STANDALONE_STRONG_RE = /^\*\*(.+?)\*\*\s*[:：]?$/;
 const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const MATH_START_RE = /^\s*(\$\$|\\\[)/;
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
+const CITATION_TAIL_RE = /^(?:〔\d{1,3}〕\s*)+$/;
 const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
-const AGENT_ARTIFACT_LINK_RE = /^\/api\/chat\/agent-runs\/[0-9a-f]{64}\/files\/(?:extracted|query-[0-9a-f]{24})$/;
+const AGENT_ARTIFACT_LINK_RE = /^\/api\/chat\/agent-runs\/[0-9a-f]{64}\/files\/(?:analysis|extracted|query-[0-9a-f]{24})$/;
 
-export function parseSafeMarkdown(content: string, streaming = false): SafeMarkdownBlock[] {
+export function parseSafeMarkdown(content: string, streaming = false, verifiedSource = false): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
   const blocks: SafeMarkdownBlock[] = [];
   let index = 0;
@@ -44,14 +50,23 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
     // A partial marker must not create a paragraph that disappears on the next tick.
     if (streaming && index === lines.length - 1 && isPendingBlockLine(line)) break;
 
+    const trimmed = line.trim();
+    if (verifiedSource && CITATION_TAIL_RE.test(trimmed)
+      && attachCitationTail(blocks.at(-1), trimmed)) {
+      index += 1;
+      continue;
+    }
+
     const fence = line.match(FENCE_RE);
     if (fence) {
       const body: string[] = [];
       index += 1;
       const end = new RegExp(`^\\s{0,3}${fence[1][0]}{${fence[1].length},}\\s*$`);
       while (index < lines.length && !end.test(lines[index])) body.push(lines[index++]);
-      if (index < lines.length) index += 1;
-      blocks.push({ type: "code", text: body.join("\n") });
+      const closed = index < lines.length;
+      if (closed) index += 1;
+      const language = line.slice(fence[0].length).trim().toLowerCase();
+      blocks.push({ type: closed && language === "mermaid" ? "diagram" : "code", text: body.join("\n") });
       continue;
     }
 
@@ -77,7 +92,8 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
     }
 
     if (isMarkdownTableStart(lines, index)) {
-      const columns = splitTableRow(line).map(plainTextFromMarkdown);
+      const cells = (row: string) => verifiedSource ? splitTableRow(row) : splitTableRow(row).map(plainTextFromMarkdown);
+      const columns = cells(line);
       index += 2;
       const rows: string[][] = [];
       while (index < lines.length && isPipeRow(lines[index])) {
@@ -85,7 +101,7 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
           index += 1;
           break;
         }
-        rows.push(splitTableRow(lines[index]).map(plainTextFromMarkdown));
+        rows.push(cells(lines[index]));
         index += 1;
       }
       blocks.push({ type: "table", columns, rows });
@@ -96,18 +112,18 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
       break;
     }
 
-    const heading = line.trim().match(HEADING_RE);
+    const heading = line.trim().match(verifiedSource ? SOURCE_HEADING_RE : HEADING_RE);
     if (heading) {
       blocks.push({
         type: "heading",
-        level: heading[1].length <= 2 ? 2 : 3,
-        text: normalizeHeading(heading[2]),
+        level: verifiedSource ? heading[1].length : Math.max(2, heading[1].length),
+        text: verifiedSource ? heading[2] : normalizeHeading(heading[2]),
       });
       index += 1;
       continue;
     }
 
-    const standaloneStrong = line.trim().match(STANDALONE_STRONG_RE);
+    const standaloneStrong = !verifiedSource && line.trim().match(STANDALONE_STRONG_RE);
     if (standaloneStrong) {
       blocks.push({ type: "heading", level: 2, text: normalizeHeading(standaloneStrong[1]) });
       index += 1;
@@ -132,24 +148,15 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
 
     const listItem = line.match(LIST_RE);
     if (listItem) {
-      const ordered = /^\d/.test(listItem[2]);
-      const items: MarkdownListItem[] = [];
-      while (index < lines.length) {
-        const match = lines[index].match(LIST_RE);
-        if (!match || /^\d/.test(match[2]) !== ordered) break;
-        items.push({
-          text: match[3].trim(),
-          depth: Math.min(2, Math.floor(match[1].replace(/\t/g, "  ").length / 2)),
-        });
-        index += 1;
-      }
-      blocks.push({ type: "list", ordered, items });
+      const [block, next] = parseList(lines, index, listItem);
+      blocks.push(block);
+      index = next;
       continue;
     }
 
     const paragraph: string[] = [line.trim()];
     index += 1;
-    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)
+    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index, verifiedSource)
       && !(streaming && index === lines.length - 1 && isPendingBlockLine(lines[index]))) {
       paragraph.push(lines[index].trim());
       index += 1;
@@ -158,6 +165,53 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
   }
 
   return blocks;
+}
+
+function attachCitationTail(block: SafeMarkdownBlock | undefined, refs: string): boolean {
+  // Keep the reference with the preceding text when the line wraps.
+  const tail = "\u2060" + refs.replace(/〕\s*〔/g, "〕\u2060〔");
+  if (block?.type === "paragraph" || block?.type === "blockquote") {
+    block.text += tail;
+    return true;
+  }
+  if (block?.type === "table") {
+    const cells = block.rows.at(-1) ?? block.columns;
+    if (!cells.length) return false;
+    cells[cells.length - 1] += tail;
+    return true;
+  }
+  if (block?.type === "list") {
+    const item = block.items.at(-1);
+    if (!item) return false;
+    const nested = item.children?.at(-1);
+    if (nested) return attachCitationTail(nested, refs);
+    item.text += tail;
+    return true;
+  }
+  return false;
+}
+
+function parseList(lines: string[], index: number, first: RegExpMatchArray, depth = 0): [MarkdownListBlock, number] {
+  const indent = (match: RegExpMatchArray) => match[1].replace(/\t/g, "  ").length;
+  const base = indent(first);
+  const ordered = /^\d/.test(first[2]);
+  const start = ordered ? Number.parseInt(first[2], 10) : 1;
+  const items: MarkdownListItem[] = [];
+  while (index < lines.length) {
+    const match = lines[index].match(LIST_RE);
+    if (!match || indent(match) < base) break;
+    if (indent(match) > base && items.length && depth < 3) {
+      const [child, next] = parseList(lines, index, match, depth + 1);
+      const parent = items[items.length - 1];
+      (parent.children ??= []).push(child);
+      index = next;
+      continue;
+    }
+    if (/^\d/.test(match[2]) !== ordered) break;
+    items.push({ text: match[3].trim() });
+    index += 1;
+  }
+  return [{ type: "list", ordered, items, ...(start !== 1 ? { start } : {}) }, index];
 }
 
 function isPendingBlockLine(line: string): boolean {
@@ -169,7 +223,7 @@ function isPendingBlockLine(line: string): boolean {
   return closing < 0 || /^[:：]?$/.test(text.slice(closing + 2).trim());
 }
 
-const INLINE_MARKER = /(`+)([^`\n]+)\1|(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\$])\$(?![\s$])([^$\n]*?\S)(?<!\\)\$(?![\d$])|\\\(([\s\S]+?)\\\)|(\*\*[^*\n]+\*\*|(?<!!)\[[^\]\n]+\]\([^\s()]+\))/g;
+const INLINE_MARKER = /(`+)([^`\n]+)\1|(?<!\\)\$\$([\s\S]+?)(?<!\\)\$\$|\\\[([\s\S]+?)\\\]|(?<![\\$])\$(?![\s$])([^$\n]*?\S)(?<!\\)\$(?![\d$])|\\\(([\s\S]+?)\\\)|(\*\*[^*\n]+\*\*|(?<!!)\[[^\]\n]+\]\([^\s()]+\))|〔\d{1,3}〕/g;
 
 /** Insert reading breaks only between complete sentences, never inside an inline object or quotation. */
 export function topicParagraphs(text: string): string[] {
@@ -199,7 +253,9 @@ export function parseInlineMarkdown(content: string): InlineToken[] {
     if (offset > cursor) tokens.push({ type: "text", content: source.slice(cursor, offset) });
     const value = match[0];
     const mathContent = match[3] ?? match[4] ?? match[5] ?? match[6];
-    if (mathContent !== undefined) {
+    if (value.startsWith("〔")) {
+      tokens.push({ type: "citation", content: value });
+    } else if (mathContent !== undefined) {
       tokens.push({ type: "math", content: mathContent, source: value, display: match[3] !== undefined || match[4] !== undefined });
     } else if (value.startsWith("**")) {
       tokens.push({ type: "strong", content: value.slice(2, -2) });
@@ -225,12 +281,13 @@ export function plainTextFromMarkdown(content: string): string {
     .trim();
 }
 
-function startsBlock(lines: string[], index: number): boolean {
+function startsBlock(lines: string[], index: number, verifiedSource: boolean): boolean {
   const value = lines[index];
   return (
+    (verifiedSource && CITATION_TAIL_RE.test(value.trim())) ||
     isMarkdownTableStart(lines, index) ||
-    HEADING_RE.test(value.trim()) ||
-    STANDALONE_STRONG_RE.test(value.trim()) ||
+    (verifiedSource ? SOURCE_HEADING_RE : HEADING_RE).test(value.trim()) ||
+    (!verifiedSource && STANDALONE_STRONG_RE.test(value.trim())) ||
     RULE_RE.test(value) ||
     value.trimStart().startsWith(">") ||
     LIST_RE.test(value) ||

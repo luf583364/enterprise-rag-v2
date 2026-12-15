@@ -112,7 +112,7 @@ def _validated_title(value: object) -> str | None:
 
 def local_display_title(question: str, file_name: str | None) -> str:
     if file_name and requests_document_summary(question):
-        return PurePath(file_name).stem[: _MAX_TITLE_CHARS - 2] + "总结"
+        return PurePath(file_name).stem[:_MAX_TITLE_CHARS - 2] + "总结"
     return _fallback_title(_normalize_message(question))
 
 

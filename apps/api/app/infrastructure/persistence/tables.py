@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -31,6 +32,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.persistence.db import Base
+
+
+class PeriodSnapshotRow(Base):
+    __tablename__ = "period_data_snapshots"
+    scope_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision: Mapped[str] = mapped_column(String(36))
+    expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    payload: Mapped[dict] = mapped_column(JSON)
 
 
 class ApprovedMappingRow(Base):
@@ -209,15 +218,9 @@ class MessageFeedbackRow(Base):
         CheckConstraint("value IN ('like', 'dislike', 'withdrawn')", name="ck_feedback_value"),
     )
     feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    actor_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("users.user_id", ondelete="CASCADE")
-    )
-    message_id: Mapped[str] = mapped_column(
-        String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE")
-    )
-    case_id: Mapped[str | None] = mapped_column(
-        String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True
-    )
+    actor_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.user_id", ondelete="CASCADE"))
+    message_id: Mapped[str] = mapped_column(String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE"))
+    case_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True)
     revision: Mapped[int] = mapped_column(Integer)
     value: Mapped[str] = mapped_column(String(16))
     reason: Mapped[str | None] = mapped_column(String(32), nullable=True)

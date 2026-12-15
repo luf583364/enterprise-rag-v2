@@ -61,13 +61,12 @@ describe("类型化导航注册表", () => {
       "角色管理",
       "权限诊断",
       "权限策略",
-      "企业技能",
       "模型配置",
       "报告导出",
       "定时报告",
       "报告通知",
     ]);
-    expect(allConsoleNavigationItems).toHaveLength(18);
+    expect(allConsoleNavigationItems).toHaveLength(17);
   });
 
   it("按四个任务分组展示导航，管理入口仍按 Capability 显示", () => {

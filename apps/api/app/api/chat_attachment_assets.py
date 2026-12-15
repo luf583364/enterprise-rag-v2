@@ -9,10 +9,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.auth import require_authenticated_or_api_key
-from app.application.conversation.chat_attachment_catalog_service import (
-    ChatAttachmentCatalogService,
-    item_dto,
-)
+from app.application.conversation.chat_attachment_catalog_service import ChatAttachmentCatalogService, item_dto
 from app.application.bootstrap.container import Container, get_container
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag

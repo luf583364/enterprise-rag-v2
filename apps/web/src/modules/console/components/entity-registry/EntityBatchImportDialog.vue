@@ -143,7 +143,7 @@ function submit(): void {
   place-items: center;
   padding: 24px;
   background: rgba(26, 28, 25, 0.42);
-
+  
 }
 .import-dialog {
   display: grid;

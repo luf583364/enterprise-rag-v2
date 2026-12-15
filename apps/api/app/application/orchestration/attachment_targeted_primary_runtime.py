@@ -20,16 +20,10 @@ from app.application.execution.agent_tools import ToolExecutionContext
 from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
 from app.application.delivery.answer_view_projector_v1 import attachment_compatibility_text
 from app.application.orchestration.attachment_primary_dispatcher import AttachmentPrimaryResultV1
-from app.application.analysis.attachment_targeted_analysis import (
-    AttachmentTargetedAnalysisCoordinator,
-)
-from app.application.delivery.attachment_targeted_delivery import (
-    AttachmentTargetedDeliveryCoordinator,
-)
+from app.application.analysis.attachment_targeted_analysis import AttachmentTargetedAnalysisCoordinator
+from app.application.delivery.attachment_targeted_delivery import AttachmentTargetedDeliveryCoordinator
 from app.application.execution.execution_control_context import build_execution_control_context
-from app.application.orchestration.execution_evidence_orchestrator import (
-    ExecutionEvidenceOrchestrator,
-)
+from app.application.orchestration.execution_evidence_orchestrator import ExecutionEvidenceOrchestrator
 from app.application.orchestration.orchestration_runtime import ExecutionRunOptions
 from app.application.execution.temporary_attachment_targeted_plan_compiler import (
     AttachmentTargetedExecutionPlanCompiler,
@@ -214,12 +208,7 @@ class AttachmentTargetedPrimaryRuntime:
                 decision=execution.final_decision,
                 observed_at=observed_at,
             )
-            analysis_result = (
-                self.analysis
-                or AttachmentTargetedAnalysisCoordinator(
-                    section_consumer_factory=verified_section_consumer
-                )
-            ).analyze(
+            analysis_result = (self.analysis or AttachmentTargetedAnalysisCoordinator(section_consumer_factory=verified_section_consumer)).analyze(
                 handoff,
                 produced_at=observed_at,
             )
@@ -625,9 +614,7 @@ def _bundle_ref(bundle: GovernedEvidenceBundle) -> ArtifactRef:
 
 
 def _safe_reason_codes(exc: Exception) -> tuple[str, ...]:
-    from app.application.analysis.attachment_semantic_failures import (
-        attachment_failure_reason_codes,
-    )
+    from app.application.analysis.attachment_semantic_failures import attachment_failure_reason_codes
 
     return attachment_failure_reason_codes(exc)
 

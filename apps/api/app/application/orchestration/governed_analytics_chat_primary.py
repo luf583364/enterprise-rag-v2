@@ -22,10 +22,7 @@ from app.application.execution.execution_control_context import (
     bind_execution_plan_v2,
     build_execution_control_context_v2,
 )
-from app.application.orchestration.five_layer_runtime import (
-    FiveLayerRunControlV3,
-    FiveLayerRunOptions,
-)
+from app.application.orchestration.five_layer_runtime import FiveLayerRunControlV3, FiveLayerRunOptions
 from app.application.execution.governed_analytics_execution_v2 import (
     combine_fixed_sales_monthly_report_execution_v2,
     compile_governed_lf_analytics_execution_v2,
@@ -60,10 +57,7 @@ from app.application.data_services.lf_runtime_closure import (
 from app.application.evidence.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
 )
-from app.application.orchestration.orchestration_runtime import (
-    ExecutionRunOptions,
-    OrchestrationRuntimeV2,
-)
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
 from app.application.analysis.governed_sales_analysis import GovernedSalesAnalysisCoordinator
 from app.application.delivery.governed_sales_delivery import (
     GovernedSalesDeliveryCoordinator,
@@ -98,6 +92,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
     StructuredDataQueryEnvelopeV1,
+    PeriodDataQueryV1,
     has_historical_analysis_ref,
 )
 from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV2
@@ -109,6 +104,7 @@ from app.domain.reporting.snapshot_v3 import (
 )
 
 if TYPE_CHECKING:
+    from app.schemas.data_platform import PeriodDataResultV1
     from app.application.reporting.governed_ad_hoc_report_coordinator import (
         GovernedAdHocReportCoordinator,
     )
@@ -222,12 +218,16 @@ class GovernedAnalyticsChatPrimary:
         )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._closure_workers = BoundedSemaphore(4)
+        self._period_query = None
         self._query_access_guard = query_access_guard
         self._dynamic_execution_enabled = dynamic_execution_enabled
         self._dynamic_request_admission = dynamic_request_admission
         self._dynamic_request_scope_factory = dynamic_request_scope_factory
         if query_access_guard is not None:
             self.attach_query_access_guard(query_access_guard)
+
+    def attach_period_query(self, query):
+        self._period_query = query
 
     def attach_query_access_guard(
         self,
@@ -265,8 +265,16 @@ class GovernedAnalyticsChatPrimary:
         context_packet: ContextPacket,
         route_plan: RoutePlan,
         grant,
-    ) -> AnswerViewModelV2:
+    ) -> "AnswerViewModelV2 | PeriodDataResultV1":
         guard = self._query_access_guard
+        if isinstance(query_envelope, StructuredDataQueryEnvelopeV1) and isinstance(query_envelope.data_query, PeriodDataQueryV1):
+            from app.application.analysis.period_analytics import analyze_period
+            from app.application.delivery.period_data_view import period_data_view
+            if self._period_query is None or guard is None:
+                raise GovernedAnalyticsChatPrimaryError("PERIOD_PROVIDER_UNAVAILABLE")
+            snapshot, receipt, state = await self._period_query.execute(query_envelope, route_plan, grant)
+            analysis = analyze_period(query_envelope.data_query, snapshot.data)
+            return period_data_view(query_envelope, snapshot, receipt, state, analysis)
         rule_ids: tuple[str, ...] = ()
         if guard is not None:
             if isinstance(query_envelope, StructuredDataQueryEnvelopeV1):
@@ -283,61 +291,43 @@ class GovernedAnalyticsChatPrimary:
                 rule_ids = (
                     report.metric_ids
                     if report
-                    else ((selected.metric_id,) if selected is not None else ())
+                    else (
+                        (selected.metric_id,)
+                        if selected is not None
+                        else ()
+                    )
                 )
             if rule_ids:
                 guard(query_envelope, rule_ids)
         request_scope = nullcontext()
         if self._dynamic_execution_enabled and self._dynamic_request_scope_factory is not None:
-            from app.application.execution.execution_planning_model_sources import (
-                current_execution_planning_request_binding,
-            )
+            from app.application.execution.execution_planning_model_sources import current_execution_planning_request_binding
 
             report = governed_report_ingress_decision(
-                enabled=self._governed_standard_reports_v1_enabled,
-                route_plan=route_plan,
+                enabled=self._governed_standard_reports_v1_enabled, route_plan=route_plan,
             )
-            if report.target == "not_report" and not isinstance(
-                query_envelope, StructuredDataQueryEnvelopeV1
-            ):
+            if report.target == "not_report" and not isinstance(query_envelope, StructuredDataQueryEnvelopeV1):
                 try:
-                    selected = select_lf_analytics_request(
-                        route_plan.query_resolution.effective_query
-                    )
+                    selected = select_lf_analytics_request(route_plan.query_resolution.effective_query)
                 except LfAnalyticsRequestRejected as exc:
                     raise GovernedAnalyticsChatPrimaryError(exc.code) from exc
-                if (
-                    selected is not None
-                    and dynamic_analytics_query_eligible(
-                        query_envelope.schema_version,
-                        selected.query_id,
-                        is_report=False,
-                    )
-                    and current_execution_planning_request_binding() is None
-                ):
+                if selected is not None and dynamic_analytics_query_eligible(
+                    query_envelope.schema_version, selected.query_id, is_report=False,
+                ) and current_execution_planning_request_binding() is None:
                     request_scope = self._dynamic_request_scope_factory(
-                        query_envelope=query_envelope,
-                        context_packet=context_packet,
-                        route_plan=route_plan,
-                        grant=grant,
-                        metric_ids=(selected.metric_id,),
-                        authorize=lambda: (
-                            guard(query_envelope, (selected.metric_id,)) if guard else None
-                        ),
+                        query_envelope=query_envelope, context_packet=context_packet,
+                        route_plan=route_plan, grant=grant, metric_ids=(selected.metric_id,),
+                        authorize=lambda: guard(query_envelope, (selected.metric_id,)) if guard else None,
                         now=self._clock,
                     )
         with ExitStack() as stack:
             try:
                 stack.enter_context(request_scope)
             except PermissionError:
-                raise GovernedAnalyticsChatPrimaryError(
-                    "DYNAMIC_PLANNING_INPUT_UNAVAILABLE"
-                ) from None
+                raise GovernedAnalyticsChatPrimaryError("DYNAMIC_PLANNING_INPUT_UNAVAILABLE") from None
             answer = await self._run(
-                query_envelope=query_envelope,
-                context_packet=context_packet,
-                route_plan=route_plan,
-                grant=grant,
+                query_envelope=query_envelope, context_packet=context_packet,
+                route_plan=route_plan, grant=grant,
             )
         if guard is not None and rule_ids:
             guard(query_envelope, rule_ids)
@@ -481,8 +471,7 @@ class GovernedAnalyticsChatPrimary:
         if selection is None:
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_METRIC_NOT_APPROVED")
         dynamic_query = self._dynamic_execution_enabled and dynamic_analytics_query_eligible(
-            query_envelope.schema_version,
-            selection.query_id,
+            query_envelope.schema_version, selection.query_id,
             is_report=report_ingress.target != "not_report",
         )
         if dynamic_query:
@@ -492,23 +481,21 @@ class GovernedAnalyticsChatPrimary:
             try:
                 self._dynamic_request_admission(query_envelope=query_envelope, grant=grant)
             except PermissionError:
-                raise GovernedAnalyticsChatPrimaryError(
-                    "DYNAMIC_PLANNING_INPUT_UNAVAILABLE"
-                ) from None
+                raise GovernedAnalyticsChatPrimaryError("DYNAMIC_PLANNING_INPUT_UNAVAILABLE") from None
         directive_result = AnalysisDirectiveService().build_v2(
-            route_plan,
-            selection=selection,
-            compose_chat=self._compose_chat
-            and not isinstance(query_envelope, StructuredDataQueryEnvelopeV1),
+            route_plan, selection=selection,
+            compose_chat=self._compose_chat and not isinstance(query_envelope, StructuredDataQueryEnvelopeV1),
         )
         if directive_result.directive is None or directive_result.decision.outcome != "ready":
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_DIRECTIVE_NOT_READY")
         directive = directive_result.directive
+        start, end_exclusive = _whole_month_bounds(route_plan)
         closure = await self._resolve_closure(
             query_id=selection.query_id,
             scope_grant=grant,
             request_id=query_envelope.request_context.request_id,
             now=now,
+            period_bounds=((start, end_exclusive),),
         )
         catalog = build_lf_request_analytics_catalog(
             query_id=selection.query_id,
@@ -516,15 +503,10 @@ class GovernedAnalyticsChatPrimary:
             data_quality_gate=closure.data_quality_gate,
             grant=grant,
         )
-        start, end_exclusive = _whole_month_bounds(route_plan)
         calendar_halves = directive.period_comparison == "calendar_halves"
         if calendar_halves and (start.month != 1 or end_exclusive != date(start.year + 1, 1, 1)):
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_CALENDAR_HALVES_WINDOW_REQUIRED")
-        if (
-            selection.comparison_requested
-            and not calendar_halves
-            and _shift_month(start, 2) != end_exclusive
-        ):
+        if selection.comparison_requested and not calendar_halves and _shift_month(start, 2) != end_exclusive:
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_COMPARISON_TWO_MONTHS_REQUIRED")
         runtime_lineage = RuntimeLineageRefV1.build(
             release_id=query_envelope.runtime_snapshot.release_id,
@@ -641,8 +623,7 @@ class GovernedAnalyticsChatPrimary:
                 raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_ROUTING_CLOSURE_INVALID")
             execution_budget = (
                 dynamic_analytics_execution_budget(plan)
-                if dynamic_query
-                else AgentExecutionBudget(max_calls=1, max_elapsed_ms=plan.max_elapsed_ms)
+                if dynamic_query else AgentExecutionBudget(max_calls=1, max_elapsed_ms=plan.max_elapsed_ms)
             )
             state = AgentRunStateV4(
                 state_id=f"state:lf-chat:{canonical_sha256(request_ref)[:24]}",
@@ -717,6 +698,10 @@ class GovernedAnalyticsChatPrimary:
                         expected_kind=EXECUTION_BATCH_ARTIFACT_KIND,
                         expected_type=ExecutionResultBatchV2,
                     )
+                    from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
+                    causes = {item.error.code for item in batch.results if item.error}
+                    if len(causes) == 1 and causes.issubset(PROVIDER_ERROR_MESSAGES):
+                        raise GovernedAnalyticsChatPrimaryError(causes.pop())
                     error.add_note(
                         "internal_execution="
                         + ";".join(
@@ -1208,6 +1193,7 @@ def _same_source_closure(
         and left.source_binding == right.source_binding
         and left.data_quality_gate == right.data_quality_gate
         and left.schema_fingerprint == right.schema_fingerprint
+        and left.provider_data_version == right.provider_data_version
         and left.row_policy_refs == right.row_policy_refs
         and left.field_policy_refs == right.field_policy_refs
     )

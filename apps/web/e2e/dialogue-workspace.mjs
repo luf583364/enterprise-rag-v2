@@ -73,6 +73,8 @@ try {
     return route.fulfill({status:503,json:{detail:'isolated preview: unavailable'}});
   });
   await page.goto(origin+'/dialogue');await expect(page.locator('.message-list')).toBeVisible();
+  const history=page.getByRole('button',{name:'历史记录',exact:true});
+  await history.click();
   for(const width of [1440,1680,1920]){
     await page.setViewportSize({width,height:1000});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -97,12 +99,12 @@ try {
   });
   await page.locator('.session-main').click();
   await expect(page.locator('.welcome-title')).toBeVisible();
-  await expect(page.locator('.session-rail')).not.toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeVisible();
   await expect(page.locator('.sidebar')).not.toHaveClass(/collapsed/);
   await page.evaluate(messages=>{window.fixture.dialogue.messagesBySession['session-2']=messages;},delayedHistory);
   await expect(page.locator('.conversation-title')).toHaveCount(1);
   await expect(page.locator('.conversation-title')).toHaveText('采购合同条款解读');
-  await expect(page.locator('.session-rail')).not.toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeVisible();
   await page.getByRole('button',{name:'查看本会话附件',exact:true}).click();
   await expect(page.getByText('session-2-制度.pdf',{exact:true})).toBeVisible();await expect(page.getByText('session-0-制度.pdf',{exact:true})).toHaveCount(0);await page.keyboard.press('Escape');
   await page.getByLabel('搜索已加载的对话',{exact:true}).fill('');
@@ -111,9 +113,9 @@ try {
   await page.getByRole('button',{name:'全部',exact:true}).click();
   await page.getByRole('button',{name:'新建对话',exact:true}).click();await expect(page.locator('.welcome-title')).toBeVisible();
   await expect(page.locator('.sidebar')).toHaveClass(/collapsed/);
-  await expect(page.locator('.session-rail')).toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeHidden();
   await expect(page.locator('.conversation-header')).toHaveCount(0);
-  const createBounds=await page.locator('.rail-create').boundingBox();assert(createBounds.width===30 && createBounds.height===30);
+  await expect(page.locator('#dialogue-header-start').getByRole('button',{name:'新建对话',exact:true})).toBeVisible();
   for(const width of [1440,1680,1920]){await page.setViewportSize({width,height:1000});await page.screenshot({path:path.join(output,`welcome-${width}.png`)});}
   await page.locator('.welcome-starters button').first().click();await expect(page.locator('.composer-input')).not.toHaveValue('');
   assert.equal(await page.evaluate(()=>window.sent.length),0);
@@ -130,27 +132,27 @@ try {
   assert.equal(await page.evaluate(()=>window.sent.length),0);
   await page.getByRole('button',{name:'发送消息',exact:true}).click();await expect(page.locator('.message-list')).toBeVisible();
   assert.equal(await page.evaluate(()=>window.sent.length),1);
-  await page.getByRole('button',{name:'展开对话历史',exact:true}).click();
-  await page.getByRole('button',{name:'收起对话历史',exact:true}).click();await expect(page.locator('.session-rail')).toHaveClass(/is-collapsed/);
-  await page.getByRole('button',{name:'展开对话历史',exact:true}).click();
+  await history.click();
+  await history.click();await expect(page.locator('#dialogue-history')).toBeHidden();
+  await history.click();
   await page.evaluate(()=>window.fixture.sessions.hydrationError='隔离验证：历史会话暂不可用');
   await expect(page.locator('.history-sync-notice')).toContainText('历史会话未加载');await expect(page.getByRole('button',{name:'查看本会话附件',exact:true})).toBeDisabled();
   await page.goto(origin+'/dialogue?welcome');
   await expect(page.locator('.welcome-title')).toBeVisible();
   await expect(page.locator('.sidebar')).toHaveClass(/collapsed/);
-  await expect(page.locator('.session-rail')).toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeHidden();
   await page.emulateMedia({reducedMotion:'no-preference'});
   const motion=await page.evaluate(async()=>{
-    const rail=document.querySelector('.session-rail'), workspace=document.querySelector('.dialogue-page');
+    const workspace=document.querySelector('.dialogue-page');
     const primary=getComputedStyle(document.querySelector('.sidebar')), secondary=getComputedStyle(workspace);
     const result={primaryDuration:primary.transitionDuration,secondaryDuration:secondary.transitionDuration,primaryEasing:primary.transitionTimingFunction,secondaryEasing:secondary.transitionTimingFunction};
-    document.querySelector('[aria-label="展开对话历史"]').click();
+    document.querySelector('[aria-controls="dialogue-history"]').click();
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const animation=workspace.getAnimations().find(a=>a.transitionProperty==='grid-template-columns');
     if(!animation)throw new Error('Missing secondary sidebar transition');
     animation.pause();animation.currentTime=90;
     await new Promise(resolve=>requestAnimationFrame(resolve));
-    result.middleWidth=rail.getBoundingClientRect().width;
+    result.middleWidth=document.querySelector('#dialogue-history').getBoundingClientRect().width;
     animation.finish();
     return result;
   });
@@ -160,10 +162,10 @@ try {
   await page.getByRole('button',{name:'展开侧边栏',exact:true}).click();
   await page.locator('.composer-input').fill('草稿不触发自动收起');
   await expect(page.locator('.sidebar')).not.toHaveClass(/collapsed/);
-  await expect(page.locator('.session-rail')).not.toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeVisible();
   await page.getByRole('button',{name:'新建对话',exact:true}).click();
   await expect(page.locator('.sidebar')).toHaveClass(/collapsed/);
-  await expect(page.locator('.session-rail')).toHaveClass(/is-collapsed/);
+  await expect(page.locator('#dialogue-history')).toBeHidden();
   await page.emulateMedia({reducedMotion:'reduce'});
   assert(await page.locator('.dialogue-page').evaluate(el=>parseFloat(getComputedStyle(el).transitionDuration)<=0.001));
   checks.push({motion});

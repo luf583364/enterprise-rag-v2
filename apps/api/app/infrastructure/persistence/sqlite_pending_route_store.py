@@ -268,9 +268,7 @@ class SqlitePendingRouteStore:
         new_token_hash: str,
         now: datetime,
     ) -> PendingRouteStateV2:
-        if not isinstance(
-            state, (PendingRouteStateV2, PendingAttachmentShipmentV7)
-        ) or state.is_expired(now):
+        if not isinstance(state, (PendingRouteStateV2, PendingAttachmentShipmentV7)) or state.is_expired(now):
             raise PendingRouteStateUnavailable("pending state unavailable")
         if new_token_hash == state.resume_token_hash:
             raise PendingRouteStateConflict("resume credential must change")

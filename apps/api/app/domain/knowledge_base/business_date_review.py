@@ -1,12 +1,15 @@
 """Immutable publication review of document business effective dates."""
 
 from datetime import date, datetime
+from calendar import monthrange
 from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
+
+ValidityTerm = Literal["one_year", "two_years", "permanent"]
 
 
 class DocumentBusinessDateReviewV1(ContractModel):
@@ -98,3 +101,31 @@ class ReleaseDocumentReviewV2(ContractModel):
     @property
     def review_hash(self) -> str:
         return canonical_sha256(self)
+
+
+class ReleaseDocumentReviewV3(ReleaseDocumentReviewV2):
+    """Bind an explicitly selected duration to the same sealed revision as its start date."""
+
+    schema_version: Literal["release-document-review.v3"] = "release-document-review.v3"
+    validity_terms: dict[ContractId, ValidityTerm] = Field(min_length=1, max_length=1_000)
+
+    @model_validator(mode="after")
+    def _terms_have_dates(self):
+        if self.validity_terms.keys() - {item.document_id for item in self.entries}:
+            raise ValueError("validity term requires a reviewed start date")
+        return self
+
+    def in_validity_window(self, item: DocumentBusinessDateReviewV1, today: date) -> bool:
+        term = self.validity_terms.get(item.document_id)
+        if term is None:
+            return True  # Legacy start-date-only review.
+        start = item.effective_date
+        if today < start:
+            return False
+        if term == "permanent":
+            return True
+        year = start.year + (1 if term == "one_year" else 2)
+        if year > date.max.year:
+            return True
+        anniversary = date(year, start.month, min(start.day, monthrange(year, start.month)[1]))
+        return today < anniversary

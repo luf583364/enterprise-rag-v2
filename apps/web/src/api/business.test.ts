@@ -16,7 +16,7 @@ describe("unified dialogue api", () => {
       const result = await pending;
       expect(result.status).toBe("failed");
       expect(result.diagnostics.error_code).toBe("stream_timeout");
-      expect(result.text).toContain("结果尚未确认");
+      expect(result.text).toBe("");
       expect(fetchMock).toHaveBeenCalledOnce();
     } finally { vi.useRealTimers(); }
   });
@@ -109,8 +109,7 @@ describe("unified dialogue api", () => {
     ])));
     const response = await runBusinessTurn(turn("question"));
     expect(response.status).toBe("failed");
-    expect(response.text).toContain("partial answer");
-    expect(response.text).toContain("中断");
+    expect(response.text).toBe("partial answer");
     expect(response.diagnostics.error_code).toBe("stream_incomplete");
     expect(response.diagnostics.request_id).toBe("interrupted-1");
   });

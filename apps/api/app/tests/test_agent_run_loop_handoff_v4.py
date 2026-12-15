@@ -159,14 +159,10 @@ def test_legacy_payload_field_sets_hashes_and_refs_are_unchanged() -> None:
     assert patch.patch_hash == canonical_sha256(expected_patch)
     assert AgentRunStateV4.model_validate_json(state.model_dump_json()) == state
     assert AgentRunStatePatchV4.model_validate_json(patch.model_dump_json()) == patch
-    assert (
-        AgentRunStateV4.model_validate({**expected, HANDOFF_FIELD: None}).state_hash
-        == state.state_hash
-    )
-    assert (
-        AgentRunStatePatchV4.model_validate({**expected_patch, HANDOFF_FIELD: None}).patch_hash
-        == patch.patch_hash
-    )
+    assert AgentRunStateV4.model_validate({**expected, HANDOFF_FIELD: None}).state_hash == state.state_hash
+    assert AgentRunStatePatchV4.model_validate(
+        {**expected_patch, HANDOFF_FIELD: None}
+    ).patch_hash == patch.patch_hash
 
 
 def test_execution_sets_handoff_once_preserving_macro_identity_and_native_batches() -> None:
@@ -196,15 +192,7 @@ def test_execution_sets_handoff_once_preserving_macro_identity_and_native_batche
 
 @pytest.mark.parametrize(
     "source",
-    [
-        "query_routing",
-        "evidence",
-        "analysis",
-        "delivery",
-        "persist_delivery",
-        "emit_delivery",
-        "orchestrator",
-    ],
+    ["query_routing", "evidence", "analysis", "delivery", "persist_delivery", "emit_delivery", "orchestrator"],
 )
 def test_other_layers_cannot_set_even_a_schema_valid_handoff(source) -> None:
     state = _executing()
@@ -220,10 +208,7 @@ def test_other_layers_cannot_set_even_a_schema_valid_handoff(source) -> None:
         apply_state_patch_v4(state, patch)
 
 
-@pytest.mark.parametrize(
-    "schema",
-    ["execution-loop-evidence-input.v2", "execution-loop-receipt.v1", "execution-result-batch.v2"],
-)
+@pytest.mark.parametrize("schema", ["execution-loop-evidence-input.v2", "execution-loop-receipt.v1", "execution-result-batch.v2"])
 def test_only_exact_handoff_schema_is_accepted(schema) -> None:
     with pytest.raises(ValidationError):
         _patch(_executing(), execution_loop_evidence_input_ref=_handoff(schema=schema))
@@ -294,13 +279,9 @@ def test_handoff_is_immutable_and_explicit_null_cannot_clear_it() -> None:
         )
     unchanged_ref = apply_state_patch_v4(
         state,
-        _patch(
-            state, execution_loop_evidence_input_ref=None, append_reason_codes=("SAME_HANDOFF",)
-        ),
+        _patch(state, execution_loop_evidence_input_ref=None, append_reason_codes=("SAME_HANDOFF",)),
     )
-    assert (
-        unchanged_ref.execution_loop_evidence_input_ref == state.execution_loop_evidence_input_ref
-    )
+    assert unchanged_ref.execution_loop_evidence_input_ref == state.execution_loop_evidence_input_ref
 
 
 def test_handoff_requires_completed_execution_and_native_batch() -> None:
@@ -339,16 +320,11 @@ def test_evidence_patch_closes_v3_only_against_existing_execution_handoff() -> N
     result = apply_state_patch_v4(state, patch)
     assert result.lifecycle == "evidence_ready"
     assert result.execution_loop_evidence_input_ref == state.execution_loop_evidence_input_ref
-    assert (
-        tuple(getattr(result, field).artifact_schema_version for field in EVIDENCE_FIELDS)
-        == EVIDENCE_V3
-    )
+    assert tuple(getattr(result, field).artifact_schema_version for field in EVIDENCE_FIELDS) == EVIDENCE_V3
     legacy = _processing(handoff=False)
     with pytest.raises(ValueError):
         apply_state_patch_v4(legacy, _evidence_patch(legacy))
-    legacy_result = apply_state_patch_v4(
-        legacy, _evidence_patch(legacy, **_evidence_refs(EVIDENCE_V2))
-    )
+    legacy_result = apply_state_patch_v4(legacy, _evidence_patch(legacy, **_evidence_refs(EVIDENCE_V2)))
     assert legacy_result.lifecycle == "evidence_ready"
     with pytest.raises(ValidationError):
         AgentRunStateV3.model_validate(
@@ -358,9 +334,7 @@ def test_evidence_patch_closes_v3_only_against_existing_execution_handoff() -> N
 
 @pytest.mark.parametrize("versions", list(product((0, 1), repeat=3)))
 def test_state_handoff_selects_one_exact_evidence_version_combination(versions) -> None:
-    schemas = tuple(
-        (EVIDENCE_V2, EVIDENCE_V3)[version][index] for index, version in enumerate(versions)
-    )
+    schemas = tuple((EVIDENCE_V2, EVIDENCE_V3)[version][index] for index, version in enumerate(versions))
     for handoff in (False, True):
         payload = {**_processing(handoff=handoff).model_dump(), **_evidence_refs(schemas)}
         valid = all(version == int(handoff) for version in versions)
@@ -398,14 +372,10 @@ def test_batch_slot_does_not_accept_loop_artifacts(schema) -> None:
 def test_reuse_does_not_append_duplicate_native_batch() -> None:
     state = _completed_loop()
     with pytest.raises(ValueError):
-        apply_state_patch_v4(
-            state, _patch(state, append_execution_batch_refs=state.execution_batch_refs)
-        )
+        apply_state_patch_v4(state, _patch(state, append_execution_batch_refs=state.execution_batch_refs))
 
 
-@pytest.mark.parametrize(
-    "field", ["execution_plan_ref", "execution_input_ref", "execution_control_context_ref"]
-)
+@pytest.mark.parametrize("field", ["execution_plan_ref", "execution_input_ref", "execution_control_context_ref"])
 def test_handoff_does_not_allow_macro_root_revision_change(field) -> None:
     state = _executing()
     current = getattr(state, field)

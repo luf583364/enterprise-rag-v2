@@ -33,15 +33,10 @@ def calendar_half_statistics(points, *, unit: str | None) -> tuple[MonthlyStatis
             MonthlyStatistic(HALF_PREFIX + "difference", second - first, unit),
         ]
         if first > 0:
-            result.append(
-                MonthlyStatistic(
-                    HALF_PREFIX + "rate",
-                    ((second - first) / first * 100).quantize(
-                        Decimal("0.0001"), rounding=ROUND_HALF_UP
-                    ),
-                    "percent",
-                )
-            )
+            result.append(MonthlyStatistic(
+                HALF_PREFIX + "rate", ((second - first) / first * 100).quantize(
+                    Decimal("0.0001"), rounding=ROUND_HALF_UP), "percent",
+            ))
         return tuple(result)
 
 
@@ -64,11 +59,8 @@ def _monthly_precision(points) -> int:
         range(indices[0], indices[0] + len(points))
     ):
         raise ValueError("monthly summary requires ordered consecutive full months")
-    return max(
-        50,
-        max(len(value.as_tuple().digits) + abs(value.as_tuple().exponent) for _, value in points)
-        + 16,
-    )
+    return max(50, max(len(value.as_tuple().digits) + abs(value.as_tuple().exponent)
+                       for _, value in points) + 16)
 
 
 def _calculate(points, unit):

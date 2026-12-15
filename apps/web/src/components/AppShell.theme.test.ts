@@ -16,14 +16,14 @@ describe("approved shell theme boundary", () => {
 
   it("adds only the picker to the existing topbar, not a second account or navigation rail", () => {
     const topbar = source.match(/<header class="app-topbar">([\s\S]*?)<\/header>/)?.[1] ?? "";
-    expect(topbar).toContain("<ThemePicker />");
+    expect(topbar).toContain("<ThemePicker workspace />");
     expect(topbar).toContain("<NotificationBell");
     expect(topbar).toContain('@click="openProfile"');
   });
 
-  it("keeps the workspace free of decorative animation layers", () => {
-    expect(source).not.toContain('class="workspace-atmosphere"');
-    expect(source).not.toContain("workspace-orbit-a-drift");
+  it("renders the classic decoration only when the gradient is selected", () => {
+    expect(source).toContain(`v-if="workspaceBackground === 'gradient'" class="workspace-atmosphere" aria-hidden="true"`);
+    expect(source).toContain("@media (prefers-reduced-motion: no-preference)");
     expect(source).toContain("@media (prefers-reduced-motion: reduce)");
   });
 });

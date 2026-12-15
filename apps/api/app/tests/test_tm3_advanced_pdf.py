@@ -24,7 +24,7 @@ from app.infrastructure.ocr.factory import (
 )
 
 
-class _FakeTextParser:
+class _FakeTextParser(PdfTextParser):
     def __init__(self, doc: ParsedDocument | None = None, *, needs_ocr: bool = False) -> None:
         self._doc = doc
         self._needs_ocr = needs_ocr
@@ -32,10 +32,14 @@ class _FakeTextParser:
     def supports(self, content_type: str, file_name: str) -> bool:
         return True
 
-    def parse(self, path, *, file_id, file_name, content_type):
+    def read_pages(self, path, *, file_id, file_name, content_type):
         if self._needs_ocr:
-            raise NeedsOcrError()
-        return self._doc
+            return (
+                ParsedDocument(file_id=file_id, file_name=file_name, content_type=content_type),
+                {1},
+                {},
+            )
+        return self._doc, {b.page for b in self._doc.blocks if b.kind == "pdf_text_low_quality"}, {}
 
 
 class _FakeExtractor:
@@ -116,6 +120,82 @@ def test_advanced_without_ocr_keeps_needs_ocr_terminal():
         parser.parse("scan.pdf", file_id="f1", file_name="scan.pdf", content_type="application/pdf")
 
 
+@pytest.mark.parametrize("extra", ["", "New diagram label: cooling pump"])
+def test_mixed_page_html_caption_echo_is_not_new_ocr_content(extra):
+    from app.domain.ingestion.parsers.pdf_parser import PdfMixedPageText
+    from app.infrastructure.ocr.glm_ocr_engine import _normalize_response
+
+    class CaptionOcr:
+        name = "synthetic"
+
+        def recognize(self, *args, **kwargs):
+            return OcrResult(
+                pages=_normalize_response(
+                    {
+                        "layout_details": [
+                            [
+                                {
+                                    "label": "text",
+                                    "content": '<div align="center">\n图8-2设备布置图\n</div>',
+                                },
+                                {"label": "text", "content": extra},
+                            ]
+                        ]
+                    },
+                    requested_start_page=6,
+                )
+            )
+
+    parser = AdvancedPdfParser(ocr_engine=CaptionOcr())
+    kwargs = {
+        "pages": {6},
+        "mixed_pages": {
+            6: PdfMixedPageText(
+                raw="图 8-2 设备布置图", before_image="", after_image="图 8-2 设备布置图"
+            ),
+        },
+    }
+    if not extra:
+        with pytest.raises(NeedsOcrError, match="OCR 未返回可用文字或表格") as error:
+            parser._ocr_parse("x.pdf", "test", "x.pdf", "application/pdf", **kwargs)
+        assert error.value.pages == (6,)
+    else:
+        doc = parser._ocr_parse("x.pdf", "test", "x.pdf", "application/pdf", **kwargs)
+        assert doc.blocks[0].text == extra + "\n图 8-2 设备布置图"
+
+
+@pytest.mark.parametrize(
+    "content_type,file_name", [("application/pdf", "x.pdf"), ("image/png", "x.png")]
+)
+def test_advanced_preserves_unresolved_table_reason_and_page(content_type, file_name):
+    class InvalidTableOcr:
+        name = "synthetic"
+
+        def recognize(self, *args, **kwargs):
+            from app.infrastructure.ocr.glm_ocr_engine import _normalize_response
+
+            _normalize_response(
+                {
+                    "layout_details": [
+                        [
+                            {
+                                "label": "table",
+                                "content": "<table><tr><td>Name</td><td>Total</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>",
+                            }
+                        ]
+                    ]
+                },
+                requested_start_page=1,
+            )
+
+    parser = AdvancedPdfParser(
+        ocr_engine=InvalidTableOcr(), text_parser=_FakeTextParser(needs_ocr=True)
+    )
+    with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT") as error:
+        parser.parse(file_name, file_id="test", file_name=file_name, content_type=content_type)
+    assert error.value.pages == (1,)
+
+
 def test_advanced_replaces_only_low_quality_pages_with_targeted_ocr():
     text_doc = ParsedDocument(
         file_id="f1",
@@ -143,7 +223,8 @@ def test_advanced_replaces_only_low_quality_pages_with_targeted_ocr():
         (1, "ocr_text", "扫描文本"),
         (2, "paragraph", "第二页原生文本"),
     ]
-    assert out.tables == []
+    assert out.tables[0].page == 1
+    assert out.tables[0].raw_matrix == [["a", "b"]]
 
 
 def test_router_default_is_text_first_and_advanced_is_none():
@@ -271,10 +352,10 @@ def test_rapidocr_engine_groups_ocr_tokens_into_text_and_raw_table(monkeypatch, 
     class _FakeRapidOCR:
         def __call__(self, image):
             return [
-                ([[0, 0], [20, 0], [20, 10], [0, 10]], "型号", 0.99),
-                ([[80, 0], [110, 0], [110, 10], [80, 10]], "规格", 0.99),
-                ([[0, 30], [25, 30], [25, 40], [0, 40]], "T700", 0.98),
-                ([[80, 30], [110, 30], [110, 40], [80, 40]], "12K", 0.98),
+                ([[20, 20], [40, 20], [40, 30], [20, 30]], "型号", 0.99),
+                ([[90, 20], [120, 20], [120, 30], [90, 30]], "规格", 0.99),
+                ([[20, 50], [45, 50], [45, 60], [20, 60]], "T700", 0.98),
+                ([[90, 50], [120, 50], [120, 60], [90, 60]], "12K", 0.98),
             ], 0.01
 
     fake_rapidocr = SimpleNamespace(RapidOCR=lambda: _FakeRapidOCR())
@@ -283,7 +364,15 @@ def test_rapidocr_engine_groups_ocr_tokens_into_text_and_raw_table(monkeypatch, 
     from app.infrastructure.ocr.rapidocr_engine import RapidOcrEngine
 
     image = tmp_path / "scan.png"
-    image.write_bytes(b"fake image bytes")
+    from PIL import Image, ImageDraw
+
+    scan = Image.new("RGB", (170, 80), "white")
+    draw = ImageDraw.Draw(scan)
+    for x in (10, 80, 150):
+        draw.line((x, 10, x, 70), fill="black")
+    for y in (10, 40, 70):
+        draw.line((10, y, 150, y), fill="black")
+    scan.save(image)
 
     engine = RapidOcrEngine()
     result = engine.recognize(str(image), content_type="image/png")

@@ -224,7 +224,6 @@ class FixedE0ChatPrimary:
             evidence_requirements=_FIXED_E0_EVIDENCE_REQUIREMENTS,
             created_at=now,
         )
-
         def require_delivery_access():
             if knowledge_scope is not None:
                 self._access_revalidator.revalidate_snapshot_access(
@@ -253,18 +252,14 @@ class FixedE0ChatPrimary:
             for citation in view.citations:
                 lineage = catalog.entry_for_evidence(citation.evidence_id).knowledge_base_lineage
                 if lineage is None or lineage.kb_id not in selected:
-                    raise PermissionError(
-                        "verified section knowledge lineage is outside selected scope"
-                    )
+                    raise PermissionError("verified section knowledge lineage is outside selected scope")
                 binding = selected[lineage.kb_id]
                 if binding.document_ids and lineage.document_id not in binding.document_ids:
                     raise PermissionError("verified section document is outside selected scope")
             require_delivery_access()
 
         try:
-            with verified_section_access(
-                require_section_access if knowledge_scope is not None else None
-            ):
+            with verified_section_access(require_section_access if knowledge_scope is not None else None):
                 result = await self._runtime.run_to_delivery(
                     packet=packet,
                     query_envelope_ref=ArtifactRef(

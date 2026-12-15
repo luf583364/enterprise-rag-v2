@@ -1,3 +1,4 @@
+import json
 from datetime import date
 from decimal import Decimal
 
@@ -10,7 +11,7 @@ from app.application.execution.tool_payload_adapters import evidence_pack_to_doc
 from app.domain.evidence.citation_mapper import canonical_citations_from_evidence
 from app.domain.db.models import DbResultDTO
 from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
-from app.schemas.events import CitationItem
+from app.schemas.events import CitationsEvent, sse
 
 
 def _items() -> list[EvidenceItem]:
@@ -33,7 +34,7 @@ def test_api_delegates_to_the_canonical_citation_projection() -> None:
     canonical = canonical_citations_from_evidence(_items())
     wire = citation_items_from_evidence(_items())
 
-    assert wire == [CitationItem.model_validate(item.model_dump()) for item in canonical]
+    assert [item.model_dump() for item in wire] == [item.model_dump() for item in canonical]
     assert wire[0].citation_id == "c1"
     assert wire[0].score == 0.9123
     assert len(wire[0].preview_text or "") == 160
@@ -82,8 +83,24 @@ def test_db_citation_uses_the_same_governed_typed_projection() -> None:
             "table_id": None,
             "score": None,
             "source_span": "row:1",
-            "shipment_number": None,
             "preview_text": "order_no=SAFE-001; sale_date=2020-03-05; amount=12.30",
         }
     ]
     assert "sql" not in citations[0].model_dump_json().lower()
+
+
+def test_legacy_citation_sse_omits_null_shipment_and_preserves_logistics_number() -> None:
+    result = DbResultDTO(
+        columns=["express_num", "order_num", "state_name"],
+        rows=[["SHIP-001", "ORDER-001", "delivered"]],
+        query_meta={"query_type": "logistics_lookup"},
+    )
+    [shipment] = citation_items_from_db_result(result)
+    [document] = citation_items_from_evidence(_items())
+    legacy_document = document.model_dump() | {"shipment_number": None}
+    event = CitationsEvent.model_validate({"items": [legacy_document, shipment.model_dump()]})
+
+    payload = json.loads(sse(event).split("data: ", 1)[1])
+    assert payload["items"][0] == document.model_dump()
+    assert "shipment_number" not in payload["items"][0]
+    assert payload["items"][1]["shipment_number"] == "SHIP-001"

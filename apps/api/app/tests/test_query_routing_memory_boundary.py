@@ -110,6 +110,7 @@ def test_primary_prepare_uses_begin_turn_snapshot_without_second_history_read() 
                 session_revision=3,
                 user_message=SimpleNamespace(message_id="user-message-1"),
                 history_messages=(),
+                inaccessible_knowledge_messages=2,
             )
 
         def context_history(self, *_args, **_kwargs):
@@ -129,6 +130,7 @@ def test_primary_prepare_uses_begin_turn_snapshot_without_second_history_read() 
     assert sessions.begin_calls == 1
     assert prepared.request.history == history
     assert prepared.user_revision == 3
+    assert prepared.inaccessible_knowledge_messages == 2
 
 
 def test_shadow_prepare_reads_once_without_writing_or_replacing_client_history() -> None:

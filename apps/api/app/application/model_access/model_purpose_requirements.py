@@ -8,7 +8,7 @@ from app.core.config import Settings
 from app.domain.model_access.contracts import PurposeId
 
 
-SPECIALIZED_PURPOSES: frozenset[PurposeId] = frozenset({"embedding", "ocr", "document_rerank"})
+SPECIALIZED_PURPOSES: frozenset[PurposeId] = frozenset({"embedding", "ocr", "document_rerank", "document_topics"})
 
 
 def required_model_purposes(
@@ -57,6 +57,8 @@ def required_model_purposes(
             purposes.add("conversation_title")
         if flags.knowledge_base_release_pipeline and flags.knowledge_base_profile_autodraft:
             purposes.add("knowledge_base_profile")
+            if flags.kb_document_topics_v1:
+                purposes.add("document_topics")
         if flags.table_facts or flags.knowledge_base_release_pipeline or flags.chat_attachments_v1:
             # OCR is selected on actual media, not every upload. Its published
             # proxy does not use the legacy provider/GLM-OCR enable switch.

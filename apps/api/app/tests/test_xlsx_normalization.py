@@ -22,6 +22,37 @@ from app.domain.ingestion.xlsx_normalization import (
 XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
+def test_attachment_formula_projection_preserves_types_without_changing_kb_values(tmp_path):
+    path = tmp_path / 'expressions.xlsx'
+    book = Workbook()
+    sheet = book.active
+    sheet.append(['Uncached', 'Cached', 'Literal', 'Number'])
+    sheet.append(['=SUM(1,2)', '=1-1', '=1+1', 7])
+    sheet['C2'].data_type = 's'
+    book.save(path)
+    book.close()
+    # Supply a real zero cache in OOXML, without evaluating any formula.
+    with ZipFile(path) as source:
+        members = {name: source.read(name) for name in source.namelist()}
+    members['xl/worksheets/sheet1.xml'] = members['xl/worksheets/sheet1.xml'].replace(
+        b'<f>1-1</f><v></v>', b'<f>1-1</f><v>0</v>')
+    with ZipFile(path, 'w', ZIP_DEFLATED) as target:
+        for name, value in members.items():
+            target.writestr(name, value)
+    args = dict(file_id='f', file_name=path.name, content_type=XLSX_TYPE)
+    parser = XlsxParser()
+    kb_before = parser.parse(str(path), **args)
+    attachment = parser.parse(str(path), **args, preserve_formulas=True)
+    assert kb_before.tables[0].raw_matrix[1] == ['', '0', '=1+1', '7']
+    assert attachment.tables[0].raw_matrix[1] == [
+        '[公式：=SUM(1,2)；缓存缺失，未计算]', '[公式：=1-1；缓存值：0]', '[文本：=1+1]', '7']
+    from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
+    from app.domain.ingestion.parsers.router import ParserRouter
+    body = candidate_topic_full_text(path.read_bytes(), **args, local_router=ParserRouter([parser]))
+    assert "\t".join(attachment.tables[0].raw_matrix[1]) in body
+    assert parser.parse(str(path), **args) == kb_before
+
+
 def _workbook(path: Path, *, rows: int = 2, hidden_sheet: bool = False) -> Path:
     workbook = Workbook()
     sheet = workbook.active
@@ -65,6 +96,26 @@ def test_enhanced_parser_profiles_workbook_without_cell_samples(tmp_path: Path):
     assert "company-1" not in dumped
     assert "model-1" not in dumped
     assert document.tables[0].context.sheet_name == "Visible"
+
+
+def test_normalization_ignores_trailing_format_only_columns(tmp_path: Path):
+    from openpyxl.styles import Font
+
+    path = tmp_path / "styled.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.append(["材料", "型号"])
+    sheet.append(["纤维", "T-1"])
+    sheet["GH2"].font = Font(bold=True)
+    workbook.save(path)
+    workbook.close()
+    parsed = XlsxParser().parse(str(path), file_id="f", file_name=path.name, content_type=XLSX_TYPE)
+    assert len(parsed.tables[0].raw_matrix[0]) > 100
+    table = DeterministicDocumentNormalizer().normalize(parsed).document.tables[0]
+    assert table.headers == ["材料", "型号"]
+    assert table.rows[0].cells == {"材料": "纤维", "型号": "T-1"}
+    assert table.rows[0].unnamed_cells == {}
+    assert table.rows[0].source_span == "Sheet:r1"
 
 
 def test_feature_off_skips_enhanced_profile_but_keeps_resource_validation(

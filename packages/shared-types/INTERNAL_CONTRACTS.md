@@ -1,5 +1,7 @@
 # 服务端内部交接合同
 
+知识概览的可选 `overview_points` 随服务器保存的候选和 Goal 传递。缺省字段保持原哈希；补查只接受原计划绑定的缺项。详见[多目标路由合同](../../docs/api/multi_goal_routing_v1.md)。
+
 2026-10-17 已批准完整版本的内容/时效分离：内部语义候选和 GoalSpecV2 可选
 `document_answer_purpose=document_content|business_validity|null`，null 在候选/Route 中省略以保持旧哈希。
 全文 `goal-revision-blob-proof.v3` 明确 date_basis=document_content_only，审核与审核哈希均 null，

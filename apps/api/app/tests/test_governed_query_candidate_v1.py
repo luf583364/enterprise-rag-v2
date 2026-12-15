@@ -75,12 +75,8 @@ def _root(
         period_end_exclusive = datetime.combine(period_end_exclusive, time(), zone)
         report_window = AnalyticsReportWindowV1(
             report_request_plan_ref=_ref("report-plan:root", "report-request-plan.v1", "e"),
-            window_role="primary",
-            period_type="month",
-            point_index=0,
-            point_count=1,
-            start_at=period_start,
-            end_at_exclusive=period_end_exclusive,
+            window_role="primary", period_type="month", point_index=0, point_count=1,
+            start_at=period_start, end_at_exclusive=period_end_exclusive,
             timezone=zone.key,
         )
     root_input, _plan = execution.compile_governed_lf_analytics_execution_v2(
@@ -153,17 +149,12 @@ def test_candidate_compiles_existing_monthly_facts_without_changing_authority(
     assert child.query_spec.period_end_exclusive == date(2025, 11, 1)
     assert child.query_spec.grouping == "month"
     for name in (
-        "data_profile",
-        "source_binding",
-        "data_quality_gate",
-        "row_policy_refs",
-        "field_policy_refs",
-        "resolved_policies",
+        "data_profile", "source_binding", "data_quality_gate", "row_policy_refs",
+        "field_policy_refs", "resolved_policies",
     ):
         assert getattr(child, name) == getattr(root_input, name)
     query = compile_analytics_query(
-        catalog,
-        child.query_spec.query_id,
+        catalog, child.query_spec.query_id,
         {p.parameter_name: p.value for p in child.parameter_bindings.parameters},
     )
     assert query.result_limit == root_input.query_spec.budget.row_limit
@@ -218,7 +209,9 @@ def test_fingerprint_reuses_identical_physical_query_across_candidate_and_child_
     )
 
 
-@pytest.mark.parametrize("time_scope", [None, "2025", "2025-01-01", "2025-01-01/2024-12-31"])
+@pytest.mark.parametrize(
+    "time_scope", [None, "2025", "2025-01-01", "2025-01-01/2024-12-31"]
+)
 def test_candidate_requires_explicit_original_directive_bounds(monkeypatch, time_scope):
     values = _root(monkeypatch, time_scope=time_scope)
     with pytest.raises((ValueError, TypeError)):
@@ -242,8 +235,7 @@ def test_inclusive_directive_end_allows_december_and_does_not_change_root(monkey
     root_input = values[2]
     original = root_input.model_dump_json()
     child, _ = _compile(
-        values,
-        _candidate(root_input, period_start=date(2025, 12, 1), period_end_exclusive=YEAR_END),
+        values, _candidate(root_input, period_start=date(2025, 12, 1), period_end_exclusive=YEAR_END)
     )
     assert child.query_spec.period_end_exclusive == YEAR_END
     assert root_input.model_dump_json() == original
@@ -278,10 +270,8 @@ def test_candidate_requires_distinct_child_input_identity(monkeypatch):
 
 def test_candidate_cannot_enter_through_existing_report_window(monkeypatch):
     values = _root(
-        monkeypatch,
-        report=True,
-        period_start=date(2025, 10, 1),
-        period_end_exclusive=date(2025, 11, 1),
+        monkeypatch, report=True,
+        period_start=date(2025, 10, 1), period_end_exclusive=date(2025, 11, 1),
     )
     assert values[2].report_window is not None
     with pytest.raises((ValueError, TypeError)):
@@ -312,18 +302,7 @@ def test_candidate_revalidates_untrusted_root_model_copy(monkeypatch, field):
         _compile(values, root_input=forged)
 
 
-@pytest.mark.parametrize(
-    "field",
-    [
-        "query_id",
-        "source_id",
-        "data_profile",
-        "source_binding",
-        "data_quality_gate",
-        "row_policy_refs",
-        "field_policy_refs",
-    ],
-)
+@pytest.mark.parametrize("field", ["query_id", "source_id", "data_profile", "source_binding", "data_quality_gate", "row_policy_refs", "field_policy_refs"])
 def test_candidate_rejects_replacement_runtime_closure(monkeypatch, field):
     values = _root(monkeypatch)
     closure = values[1]
@@ -331,12 +310,8 @@ def test_candidate_rejects_replacement_runtime_closure(monkeypatch, field):
         "query_id": COUNT_QUERY,
         "source_id": "source:foreign",
         "data_profile": closure.data_profile.model_copy(update={"profile_version": "foreign.v1"}),
-        "source_binding": closure.source_binding.model_copy(
-            update={"binding_version": "foreign.v1"}
-        ),
-        "data_quality_gate": closure.data_quality_gate.model_copy(
-            update={"accepted_for_aggregation": False}
-        ),
+        "source_binding": closure.source_binding.model_copy(update={"binding_version": "foreign.v1"}),
+        "data_quality_gate": closure.data_quality_gate.model_copy(update={"accepted_for_aggregation": False}),
         "row_policy_refs": (_ref("row-policy:foreign", "row-policy.v1", "f"),),
         "field_policy_refs": (_ref("field-policy:foreign", "field-policy.v1", "f"),),
     }[field]
@@ -359,7 +334,9 @@ def test_query_fingerprint_distinguishes_real_query_authority_and_provenance(mon
     values = _root(monkeypatch)
     first, _ = _compile(values)
     if variant == "dates":
-        second, _ = _compile(values, _candidate(values[2], period_start=date(2025, 9, 1)))
+        second, _ = _compile(
+            values, _candidate(values[2], period_start=date(2025, 9, 1))
+        )
     else:
         kwargs = {
             "metric_version": {"metric_version": "v1"},

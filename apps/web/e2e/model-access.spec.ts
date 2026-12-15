@@ -15,7 +15,7 @@ async function setup(page: Page, conflict = false, seed?: ModelAccessDraftV1, re
   await page.route(url => url.pathname.startsWith("/api/"), async route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === "/api/auth/me") return route.fulfill({ json: { user_id: "model-e2e", username: "tester", display_name: "模型配置测试", status: "ACTIVE", must_change_password: false } });
-    if (path === "/api/auth/me/access-context") return route.fulfill({ json: { user_id: "model-e2e", status: "ACTIVE", roles: [], capabilities: ["model_access.read", "model_access.manage", "model_access.publish"], authorization_revision: 1 } });
+    if (path === "/api/auth/me/access-context") return route.fulfill({ json: { user_id: "model-e2e", status: "ACTIVE", roles: [], capabilities: ["model_access.read", "model_access.manage", "model_access.publish", "network.external_model.use"], authorization_revision: 1 } });
     if (path === "/api/auth/me/preferences") return route.fulfill({ json: { page_size: 20, streaming_output: true } });
     if (!path.startsWith("/api/model-access/v1")) return route.fulfill({ json: [] });
     const endpoint = path.replace("/api/model-access/v1", "");
@@ -43,7 +43,17 @@ async function setup(page: Page, conflict = false, seed?: ModelAccessDraftV1, re
       return route.fulfill({ json: draft });
     }
     if (endpoint === "/draft") return route.fulfill({ json: draft });
-    if (endpoint === "/draft/validate") { operations.push("validate"); return route.fulfill({ json: { status: "ready", draft_revision: draft.revision, issues: [] } }); }
+    if (endpoint === "/draft/validate") {
+      operations.push("validate");
+      const issues = draft.purpose_bindings.flatMap((binding, index) => {
+        if (binding.purpose_id !== "answer" && binding.purpose_id !== "query_understanding") return [];
+        const model = draft.models.find(item => item.model_entry_id === binding.model_entry_id);
+        const passed = probes.some(probe => probe.model_id === model?.model_id &&
+          probe.connection_id === model?.connection_id && probe.purpose_id === binding.purpose_id);
+        return passed ? [] : [{ code: "MODEL_TEST_REQUIRED", field_path: `purpose_bindings.${index}` }];
+      });
+      return route.fulfill({ json: { status: issues.length ? "validation_failed" : "ready", draft_revision: draft.revision, issues } });
+    }
     if (endpoint === "/connection-tests") { probes.push(request.postDataJSON()); operations.push("test"); return route.fulfill({ json: { test_id: "test-1", status: "passed", checked_at: "2026-09-14T00:00:00Z", expires_at: "2026-09-14T00:15:00Z", connection_fingerprint: "test-fingerprint" } }); }
     if (endpoint === "/releases" && request.method() === "POST") {
       operations.push("publish");
@@ -229,7 +239,7 @@ for (const outcome of ["passed", "test-failed", "validation-failed"] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(writes).toHaveLength(2);
     if (outcome === "passed") {
-      await expect(page.getByText("新配置已发布；网络服务开放后，新会话将使用该版本。")).toBeVisible();
+      await expect(page.locator(".notice-success")).toHaveText("新配置已发布；网络服务开放后，新会话将使用该版本。");
       expect(operations).toEqual(["save", "save", "validate", "test", "test", "validate", "test", "publish"]);
       expect(probes.filter(probe => probe.model_id === "glm-5.1" && probe.purpose_id === "answer")).toHaveLength(1);
       for (const width of [1280, 1600, 1920]) {
@@ -243,6 +253,8 @@ for (const outcome of ["passed", "test-failed", "validation-failed"] as const) {
       await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("GLM-5.1");
     } else {
       await expect(page.getByRole("alert")).toContainText(outcome === "test-failed" ? "保存版本核验失败" : "暂不能发布");
+      await expect(page.getByRole("alert")).toHaveClass("error");
+      await expect(page.locator(".notice-success")).toHaveCount(0);
       expect(operations).not.toContain("publish");
       await expect(page.getByText("有待启用的修改", { exact: true })).toBeVisible();
       if (outcome === "validation-failed") expect(probes).toHaveLength(0);
@@ -258,11 +270,7 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   await select(page, "供应商", "测试兼容服务");
   const dialog = page.getByRole("dialog", { name: "添加模型服务" });
   await expect(page.getByRole("button", { name: "仅保存并测试", exact: true })).toHaveCount(0);
-  const next = page.getByRole("button", { name: "下一步：选择模型", exact: true });
-  await expect(next).toBeDisabled();
-  expect(probes).toHaveLength(0);
-  await select(page, "获准接收方", "合成测试接收方");
-  await next.click();
+  await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("密钥");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
@@ -329,38 +337,51 @@ test("account discovery in model selection adds multiple models without automati
   await expectSelectedModel(page, 2, "test-chat-b");
   await page.screenshot({ path: testInfo.outputPath("model-discovery.png"), fullPage: true });
   await page.getByRole("button", { name: "仅保存并测试", exact: true }).click();
-  await expect(page.getByText("保存版本连接测试通过，尚未发布。")).toBeVisible();
+  await expect(page.locator(".notice-success")).toHaveText("保存版本连接测试通过，尚未发布。");
   expect(writes[0].connections[0].models.map(model => model.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
   expect(probes.map(probe => probe.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
 });
 
-test("GLM candidates stay visible and explicitly unverified without a provider discovery call", async ({ page }, testInfo) => {
-  await setup(page);
-  await page.route("**/api/model-access/v1/providers", route => route.fulfill({ json: [{ provider_key: "glm", display_name: "智谱 AI", adapter_ids: ["glm"], catalog_discovery: "unsupported" }] }));
-  await page.route("**/api/model-access/v1/catalog?**", route => route.fulfill({ json: { catalog_version: "builtin-test", refresh_state: "never", entries: ["glm-5.1", "glm-4.7"].map(model_id => ({ provider_key: "glm", model_id, display_name: model_id, source: "builtin", account_listed: false, needs_review: true, metadata: { context_tokens: 200000, max_output_tokens: 128000 } })) } }));
-  let refreshes = 0;
-  await page.route("**/api/model-access/v1/catalog/refresh", route => { refreshes++; return route.fulfill({ status: 500 }); });
-  await page.reload();
-  await openProvider(page, "智谱 AI");
-  await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
-  await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
-  const catalogue = page.getByRole("region", { name: "模型目录", exact: true });
-  await expect(catalogue.getByRole("button", { name: /glm-4.7/ })).toBeVisible();
-  await expect(catalogue).toContainText("非当前 Key 的可用性结果");
-  await catalogue.getByRole("button", { name: /glm-4.7/ }).click();
-  await expectSelectedModel(page, 1, "glm-4.7");
-  expect(refreshes).toBe(0);
-  await page.screenshot({ path: testInfo.outputPath("glm-candidates.png"), fullPage: true });
-  await page.getByRole("button", { name: "编辑模型 1", exact: true }).click();
-  await expect(page.getByLabel("上下文容量", { exact: true })).toHaveValue("200000");
-  await expect(page.getByLabel("最大输出", { exact: true })).toHaveValue("128000");
-  await page.getByLabel("模型 ID", { exact: true }).fill("manual-model");
-  await expect(page.getByLabel("上下文容量", { exact: true })).toBeEmpty();
-  await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue("manual-model");
-  await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
-  await select(page, "本次默认对话模型", "manual-model");
-  await expect(page.getByRole("combobox", { name: "本次默认对话模型" })).toContainText("manual-model");
-});
+for (const [provider, adapter] of [["glm", "glm"], ["openai", "openai_compatible"]]) {
+  test(`page entry discovers a new ${provider} model before opening management`, async ({ page }, testInfo) => {
+    const seed = existingConfiguration();
+    Object.assign(seed.connections[0], { provider_key: provider, adapter_id: adapter, display_name: provider });
+    const { writes, probes } = await setup(page, false, seed, true);
+    await page.route("**/api/model-access/v1/providers", route => route.fulfill({ json: [{ provider_key: provider, display_name: provider, adapter_ids: [adapter], catalog_discovery: "authenticated" }] }));
+    const builtin = { provider_key: provider, model_id: "builtin-candidate", display_name: "builtin-candidate", source: "builtin", account_listed: false, needs_review: true };
+    const latest = { provider_key: provider, model_id: "synthetic-future", display_name: "synthetic-future", source: "discovered", account_listed: true, needs_review: false, metadata: { context_tokens: 1000000, max_output_tokens: 128000 } };
+    let refreshes = 0;
+    await page.route("**/api/model-access/v1/catalog/refresh", route => {
+      refreshes++;
+      expect(route.request().postDataJSON()).toMatchObject({ connection_id: "saved-connection", connection_revision: 1 });
+      return route.fulfill({ json: { catalog_version: String(refreshes), refresh_state: "fresh", entries: [latest, builtin] } });
+    });
+    await page.reload();
+    await expect(page.getByRole("status").filter({ hasText: "待添加模型" })).toContainText("synthetic-future");
+    await page.getByRole("button", { name: "管理模型", exact: true }).click();
+    const catalogue = page.getByRole("region", { name: "模型目录", exact: true });
+    await expect(catalogue.getByRole("button", { name: /builtin-candidate/ })).toBeVisible();
+    expect(refreshes).toBe(1);
+    await catalogue.getByRole("button", { name: "重新获取" }).click();
+    const candidate = catalogue.getByRole("button", { name: /synthetic-future/ });
+    await expect(candidate).toContainText("接口已列出");
+    await expect(catalogue.getByRole("button", { name: /builtin-candidate/ })).toContainText("官方候选");
+    await candidate.click();
+    await expectSelectedModel(page, 3, "synthetic-future");
+    expect(refreshes).toBe(2);
+    expect(writes).toHaveLength(0);
+    expect(probes).toHaveLength(0);
+    await page.screenshot({ path: testInfo.outputPath("glm-candidates.png"), fullPage: true });
+    await page.getByRole("button", { name: "编辑模型 3", exact: true }).click();
+    await expect(page.getByLabel("上下文容量", { exact: true })).toHaveValue("1000000");
+    await expect(page.getByLabel("最大输出", { exact: true })).toHaveValue("128000");
+    await page.getByLabel("模型 ID", { exact: true }).fill("manual-model");
+    await expect(page.getByLabel("上下文容量", { exact: true })).toBeEmpty();
+    await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue("manual-model");
+    await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
+    await expectSelectedModel(page, 3, "manual-model");
+  });
+}
 
 test("environment models remain read-only alongside the editable provider directory", async ({ page }) => {
   const { writes, probes, operations } = await setup(page);
@@ -419,7 +440,7 @@ test("simple model setup saves and tests once, then publishes the default model"
   expect(writes).toHaveLength(2);
   expect(writes[1].purpose_bindings.length).toBeGreaterThan(1);
   expect(writes[1].purpose_bindings.every(binding => binding.network_mode === "connected" && binding.model_entry_id === "model-0-0")).toBe(true);
-  expect(operations).toEqual(["save", "test", "save", "validate", "test", "test", "publish"]);
+  expect(operations).toEqual(["save", "test", "save", "validate", "test", "publish"]);
   expect(new Set(probes.filter(probe => probe.purpose_id).map(probe => probe.purpose_id))).toEqual(new Set(["answer", "query_understanding"]));
   await expect(page.locator(".service-name")).toContainText("配置已发布");
   await expect(page.getByRole('button', { name: '保存并发布', exact: true })).toHaveCount(0);
@@ -445,6 +466,21 @@ test("conflict retains inputs only in the open form and restores focus on cancel
   await page.getByLabel("API Key", { exact: true }).press("Escape");
   await expect(page.getByRole("dialog", { name: "添加模型服务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "添加模型服务", exact: true }).first()).toBeFocused();
+});
+
+test("restoring published embeddings leaves the planning model and live release intact", async ({ page }) => {
+  const { writes, operations } = await setup(page, false, existingConfiguration(), true);
+  await page.getByRole("tab", { name: "用途分配", exact: true }).click();
+  const embedding = page.getByRole("combobox", { name: "向量化 云端问答", exact: true });
+  const original = await embedding.textContent();
+  await select(page, "向量化 云端问答", "未配置");
+  await page.getByRole("button", { name: "恢复已发布的向量化分配" }).click();
+  await expect(embedding).toHaveText(original!);
+  await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].purpose_bindings.find(b => b.purpose_id === "analysis_planning")?.timeout_seconds).toBe(120);
+  expect(writes[0].purpose_bindings.find(b => b.purpose_id === "embedding")?.model_entry_id).toBe("saved-embedding");
+  expect(operations).not.toContain("publish");
 });
 
 test("viewing another scenario does not dirty configuration and publishing waits for the drawer to close", async ({ page }) => {
@@ -517,7 +553,7 @@ test("admission refresh preserves visible results with an explicit stale notice,
   await page.getByRole("button", { name: "刷新状态", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("正在更新，以下为上次检查结果。");
   await expect(panel.locator("dl > div")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "刷新中", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "刷新中…", exact: true })).toBeDisabled();
   finish();
   await expect(panel.getByRole("status")).toContainText("以下为上次检查结果。");
   await expect(page.getByRole("button", { name: "刷新状态", exact: true })).toBeEnabled();
@@ -694,8 +730,7 @@ test("manual entries survive catalogue refresh and wizard details never stack di
   await expect(page.getByRole("button", { name: "无需密钥", exact: true })).toHaveCount(0);
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-key");
   const initialBounds = await page.getByRole("dialog").boundingBox();
-  expect(initialBounds!.width).toBeLessThanOrEqual(640);
-  expect(initialBounds!.y + initialBounds!.height).toBeLessThanOrEqual(1050);
+  expect(initialBounds!.width).toBeLessThanOrEqual(640); expect(initialBounds!.height).toBeLessThan(700);
   await page.screenshot({ path: testInfo.outputPath("add-connection.png") });
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await page.getByRole("button", { name: "手动添加模型", exact: true }).click();

@@ -30,9 +30,7 @@ from app.domain.agent_run.evidence_v2 import (
     GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
 )
 from app.domain.agent_run.evidence_v3 import (
-    CitationCatalog,
-    GOVERNED_EVIDENCE_BUNDLE_V3_SCHEMA_VERSION,
-    revalidate_citation_catalog,
+    CitationCatalog, GOVERNED_EVIDENCE_BUNDLE_V3_SCHEMA_VERSION, revalidate_citation_catalog,
 )
 from app.domain.agent_run.execution_result import RequestRef
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
@@ -117,9 +115,7 @@ class DeliveryContentInventoryV2(ContractModel):
         return cls(
             verified_snapshot_ref=snapshot.to_ref(),
             evidence_bundle_ref=snapshot.evidence_bundle_ref,
-            claim_ids=tuple(
-                item.claim_id for item in (*snapshot.verified_claims, *analysis_output.findings)
-            ),
+            claim_ids=tuple(item.claim_id for item in (*snapshot.verified_claims, *analysis_output.findings)),
             data_view_ids=tuple(item.data_view_id for item in analysis_output.verified_data_views),
             comparison_matrix_ids=tuple(item.matrix_id for item in snapshot.comparison_matrices),
             calculation_ids=tuple(item.calculation_id for item in snapshot.calculations),
@@ -135,10 +131,10 @@ class DeliveryContentInventoryV2(ContractModel):
             != VERIFIED_ANALYSIS_SNAPSHOT_V3_SCHEMA_VERSION
         ):
             raise ValueError("Delivery inventory requires verified-analysis-snapshot.v3")
-        if self.evidence_bundle_ref.artifact_schema_version not in {
-            GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION,
-            GOVERNED_EVIDENCE_BUNDLE_V3_SCHEMA_VERSION,
-        }:
+        if (
+            self.evidence_bundle_ref.artifact_schema_version
+            not in {GOVERNED_EVIDENCE_BUNDLE_V2_SCHEMA_VERSION, GOVERNED_EVIDENCE_BUNDLE_V3_SCHEMA_VERSION}
+        ):
             raise ValueError("Delivery inventory requires governed-evidence-bundle.v2")
         for values, label in (
             (self.claim_ids, "Claim"),
@@ -185,10 +181,8 @@ class DeliveryPlanRequestV2(ContractModel):
             raise ValueError("Delivery content inventory snapshot ref mismatch")
         if output.verified_snapshot is None:
             raise ValueError("Delivery plan request requires embedded Verified Analysis")
-        if (
-            output.verified_snapshot.evidence_bundle_ref != self.citation_catalog.bundle_ref
-            or output.verified_snapshot.analysis_input.evidence != self.citation_catalog.bundle
-        ):
+        if (output.verified_snapshot.evidence_bundle_ref != self.citation_catalog.bundle_ref
+            or output.verified_snapshot.analysis_input.evidence != self.citation_catalog.bundle):
             raise ValueError("Delivery plan request Citation Catalog must match Verified Analysis")
         if inventory.verified_snapshot_ref != output.verified_snapshot.to_ref():
             raise ValueError("Delivery content inventory embedded snapshot mismatch")

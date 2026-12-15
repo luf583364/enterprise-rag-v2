@@ -1,5 +1,4 @@
 """Approved logical relations over typed results; no field inference or data access."""
-
 from collections import defaultdict
 from typing import Literal
 
@@ -29,13 +28,8 @@ class ResultRelationV1(ContractModel):
     @model_validator(mode="after")
     def _keys(self):
         if len(self.source_fields) != len(self.target_fields) or any(
-            len(values) != len(set(values))
-            for values in (
-                self.source_fields,
-                self.target_fields,
-                self.source_grain,
-                self.target_grain,
-            )
+            len(values) != len(set(values)) for values in
+            (self.source_fields, self.target_fields, self.source_grain, self.target_grain)
         ):
             raise ValueError("RELATION_KEY_SCHEMA_INVALID")
         return self
@@ -54,13 +48,8 @@ class ResultRelationProofV1(ContractModel):
 
 
 def select_result_relation(relations, source_capability, target_capability):
-    matches = [
-        r
-        for r in relations
-        if r.status == "approved"
-        and r.source_capability == source_capability
-        and r.target_capability == target_capability
-    ]
+    matches = [r for r in relations if r.status == "approved"
+               and r.source_capability == source_capability and r.target_capability == target_capability]
     if len(matches) != 1:
         raise ValueError("RELATION_AMBIGUOUS" if matches else "RELATION_NOT_APPROVED")
     return matches[0]
@@ -69,10 +58,7 @@ def select_result_relation(relations, source_capability, target_capability):
 def record_key(values, fields):
     # No coercion, case folding or alias matching at a database join boundary.
     key = tuple(values.get(field) for field in fields)
-    if any(
-        type(value) not in {str, int} or isinstance(value, str) and not value.strip()
-        for value in key
-    ):
+    if any(type(value) not in {str, int} or isinstance(value, str) and not value.strip() for value in key):
         raise ValueError("RELATION_KEY_MISSING")
     return key
 
@@ -112,21 +98,14 @@ def verify_relation_result(relation, source, target):
         target_grains[grain] = record.values
         matches[key].append(record.record_id)
     for key in keys:
-        left = {
-            record_key(r.values, relation.source_grain)
-            for r in source.records
-            if record_key(r.values, relation.source_fields) == key
-        }
-        right = {
-            record_key(r.values, relation.target_grain)
-            for r in target.records
-            if record_key(r.values, relation.target_fields) == key
-        }
-        if (relation.cardinality in {"one_to_one", "one_to_many"} and len(left) > 1) or (
-            relation.cardinality in {"one_to_one", "many_to_one"} and len(right) > 1
-        ):
+        left = {record_key(r.values, relation.source_grain) for r in source.records
+                if record_key(r.values, relation.source_fields) == key}
+        right = {record_key(r.values, relation.target_grain) for r in target.records
+                 if record_key(r.values, relation.target_fields) == key}
+        if ((relation.cardinality in {"one_to_one", "one_to_many"} and len(left) > 1)
+                or (relation.cardinality in {"one_to_one", "many_to_one"} and len(right) > 1)):
             raise ValueError("RELATION_CARDINALITY_VIOLATION")
-    return tuple(
-        (row.record_id, tuple(matches[record_key(row.values, relation.source_fields)]))
-        for row in source.records
-    )
+    return tuple((row.record_id, tuple(matches[record_key(row.values, relation.source_fields)]))
+                 for row in source.records)
+
+

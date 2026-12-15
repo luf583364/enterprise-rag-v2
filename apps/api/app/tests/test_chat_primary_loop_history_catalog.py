@@ -6,9 +6,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.orchestration.artifact_resolver import ArtifactResolverError
-from app.application.orchestration.governed_analytics_chat_primary import (
-    _resolve_historical_citation_catalog,
-)
+from app.application.orchestration.governed_analytics_chat_primary import _resolve_historical_citation_catalog
 from app.tests.test_execution_loop_evidence_pipeline_v3 import _source
 from app.tests.test_governed_analytics_loop_handoff_v4 import (
     _advance,

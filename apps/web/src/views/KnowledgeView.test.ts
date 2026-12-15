@@ -154,8 +154,8 @@ describe("KnowledgeView file retrieval switch", () => {
     expect(source).toContain('code === "KNOWLEDGE_BASE_BASELINE_REQUIRED"');
     expect(source).toContain("请先重新处理失败文件；全部解析成功后再导入并发布");
     expect(source).toContain('code === "reprocess_failed"');
-    expect(source).toContain("原有数据未改变；请在任务中心查看该文件的失败原因");
-    expect(source).toContain("function adminErrorCode");
+    expect(source).toContain("请在文件处理记录查看失败原因");
+    expect(source).toContain("function parseAdminErrorDetail");
   });
 
   it("keeps enable and disable text out of the action icon group", () => {
@@ -167,6 +167,12 @@ describe("KnowledgeView file retrieval switch", () => {
 });
 
 describe("KnowledgeView chunk preview", () => {
+  it("labels candidate uploads separately from published chunk counts", () => {
+    expect(source).toContain('documentCatalog ? "已发布切片" : "切片"');
+    expect(source).toContain("原文件已保存");
+    expect(source).toContain('file.enabled ? "发布时构建索引" : "候选已停用"');
+  });
+
   it("keeps the full file action set available for Release-backed documents", () => {
     const actionCell = source.match(/<td class="action-cell"[\s\S]*?<\/td>/)?.[0] ?? "";
     const selectDisplayedFile = source.match(/function selectDisplayedFile[\s\S]*?^}/m)?.[0] ?? "";
@@ -176,8 +182,8 @@ describe("KnowledgeView chunk preview", () => {
     expect(actionCell).toContain('@click="reprocess(file)"');
     expect(actionCell).toContain('@click="remove(file)"');
     expect(actionCell).not.toContain("file.source !== 'release'");
-    expect(actionCell).toContain("发布后可查看切片");
-    expect(actionCell).toContain(
+    expect(actionCell).toContain("预览待发布切片");
+    expect(actionCell).not.toContain(
       ":disabled=\"file.source === 'release' && file.status !== 'ready'\"",
     );
     expect(selectDisplayedFile).toContain("store.selectFile(file.file_id)");
@@ -200,12 +206,13 @@ describe("KnowledgeView chunk preview", () => {
     expect(openChunkDialog).toContain("adminApi.fileChunks");
     expect(openChunkDialog).toContain("file.kb_id");
     expect(openChunkDialog).not.toContain("store.selectFile");
-    expect(closeChunkDialog).toContain("chunkDialogFileId.value = null");
+    expect(closeChunkDialog).toContain("chunkDialogFile.value = null");
     expect(closeChunkDialog).toContain("chunkDialogChunks.value = null");
   });
 
   it("scopes every Release document action to its owning knowledge base", () => {
-    expect(source).toContain("adminApi.fileChunks(store.apiKey, file.file_id, file.kb_id)");
+    expect(source).toContain("adminApi.fileChunks(store.apiKey, file.file_id, file.kb_id, revision)");
+    expect(adminApiSource).toContain("candidate_revision_id=${encodeURIComponent(candidateRevisionId)}");
     expect(source).toContain("adminApi.downloadFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.reprocessFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.deleteFile(store.apiKey, file.file_id, file.kb_id)");
@@ -280,7 +287,8 @@ describe("KnowledgeView one-click Release publishing", () => {
     expect(source).toContain("knowledgeBasePublishingApi.readiness");
     expect(source).toContain("knowledgeBasePublishingApi.publish");
     expect(source).toContain("构建并激活");
-    expect(source).toContain("确认画像并发布");
+    expect(source).toContain("首次发布");
+    expect(source).toContain("发布更新");
     expect(source).not.toContain("请输入 ContentVersion ID");
     expect(source).not.toContain("请输入 Release ID");
   });
@@ -395,7 +403,7 @@ describe("KnowledgeView temporary legacy import", () => {
   it("previews and imports verified legacy files without auto publishing", () => {
     expect(source).toContain("knowledgeBasePublishingApi.legacyImportPreview");
     expect(source).toContain("knowledgeBasePublishingApi.importLegacyFiles");
-    expect(source).toContain("临时：导入");
+    expect(source).toContain('个历史文件`');
     expect(source).toContain("不会自动发布或激活");
     expect(source).toContain("preview.plan_hash");
     expect(publishingApiSource).toContain("expected_plan_hash: expectedPlanHash");

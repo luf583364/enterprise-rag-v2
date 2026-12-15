@@ -19,6 +19,7 @@ from app.domain.retrieval.metadata import ProductKnowledgeMetadata
 from app.domain.retrieval.quality import filter_low_quality
 from app.domain.retrieval.table_text_renderer import render_table_text_records
 from app.domain.table_facts.models import TableFact
+from app.domain.tokens.embedding_budget import EmbeddingInputBudget
 from app.infrastructure.vector.base import VectorRecord
 
 if TYPE_CHECKING:
@@ -56,6 +57,8 @@ class IngestionEvidenceBuilder:
         *,
         doc_company: str | None = None,
         artifact_binding: "IngestionArtifactBindingV1 | None" = None,
+        input_budget: EmbeddingInputBudget | None = None,
+        build_table_facts: bool = True,
     ) -> IngestionEvidenceBuildResult:
         doc = normalized.document
         prose_doc = doc.model_copy(update={"tables": []})
@@ -73,7 +76,8 @@ class IngestionEvidenceBuilder:
             max_chars=(
                 self._markdown_chunk_target_chars if use_markdown_structure else DEFAULT_MAX_CHARS
             ),
-            structure_aware=use_markdown_structure,
+            structure_aware=use_markdown_structure
+            or any(block.heading_path for block in doc.blocks),
             overlap_chars=(self._markdown_chunk_overlap_chars if use_markdown_structure else 0),
             knowledge_metadata=knowledge_metadata,
         )
@@ -85,17 +89,24 @@ class IngestionEvidenceBuilder:
                     file_id=job.file_id,
                     file_name=job.file_name,
                     knowledge_metadata=knowledge_metadata,
+                    input_budget=input_budget,
                 )
             )
-        kept_records, quality_stats = filter_low_quality(records)
-        kept_records = split_records_for_embedding(kept_records)
+        native_pdf_pages = frozenset(
+            block.page for block in doc.blocks
+            if block.page is not None and block.kind == "paragraph"
+        ) if parser_family(doc.content_type, doc.file_name) == "pdf" else frozenset()
+        kept_records, quality_stats = filter_low_quality(records, native_pdf_pages=native_pdf_pages)
+        kept_records = split_records_for_embedding(kept_records, input_budget=input_budget)
         _attach_artifact_identity(
             kept_records,
             job,
             normalized,
             artifact_binding=artifact_binding,
         )
-        facts, review_count, warnings = self._build_facts(doc, job, doc_company)
+        facts, review_count, warnings = (
+            self._build_facts(doc, job, doc_company) if build_table_facts else ([], 0, [])
+        )
         warnings = [*normalized.warnings, *warnings]
         return IngestionEvidenceBuildResult(
             records=kept_records,

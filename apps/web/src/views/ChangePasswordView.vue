@@ -51,7 +51,7 @@ async function signOut(): Promise<void> { await auth.logout(); await router.repl
 </template>
 
 <style scoped>
-.password-page { position: relative; display: grid; place-items: center; min-height: 100dvh; padding: 90px 24px 40px; background: var(--app-canvas); color: var(--c-text); }
+.password-page { position: relative; display: grid; place-items: center; padding: 90px 24px 40px; background: var(--app-canvas); color: var(--c-text); }
 .password-theme { position: absolute; top: 24px; right: 24px; }
 .password-card { display: grid; gap: 18px; width: min(460px,100%); padding: 38px; border: var(--panel-border); border-radius: var(--r-panel); background: var(--c-surface-soft); box-shadow: var(--panel-shadow); }
 .symbol { display: grid; place-items: center; width: 50px; height: 50px; border-radius: 14px; background: var(--c-brand-soft); color: var(--c-brand-link); }

@@ -12,9 +12,10 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app import __version__
+from app import __version__, installed_version
 from app.api.admin import router as admin_router
 from app.api.auth import validate_auth_configuration
+from app.api.authorization_audit import AuthorizationAuditMiddleware
 from app.api.chat import router as chat_router
 from app.api.chat_attachments import router as chat_attachments_router
 from app.api.chat_attachment_originals import router as chat_attachment_originals_router
@@ -49,41 +50,33 @@ from app.api.foreign_trade import router as foreign_trade_router
 from app.api.authorization_reviews import router as authorization_reviews_router
 from app.api.roles import router as roles_router
 from app.api.sessions import router as sessions_router
-from app.api.skill_catalog import router as skill_catalog_router
-from app.api.skill_catalog import chat_router as chat_skill_shortcuts_router
-from app.api.managed_skills import (
-    router as managed_skills_router,
-    chat_router as managed_skills_chat_router,
-)
 from app.api.bounded_agent import router as bounded_agent_router
 from app.api.workspace_routing import router as workspace_routing_router
 from app.core.config import get_settings
+from app.core.app_config import get_app_config
+from app.core.build_info import configured_identity_path, write_runtime_identity
 from app.core.logging import setup_logging
 from app.application.bootstrap.container import get_container
 from app.domain.retrieval.rerank import WarmableReranker
+from app.infrastructure.rerank.cross_encoder import CrossEncoderReranker
+from app.infrastructure.observability.jsonl_sink import JsonlSink
 
 
 _logger = logging.getLogger(__name__)
 
 
-async def _purge_pending_original_contexts(
-    store, *, feedback_store=None, interval_seconds: int = 60
-) -> None:
+async def _purge_pending_original_contexts(store, *, feedback_store=None, interval_seconds: int = 60) -> None:
     """Bound encrypted continuation retention even when no new chat arrives."""
 
     while True:
         try:
             if store is not None:
-                await asyncio.to_thread(
-                    store.purge_expired_original_contexts, now=datetime.now(UTC)
-                )
+                await asyncio.to_thread(store.purge_expired_original_contexts, now=datetime.now(UTC))
         except Exception:
             _logger.exception("pending original context purge failed")
         if feedback_store is not None:
             try:
-                await asyncio.to_thread(
-                    feedback_store.purge_expired_feedback, now=datetime.now(UTC)
-                )
+                await asyncio.to_thread(feedback_store.purge_expired_feedback, now=datetime.now(UTC))
             except Exception:
                 _logger.error("feedback retention purge failed")
         await asyncio.sleep(interval_seconds)
@@ -96,26 +89,31 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        if installed_version is not None and installed_version != __version__:
+            _logger.warning(
+                "API distribution version %s differs from source version %s",
+                installed_version,
+                __version__,
+            )
+        identity_file = configured_identity_path()
         container_provider = _app.dependency_overrides.get(get_container, get_container)
         container = container_provider()
-        skill_runs = getattr(container, "managed_skill_run_service", None)
-        office_runtime = getattr(
-            getattr(container, "office_skill_chat", None), "agent_runtime", None
-        )
-        if skill_runs is not None:
-            try:
-                if office_runtime is not None:
-                    await asyncio.to_thread(office_runtime.cleanup_derivatives)
-                await skill_runs.recover_interrupted()
-            except Exception as exc:
-                container.office_skill_recovery_error = True
-                container.office_skill_chat.enabled = lambda: False
-                logging.getLogger(__name__).error(
-                    "office recovery unavailable error_type=%s", type(exc).__name__
-                )
+        if settings.flags.observability:
+            _app.state.authorization_audit_sink = container.observability_sink
+            _app.state.authorization_audit_outbox = getattr(container, "outbox", None)
         reranker = getattr(container, "live_reranker", None)
         if isinstance(reranker, WarmableReranker):
             await asyncio.to_thread(reranker.warmup)
+        if identity_file is not None:
+            build_id = await asyncio.to_thread(
+                write_runtime_identity,
+                identity_file,
+                settings=settings,
+                config=get_app_config(),
+                container=container,
+            )
+            if isinstance(container.observability_sink, JsonlSink):
+                container.observability_sink.build_id = build_id
         task = None
         worker = None
         purge_task = None
@@ -137,26 +135,13 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
         if not callable(getattr(feedback_store, "purge_expired_feedback", None)):
             feedback_store = None
         if store is not None or feedback_store is not None:
-            purge_task = asyncio.create_task(
-                _purge_pending_original_contexts(store, feedback_store=feedback_store)
-            )
+            purge_task = asyncio.create_task(_purge_pending_original_contexts(store, feedback_store=feedback_store))
         try:
             yield
         finally:
-            try:
-                if skill_runs is not None:
-                    await skill_runs.shutdown()
-            except Exception as exc:
-                _logger.error("office shutdown unavailable error_type=%s", type(exc).__name__)
-            finally:
-                if office_runtime is not None:
-                    try:
-                        await asyncio.to_thread(office_runtime.cleanup_derivatives)
-                    except Exception as exc:
-                        _logger.error(
-                            "office derivative cleanup unavailable error_type=%s",
-                            type(exc).__name__,
-                        )
+            local_reranker = getattr(container, "reranker", reranker)
+            if isinstance(local_reranker, CrossEncoderReranker):
+                await asyncio.to_thread(local_reranker.close)
             if worker is not None:
                 await worker.stop()
             if task is not None:
@@ -172,12 +157,14 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.state.knowledge_base_operations_service = None
     app.state.knowledge_base_operations_service_provider = get_container
 
+    app.add_middleware(AuthorizationAuditMiddleware)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
     app.include_router(health_router)
@@ -217,10 +204,6 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
     app.include_router(admin_router)
     app.include_router(console_router)
     app.include_router(console_runtime_router)
-    app.include_router(skill_catalog_router)
-    app.include_router(chat_skill_shortcuts_router)
-    app.include_router(managed_skills_router)
-    app.include_router(managed_skills_chat_router)
     return app
 
 
@@ -235,6 +218,8 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-reload", action="store_true", help="Run a stable desktop API process")
     args = parser.parse_args()
+    if configured_identity_path() is not None and not args.no_reload:
+        parser.error("V2_RUNTIME_IDENTITY_FILE requires --no-reload")
     settings = get_settings()
     env_file = Path(__file__).resolve().parents[3] / ".env"
     uvicorn.run(

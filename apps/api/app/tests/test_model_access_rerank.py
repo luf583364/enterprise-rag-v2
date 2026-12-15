@@ -1,7 +1,6 @@
 """Remote ranking cannot replace citations, omit candidates or evade revocation."""
 
 import json
-import sys
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 
@@ -13,7 +12,6 @@ from app.domain.retrieval.evidence import EvidenceItem
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.llm.model_access_probe import ModelAccessProbe
 from app.infrastructure.llm.model_runtime_scope import PurposeRerankProxy, published_model_scope
-from app.infrastructure.rerank.cross_encoder import CrossEncoderConfig, CrossEncoderReranker
 from app.infrastructure.rerank.factory import build_reranker
 from app.infrastructure.rerank.model_access_provider import PublishedReranker
 from app.tests.test_model_access_generator import FakeClient, adapter
@@ -193,23 +191,6 @@ def test_probe_uses_same_protocol_and_rejects_incomplete_reply():
     h.client.responses = {"results": []}
     with pytest.raises(ProviderRequestFailed):
         probe.test(*args)
-
-
-def test_local_cross_encoder_is_strictly_offline(monkeypatch):
-    captured = []
-
-    def construct(path, **kwargs):
-        captured.append((path, kwargs))
-        return SimpleNamespace(predict=lambda pairs, **_: [0.5] * len(pairs))
-
-    monkeypatch.setitem(
-        sys.modules, "sentence_transformers", SimpleNamespace(CrossEncoder=construct)
-    )
-    reranker = CrossEncoderReranker(CrossEncoderConfig(model_path="local-model"))
-    reranker.warmup()
-    assert reranker.rerank("query", items())
-    assert captured[0][1]["local_files_only"] is True
-    assert captured[0][1]["trust_remote_code"] is False
 
 
 def test_actual_transport_sends_complete_authorized_wire_input():

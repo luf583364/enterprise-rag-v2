@@ -103,3 +103,11 @@ sidecar 不携带 ScopeGrant 副本，也不能把客户端提交或猜测的 ar
 ## 回滚
 
 该合同本身不改变运行时行为。关闭后续统一受治理报表 Feature Flag 时停止生成新的 sidecar；现有固定销售月报 V3 和旧 `/api/reports/generate` compatibility 路径保持各自现状。已持久化的 sidecar 只能作为不可变审计 artifact 读取，不能触发执行。
+
+## 会话附件销售专题与调查
+
+启用报表子 Agent 后，单附件销售分析沿用 `knowledge.attachment_full_text_analysis` 与对应的附件 grant。路由在 GoalSpec 的可选字段 `attachment_sales_question` 封存 `attachment-sales-question.v1` 的月份、比较口径、变化方向和地区，并记录 `ATTACHMENT_SALES_FOCUSED` 或 `ATTACHMENT_SALES_INVESTIGATION`。其他目标序列化时省略该字段。Supervisor 校验单目标、附件能力、附件引用及本次计划 hash。聊天回执使用 `report-work-intent.v1` 的工作方式与 inline 交付。引用、回答视图及 SSE 使用既有合同。
+
+逐单输入每个订单占一行，金额为人民币元。可用表头为 `sale_date`（销售日期）、`order_id`（订单号）、`sales_amount_cny`（人民币销售额（元））、`customer_sales_region`（客户所属销售区域）与 `customer_id`（客户编号）。区域汇总使用 `sales_month`（销售月份）替换销售日期，每月每个客户区域一行。历史归属由提供方随期间记录提供。附件只代表文件内可见记录。经营分析对文件本身的完整解析和企业实际数据的完整覆盖分开表述。
+
+Analysis 在已准入行上重新核算 `sales.focused.v1` 或 `sales.investigation.v1`，以版本、引用集合和计算结果绑定经核验陈述。Delivery 仅展示与该计算结果、引用一致的正文。缺少必需字段、重复计数、比较期或证据预算不足时交付限制说明。拒绝访问在取数前结束。

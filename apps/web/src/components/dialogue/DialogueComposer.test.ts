@@ -1,89 +1,20 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it, vi } from "vitest";
-import { createSSRApp, effectScope, nextTick, reactive, type Ref } from "vue";
+import { createSSRApp, effectScope, reactive, type Ref } from "vue";
 import { renderToString } from "vue/server-renderer";
-import { createPinia } from "pinia";
 import DialogueComposer from "./DialogueComposer.vue";
-
-const FocusedComposer = {
-  ...DialogueComposer,
-  setup(props: object, context: object) {
-    const bindings = (DialogueComposer as unknown as {
-      setup(props: object, context: object): { focusComposer(): void };
-    }).setup(props, context);
-    bindings.focusComposer();
-    return bindings;
-  },
-};
 
 vi.mock("vue", async (original) => ({
   ...(await original<typeof import("vue")>()),
   useSSRContext: () => ({ modules: new Set() }),
 }));
 
-describe("slash selection and ordinary text", () => {
-  async function exercise(text: string, test: (binding: {
-    onKeydown(event: KeyboardEvent): void; focusComposer(): void; canSubmit: Ref<boolean>;
-  }, emit: ReturnType<typeof vi.fn>) => void) {
-    const scope = effectScope();
-    const emit = vi.fn();
-    const props = reactive({ modelValue: text, skillsEnabled: true, skillsLoading: false,
-      skills: [{ skillId: "knowledge.answer", displayName: "企业问答", safeDescription: "授权知识问答", prompt: "请问：", available: true, reasonCode: null }],
-      managedSkills: [], attachments: [], queuedMessages: [], selectedSkill: null,
-      answerMethods: [], answerModels: [], disabled: false, busy: false,
-    });
-    try {
-      const binding = scope.run(() => (DialogueComposer as unknown as {
-        setup(props: object, context: object): Parameters<typeof test>[0];
-      }).setup(props, { emit, expose: () => {} }))!;
-      binding.focusComposer();
-      await nextTick();
-      emit.mockClear();
-      test(binding, emit);
-    } finally { scope.stop(); }
-  }
-  const key = (value: string, isComposing = false) => ({ key: value, isComposing,
-    shiftKey: false, preventDefault: vi.fn(), stopPropagation: vi.fn(),
-  }) as unknown as KeyboardEvent;
-
-  it("sends a single-segment path when no skill matches", async () => {
-    await exercise("/workspace", (binding, emit) => {
-      expect(binding.canSubmit.value).toBe(true);
-      binding.onKeydown(key("Enter"));
-      expect(emit).toHaveBeenCalledWith("sendMessage", { message: "/workspace", attachmentRefs: [] });
-    });
-  });
-  it("lets Escape restore ordinary text submission even for a matching skill", async () => {
-    await exercise("/knowledge", (binding, emit) => {
-      expect(binding.canSubmit.value).toBe(false);
-      binding.onKeydown(key("Escape"));
-      expect(binding.canSubmit.value).toBe(true);
-      binding.onKeydown(key("Enter"));
-      expect(emit).toHaveBeenCalledWith("sendMessage", { message: "/knowledge", attachmentRefs: [] });
-    });
-  });
-  it("keeps IME confirmation inert and Enter selection separate from submission", async () => {
-    await exercise("/knowledge", (binding, emit) => {
-      binding.onKeydown(key("Enter", true));
-      expect(emit).not.toHaveBeenCalled();
-      binding.onKeydown(key("ArrowDown"));
-      binding.onKeydown(key("Enter"));
-      expect(emit).toHaveBeenCalledWith("update:modelValue", "请问：");
-      expect(emit.mock.calls.some(([event]) => event === "sendMessage")).toBe(false);
-    });
-  });
-  it.each(["https://example.test/a", "/workspace/a", "普通 / 文本"])("keeps %s sendable", async text => {
-    await exercise(text, binding => expect(binding.canSubmit.value).toBe(true));
-  });
-});
-
 describe("DialogueComposer focus treatment", () => {
   it("does not send an upload-only turn or replace a specific task with a shortcut", () => {
     const scope = effectScope();
     const emit = vi.fn();
-    const props = reactive({ modelValue: "", skillsEnabled: false, skillsLoading: false,
-      skills: [], managedSkills: [], queuedMessages: [], selectedSkill: null,
+    const props = reactive({ modelValue: "", queuedMessages: [],
       attachments: [{ id: "ready", name: "file.txt", status: "ready", attachmentRef: "attachment-ready" }],
       answerMethods: [], answerModels: [], disabled: false, busy: false,
     });
@@ -107,115 +38,9 @@ describe("DialogueComposer focus treatment", () => {
       expect(b.canSubmit.value).toBe(true);
     } finally { scope.stop(); }
   });
-  it("hides non-user-invocable skills without hiding an explicitly user-invocable manual-only skill", async () => {
-    const skill = { skillPin: { skill_id: "instruction", revision: 1, skill_version: "1.0", content_hash: "a".repeat(64) },
-      displayName: "手动写作", safeDescription: "方法", adapterKind: "instruction" as const, available: true, reasonCodes: [] };
-    const html = await renderToString(createSSRApp(FocusedComposer, { modelValue: "/", skillsEnabled: true, managedSkills: [
-      { ...skill, userInvocable: true, modelInvocable: false },
-      { ...skill, skillPin: { ...skill.skillPin, skill_id: "hidden" }, displayName: "禁止手动选择", userInvocable: false, modelInvocable: true },
-    ] }));
-    expect(html).toContain("手动写作");
-    expect(html).not.toContain("禁止手动选择");
-    expect((html.match(/role="option"/g) ?? []).length).toBe(1);
-  });
-  it("submits an instruction pin without Office parameters or hidden attachment scope", () => {
-    const scope = effectScope();
-    const emit = vi.fn();
-    const pin = { skill_id: "writing.guide", revision: 2, skill_version: "1.1", content_hash: "b".repeat(64) };
-    const props = reactive({ modelValue: "整理这段文字", skillsEnabled: true, skillsLoading: false,
-      skills: [], managedSkills: [], attachments: [], queuedMessages: [],
-      selectedSkill: { skillPin: pin, displayName: "写作方法", safeDescription: "整理文字", adapterKind: "instruction", available: true, reasonCodes: [] },
-      answerMethods: [], answerModels: [], disabled: false, busy: false,
-    });
-    try {
-      const binding = scope.run(() => (DialogueComposer as unknown as {
-        setup(props: object, context: object): { submit(): void; canSubmit: Ref<boolean> };
-      }).setup(props, { emit, expose: () => {} }))!;
-      expect(binding.canSubmit.value).toBe(true);
-      binding.submit();
-      expect(emit).toHaveBeenCalledWith("sendMessage", {
-        message: "整理这段文字", attachmentRefs: [],
-        instructionSkillSelection: { schema_version: "instruction-skill-selection.v1", pin },
-      });
-    } finally { scope.stop(); }
-  });
-  it.each([false, true])("explains an empty office catalog even while knowledge shortcuts exist (admin=%s)", async canManageSkills => {
-    const html = await renderToString(createSSRApp(FocusedComposer, {
-      modelValue: "/", skillsEnabled: true, canManageSkills,
-      skills: [{ skillId: "knowledge.answer", displayName: "授权知识问答", safeDescription: "问答", prompt: "请问：", available: true, reasonCode: null }],
-    }));
-    expect(html).toContain("当前账号暂无可用企业技能");
-    expect(html).toContain("授权知识问答");
-    expect(html.includes("查看企业技能")).toBe(canManageSkills);
-    expect(html.includes("添加技能、完成检查并确认使用范围")).toBe(canManageSkills);
-    expect((html.match(/role="option"/g) ?? []).length).toBe(1);
-    expect(html).not.toContain("表格 · XLSX");
-  });
-  it.each([
-    { skillsLoading: true, skillsError: "", expected: "正在确认可用技能" },
-    { skillsLoading: false, skillsError: "办公技能：企业技能尚未开放。", expected: "企业技能尚未开放" },
-  ])("does not mislabel loading or a disabled service as an empty catalog (%s)", async ({ expected, ...state }) => {
-    const html = await renderToString(createSSRApp(FocusedComposer, { modelValue: "/", skillsEnabled: true, ...state }));
-    expect(html).toContain(expected);
-    expect(html).not.toContain("当前账号暂无可用企业技能");
-  });
-  it("retains a granted but unhealthy office skill as unavailable without suggesting it is missing", async () => {
-    const html = await renderToString(createSSRApp(FocusedComposer, {
-      modelValue: "/", skillsEnabled: true,
-      managedSkills: [{ skillPin: { skill_id: "table", revision: 1, skill_version: "1.0", content_hash: "a".repeat(64) },
-        displayName: "处理表格", safeDescription: "补列", adapterKind: "table_processing", available: false, reasonCodes: ["skill_execution_unavailable"] }],
-    }));
-    expect(html).toContain("处理表格");
-    expect(html).toContain("执行环境尚未准备完成");
-    expect(html).toContain('aria-disabled="true"');
-    expect(html).not.toContain("当前账号暂无可用企业技能");
-  });
-  it("shows a text instruction skill without Office task parameters", async () => {
-    const html = await renderToString(createSSRApp(DialogueComposer, {
-      modelValue: "整理这段文字",
-      selectedSkill: { skillPin: { skill_id: "instruction", revision: 1, skill_version: "1.0", content_hash: "a".repeat(64) },
-        displayName: "文字整理", safeDescription: "方法说明", adapterKind: "instruction", available: true, reasonCodes: [] },
-    }));
-    expect(html).toContain("不读取附件或知识库，不生成文件");
-    expect(html).not.toContain("任务名称");
-    expect(html).not.toContain("输出格式");
-    expect(html).not.toMatch(/<button[^>]*class="[^\"]*send-btn[^\"]*"[^>]*disabled/);
-  });
-  it("blocks an instruction skill with attachments instead of silently dropping them", async () => {
-    const html = await renderToString(createSSRApp(DialogueComposer, {
-      modelValue: "整理文件", attachments: [{ id:"a",name:"资料.txt",size:12,contentType:"text/plain",status:"ready",progress:100,attachmentRef:"a" }],
-      selectedSkill: { skillPin: { skill_id: "instruction", revision: 1, skill_version: "1.0", content_hash: "a".repeat(64) },
-        displayName: "文字整理", safeDescription: "方法说明", adapterKind: "instruction", available: true, reasonCodes: [] },
-    }));
-    expect(html).toContain("请先移除附件");
-    expect(html).toMatch(/<button[^>]*class="[^\"]*send-btn[^\"]*"[^>]*disabled/);
-  });
-  it("requires explicit workbook ranges and fixes table tasks to XLSX", async () => {
-    const html = await renderToString(createSSRApp(DialogueComposer, {
-      modelValue: "按订单号补列",
-      attachments: [{id:"a",name:"基准.xlsx",size:12,contentType:"",status:"ready",progress:100,attachmentRef:"a"},{id:"b",name:"来源.csv",size:12,contentType:"",status:"ready",progress:100,attachmentRef:"b"}],
-      selectedSkill: { skillPin: { skill_id: "table", revision: 1, skill_version: "test", content_hash: "a".repeat(64) }, displayName: "处理表格", safeDescription: "范围检查", adapterKind: "table_processing", available: true, reasonCodes: [] },
-    }));
-    expect(html).toContain("确认处理计划与范围");
-    expect(html).toContain("表格 · XLSX");
-    expect(html).toContain("请先选择想得到的结果");
-    expect(html).toContain("确认以上范围与对应关系");
-    expect(html).toMatch(/<button[^>]*class="[^\"]*send-btn[^\"]*"[^>]*disabled/);
-  });
   it.each([false, true])("only advertises CSV when the server capability permits it (%s)", async allowCsv => {
     const html = await renderToString(createSSRApp(DialogueComposer, { allowCsv }));
     expect(/accept="[^"]*\.csv/.test(html)).toBe(allowCsv);
-  });
-  it.each(["source_report", "verified_report"] as const)("keeps %s source requirements distinct", async adapterKind => {
-    const html = await renderToString(createSSRApp(DialogueComposer, {
-      modelValue: "合成资料：全年完成三个项目。",
-      selectedSkill: {
-        skillPin: { skill_id: "report", revision: 1, skill_version: "test", content_hash: "a".repeat(64) },
-        displayName: "合成报告", safeDescription: "范围检查", adapterKind, available: true, reasonCodes: [],
-      },
-    }).use(createPinia()));
-    expect(/<button[^>]*class="[^\"]*send-btn[^\"]*"[^>]*disabled/.test(html)).toBe(adapterKind === "verified_report");
-    expect(html.includes("已验证的历史分析")).toBe(adapterKind === "verified_report");
   });
   it("allows editing the next draft while busy but keeps submission disabled", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
@@ -266,7 +91,8 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain("云端 · 1 个服务");
     expect(html).not.toContain('class="method-scope"');
     expect(html).not.toContain("回答、会话标题");
-    expect(html).toContain("将发送至 已批准服务");
+    expect(html).toMatch(/<details class="method-recipients"[^>]*><summary[^>]*>查看接收方<\/summary>/);
+    expect(html).not.toContain("将发送至");
     expect(html).toContain("联网搜索尚未开放");
     expect(html).toContain("模型由管理员配置，按任务自动选择。");
     expect(html).toContain('aria-pressed="true"');

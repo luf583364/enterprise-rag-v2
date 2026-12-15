@@ -21,70 +21,40 @@ from app.schemas.events import DoneEvent, RouteEvent
 from app.tests.test_server_memory_primary import _enable_memory_flags, _service
 
 
-@pytest.mark.parametrize(
-    "stage,reason,disposition,expected_status",
-    [
-        ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
-        ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
-        ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
-        ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
-        ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
-        ("routing", "CANCELLED_BY_USER", "reject", "complete"),
-        ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
-    ],
-)
+@pytest.mark.parametrize("stage,reason,disposition,expected_status", [
+    ("analysis", "ATTACHMENT_ANALYSIS_FAILED", "reject", "failed"),
+    ("execution", "ATTACHMENT_EXECUTION_FAILED", "reject", "failed"),
+    ("evidence", "ATTACHMENT_EVIDENCE_FAILED", "reject", "failed"),
+    ("delivery", "ATTACHMENT_DELIVERY_FAILED", "reject", "failed"),
+    ("authorization", "SOURCE_ACCESS_DENIED", "reject", "failed"),
+    ("routing", "CANCELLED_BY_USER", "reject", "complete"),
+    ("routing", "NEEDS_CLARIFICATION", "clarify", "complete"),
+])
 def test_terminal_decision_retains_status_after_real_stream_and_reload(
-    tmp_path,
-    monkeypatch,
-    stage,
-    reason,
-    disposition,
-    expected_status,
+    tmp_path, monkeypatch, stage, reason, disposition, expected_status,
 ):
     _enable_memory_flags(monkeypatch)
     sessions = _service(tmp_path)
     sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
-    memory = ServerMemoryService(
-        sessions, Settings(server_session_memory_mode="primary", _env_file=None)
-    )
+    memory = ServerMemoryService(sessions, Settings(server_session_memory_mode="primary", _env_file=None))
     request = ChatRequest(
-        session_id="session-1",
-        message="分析合成工作计划附件",
-        attachment_refs=["synthetic-xlsx"],
-        client_correlation_id="attachment-terminal",
-        expected_session_revision=0,
+        session_id="session-1", message="分析合成工作计划附件", attachment_refs=["synthetic-xlsx"],
+        client_correlation_id="attachment-terminal", expected_session_revision=0,
     )
     prepared = memory.prepare(request)
-    explanation = (
-        "本次未生成可交付的分析结果。"
-        if expected_status == "failed"
-        else "请补充或开始下一次任务。"
-    )
+    explanation = "本次未生成可交付的分析结果。" if expected_status == "failed" else "请补充或开始下一次任务。"
     sink = JsonlSink(tmp_path / "diagnostics")
 
     async def collect():
         events = _route_plan_terminal_events(
-            request=request,
-            request_id="attachment-request",
-            started=time.monotonic(),
-            disposition=disposition,
-            message=explanation,
-            reason=reason,
-            sink=sink,
-            badcase_store=None,
-            release_id="synthetic-release",
-            workspace_trace_id=None,
-            terminal_stage=stage,
-            authorization_outcome="denied" if stage == "authorization" else "full",
+            request=request, request_id="attachment-request", started=time.monotonic(),
+            disposition=disposition, message=explanation, reason=reason,
+            sink=sink, badcase_store=None, release_id="synthetic-release", workspace_trace_id=None,
+            terminal_stage=stage, authorization_outcome="denied" if stage == "authorization" else "full",
             execution_invoked=stage in {"execution", "evidence", "analysis", "delivery"},
             retrieval_invoked=stage in {"evidence", "analysis", "delivery"},
         )
-        return [
-            event
-            async for event in memory.wrap_stream(
-                events, prepared, retrieval_progress_text="检索中"
-            )
-        ]
+        return [event async for event in memory.wrap_stream(events, prepared, retrieval_progress_text="检索中")]
 
     events = asyncio.run(collect())
     assert isinstance(events[-1], DoneEvent)  # A closed stream is not proof of a successful answer.
@@ -104,8 +74,7 @@ def test_terminal_decision_retains_status_after_real_stream_and_reload(
     assert not reopened.turn_state("session-1").active
     if expected_status == "failed":
         assert [(turn.role, turn.content) for turn in reopened.context_history("session-1")] == [
-            ("user", request.message)
-        ]
+            ("user", request.message)]
     else:
         assert len(reopened.context_history("session-1")) == 2
 
@@ -115,14 +84,9 @@ def test_legacy_terminal_history_projection_is_read_only(tmp_path, outcome):
     sessions = _service(tmp_path)
     sessions.create_session(session_type="dialogue", title="synthetic", session_id="session-1")
     stored = sessions.append_message(
-        "session-1",
-        role="assistant",
-        content="Saved synthetic explanation",
-        request_id="legacy-request",
-        structured_result={
-            CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(
-                outcome, reason_codes=("ATTACHMENT_ANALYSIS_FAILED",)
-            ),
+        "session-1", role="assistant", content="Saved synthetic explanation",
+        request_id="legacy-request", structured_result={
+            CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(outcome, reason_codes=("ATTACHMENT_ANALYSIS_FAILED",)),
         },
     ).message
     # Recreate an already persisted pre-fix row; reading it must not migrate/write it.

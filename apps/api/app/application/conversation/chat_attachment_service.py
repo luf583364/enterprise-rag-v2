@@ -21,6 +21,8 @@ from app.domain.context.chat_attachment import (
 from app.domain.context.attachment_analysis import project_attachment_manifest
 from app.domain.ingestion.parsers.base import ParsedDocument
 from app.domain.ingestion.parsers.router import ParserRouter, UnsupportedDocument
+from app.domain.ingestion.parsers.text_parser import RTF_AS_TEXT_MESSAGE, is_rtf_document
+from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 from app.domain.ingestion.normalization import resolve_parser_identity
 from app.domain.network_policy.errors import EgressPolicyDenied
 
@@ -68,9 +70,7 @@ _ALLOWED_MIME_BY_SUFFIX[".csv"].update({"text/plain", "application/vnd.ms-excel"
 
 
 class ChatAttachmentService:
-    def __init__(
-        self, *, store: ChatAttachmentStore, parser_router: ParserRouter, allow_csv: bool = False
-    ) -> None:
+    def __init__(self, *, store: ChatAttachmentStore, parser_router: ParserRouter, allow_csv: bool = False) -> None:
         self._store = store
         self._parsers = parser_router
         self._allow_csv = allow_csv
@@ -84,9 +84,7 @@ class ChatAttachmentService:
         content_type: str | None,
         data: bytes,
     ) -> ChatAttachmentRecord:
-        safe_name, suffix, canonical_type = _validate_upload(
-            file_name, content_type, data, allow_csv=self._allow_csv
-        )
+        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data, allow_csv=self._allow_csv)
         if not callable(getattr(self._store, "save_original", None)):
             raise ChatAttachmentRejected(
                 "ATTACHMENT_ORIGINAL_STORAGE_UNAVAILABLE",
@@ -161,9 +159,7 @@ class ChatAttachmentService:
     ) -> ChatAttachmentRecord:
         if on_stage is not None:
             on_stage("validating")
-        safe_name, suffix, canonical_type = _validate_upload(
-            file_name, content_type, data, allow_csv=self._allow_csv
-        )
+        safe_name, suffix, canonical_type = _validate_upload(file_name, content_type, data, allow_csv=self._allow_csv)
         record = _uploaded_record or _upload_record(
             actor_id,
             session_id,
@@ -198,11 +194,14 @@ class ChatAttachmentService:
                     on_stage("parsing")
                 parser = self._parsers.select(canonical_type, safe_name)
                 parser_name, parser_version = resolve_parser_identity(parser)
+                # Chat needs source expressions; KB table-facts keep their cached numeric view.
+                parse_options = {'preserve_formulas': True} if isinstance(parser, XlsxParser) else {}
                 parsed = parser.parse(
                     str(path),
                     file_id=attachment_ref,
                     file_name=safe_name,
                     content_type=canonical_type,
+                    **parse_options,
                 )
             except UnsupportedDocument as exc:
                 raise ChatAttachmentRejected(
@@ -328,9 +327,7 @@ class ChatAttachmentService:
         return self._store.list_owned(actor_id=actor_id, session_id=session_id)
 
     def preview_text(self, attachment_ref: str, *, actor_id: str, session_id: str) -> str:
-        record, text = self._store.read_owned(
-            attachment_ref, actor_id=actor_id, session_id=session_id
-        )
+        record, text = self._store.read_owned(attachment_ref, actor_id=actor_id, session_id=session_id)
         excerpt = text[:16_000].strip()
         if len(text) > 16_000 or record.content_truncated:
             excerpt += "\n\n（仅显示部分内容）"
@@ -391,8 +388,7 @@ def _validate_upload(
     file_name: str | None,
     content_type: str | None,
     data: bytes,
-    *,
-    allow_csv: bool = False,
+    *, allow_csv: bool = False,
 ) -> tuple[str, str, str]:
     name = str(file_name or "").strip()
     if (
@@ -454,6 +450,12 @@ def _validate_signature(suffix: str, data: bytes) -> None:
         except (OSError, zipfile.BadZipFile):
             valid = False
     elif suffix in {".txt", ".md", ".csv"}:
+        if is_rtf_document(data):
+            raise ChatAttachmentRejected(
+                "ATTACHMENT_SIGNATURE_INVALID",
+                RTF_AS_TEXT_MESSAGE,
+                status_code=415,
+            )
         valid = b"\x00" not in data[:8192]
         if suffix == ".csv":
             try:

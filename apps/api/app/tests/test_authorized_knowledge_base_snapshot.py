@@ -13,9 +13,7 @@ from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import (
-    StaticScopeRegistryProvider,
-)
+from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError

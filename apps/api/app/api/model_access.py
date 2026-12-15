@@ -24,9 +24,7 @@ from app.api.auth import (
 )
 from app.application.bootstrap.container import Container, get_container
 from app.application.access.network_policy_service import NetworkPolicyError
-from app.application.model_access.model_purpose_requirements import (
-    required_model_publication_purposes,
-)
+from app.application.model_access.model_purpose_requirements import required_model_publication_purposes
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.model_access.model_access_service import (
     ModelAccessError,
@@ -40,6 +38,7 @@ from app.core.app_config import get_app_config
 from app.core.config import Settings, get_settings
 from app.core.flags import require_flag
 from app.domain.model_access.catalog import PROVIDERS
+from app.infrastructure.llm.model_access_probe import ModelAccessProbe
 from app.domain.model_access.contracts import (
     CatalogRefreshRequestV1,
     CatalogSnapshotV1,
@@ -219,6 +218,7 @@ def get_model_access_service(
         settings.model_access_destinations,
         signature_key=settings.model_access_encryption_key.get_secret_value(),
         current_actor=current_actor,
+        probe=ModelAccessProbe(cloud_catalog_metadata=settings.flags.cloud_catalog_metadata_v1),
         environment_configuration=lambda: environment_model_configuration(settings, app_config),
         required_purposes=required_model_publication_purposes(settings, app_config),
         embedding_snapshot_readiness=getattr(container, "embedding_snapshot_readiness", None),

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from "vue";
+import { formatElapsedTime } from "@/utils/dateTime";
 import type { AuditRecord, QueryActor, QueryLogRecord } from "@/types/observability";
 
 import {
@@ -116,7 +117,7 @@ function actorLabel(record: Pick<QueryLogRecord, "actor_id" | "actor_username" |
 
 function latencyLabel(record: QueryLogRecord): string {
   if (record.reason_codes.includes("REQUEST_OUTCOME_PENDING")) return "终态待确认";
-  return record.record_source === "session_history" ? "历史补录 · 耗时未知" : `${record.latency_ms} ms`;
+  return record.record_source === "session_history" ? "历史补录 · 耗时未知" : formatElapsedTime(record.latency_ms);
 }
 
 const anomalyRecords = computed(() => {
@@ -388,7 +389,7 @@ function formatTime(value: string): string {
             <p v-if="snapshotState === 'loading'" class="snapshot-state" role="status">正在加载五层运行快照...</p>
             <div v-if="snapshotState === 'ready' && operationSnapshot"><h3>执行记录</h3><p class="execution-hint">按已保存的记录展示，不补推缺失阶段。</p><OperationStageRail :key="selectedRecord.request_id" :stages="operationSnapshot.stages" /></div>
             <div v-else-if="snapshotState === 'permission-denied'" class="snapshot-state permission" role="status"><strong>运行快照权限不足</strong><p>{{ snapshotMessage }}</p></div>
-            <div v-else-if="snapshotState === 'legacy'" class="legacy-chain" role="status"><h3>历史请求日志</h3><p>{{ snapshotMessage }} 仅保留请求日志，不估算缺失阶段的状态或耗时。</p><p v-if="selectedRecord.record_source !== 'session_history'">已记录请求总耗时：{{ selectedRecord.latency_ms }} ms</p></div>
+            <div v-else-if="snapshotState === 'legacy'" class="legacy-chain" role="status"><h3>历史请求日志</h3><p>{{ snapshotMessage }} 仅保留请求日志，不估算缺失阶段的状态或耗时。</p><p v-if="selectedRecord.record_source !== 'session_history'">已记录请求总耗时：{{ formatElapsedTime(selectedRecord.latency_ms) }}</p></div>
           </section>
           <section v-else aria-label="证据与核验">
             <p v-if="reviewState === 'loading'" class="snapshot-state" role="status">正在加载证据与核验记录...</p>
@@ -472,7 +473,7 @@ function formatTime(value: string): string {
                     <strong>{{ row.db_slot }} · {{ row.query_id }}</strong>
                     <span>{{ row.outcome }}</span>
                   </div>
-                  <p>{{ row.reason }} · {{ row.row_count }} 行 · {{ row.latency_ms }} ms</p>
+                  <p>{{ row.reason }} · {{ row.row_count }} 行 · {{ formatElapsedTime(row.latency_ms) }}</p>
                 </article>
                 <p v-if="!detailLoading && !relatedAudit.length" class="mono">无关联审计记录。</p>
               </div>

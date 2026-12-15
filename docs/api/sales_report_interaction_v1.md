@@ -61,4 +61,10 @@ start → route(flags.report_task=true) → task_progress*
 
 ## 尚未承诺的能力
 
+对已批准的标准报表，Supervisor 可向 `report` 子图传入 `{plan_hash, goal_id}`。入口验证原请求与方案绑定、grant 有效期与原目标依赖，沿既有执行方法生成数据和制品。子图转交原生 `report_summary`、`answer_view` 和终态，继续服从原客户端的事件订阅。仅带就绪报表的最终视图可产生 `artifact_ready` 专业执行回执。使用 `FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1` 控制。
+
+标准报表入口在期间选择前检查明确的专题或调查指令，如“重点看华东”和“解释销售下降的原因”。现有固定模板无法满足时，路由分别返回 `REPORT_FOCUS_BINDING_REQUIRED`、`REPORT_INVESTIGATION_REQUIRED`，结束本次制品生成。只要求提示异常的月报仍走标准流程。显式月份缺少年份时返回期间澄清；明确相对年份使用请求的本地日期解析。详见[工作方式决策](../decisions/2026-12-09-report-agent-work-modes.md)。
+
+Supervisor 为已识别的标准出报及上述两种拒绝记录服务端 `report_work`，包含已封存的 `plan_hash` 和 `report-work-intent.v1`（`work_mode`、`delivery`）。恢复时校验已存记录；旧日志可以缺省该字段。这是路由结果的审计投影，权限仍由原有 grant 决定。此次落地的交付形态为 report；inline 自主调查见后续实施批次。
+
 普通 inline 分析的受管期间泛化、客户/产品拆分、金额币种确认、跨 Oracle 连接共享 SCN、进程重启恢复运行任务不由本批伪装完成。主期不覆盖时不能因为生成了漂亮模板就宣称报表可用。技术门禁与登录后真实来源对账分别验收。

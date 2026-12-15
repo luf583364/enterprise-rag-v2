@@ -275,7 +275,6 @@ class _QueueCompletion:
             raise response
         if request.operation == "verification_reduce":
             from app.tests.test_attachment_semantic_entailment_verifier import checklist_response
-
             return checklist_response(response, request)
         return response
 
@@ -283,53 +282,29 @@ class _QueueCompletion:
 def _covered_response(data):
     """A scripted complete receipt for these synthetic fixtures, not a quality judge."""
     quotes = []
-    for candidate in data["candidates"]:
-        content = candidate["content"]
-        text = (
-            (content.get("body") or content.get("rows", [[""]])[0][0])
-            if isinstance(content, dict)
-            else content
-        )
-        quotes.append({"claim_id": candidate["id"], "text": text})
-    comparisons = [
-        {
-            "aspect": aspect,
-            "outcome": "matched" if aspect == "operation" else "not_applicable",
-            "answer_quotes": quotes if aspect == "operation" else [],
-            "reason": "fixture",
-        }
-        for aspect in ("object", "operation", "time", "output", "condition")
-    ]
-    return json.dumps(
-        {
-            "units": [
-                {
-                    "id": unit["id"],
-                    "completion": "answered",
-                    "information_state": "determinate",
-                    "claims": [c["id"] for c in data["candidates"]],
-                    "comparisons": comparisons,
-                }
-                for unit in data["request_units"]
-            ]
-        }
-    )
+    for candidate in data['candidates']:
+        content = candidate['content']
+        text = (content.get('body') or content.get('rows', [['']])[0][0]) if isinstance(content, dict) else content
+        quotes.append({'claim_id': candidate['id'], 'text': text})
+    comparisons = [{'aspect': aspect, 'outcome': 'matched' if aspect == 'operation' else 'not_applicable',
+                    'answer_quotes': quotes if aspect == 'operation' else [], 'reason': 'fixture'}
+                   for aspect in ('object', 'operation', 'time', 'output', 'condition')]
+    return json.dumps({'units':[{'id':unit['id'], 'completion':'answered', 'information_state':'determinate',
+        'claims':[c['id'] for c in data['candidates']], 'comparisons':comparisons}
+        for unit in data['request_units']]})
 
 
 class _CoverageQueueCompletion(_QueueCompletion):
     """Complete synthetic summary fixture; coverage does not consume truth recipes."""
 
     def complete(self, request):
-        if "VERIFICATION_DATA_START\n" in request.prompt:
-            data = json.loads(
-                request.prompt.split("VERIFICATION_DATA_START\n", 1)[1].split(
-                    "\nVERIFICATION_DATA_END", 1
-                )[0]
-            )
-            if data.get("task") == "request_coverage":
+        if 'VERIFICATION_DATA_START\n' in request.prompt:
+            data = json.loads(request.prompt.split('VERIFICATION_DATA_START\n', 1)[1]
+                              .split('\nVERIFICATION_DATA_END', 1)[0])
+            if data.get('task') == 'request_coverage':
                 self.requests.append(request)
-                assert data["request_units"] and data["candidates"]
-                assert all(item["content"] for item in data["candidates"])
+                assert data['request_units'] and data['candidates']
+                assert all(item['content'] for item in data['candidates'])
                 return _covered_response(data)
         return super().complete(request)
 
@@ -487,9 +462,7 @@ def test_real_semantic_components_preserve_full_bundle_closure() -> None:
     result = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal_completion),
         verifier=ClaimVerifierV2(
-            semantic_verifier=AttachmentSemanticEntailmentVerifier(
-                verification_completion, max_output_tokens=4096
-            )
+            semantic_verifier=AttachmentSemanticEntailmentVerifier(verification_completion, max_output_tokens=4096)
         ),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
 

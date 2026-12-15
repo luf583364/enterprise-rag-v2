@@ -3,12 +3,8 @@
 from __future__ import annotations
 
 from app.application.delivery.report_render_model_builder import ReportRenderModelBuilder
-from app.application.delivery.report_snapshot_v3_projection import (
-    ReportSnapshotV3RenderModelBuilder,
-)
-from app.application.delivery.report_snapshot_v4_projection import (
-    ReportSnapshotV4RenderModelBuilder,
-)
+from app.application.delivery.report_snapshot_v3_projection import ReportSnapshotV3RenderModelBuilder
+from app.application.delivery.report_snapshot_v4_projection import ReportSnapshotV4RenderModelBuilder
 from app.domain.agent_run.analysis_output_v2 import AnalysisOutputEnvelopeV2
 from app.domain.agent_run.delivery_v2 import DeliveryPlanV2
 from app.domain.agent_run.evidence_v3 import CitationCatalog

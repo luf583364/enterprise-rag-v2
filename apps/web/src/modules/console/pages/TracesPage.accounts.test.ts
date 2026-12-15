@@ -86,7 +86,7 @@ describe("admin account question records", () => {
   });
   it("falls back to recorded total duration without inventing stage timings", async () => {
     const html = await renderPage();
-    expect(html).toContain("已记录请求总耗时：42 ms");
+    expect(html).toContain("已记录请求总耗时：0 秒");
     expect(html).not.toContain('class="timeline"');
     expect(html).toContain("不估算缺失阶段的状态或耗时");
   });

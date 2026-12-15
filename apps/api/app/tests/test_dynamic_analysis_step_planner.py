@@ -6,14 +6,10 @@ import json
 import pytest
 
 from app.domain.agent_run.budget import (
-    BudgetExceededError,
-    ExecutionBudgetController,
-    ExecutionCancellation,
+    BudgetExceededError, ExecutionBudgetController, ExecutionCancellation,
 )
 from app.domain.agent_run.execution_loop import (
-    ExecutionLoopBudgetSnapshotV1,
-    ExecutionPlannerRequestV1,
-    ExecutionStepProposalV1,
+    ExecutionLoopBudgetSnapshotV1, ExecutionPlannerRequestV1, ExecutionStepProposalV1,
 )
 from app.domain.agent_run.planning import AgentExecutionBudget
 from app.infrastructure.llm import model_runtime_scope
@@ -44,8 +40,7 @@ class FakeBudget:
 
     def snapshot(self):
         return ExecutionLoopBudgetSnapshotV1(
-            execution=self.execution.snapshot(),
-            model_steps_used=self.models,
+            execution=self.execution.snapshot(), model_steps_used=self.models,
             evidence_replans_used=0,
         )
 
@@ -65,8 +60,7 @@ class FakeModel:
 def _request(budget, *, step=1):
     original = _planner_request()
     return ExecutionPlannerRequestV1.model_validate(
-        original.model_dump()
-        | {
+        original.model_dump() | {
             "step_index": step,
             "observations": () if step == 1 else original.observations,
             "budget": budget.snapshot(),
@@ -76,9 +70,7 @@ def _request(budget, *, step=1):
 
 def _proposal(request, *, action="execute"):
     return ExecutionStepProposalV1(
-        artifact_id="proposal:synthetic",
-        step_index=request.step_index,
-        action=action,
+        artifact_id="proposal:synthetic", step_index=request.step_index, action=action,
         observation_refs=tuple(item.to_ref() for item in request.observations),
         queries=(_candidate(),) if action == "execute" else (),
         missing_slots=("time_scope",) if action == "clarify" else (),
@@ -86,16 +78,11 @@ def _proposal(request, *, action="execute"):
 
 
 def _planner(budget, **updates):
-    return DynamicAnalysisStepPlannerV1(
-        **(
-            {
-                "budget": budget,
-                "prompt_builder": lambda _request: "trusted bounded synthetic prompt",
-                "source_scope": lambda _request, _prompt: nullcontext(),
-            }
-            | updates
-        )
-    )
+    return DynamicAnalysisStepPlannerV1(**({
+        "budget": budget,
+        "prompt_builder": lambda _request: "trusted bounded synthetic prompt",
+        "source_scope": lambda _request, _prompt: nullcontext(),
+    } | updates))
 
 
 @contextmanager
@@ -104,7 +91,6 @@ def _published(model, seen=None):
         if seen is not None:
             seen.append((purpose, evidence))
         return model
-
     with model_runtime_scope.published_model_scope(resolve):
         yield
 
@@ -267,11 +253,7 @@ def test_failures_share_budget_without_reset_or_silent_retry():
 @pytest.mark.parametrize(
     "raw",
     [
-        "not json",
-        "```json\n{}\n```",
-        "{} {}",
-        "[]",
-        "null",
+        "not json", "```json\n{}\n```", "{} {}", "[]", "null",
         '{"artifact_id":"p","step_index":NaN,"action":"finish"}',
         '{"artifact_id":"p","step_index":Infinity,"action":"finish"}',
         '{"artifact_id":"p","step_index":1,"step_index":1,"action":"finish"}',
@@ -335,13 +317,9 @@ def test_valid_next_step_preserves_actual_observation_refs():
 def test_nested_duplicate_keys_are_rejected_before_pydantic_can_discard_them():
     budget = FakeBudget()
     request = _request(budget)
-    raw = (
-        _proposal(request)
-        .model_dump_json()
-        .replace(
-            '"metric_id":"sales_amount_total"',
-            '"metric_id":"sales_amount_total","metric_id":"sales_amount_total"',
-        )
+    raw = _proposal(request).model_dump_json().replace(
+        '"metric_id":"sales_amount_total"',
+        '"metric_id":"sales_amount_total","metric_id":"sales_amount_total"',
     )
     assert raw != _proposal(request).model_dump_json()
     model = FakeModel(raw)

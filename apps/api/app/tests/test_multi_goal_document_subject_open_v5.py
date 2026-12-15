@@ -17,9 +17,7 @@ from app.application.access.authorized_scope_service import (
 from app.application.query_routing.route_clarification_service import RouteClarificationService
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.application.query_routing.goal_routing_service import GoalRoutingService
-from app.application.query_routing.multi_goal_route_plan_validator import (
-    MultiGoalRoutePlanValidator,
-)
+from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV2
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.domain.query_routing.continuation_context import (

@@ -3,13 +3,12 @@
 import pytest
 
 from app.application.evidence.goal_business_evidence import build_goal_business_evidence
-from app.application.delivery.goal_composite_delivery_projection import (
-    GoalCompositeDeliveryProjectionV1,
-)
+from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
 from app.domain.agent_run.goal_business_delivery import project_goal_business
+from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1, GoalToolResultV1
 from app.tests.test_goal_database_query_access import _case, NOW
 
 
@@ -80,3 +79,48 @@ async def test_known_gaps_survive_all_handoffs_and_do_not_erase_valid_rows(
     if truncated:
         assert "不代表全部" in composite.text
     assert type(composite).model_validate(composite.model_dump(mode="json")) == composite
+
+
+@pytest.mark.anyio
+async def test_partial_permission_denial_keeps_independent_business_evidence_deliverable():
+    handoff, context, tool, _, _, compilation = _case(two_orders=True)
+    binding = await tool.bind_request(context, handoff)
+    batch = await PlanExecutor(
+        (), goal_tools=(binding.tool,), goal_execution_enabled=True, clock=lambda: NOW
+    ).execute_goals(context)
+    denied_values = batch.results[1].model_dump(exclude={"content_hash"})
+    denied_values.update(
+        status="denied",
+        typed_payload=None,
+        source_versions={},
+        error_code="GOAL_EXECUTION_PERMISSION_DENIED",
+    )
+    denied = GoalToolResultV1.build(**denied_values)
+    batch_values = batch.model_dump(exclude={"disposition", "content_hash", "results"})
+    batch = GoalExecutionBatchV1.build(
+        **batch_values,
+        results=(batch.results[0], denied),
+    )
+
+    evidence = build_goal_business_evidence(
+        handoff, compilation, batch, tool._factory, assessed_at=NOW
+    )
+    analysis = analyze_goal_business(evidence, handoff.route, handoff.grant, analyzed_at=NOW)
+    business = project_goal_business(analysis, handoff.grant, projected_at=NOW)
+    status = build_goal_evidence_status_batch(
+        handoff.route, compilation, batch, handoff.grant, assessed_at=NOW
+    )
+    composite = GoalCompositeDeliveryProjectionV1.build(
+        route_plan=handoff.route,
+        grant=handoff.grant,
+        status=status,
+        business=business,
+        projected_at=NOW,
+    )
+
+    assert batch.disposition == "partial"
+    assert len(evidence.entries) == len(analysis.entries) == len(business.analysis.entries) == 1
+    assert composite.outcome == "partial"
+    assert "RD0792504250068" in composite.text
+    assert status.entries[1].reason_code == "GOAL_EXECUTION_PERMISSION_DENIED"
+    assert "暂无可交付的事实回答" in composite.text

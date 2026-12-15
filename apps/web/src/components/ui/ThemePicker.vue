@@ -3,7 +3,9 @@ import { Check, Palette, Search, X } from "@lucide/vue";
 import { computed, nextTick, onBeforeUnmount, ref } from "vue";
 import { useColorTheme, type ColorThemeId } from "../../composables/useColorTheme";
 
-const { colorTheme, setColorTheme, themes } = useColorTheme();
+defineProps<{ workspace?: boolean }>();
+
+const { colorTheme, setColorTheme, themes, workspaceBackground, setWorkspaceBackground } = useColorTheme();
 const currentName = computed(() => themes.find(theme => theme.id === colorTheme.value)?.name);
 const trigger = ref<HTMLButtonElement | null>(null);
 const dialog = ref<HTMLDialogElement | null>(null);
@@ -80,9 +82,14 @@ onBeforeUnmount(() => dialog.value?.close());
     <dialog v-if="open" ref="dialog" class="theme-picker__panel" aria-label="选择配色"
       @cancel.prevent="closePicker" @click="onBackdropClick" @keydown.tab="containTab">
       <header class="theme-picker__header">
-        <div><h2>选择配色</h2><p>切换强调色，工作区保持统一的浅色底面。</p></div>
+        <div><h2>选择配色</h2><p>{{ workspace ? "可以分别选择工作区背景和强调色。" : "选择登录页与工作区共用的强调色。" }}</p></div>
         <button type="button" class="theme-picker__close" aria-label="关闭配色面板" @click="closePicker"><X :size="20" /></button>
       </header>
+      <div v-if="workspace" class="theme-picker__categories theme-picker__background" role="group" aria-label="工作区背景">
+        <span>工作区背景</span>
+        <button type="button" :aria-pressed="workspaceBackground === 'white'" @click="setWorkspaceBackground('white')">纯白（默认）</button>
+        <button type="button" :aria-pressed="workspaceBackground === 'gradient'" @click="setWorkspaceBackground('gradient')">经典渐变</button>
+      </div>
       <div class="theme-picker__toolbar">
         <div class="theme-picker__categories" role="group" aria-label="配色分类">
           <button v-for="item in categories" :key="item.id" type="button" :aria-pressed="category === item.id"
@@ -135,6 +142,8 @@ onBeforeUnmount(() => dialog.value?.close());
 .theme-picker__close:hover { background: var(--c-surface-hover); color: var(--c-text); }
 .theme-picker__toolbar { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .theme-picker__categories { display: flex; gap: 4px; }
+.theme-picker__background { align-items: center; flex-wrap: wrap; }
+.theme-picker__background > span { margin-right: 8px; color: var(--c-text-sub); font-size: var(--text-label); }
 .theme-picker__categories button { border: 0; border-radius: var(--r-md); padding: 7px 12px; color: var(--c-text-sub); background: transparent; font-size: var(--text-label); }
 .theme-picker__categories button[aria-pressed="true"] { color: var(--c-brand-deep); background: var(--c-brand-soft); font-weight: var(--weight-semibold); }
 .theme-picker__search { display: flex; align-items: center; gap: 8px; padding: 6px 10px; color: var(--c-text-sub); }

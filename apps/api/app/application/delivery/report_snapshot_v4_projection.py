@@ -57,8 +57,8 @@ _LABELS = {
 
 def business_display_label(value: str) -> str:
     """Reuse the governed report labels on the compatible Chat surface."""
-    namespace, separator, key = value.partition(".")
-    return _LABELS.get(key, value) if separator and namespace in {"metric", "dimension"} else value
+    namespace, separator, key = value.partition('.')
+    return _LABELS.get(key, value) if separator and namespace in {'metric','dimension'} else value
 
 
 _TITLES = {
@@ -279,7 +279,9 @@ def _validate_closure(
     outputs = tuple(
         AnalysisOutputEnvelopeV2.model_validate(item.model_dump()) for item in analysis_outputs
     )
-    catalogs = tuple(revalidate_citation_catalog(item) for item in citation_catalogs)
+    catalogs = tuple(
+        revalidate_citation_catalog(item) for item in citation_catalogs
+    )
     plans = tuple(DeliveryPlanV2.model_validate(item.model_dump()) for item in delivery_plans)
     if not (len(outputs) == len(catalogs) == len(plans) == len(snapshot.analysis_output_refs)):
         raise ValueError("Report Snapshot v4 projection requires one aligned artifact closure")
@@ -358,11 +360,8 @@ def _narratives(
         assert snapshot is not None
         evidence = {item.evidence_id: item for item in snapshot.analysis_input.evidence.items}
         citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
-        allowed_claims = (
-            {key for section in plan.sections for key in section.binding.claim_ids}
-            if output.findings
-            else set(plan.content_inventory.claim_ids)
-        )
+        allowed_claims = ({key for section in plan.sections for key in section.binding.claim_ids}
+                          if output.findings else set(plan.content_inventory.claim_ids))
         allowed_citations = set(plan.citation_ids)
         for claim in (*snapshot.verified_claims, *output.findings):
             evidence_ids = tuple(item.evidence_id for item in claim.evidence_refs)
@@ -412,11 +411,8 @@ def _kpis(
             if view.title_key == "analysis.report.primary"
         )
         if not primary_views:
-            primary_views = tuple(
-                view
-                for view in output.verified_data_views
-                if view.title_key in {"analysis.summary." + key for key in metric_ids}
-            )
+            primary_views = tuple(view for view in output.verified_data_views
+                                  if view.title_key in {"analysis.summary." + key for key in metric_ids})
         for view in primary_views or output.verified_data_views:
             columns = {item.column_id: item for item in view.columns}
             for row in view.rows:

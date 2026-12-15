@@ -135,7 +135,7 @@ def document_compatibility_text(view: AnswerViewModelV1) -> str:
                 body = f"{block.headline.strip()}\n\n{body}"
             sections.append(body)
         elif block.kind == "key_findings":
-            sections.append("\n".join(f"- {item.text.strip()}" for item in block.items))
+            sections.append("\n\n".join(item.text.strip() for item in block.items))
         elif block.kind == "metric_grid":
             sections.append(
                 "\n".join(
@@ -149,7 +149,7 @@ def document_compatibility_text(view: AnswerViewModelV1) -> str:
         elif block.kind == "chart":
             sections.append(block.accessible_summary)
         elif block.kind == "limitations":
-            sections.append("证据限制：\n" + "\n".join(f"- {item.message}" for item in block.items))
+            sections.append("\n\n".join(item.message for item in block.items))
         elif block.kind == "refusal":
             sections.append(f"{block.title}\n\n{block.message}")
     return "\n\n".join(section for section in sections if section.strip()).strip()

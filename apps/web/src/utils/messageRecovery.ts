@@ -2,18 +2,56 @@ import type { BusinessExecutionStatus } from "@shared/business";
 
 export const CLIENT_STREAM_STOPPED = "client_stream_stopped";
 
+const documentEgress = {
+  title: "资料未通过外发许可检查",
+  hint: "请管理员核对本次问题及历史引用涉及的文档版本、处理目的和模型接收方是否与外发许可一致。",
+};
+const accessReasons = new Map([
+  ["egress_source_denied", documentEgress],
+  ["ATTACHMENT_SOURCE_EGRESS_DENIED", documentEgress],
+  ["KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED", documentEgress],
+  ["source_version_changed", {
+    title: "资料版本已变化", hint: "请重新选择当前版本的资料。需要外发时，请管理员核对该版本的用途和接收方许可。",
+  }],
+  ["network_permission_denied", {
+    title: "当前账号未获准使用此回答方式", hint: "请选择账号可用的回答方式，或请管理员核对该方式的使用权限。",
+  }],
+  ["source_not_readable", {
+    title: "当前无法读取所选资料", hint: "请确认来源仍可访问，并请资料负责人核对当前账号的读取权限。",
+  }],
+]);
+
+export function accessRecovery(status: BusinessExecutionStatus | undefined, codes: readonly string[]) {
+  for (const code of codes) {
+    const reason = accessReasons.get(code);
+    if (reason) return reason;
+  }
+  if (status === "permission_denied" || codes.some(code =>
+    ["permission_denied", "GOAL_EXECUTION_PERMISSION_DENIED", "governed_database_access_denied"].includes(code))) {
+    return { title: "当前账号业务权限不足", hint: "请联系管理员核对本次业务操作所需的权限。重新发送不会自动获得授权。" };
+  }
+}
+
 const reasons: Record<string, { title: string; hint: string }> = {
+  LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE: {
+    title: "数据源未覆盖所选期间",
+    hint: "如需查询这个期间，请联系数据负责人确认可用的历史来源。",
+  },
+  LF_ANALYTICS_PREFLIGHT_TIMEOUT: {
+    title: "业务数据源预检超时",
+    hint: "未取得统计结果。稍后可以重试，持续超时请将请求编号提供给管理员。",
+  },
   [CLIENT_STREAM_STOPPED]: {
     title: "已停止本次回答",
     hint: "已显示的内容可能不完整。你可以补充要求后重新发送，待发送的提问会继续保留。",
   },
   stream_incomplete: {
-    title: "回答传输中断了",
-    hint: "已收到的内容已保留。请检查连接后重新发送；若仍失败，可打开处理详情定位原因。",
+    title: "连接中断，结果待确认",
+    hint: "已收到的内容已保留。请先刷新会话确认原任务结果，避免重复执行；处理详情可查看已记录的过程。",
   },
   stream_timeout: {
     title: "连接长时间没有返回新数据",
-    hint: "已停止等待，本次结果尚未确认。请先查看处理详情或报告中心的任务状态，避免重复执行。",
+    hint: "已停止等待，本次结果尚未确认。已收到的内容已保留，请先刷新会话确认原任务结果，避免重复执行。",
   },
   GOVERNED_ANALYTICS_CONTRACT_INVALID: {
     title: "业务分析接口校验未通过",
@@ -63,10 +101,8 @@ const reasons: Record<string, { title: string; hint: string }> = {
 
 /** Presentation of published outcomes only; never selects a route or retries a request. */
 export function messageRecovery(status: BusinessExecutionStatus | undefined, codes: readonly string[] = []) {
-  if (status === "permission_denied" || codes.some(code => ["permission_denied",
-    "network_permission_denied", "GOAL_EXECUTION_PERMISSION_DENIED", "egress_source_denied"].includes(code))) {
-    return { title: "当前账号权限不足", hint: "请联系管理员核对所需的业务权限与资料许可；重新发送不会自动获得授权。" };
-  }
+  const access = accessRecovery(status, codes);
+  if (access) return access;
   for (const code of codes) {
     if (Object.prototype.hasOwnProperty.call(reasons, code)) return reasons[code];
   }

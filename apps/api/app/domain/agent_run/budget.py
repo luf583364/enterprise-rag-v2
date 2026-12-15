@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from threading import Lock, RLock
 from time import monotonic
 from uuid import uuid4
@@ -126,6 +126,7 @@ class ExecutionBudgetController:
         *,
         now_ms: Callable[[], int] | None = None,
         started_at_ms: int | None = None,
+        initial_calls_by_tool: Mapping[ToolName, int] | None = None,
     ) -> None:
         self._budget = budget
         self._now_ms = now_ms or _monotonic_ms
@@ -138,7 +139,18 @@ class ExecutionBudgetController:
         self._lock = Lock()
         self._state = "active"
         self._reason_code: str | None = None
-        self._calls_by_tool: dict[ToolName, int] = {}
+        prior = dict(initial_calls_by_tool or {})
+        if (any(type(count) is not int or count < 0 for count in prior.values())
+                or sum(prior.values()) > budget.max_calls
+                or any(count > budget.max_calls_by_tool.get(tool, budget.max_calls)
+                       for tool, count in prior.items())):
+            raise ValueError("invalid prior execution calls")
+        if prior:
+            ExecutionBudgetSnapshot.model_validate({
+                "total_calls": sum(prior.values()), "calls_by_tool": prior,
+                "elapsed_ms": 0, "state": "active",
+            }, strict=True)
+        self._calls_by_tool: dict[ToolName, int] = prior
         self._reservations: set[str] = set()
         self._completed: set[str] = set()
 

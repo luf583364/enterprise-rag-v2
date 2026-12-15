@@ -1,6 +1,6 @@
 {
   "name": "enterprise-rag-v2-web",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "echarts": "^6.1.0",
     "fflate": "0.8.3",
     "katex": "0.18.4",
+    "mermaid": "11.17.2",
     "pinia": "^2.1.7",
     "thinking-orbs": "^0.3.2",
     "vue": "^3.4.0",

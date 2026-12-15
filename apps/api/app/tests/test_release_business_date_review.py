@@ -11,6 +11,7 @@ from app.domain.knowledge_base.business_date_review import (
     DocumentTopicReviewV1,
     ReleaseBusinessDateReviewV1,
     ReleaseDocumentReviewV2,
+    ReleaseDocumentReviewV3,
 )
 from app.core.config import FeatureFlags
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
@@ -31,7 +32,12 @@ from app.tests.test_sqlite_knowledge_base_version_store import (
 from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
-def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp_path):
+@pytest.mark.parametrize("term, start, usable", [
+    (None, date(2026, 8, 1), True), ("one_year", date(2000, 1, 1), False),
+    ("two_years", date(2000, 1, 1), False), ("permanent", date(2000, 1, 1), True),
+    ("permanent", date(9999, 1, 1), False),
+])
+def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp_path, term, start, usable):
     versions, sessions, _ = _store(tmp_path)
     SqliteKnowledgeRegistry(sessions).create("kb-1", "Knowledge One")
     objects = _lineage("kb-1")
@@ -61,12 +67,14 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
                 document_id="doc-1",
                 revision_id="revision-1",
                 content_hash="1" * 64,
-                effective_date=date(2026, 8, 1),
+                effective_date=start,
                 reviewed_by="reviewer-1",
                 reviewed_at=_NOW,
             ),
         ),
     )
+    if term:
+        review = ReleaseDocumentReviewV3(**review.model_dump(exclude={"schema_version"}), validity_terms={"doc-1": term})
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_RELEASE_MISMATCH"):
         store.save(review.model_copy(update={"release_manifest_hash": "0" * 64}))
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_DOCUMENT_MISMATCH"):
@@ -88,7 +96,15 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
                 "active_release_id='release-1', row_version=1 WHERE kb_id='kb-1'"
             )
         )
-    assert store.active_date_for(proof) == date(2026, 8, 1)
+    assert store.active_date_for(proof) == (start if usable else None)
+    saved = store.publication_dates("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash)
+    assert saved == {("doc-1", "revision-1", "1" * 64): (start, term)}
+    if term in {"one_year", "two_years"}:
+        leap_start = review.entries[0].model_copy(update={"effective_date": date(2024, 2, 29)})
+        year = 2025 if term == "one_year" else 2026
+        assert review.in_validity_window(leap_start, date(2024, 2, 29))
+        assert review.in_validity_window(leap_start, date(year, 2, 27))
+        assert not review.in_validity_window(leap_start, date(year, 2, 28))
     wrong_table_index = KnowledgeBaseEvidenceLineageV1.model_validate(
         {
             **proof.model_dump(exclude={"chunk_id"}),
@@ -123,6 +139,9 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
     root = Path(__file__).resolve().parents[4]
     assert FeatureFlags(_env_file=None).kb_business_date_review_v1 is False
     assert FeatureFlags(_env_file=None).kb_document_topics_v1 is False
+    assert FeatureFlags(_env_file=None).kb_topic_send_confirmation_v1 is False
+    with pytest.raises(ValueError, match="requires kb_document_topics_v1"):
+        FeatureFlags(_env_file=None, kb_topic_send_confirmation_v1=True)
     assert FeatureFlags(_env_file=None).kb_document_catalog_goal_v1 is False
     assert FeatureFlags(
         _env_file=None, knowledge_base_release_pipeline=True, kb_business_date_review_v1=True
@@ -153,6 +172,7 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
         for name in (
             "FF_V2_KB_BUSINESS_DATE_REVIEW_V1",
             "FF_V2_KB_DOCUMENT_TOPICS_V1",
+            "FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1",
             "FF_V2_KB_DOCUMENT_CATALOG_GOAL_V1",
         ):
             assert f"{name}={str(enabled).lower()}" in content
@@ -165,6 +185,7 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
         for name in (
             "kb_business_date_review_v1",
             "kb_document_topics_v1",
+            "kb_topic_send_confirmation_v1",
             "kb_document_catalog_goal_v1",
         ):
             assert data["feature_flags"][name] is (variant == "local")
@@ -216,6 +237,9 @@ def test_reviewed_topics_require_active_exact_document_revision(tmp_path):
         )
     assert store.active_topics_for(proof) == ("碳纤维", "聚丙烯")
     assert store.active_topic_review_for(proof) == (review.topic_entries[0], review.review_hash)
+    assert store.publication_topics("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash) == {
+        ("doc-1", "revision-1", "1" * 64): ("碳纤维", "聚丙烯"),
+    }
     ref = KnowledgeBaseSnapshotRef(
         kb_id="kb-1",
         release_id="release-1",

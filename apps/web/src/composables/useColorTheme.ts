@@ -15,10 +15,13 @@ export const COLOR_THEMES = [
 ] as const;
 
 export type ColorThemeId = (typeof COLOR_THEMES)[number]["id"];
+type WorkspaceBackground = "white" | "gradient";
 export const COLOR_THEME_STORAGE_KEY = "dhe.color-theme";
+const WORKSPACE_BACKGROUND_STORAGE_KEY = "dhe.workspace-background";
 
 const colorTheme = ref<ColorThemeId>("original");
 const selectedTheme = readonly(colorTheme);
+const workspaceBackground = ref<WorkspaceBackground>("white");
 
 function isColorTheme(value: unknown): value is ColorThemeId {
   return COLOR_THEMES.some((theme) => theme.id === value);
@@ -31,27 +34,54 @@ function applyTheme(theme: ColorThemeId): void {
   }
 }
 
-/** Call before mounting the app so login and workspace share the same palette. */
-export function initializeColorTheme(): void {
-  let stored: string | null = null;
+function readPreference(key: string): string | null {
   try {
-    if (typeof window !== "undefined") stored = window.localStorage.getItem(COLOR_THEME_STORAGE_KEY);
+    return typeof window === "undefined" ? null : window.localStorage.getItem(key);
   } catch {
-    // Private browsing / blocked storage must not prevent sign-in or rendering.
+    return null;
   }
-  applyTheme(isColorTheme(stored) ? stored : "original");
 }
 
-function setColorTheme(theme: ColorThemeId): void {
-  if (!isColorTheme(theme)) return;
-  applyTheme(theme);
+function savePreference(key: string, value: string): void {
   try {
-    if (typeof window !== "undefined") window.localStorage.setItem(COLOR_THEME_STORAGE_KEY, theme);
+    if (typeof window !== "undefined") window.localStorage.setItem(key, value);
   } catch {
     // Switching still works for this page even when the preference cannot persist.
   }
 }
 
+function applyWorkspaceBackground(background: WorkspaceBackground): void {
+  workspaceBackground.value = background;
+  if (typeof document !== "undefined") {
+    document.documentElement.setAttribute("data-workspace-background", background);
+  }
+}
+
+/** Restore appearance preferences before mounting the app. */
+export function initializeColorTheme(): void {
+  const storedBackground = readPreference(WORKSPACE_BACKGROUND_STORAGE_KEY);
+  applyWorkspaceBackground(storedBackground === "gradient" ? "gradient" : "white");
+  const storedTheme = readPreference(COLOR_THEME_STORAGE_KEY);
+  applyTheme(isColorTheme(storedTheme) ? storedTheme : "original");
+}
+
+function setColorTheme(theme: ColorThemeId): void {
+  if (!isColorTheme(theme)) return;
+  applyTheme(theme);
+  savePreference(COLOR_THEME_STORAGE_KEY, theme);
+}
+
+function setWorkspaceBackground(background: WorkspaceBackground): void {
+  applyWorkspaceBackground(background);
+  savePreference(WORKSPACE_BACKGROUND_STORAGE_KEY, background);
+}
+
 export function useColorTheme() {
-  return { colorTheme: selectedTheme, setColorTheme, themes: COLOR_THEMES };
+  return {
+    colorTheme: selectedTheme,
+    setColorTheme,
+    themes: COLOR_THEMES,
+    workspaceBackground: readonly(workspaceBackground),
+    setWorkspaceBackground,
+  };
 }

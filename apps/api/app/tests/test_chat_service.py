@@ -59,7 +59,7 @@ def test_stream_answer_is_chunked_before_citations():
 
 
 def test_clarify_route_skips_citations():
-    events = _collect(ChatRequest(message="这个呢？", stream=True))
+    events = _collect(ChatRequest(message="它呢？", stream=True))
 
     route_event = next(e for e in events if isinstance(e, RouteEvent))
     assert route_event.route == "clarify"
@@ -135,9 +135,7 @@ def test_stream_error_event_is_followed_by_done(monkeypatch):
         raise RuntimeError("forced failure")
         yield ""  # pragma: no cover
 
-    monkeypatch.setattr(
-        "app.application.conversation.chat_service._generate_reply", fail_generation
-    )
+    monkeypatch.setattr("app.application.conversation.chat_service._generate_reply", fail_generation)
     events = _collect(ChatRequest(message="complete question", stream=True))
 
     error_index = next(i for i, event in enumerate(events) if isinstance(event, ErrorEvent))
@@ -545,9 +543,7 @@ def test_multi_question_produces_labeled_sections_and_merged_citations(monkeypat
     from types import SimpleNamespace
 
     from app.api.citations import citation_items_from_evidence
-    from app.application.conversation.legacy_execution_intent_adapter import (
-        LegacyExecutionIntentAdapter,
-    )
+    from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
     from app.tests.test_route_plan_cutover import _planned_proceed
     from app.tests.test_route_plan_fixtures import NOW, _env, _validator
 

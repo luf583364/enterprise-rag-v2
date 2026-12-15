@@ -15,12 +15,9 @@ from datetime import UTC, date, datetime, timedelta
 from app.application.execution.agent_tools import ToolExecutionContextV2
 from app.application.orchestration.artifact_resolver import BoundArtifactResolverV3
 from app.application.execution.execution_control_context import (
-    ExecutionControlContextV2,
-    build_execution_control_context_v2,
+    ExecutionControlContextV2, build_execution_control_context_v2,
 )
-from app.application.orchestration.dynamic_analysis_execution_loop import (
-    DynamicAnalysisExecutionLoopV1,
-)
+from app.application.orchestration.dynamic_analysis_execution_loop import DynamicAnalysisExecutionLoopV1
 from app.application.execution.execution_loop_budget import ExecutionLoopBudgetV1
 from app.application.evidence.execution_loop_evidence import build_execution_loop_evidence_input_v1
 from app.application.evidence.execution_loop_evidence_pipeline import (
@@ -55,10 +52,7 @@ from app.application.delivery.governed_sales_delivery import GovernedSalesDelive
 from app.application.evidence.governed_sales_evidence_pipeline import (
     build_governed_sales_evidence_pipeline,
 )
-from app.application.orchestration.orchestration_runtime import (
-    ExecutionRunOptions,
-    OrchestrationRuntimeV2,
-)
+from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntimeV2
 from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.analysis_input_v2 import AnalysisInputV2
 from app.domain.agent_run.analysis_input_v3 import AnalysisInputV3
@@ -68,9 +62,7 @@ from app.domain.agent_run.delivery_v1 import DeliveryRequestV1
 from app.domain.agent_run.evidence_v2 import EvidenceCitationCatalogV2
 from app.domain.agent_run.evidence_v3 import EvidenceCitationCatalogV3
 from app.domain.agent_run.execution_loop import (
-    ExecutionLoopAnchorV1,
-    ExecutionLoopReceiptV1,
-    ExecutionPlanningErrorV1,
+    ExecutionLoopAnchorV1, ExecutionLoopReceiptV1, ExecutionPlanningErrorV1,
 )
 from app.domain.agent_run.execution_loop_evidence import ExecutionLoopEvidenceInputV1
 from app.domain.agent_run.execution_plan import ExecutionPlan
@@ -135,14 +127,10 @@ class GovernedAnalyticsExecutionNodeV4:
         if self._dynamic_execution_enabled and dynamic_analytics_query_eligible(
             state.query_envelope_ref.artifact_schema_version,
             execution_input.query_spec.query_id,
-            is_report=(
-                execution_input.report_window is not None
-                or "report" in execution_input.analysis_directive.requested_output_shapes
-            ),
+            is_report=(execution_input.report_window is not None
+                       or "report" in execution_input.analysis_directive.requested_output_shapes),
         ):
-            return await self._run_dynamic(
-                state, artifacts, plan, execution_input, control, cancellation
-            )
+            return await self._run_dynamic(state, artifacts, plan, execution_input, control, cancellation)
         parameters = {
             item.parameter_name: item.value
             for item in execution_input.parameter_bindings.parameters
@@ -226,15 +214,10 @@ class GovernedAnalyticsExecutionNodeV4:
 
     async def _run_dynamic(self, state, artifacts, plan, root_input, control, cancellation):
         rebuilt_control = build_execution_control_context_v2(
-            plan,
-            context_id=control.context_id,
-            binding=control.binding,
-            grant=root_input.scope_grant,
-            query_spec=root_input.query_spec,
-            data_profiles=(root_input.data_profile,),
-            source_bindings=(root_input.source_binding,),
-            row_policies=root_input.row_policy_refs,
-            field_policies=root_input.field_policy_refs,
+            plan, context_id=control.context_id, binding=control.binding,
+            grant=root_input.scope_grant, query_spec=root_input.query_spec,
+            data_profiles=(root_input.data_profile,), source_bindings=(root_input.source_binding,),
+            row_policies=root_input.row_policy_refs, field_policies=root_input.field_policy_refs,
             validated_at=control.validated_at,
         )
         if rebuilt_control != control:
@@ -250,8 +233,7 @@ class GovernedAnalyticsExecutionNodeV4:
             raise ValueError("dynamic execution requires its original server budget seed")
         grant = root_input.scope_grant
         deadlines = [
-            state.created_at + timedelta(milliseconds=limits.max_elapsed_ms),
-            grant.expires_at,
+            state.created_at + timedelta(milliseconds=limits.max_elapsed_ms), grant.expires_at
         ]
         if grant.authorization_revalidate_at is not None:
             deadlines.append(grant.authorization_revalidate_at)
@@ -277,12 +259,8 @@ class GovernedAnalyticsExecutionNodeV4:
             )
         try:
             loop = self._dynamic_loop_factory(
-                anchor=anchor,
-                root_input=root_input,
-                artifacts=artifacts,
-                budget=budget,
-                runtime=self._runtime,
-                cancellation=cancellation,
+                anchor=anchor, root_input=root_input, artifacts=artifacts, budget=budget,
+                runtime=self._runtime, cancellation=cancellation,
             )
         except PermissionError:
             if is_owner_run_cancellation_reason(cancellation.reason_code):
@@ -306,42 +284,26 @@ class GovernedAnalyticsExecutionNodeV4:
             }
             if exc.code not in reasons:
                 raise
-            reason = (
-                "GOVERNED_ANALYTICS_TOOL_TIMEOUT"
-                if cancellation.reason_code == "TOOL_TIMEOUT"
-                else reasons[exc.code]
-            )
+            reason = "GOVERNED_ANALYTICS_TOOL_TIMEOUT" if cancellation.reason_code == "TOOL_TIMEOUT" else reasons[exc.code]
             return self._dynamic_terminal(state, budget, "failed", reason)
         if not isinstance(loop, DynamicAnalysisExecutionLoopV1):
             raise TypeError("dynamic factory must return the existing Execution loop")
         outcome = await loop.run(cancellation=cancellation)
         receipt = artifacts.resolve(
-            outcome.receipt_ref,
-            expected_kind="execution-loop-receipt.v1",
+            outcome.receipt_ref, expected_kind="execution-loop-receipt.v1",
             expected_type=ExecutionLoopReceiptV1,
         )
-        if (
-            receipt != ExecutionLoopReceiptV1.model_validate(outcome.receipt.model_dump())
-            or receipt.anchor != anchor
-        ):
+        if receipt != ExecutionLoopReceiptV1.model_validate(outcome.receipt.model_dump()) or receipt.anchor != anchor:
             raise ValueError("dynamic outcome must match its stored original loop receipt")
-        batch_refs = tuple(
-            dict.fromkeys(step.batch_ref for step in receipt.steps if step.status != "reused")
-        )
+        batch_refs = tuple(dict.fromkeys(
+            step.batch_ref for step in receipt.steps if step.status != "reused"
+        ))
         for ref in batch_refs:
-            artifacts.resolve(
-                ref,
-                expected_kind=EXECUTION_BATCH_ARTIFACT_KIND,
-                expected_type=ExecutionResultBatchV2,
-            )
+            artifacts.resolve(ref, expected_kind=EXECUTION_BATCH_ARTIFACT_KIND, expected_type=ExecutionResultBatchV2)
         if is_owner_run_cancellation_reason(cancellation.reason_code):
             return self._dynamic_terminal(
-                state,
-                budget,
-                "cancelled",
-                cancellation.reason_code,
-                batch_refs=batch_refs,
-                cancellation=cancellation,
+                state, budget, "cancelled", cancellation.reason_code,
+                batch_refs=batch_refs, cancellation=cancellation,
             )
         if cancellation.reason_code == "TOOL_TIMEOUT":
             return self._dynamic_terminal(
@@ -349,16 +311,11 @@ class GovernedAnalyticsExecutionNodeV4:
             )
         if receipt.stop_reason != "completed":
             refused = receipt.stop_reason in {
-                "clarification_required",
-                "no_authorized_tools",
-                "authorization_revoked",
+                "clarification_required", "no_authorized_tools", "authorization_revoked"
             }
             return self._dynamic_terminal(
-                state,
-                budget,
-                "refused" if refused else "failed",
-                f"GOVERNED_ANALYTICS_DYNAMIC_{receipt.stop_reason.upper()}",
-                batch_refs=batch_refs,
+                state, budget, "refused" if refused else "failed",
+                f"GOVERNED_ANALYTICS_DYNAMIC_{receipt.stop_reason.upper()}", batch_refs=batch_refs,
             )
         if not batch_refs:
             return self._dynamic_terminal(
@@ -366,76 +323,48 @@ class GovernedAnalyticsExecutionNodeV4:
             )
         now = max(state.updated_at, self._clock())
         manifest = build_execution_loop_evidence_input_v1(
-            outcome=outcome,
-            anchor=anchor,
-            root_input=root_input,
-            artifacts=artifacts,
-            artifact_id=f"execution-loop-evidence:{state.agent_run_id}",
-            checked_at=now,
+            outcome=outcome, anchor=anchor, root_input=root_input, artifacts=artifacts,
+            artifact_id=f"execution-loop-evidence:{state.agent_run_id}", checked_at=now,
         )
         handoff = artifacts.put("execution-loop-evidence-input.v1", manifest)
         return AgentRunStatePatchV4(
-            agent_run_id=state.agent_run_id,
-            expected_revision=state.revision,
-            source_node=self.node_id,
-            idempotency_key=_patch_key(state, self.node_id, "dynamic-executed"),
-            lifecycle="execution_ready",
-            append_execution_batch_refs=batch_refs,
+            agent_run_id=state.agent_run_id, expected_revision=state.revision,
+            source_node=self.node_id, idempotency_key=_patch_key(state, self.node_id, "dynamic-executed"),
+            lifecycle="execution_ready", append_execution_batch_refs=batch_refs,
             execution_loop_evidence_input_ref=handoff,
             budget_state=self._dynamic_budget_state(state, receipt.budget.execution),
-            next_action=_next(
-                "process_evidence",
-                "GOVERNED_ANALYTICS_DYNAMIC_EXECUTION_READY",
-                handoff.artifact_id,
-            ),
-            append_reason_codes=("GOVERNED_ANALYTICS_DYNAMIC_EXECUTION_READY",),
-            updated_at=now,
+            next_action=_next("process_evidence", "GOVERNED_ANALYTICS_DYNAMIC_EXECUTION_READY", handoff.artifact_id),
+            append_reason_codes=("GOVERNED_ANALYTICS_DYNAMIC_EXECUTION_READY",), updated_at=now,
         )
 
     @staticmethod
     def _dynamic_budget_state(state, usage):
         return ExecutionBudgetState(
-            max_calls=state.budget_state.max_calls,
-            used_calls=usage.total_calls,
+            max_calls=state.budget_state.max_calls, used_calls=usage.total_calls,
             max_elapsed_ms=state.budget_state.max_elapsed_ms,
             # The receipt retains the actual overrun; the checkpoint DTO has a hard ceiling.
             elapsed_ms=min(usage.elapsed_ms, state.budget_state.max_elapsed_ms),
         )
 
-    def _dynamic_terminal(
-        self, state, budget, lifecycle, reason, *, batch_refs=(), cancellation=None
-    ):
+    def _dynamic_terminal(self, state, budget, lifecycle, reason, *, batch_refs=(), cancellation=None):
         control = None
         if lifecycle == "cancelled":
-            control = state.control_state.model_copy(
-                update={
-                    "cancellation_requested": True,
-                    "cancellation_reason_code": cancellation.reason_code,
-                }
-            )
+            control = state.control_state.model_copy(update={
+                "cancellation_requested": True,
+                "cancellation_reason_code": cancellation.reason_code,
+            })
         return AgentRunStatePatchV4(
-            agent_run_id=state.agent_run_id,
-            expected_revision=state.revision,
-            source_node=self.node_id,
-            idempotency_key=_patch_key(state, self.node_id, reason.lower()),
-            lifecycle=lifecycle,
+            agent_run_id=state.agent_run_id, expected_revision=state.revision, source_node=self.node_id,
+            idempotency_key=_patch_key(state, self.node_id, reason.lower()), lifecycle=lifecycle,
             append_execution_batch_refs=batch_refs,
             budget_state=self._dynamic_budget_state(state, budget.snapshot().execution),
             control_state=control,
-            next_action=_next(
-                {"failed": "fail", "refused": "refuse", "cancelled": "cancel"}[lifecycle], reason
-            ),
+            next_action=_next({"failed": "fail", "refused": "refuse", "cancelled": "cancel"}[lifecycle], reason),
             append_reason_codes=(reason,),
-            append_safe_errors=(
-                SafeRunErrorV2(
-                    error_id=f"error:{state.state_id}:{reason.lower()}",
-                    code=reason,
-                    source_node=self.node_id,
-                    retryable=False,
-                ),
-            )
-            if lifecycle == "failed"
-            else (),
+            append_safe_errors=(SafeRunErrorV2(
+                error_id=f"error:{state.state_id}:{reason.lower()}", code=reason,
+                source_node=self.node_id, retryable=False,
+            ),) if lifecycle == "failed" else (),
             updated_at=max(state.updated_at, self._clock()),
         )
 

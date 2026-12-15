@@ -21,13 +21,11 @@ harness = shared_harness
 
 def _records(h, request_id):
     with h.sessions() as session:
-        return session.scalars(
-            select(NetworkPolicyAuditRow).where(
-                NetworkPolicyAuditRow.request_id == request_id,
-                NetworkPolicyAuditRow.operation.in_({"egress_decision"})
-                | NetworkPolicyAuditRow.operation.like("synthetic_planning_%"),
-            )
-        ).all()
+        return session.scalars(select(NetworkPolicyAuditRow).where(
+            NetworkPolicyAuditRow.request_id == request_id,
+            NetworkPolicyAuditRow.operation.in_({"egress_decision"})
+            | NetworkPolicyAuditRow.operation.like("synthetic_planning_%"),
+        )).all()
 
 
 def _expected(call, decision):
@@ -40,9 +38,9 @@ def _expected(call, decision):
         "request": value.request_ref_hash + ":" + value.planner_request_hash,
         "content": value.source.content_hash + ":" + value.prompt_hash,
         "actual_prompt": sha256(call.input_text.get_secret_value().encode()).hexdigest(),
-        "input_sources": canonical_sha256(
-            [source.model_dump(mode="json", round_trip=True) for source in call.input_sources]
-        ),
+        "input_sources": canonical_sha256([
+            source.model_dump(mode="json", round_trip=True) for source in call.input_sources
+        ]),
         "source": canonical_sha256(value.source),
         "context": canonical_sha256(call.context),
         "destination": canonical_sha256(call.binding),
@@ -54,17 +52,10 @@ def _expected(call, decision):
         for operation, proof in values.items()
     }
     expected.update(
-        (
-            "synthetic_planning_result",
-            f"{call_hash}:{value.step_index}:{index}:{result_hash}:{observation_hash}",
-        )
-        for index, (result_hash, observation_hash) in enumerate(
-            zip(
-                value.result_ref_hashes,
-                value.observation_ref_hashes,
-                strict=True,
-            )
-        )
+        ("synthetic_planning_result", f"{call_hash}:{value.step_index}:{index}:{result_hash}:{observation_hash}")
+        for index, (result_hash, observation_hash) in enumerate(zip(
+            value.result_ref_hashes, value.observation_ref_hashes, strict=True,
+        ))
     )
     return expected
 
@@ -84,17 +75,12 @@ def _capture(h, monkeypatch):
 
 @pytest.mark.parametrize("observed", [False, True])
 def test_exact_permit_and_actual_call_hashes_are_audited_before_secret_and_send(
-    configured,
-    monkeypatch,
-    observed,
+    configured, monkeypatch, observed,
 ):
     run = _runtime(configured, monkeypatch, observed=observed)
     captured = _capture(configured, monkeypatch)
     with run.scope.model_sources(run.request, run.prompt):
-        assert (
-            run.runtime.resolve("analysis_planning", None).complete(_completion(run.prompt))
-            == run.proposal.model_dump_json()
-        )
+        assert run.runtime.resolve("analysis_planning", None).complete(_completion(run.prompt)) == run.proposal.model_dump_json()
     assert run.timeline == ["policy_allowed", "secret", "policy_allowed"]
     assert len(run.client.calls) == 1 and len(captured) == 2
     rows = _records(configured, run.runtime.context.request_id)
@@ -106,11 +92,8 @@ def test_exact_permit_and_actual_call_hashes_are_audited_before_secret_and_send(
     assert all(row.outcome == "egress_allowed" and len(row.object_id) <= 256 for row in rows)
     raw = str([row.__dict__ for row in rows])
     for forbidden in (
-        run.prompt,
-        run.synthetic.root_input.analysis_directive.resolved_query,
-        SECRET,
-        run.synthetic.producer.producer_ref.artifact_id,
-        run.synthetic.producer.scenario_ref.artifact_id,
+        run.prompt, run.synthetic.root_input.analysis_directive.resolved_query, SECRET,
+        run.synthetic.producer.producer_ref.artifact_id, run.synthetic.producer.scenario_ref.artifact_id,
         run.synthetic.root_input.scope_grant.grant_id,
     ):
         assert forbidden not in raw
@@ -129,29 +112,19 @@ def test_denied_actual_prompt_is_distinguishable_from_the_approved_prompt(config
     assert len(captured) == 1 and captured[0][1].outcome == "deny"
     call, decision = captured[0]
     rows = _records(configured, run.runtime.context.request_id)
-    assert {
-        (row.operation, row.object_id) for row in rows if row.operation != "egress_decision"
-    } == _expected(call, decision)
+    assert {(row.operation, row.object_id) for row in rows if row.operation != "egress_decision"} == _expected(call, decision)
     expected_hash = call.synthetic_planning.input.prompt_hash
     actual_hash = sha256(rejected.encode()).hexdigest()
     assert expected_hash != actual_hash
-    assert any(
-        row.operation == "synthetic_planning_actual_prompt" and row.object_id.endswith(actual_hash)
-        for row in rows
-    )
-    assert any(
-        row.operation == "synthetic_planning_content" and row.object_id.endswith(expected_hash)
-        for row in rows
-    )
+    assert any(row.operation == "synthetic_planning_actual_prompt" and row.object_id.endswith(actual_hash) for row in rows)
+    assert any(row.operation == "synthetic_planning_content" and row.object_id.endswith(expected_hash) for row in rows)
     assert all(row.outcome == "egress_source_denied" for row in rows)
     assert rejected not in str([row.__dict__ for row in rows])
 
 
 @pytest.mark.parametrize("fail_at", ["secret", "transport"])
 def test_partial_synthetic_audit_failure_rolls_back_the_entire_call_and_blocks_io(
-    configured,
-    monkeypatch,
-    fail_at,
+    configured, monkeypatch, fail_at,
 ):
     run = _runtime(configured, monkeypatch)
     original = configured.network_store._audit
@@ -178,11 +151,7 @@ def test_partial_synthetic_audit_failure_rolls_back_the_entire_call_and_blocks_i
         decisions = [row for row in rows if row.operation == "egress_decision"]
         assert len(decisions) == 1
         call_hash = sha256(decisions[0].object_id.encode()).hexdigest()
-        assert all(
-            row.object_id.startswith(call_hash + ":")
-            for row in rows
-            if row.operation != "egress_decision"
-        )
+        assert all(row.object_id.startswith(call_hash + ":") for row in rows if row.operation != "egress_decision")
         assert any(row.operation == "synthetic_planning_step" for row in rows)
         assert any(row.operation == "synthetic_planning_permit" for row in rows)
 
@@ -198,11 +167,9 @@ def test_unvalidated_hash_fields_can_never_be_written_as_raw_audit_content(confi
 
     def tamper_before_record(*args, **kwargs):
         permit = kwargs["synthetic_planning"]
-        forged = permit.model_copy(
-            update={
-                "input": permit.input.model_copy(update={"producer_ref_hash": attempted}),
-            }
-        )
+        forged = permit.model_copy(update={
+            "input": permit.input.model_copy(update={"producer_ref_hash": attempted}),
+        })
         kwargs["synthetic_planning"] = forged
         kwargs["synthetic_planning_call"] = kwargs["synthetic_planning_call"].model_copy(
             update={"synthetic_planning": forged},
@@ -218,6 +185,4 @@ def test_unvalidated_hash_fields_can_never_be_written_as_raw_audit_content(confi
 
 
 def test_existing_summary_audit_failure_remains_fail_closed(configured, monkeypatch):
-    legacy_summary.test_summary_audit_failure_prevents_provider_io_and_rolls_back_decision(
-        configured, monkeypatch
-    )
+    legacy_summary.test_summary_audit_failure_prevents_provider_io_and_rolls_back_decision(configured, monkeypatch)

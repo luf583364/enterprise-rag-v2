@@ -54,3 +54,4 @@ export function themeFixtureFor(path, method, input, capabilities) {
    cohorts:['raw_material_candidate','finished_product_candidate','review_required','outside_pp_default'].map((id,i)=>({id,label:['原料候选','制品候选','待复核','默认范围外'][i],records:i?0:12,missing_date:0,missing_buyer:0,buyer_count:i?0:1,repeat_buyers:i?0:1,displayed_buyers:i?0:1,buyers:i?[]:[buyer],months:i?[]:buyer.months,countries:[]})),
    limitations:['界面验收示例，未连接真实业务数据。']}};
 }
+

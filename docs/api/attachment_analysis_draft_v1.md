@@ -52,6 +52,8 @@ Delivery 消费此 Analysis 决定，只显示“当前已核验材料不足以�
 - 单 claim 使用既有 `AttachmentDocumentContentV2` 的 `document`，或 `AttachmentRecordSetV1` 的 `record_set`，二者互斥。文档槽位决定语义：finding 为原文事实，recommendation 为补充建议。原文提出的方法也属于 finding，不应冒充新建议。
 - 未验证输入允许无损格式归一化：conclusion 的 title/body/items/note 合成一段；recommendation 的列表逐项拆成独立候选，每条保留共同 title/body/note、原 audience/source_refs 以及该条 text/children/title/note。换行转为空格，随后验证原严格 document DTO。conclusion/overview 的冗余 fact/inference 分类均清除，始终由服务器槽位决定为 inference；finding 与 recommendation 的事实/建议冲突仍拒绝。归一化不授予内容可信度，所有文字仍进入原 ClaimVerifier；展开后仍受 22 个候选、12 条建议、原每字段长度和 Analysis 总预算约束。
 - 表格 claim 明确声明 `fact` 或 `recommendation`。`source_type_column` 是用户表格的来源类型列索引；该列事实行必须是“原文明确”，建议行必须是“补充建议”。这些词是本版本来源语义标签，其他列名与内容由任务决定。结构验证只防标签自相矛盾，内容和来源关系仍须独立语义核验。
+
+核验接线（2026-11-12）：Draft 的 `source_type_column` 校验成功后，宿主将其传入内部 record claim 的规范化文本，供核验器区别来源标记与原表数据列。该派生索引不出现在模型工具的 `record_set` 输入 schema 中，也不在 Draft 持久化结构内重复保存；旧的无索引 record claim 仍可读取。它只说明字段职责，不能豁免来源语义、事实或引用核验；不存在第二套引用映射。
 - 混合列特例：record 可带 `supplementary_columns`（默认空、唯一且在列范围内的零基索引），对应每格必须以“补充建议：”开头且有正文。来源类型列不能标 supplementary。此时整体 claim 必须为 recommendation，原来源类型格仍保留“原文明确”或“补充建议”，其语义仅覆盖非 supplementary 内容；这些旧内容和新格内嵌事实仍须独立核验，不能把整行 recommendation 当作免责。生成表修改入口只允许给新追加列加此标记，不得重标旧格。空 metadata 的 canonical claim 文本保持旧三字段形式；已核验 View DTO 不变，明确前缀随真实单元格值保留到文件。
 - 每组记录只有一种 statement kind；服务器按行生成独立候选，逐行核验与拒绝。输入至多 22 个候选组；每表和跨表均按实际行数提交，由 Analysis 的 Claim、输出、时间预算约束；保持既有每表 2–8 列、文本长度及 Analysis 总预算。文档候选沿用 1 个 conclusion、1 个 overview、0–8 个 finding、至多 12 个 recommendation；纯记录候选无需叙述槽位。
 - 短答特例只允许整个 draft 恰好一个 conclusion，不强造 overview/finding。它仍是受前提约束的 inference，整段必须经独立核验；单独 overview/finding/recommendation 仍不满足文档合同。Delivery 仅在闭合 snapshot 唯一语义候选为已核验 conclusion、无被拒候选且无表格时省略完整模板占位，保留必要限制与引用。完整分析因拒绝而仅余结论不能借此隐藏降级。
@@ -69,6 +71,10 @@ Delivery 消费此 Analysis 决定，只显示“当前已核验材料不足以�
 本合同不放宽 `ExtractedTable`，不改变 SSE、前端 DTO 或来源引用身份。表格落盘、下载、幂等和后续修改由已有交付与任务入口负责；本合同测试通过不代表三轮用户验收完成。
 
 ## 同一请求中的语义修订反馈
+
+2026-11-12 修订接线补齐：记录单元格的拒绝诊断包含原文片段与位置，同一字段中其余通过逐片段核验的文字可作为修订上下文返回。所有片段、引用范围及关系检查先完成，协议或权限失败不产生这类保留提示。该提示沿用 `unsupported_summary`，不将局部通过升级为整行通过，也不参与 Delivery 组装。
+
+`revise_attachment_analysis.record_revisions` 支持可选 `cell_updates[{column_index,value}]`，列索引为严格整数、零基、不重复且必须在原行范围内。提供该字段时省略整行 `values`，服务端从当前 draft 原样复制其余单元格。原 `values` 整行替换兼容保留；删除仍要求显式 `values=null` 且不含单元格更新，空操作不能被解释为删除。来源分类列、已有工作簿原始列、未拒绝行及来源访问边界与旧接口一致，替换或范围错误不修改 draft。新行值依旧进入整行事实核验和请求覆盖核验，没有自动补写未知或提前交付。未修改公共 API/SSE、引用或历史内容合同。
 
 可选 `rejected_documents[].unsupported_summary` 保存同次核验返回的具体缺口诊断。它是非空字符串，在既有回包预算内完整保留。仅当拒绝 Claim 与候选文字和 Evidence 完整匹配时透传给修订，供宿主对照已读原文。字段无值时省略，沿用原 reason_code 行为。记录行诊断沿同一规则进入现有修订反馈。
 
@@ -107,6 +113,18 @@ rejection remain mandatory. Labels classify unverified candidates, not truth.
 
 
 ## 记录行语义修订反馈（2026-11-03，本地已整合）
+
+### 2026-11-12：事实通过但回答缺项的行
+
+`AttachmentDraftReviewV1` 增加可选 `coverage_record_coordinates`，形如 `[[candidate_index, row_index]]`。默认空且序列化省略，旧反馈及哈希不变。它仅绑定覆盖核验中 `outcome=missing` 的实际 answer quote 所引用的已核验行，按原行文本、精确来源集合和 statement_kind 唯一匹配；不将整项要求涉及的所有行都开放，也不从解释句猜索引。缺失或多义匹配继续走已有段落修订/补充方式。事实拒绝与覆盖缺项保持不同集合。
+
+同一 `draft_hash` 下，工具允许用 `cell_updates` 补充这些行，不允许整行替换。2026-11-12 revision 20 补齐全稿组织修订：覆盖核验可在原 `output` 比较中指出整组重复，并引用需要合并的现有正文/行；在原 `condition` 比较中定位标题导致的规定/建议归属错误。工具允许在这些明确列出的修订位置显式 `document/values=null` 移除重复项，先在现有位置保留独有信息；删除不提供替换来源，已有生成表格行仍禁止删除，未列内容不开放。合并后的全文重新核验事实和覆盖，丢失要求仍阻止完整交付，反馈本身不授权交付。来源标签、原生成表格的已有列和来源范围仍受原保护；反馈、待修订提示、选中原文及任务上下文投影保留这些坐标。修订操作记录使用实际提交/暂存的坐标，不再只记录事实拒绝行。
+
+分句事实核验的内部 prompt 数据保留 `governing_unit_ids`，只按已有文档 title、item/children 结构绑定父级单元；批次调用同步加候选前缀，避免跨候选串接。核验在既有 `polarity_condition` 关系中对照标题及其管辖内容与来源的约束强度。该元数据不判断具体业务语义、不新增输出协议或调用，也不影响引用身份与 Delivery。转述材料建议和规定都是有来源的事实陈述，新增建议仍沿原 recommendation 核验语义。
+
+事实核验区分原文明确的缺项与材料未能证明的值。原文显式否定信息供给时，按同一否定作用域内明确列出的字段核对，保留同字段的合法改写和并列项；未提及某字段或登记快照不能推导该字段无值。禁止推断句和有依据的未知继续按原语义核验。这些检查用于既有首稿及修订核验，不增加模型调用或公共协议。
+
+共同条件的适用对象由全稿覆盖核验检查：条件只出现在一行，不自动覆盖其余适用对象。生成与修订可选择明确适用于该对象组的共用段落，或在各适用行保留条件；不要求重复排版。覆盖回执在既有 `condition` 比较中报告丢失的条件、对象和答案位置，并引用受影响行的现有身份字段，以进入上述有限行修订。独属于某一对象的条件不扩到其它对象。沿用原 schema 和独立事实核验，不从前端或确定性文本规则猜测业务适用范围。
 
 复用 `AttachmentDraftReviewV1` 与原内部回调，新增可选 `rejected_records: tuple[AttachmentDraftRejectedRecordV1, ...]`，默认空且序列化省略，旧 document-only payload/hash 不变。每项为 `{candidate_index, row_index, reason_code, unsupported_summary?}`：两个索引均严格整数、零基，分别指向**规范化后** draft.claims（0–21）及该 record_set.rows（0–31）。来源标签连续分组可能使规范化坐标不同于原模型 raw JSON；宿主必须使用 review.draft_hash 所绑定的保存 draft。坐标唯一，同一候选不能同时为文档和记录，两个拒绝集合至少一个非空；rejected_documents 仍是必填字段，record-only 时传空数组。
 

@@ -5,6 +5,8 @@ import { identityApi, IdentityApiError } from "@/api/identity";
 import type { Department, UserDirectoryItem } from "@/types/identity";
 import { useAuthStore } from "@/stores/auth";
 import AppSelect from "@/components/ui/AppSelect.vue";
+import GrantExpirySelect from "./authorization/GrantExpirySelect.vue";
+import { useQueryGrantFields } from "./authorization/useQueryGrantFields";
 
 const auth = useAuthStore();
 const canRead = computed(() => auth.hasCapability("authorization.grant.read"));
@@ -17,8 +19,8 @@ const users = ref<UserDirectoryItem[]>([]);
 const subjectType = ref<"DEPARTMENT" | "USER">("DEPARTMENT");
 const subjectId = ref("");
 const query = ref("");
-const reason = ref("");
-const until = ref("");
+const { reason, customReason, reasonOptions, grantReason, until, validity, validityOptions, hasValidity, resolveExpiry }
+  = useQueryGrantFields(subjectType);
 const loading = ref(false);
 const saving = ref(false);
 const findingUsers = ref(false);
@@ -28,8 +30,8 @@ let loadGeneration = 0;
 let userGeneration = 0;
 const canSave = computed(() => canManage.value && !loading.value && !saving.value
   && selectedSourceEnabled.value
-  && Boolean(selected.value && subjectId.value && reason.value.trim().length >= 3)
-  && (subjectType.value !== "USER" || Boolean(until.value)));
+  && Boolean(selected.value && subjectId.value && grantReason.value.length >= 3)
+  && hasValidity.value);
 const selectedSourceEnabled = computed(() => sources.value.find(source => source.source_id === selected.value)?.status === "enabled");
 const sourceOptions = computed(() => sources.value.map(source => ({
   value: source.source_id,
@@ -94,11 +96,8 @@ async function findUsers() {
 
 async function saveGrant() {
   if (!canSave.value) return;
-  const expires = until.value ? new Date(until.value) : null;
-  if (expires && (!Number.isFinite(expires.getTime()) || expires.getTime() <= Date.now())) {
-    error.value = "请选择未来的到期时间。";
-    return;
-  }
+  const expiry = resolveExpiry();
+  if ("error" in expiry) { error.value = expiry.error; return; }
   saving.value = true;
   const source = selected.value;
   notice.value = "";
@@ -106,7 +105,7 @@ async function saveGrant() {
   try {
     await databaseAccessApi.grant(source, {
       subject_type: subjectType.value, subject_id: subjectId.value,
-      grant_reason: reason.value.trim(), valid_until: expires?.toISOString() ?? null,
+      grant_reason: grantReason.value, valid_until: expiry.validUntil,
     });
     if (selected.value === source) {
       await loadGrants();
@@ -203,8 +202,18 @@ function message(caught: unknown) {
             aria-label="授权对象"
           />
         </label>
-        <label>到期时间{{ subjectType === "USER" ? "（必填）" : "（可选）" }}<input v-model="until" type="datetime-local" :required="subjectType === 'USER'" /></label>
-        <label class="reason">授权原因<input v-model="reason" minlength="3" maxlength="256" required placeholder="说明这项工作为什么需要访问此来源" /></label>
+        <label for="database-access-validity">授权有效期
+          <AppSelect id="database-access-validity" v-model="validity" :options="validityOptions"
+            :disabled="saving || loading" aria-label="授权有效期" placeholder="请选择有效期" />
+        </label>
+        <GrantExpirySelect v-if="validity === 'custom'" v-model="until" :disabled="saving || loading" />
+        <label class="reason" for="database-access-reason">授权原因
+          <AppSelect id="database-access-reason" v-model="reason" :options="reasonOptions"
+            :disabled="saving || loading" aria-label="授权原因" placeholder="请选择授权原因" />
+        </label>
+        <label v-if="reason === 'other'" class="reason">补充原因
+          <input v-model="customReason" minlength="3" maxlength="256" required placeholder="简要说明用途（至少 3 个字）" />
+        </label>
         <button type="submit" :disabled="!canSave">{{ saving ? "保存中…" : "保存查询授权" }}</button>
       </fieldset>
     </form>

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
@@ -32,6 +33,12 @@ from app.application.access.legacy_authorization_policy_adapter import LEGACY_AU
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
 from app.infrastructure.persistence.db import init_db, make_engine, make_session_factory
 from app.infrastructure.persistence.identity_store import IdentityStore
+
+
+_MCP_READ_PATH = re.compile(
+    r"/api/(?:knowledge-bases|admin/knowledge-base-operations/"
+    r"(?:kb/[^/]+/documents|jobs(?:/[^/]+/[^/]+)?))"
+)
 
 
 def get_identity_service(settings: Settings = Depends(get_settings)) -> IdentityService:
@@ -75,11 +82,17 @@ def optional_principal(
         "OPTIONS",
     }:
         require_trusted_origin(request, settings)
-    return identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    _check_mcp_key_scope(request, request.headers.get("X-API-Key", ""), settings)
+    principal = identity_service.authenticate(request.cookies.get(settings.auth_cookie_name))
+    if principal is not None:
+        request.state.authorization_audit_actor_id = principal.user_id
+    return principal
 
 
 def require_trusted_origin(request: Request, settings: Settings) -> None:
     """Reject cross-site cookie writes; JSON-only clients without browser headers remain supported."""
+    if _requires_https_auth(settings) and request.url.scheme != "https":
+        raise HTTPException(403, detail={"code": "https_required"})
     origin = request.headers.get("origin")
     fetch_site = request.headers.get("sec-fetch-site")
     if fetch_site == "cross-site":
@@ -123,11 +136,15 @@ def _normalized_origin(value: str) -> tuple[str, str, int] | None:
         return None
 
 
+def _requires_https_auth(settings: Settings) -> bool:
+    return settings.app_env.lower() in {"staging", "prod", "production"}
+
+
 def validate_auth_configuration(settings: Settings) -> None:
     origins = tuple(_normalized_origin(value) for value in settings.cors_origin_list)
     if any(value is None for value in origins):
         raise RuntimeError("credentialed CORS requires explicit HTTP(S) origins")
-    if settings.app_env.lower() in {"staging", "prod", "production"}:
+    if _requires_https_auth(settings):
         if (
             not settings.auth_cookie_secure
             or not origins
@@ -354,6 +371,25 @@ def _is_valid_api_key(x_api_key: str, settings: Settings) -> bool:
     return secrets.compare_digest(provided, expected)
 
 
+def _check_mcp_key_scope(request: Request, raw_key: str, settings: Settings) -> bool:
+    provided = _normalize_key(raw_key)
+    flags = getattr(settings, "flags", None)
+    if not provided or not getattr(flags, "mcp_readonly_v1", False):
+        return False
+    key = _normalize_key(settings.mcp_readonly_api_key.get_secret_value())
+    if not (
+        deployment_api_key_configured(key)
+        and key != _normalize_key(settings.api_key)
+        and secrets.compare_digest(provided, key)
+    ):
+        return False
+    request.state.authorization_audit_actor_id = "mcp-readonly"
+    if request.method != "GET" or not _MCP_READ_PATH.fullmatch(request.url.path):
+        raise HTTPException(403, detail="MCP credential is restricted to catalog and ChangeJob reads")
+    request.state.mcp_readonly_authenticated = True
+    return True
+
+
 def _normalize_key(value: str) -> str:
     return str(value or "").strip()
 
@@ -369,6 +405,8 @@ def _authenticated_or_api_key_principal(
     if principal is not None:
         return principal
     if _is_valid_api_key(x_api_key, settings):
+        return _legacy_admin_principal(settings)
+    if getattr(request.state, "mcp_readonly_authenticated", False):
         return _legacy_admin_principal(settings)
     return None
 

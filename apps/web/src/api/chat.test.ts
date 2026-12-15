@@ -141,6 +141,34 @@ describe("chat api", () => {
     }
   });
 
+  it.each([false, true])("settles on a bounded failure with the connection still open (done in buffer: %s)", async withDone => {
+    let source!: ReadableStreamDefaultController<Uint8Array>;
+    const cancel = vi.fn();
+    const events: ChatEvent[] = [];
+    const response = new Response(new ReadableStream<Uint8Array>({
+      start(controller) {
+        source = controller;
+        controller.enqueue(new TextEncoder().encode([
+          'event: start\ndata: {"type":"start","request_id":"failed"}\n\n',
+          'event: error\ndata: {"type":"error","code":"egress_source_denied","message":"Source denied"}\n\n',
+          ...(withDone ? ['event: done\ndata: {"type":"done","request_id":"failed","latency_ms":10}\n\n'] : []),
+        ].join("")));
+      }, cancel,
+    }), { headers: { "Content-Type": "text/event-stream", "X-Agent-Run-ID": "failed-run" } });
+    vi.stubGlobal("fetch", vi.fn(async () => response));
+    let settled = false;
+    const pending = streamChat({ message: "q" }, { onEvent: event => events.push(event) }).then(() => { settled = true; });
+    try {
+      await vi.waitFor(() => expect(settled).toBe(true));
+      expect(events.map(event => event.type)).toEqual(withDone ? ["start", "error", "done"] : ["start", "error"]);
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(response.body?.locked).toBe(false);
+    } finally {
+      if (!cancel.mock.calls.length) source.close();
+      await pending;
+    }
+  });
+
   it("bounds a silent stream, cancels its reader, and releases the connection", async () => {
     vi.useFakeTimers();
     let source!: ReadableStreamDefaultController<Uint8Array>;

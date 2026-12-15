@@ -43,9 +43,9 @@ def test_builtin_catalog_never_falls_back_from_an_unknown_exact_pin() -> None:
 
 
 def test_catalog_provider_has_no_execution_or_external_provider_dependency() -> None:
-    source = (
-        Path(__file__).parents[1] / "application" / "skills" / "skill_catalog_provider.py"
-    ).read_text(encoding="utf-8")
+    source = (Path(__file__).parents[1] / "application" / "skills" / "skill_catalog_provider.py").read_text(
+        encoding="utf-8"
+    )
 
     assert "PlanExecutor" not in source
     assert "AgentTool" not in source
