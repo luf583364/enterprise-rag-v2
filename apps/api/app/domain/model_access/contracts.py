@@ -195,6 +195,7 @@ class MetadataProvenanceV1(MetadataProvenanceWriteV1):
 
 
 class ModelEntryWriteV1(ModelAccessDTO):
+    recorded_version: DisplayName | None = None
     reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId | None = None
     model_id: ObjectId
@@ -205,6 +206,7 @@ class ModelEntryWriteV1(ModelAccessDTO):
 
 
 class ModelEntryV1(ModelAccessDTO):
+    recorded_version: DisplayName | None = None
     reasoning_effort: ReasoningEffort | None = None
     model_entry_id: ObjectId
     revision: Revision
@@ -229,7 +231,13 @@ class CatalogEntryV1(ModelAccessDTO):
     provider_key: ObjectId
     model_id: ObjectId
     display_name: DisplayName
-    source: Literal["builtin", "discovered", "manual"]
+    source: Literal["builtin", "discovered", "manual", "official"]
+    model_version: DisplayName | None = None
+    version_source: Literal["account", "deepseek_official", "reference"] | None = None
+    reference_date: Annotated[str, StringConstraints(pattern=r"^\d{4}-\d{2}-\d{2}$")] | None = None
+    documentation_unavailable: bool = False
+    previous_version: DisplayName | None = None
+    previous_display_name: DisplayName | None = None
     metadata: ModelCapabilitiesV1 | None = None
     model_kind: ModelKind | None = None
     metadata_source_ref: Annotated[str, StringConstraints(max_length=2048)] | None = None

@@ -250,6 +250,8 @@ class ModelAccessProbe:
             headers={"Authorization": f"Bearer {secret}"} if secret else {},
         )
         rows = response.get("models" if ollama else "data")
+        if not ollama and "data" not in response and isinstance(response.get("models"), list):
+            rows = response["models"]
         if not ollama and "data" not in response and isinstance(response.get("models"), dict):
             mapping = response["models"]
             if len(mapping) > 1000 or any(not isinstance(item, dict) or item.get("id", key) != key
@@ -265,7 +267,9 @@ class ModelAccessProbe:
                 raise ProviderRequestFailed()
             if any(ord(char) < 32 or ord(char) == 127 for char in name):
                 raise ProviderRequestFailed()
-            label = None if ollama else row.get("display_name", row.get("name"))
+            label = None if ollama else row.get("display_name")
+            if not ollama and (label is None or isinstance(label, str) and not label.strip()):
+                label = row.get("name")
             if label is not None and (
                 not isinstance(label, str) or len(label) > 120
                 or any(ord(char) < 32 or ord(char) == 127 for char in label)
@@ -291,8 +295,11 @@ class ModelAccessProbe:
                         raise ProviderRequestFailed()
                     # Some catalogs allow the full window for output; publication needs room for input.
                     capabilities = capabilities.model_copy(update={"max_output_tokens": None})
+                version = next((value.strip() for value in (row.get("model_version"), row.get("version"))
+                                if isinstance(value, str) and len(value) <= 120 and value.isprintable() and value.strip()), None)
                 entries[name] = CatalogEntryV1(
                     provider_key=connection["provider_key"], model_id=name,
+                    model_version=version, version_source="account" if version else None,
                     display_name=(label.strip() if label else "") or name[:120],
                     source="discovered", account_listed=True,
                     needs_review=not bool(capabilities and capabilities.context_tokens and capabilities.max_output_tokens),

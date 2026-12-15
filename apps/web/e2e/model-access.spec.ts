@@ -342,6 +342,60 @@ test("account discovery in model selection adds multiple models without automati
   expect(probes.map(probe => probe.model_id)).toEqual(["test-chat-a", "test-chat-b"]);
 });
 
+for (const [savedName, shownName] of [
+  ["团队主模型", "团队主模型"],
+  ["DeepSeek V4.1 Flash · 1017", "DeepSeek V4.1 Flash · 1214"],
+]) {
+test(`same model ID refreshes the version and displays ${shownName}`, async ({ page }, testInfo) => {
+  const seed = existingConfiguration();
+  Object.assign(seed.connections[0], { provider_key: "deepseek", display_name: "DeepSeek" });
+  Object.assign(seed.models[0], { model_id: "deepseek-flash", display_name: savedName,
+    recorded_version: savedName === shownName ? "DeepSeek-V4.1-Flash-1017" : null });
+  const { writes, probes, operations } = await setup(page, false, seed, true);
+  await page.route("**/api/model-access/v1/providers", route => route.fulfill({ json: [
+    { provider_key: "deepseek", display_name: "DeepSeek", adapter_ids: ["openai_compatible"], catalog_discovery: "authenticated" },
+  ] }));
+  const entry = { provider_key: "deepseek", model_id: "deepseek-flash", display_name: "DeepSeek-V4.1-Flash",
+    source: "discovered", account_listed: true, needs_review: false, last_seen_at: "2026-12-15T02:00:00Z",
+    model_version: "DeepSeek-V4.1-Flash-1214", version_source: "deepseek_official" };
+  await page.route("**/api/model-access/v1/catalog/refresh", route => route.fulfill({ json: {
+    catalog_version: "current", refresh_state: "fresh", entries: [entry],
+  } }));
+  await page.reload();
+  await page.getByLabel("搜索模型服务").fill("1214");
+  const row = page.getByRole("row").filter({ hasText: "deepseek-flash" });
+  await expect(row.locator("strong")).toHaveText(shownName);
+  if (savedName === shownName) {
+    await expect(row).toContainText("1017");
+    await expect(page.getByText(/检测到版本变化/)).toBeVisible();
+  } else {
+    await expect(row).not.toContainText("1017");
+    await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText(shownName);
+  }
+  await expect(row).toContainText("官方版本 · DeepSeek-V4.1-Flash-1214");
+  await page.screenshot({ path: testInfo.outputPath("version.png"), fullPage: true });
+  await row.getByRole("button", { name: "重新测试" }).click();
+  await expect.poll(() => probes.length).toBe(1);
+  expect(probes[0]).toMatchObject({ model_id: "deepseek-flash", purpose_id: "answer" });
+  await page.getByRole("button", { name: "管理模型" }).click();
+  await expect(page.locator(".selected-model strong").first()).toHaveText(shownName);
+  await page.getByRole("button", { name: "编辑模型 1", exact: true }).click();
+  await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue(shownName);
+  await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
+  await expect(page.getByLabel("筛选模型")).toHaveValue("1214");
+  await page.getByLabel("筛选模型").fill("v4.1 flash 1214");
+  await expect(page.locator(".catalog-list button")).toHaveCount(1);
+  await page.getByRole("button", { name: /更新版本记录为/ }).click();
+  expect(writes).toHaveLength(0);
+  await page.getByRole("button", { name: "保存修改", exact: true }).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0].connections[0].models[0]).toMatchObject({
+    model_id: "deepseek-flash", display_name: shownName, recorded_version: entry.model_version,
+  });
+  expect(operations).not.toContain("publish");
+});
+}
+
 for (const [provider, adapter] of [["glm", "glm"], ["openai", "openai_compatible"]]) {
   test(`page entry discovers a new ${provider} model before opening management`, async ({ page }, testInfo) => {
     const seed = existingConfiguration();

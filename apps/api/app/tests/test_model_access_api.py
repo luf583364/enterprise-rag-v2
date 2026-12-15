@@ -933,6 +933,7 @@ def test_catalog_refresh_updates_same_id_name_through_real_probe_without_changin
     assert "quick_start/pricing" in refreshed["entries"][0]["metadata_source_ref"]
     assert first["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1017"
     assert refreshed["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1103"
+    assert refreshed["entries"][0]["previous_display_name"] == "DeepSeek-V4.1-Flash-1017"
     assert refreshed["entries"][0]["model_id"] == first["entries"][0]["model_id"] == "deepseek-flash"
     assert refreshed["catalog_version"] != first["catalog_version"]
     assert _ok(h.client.get(PREFIX + "/catalog", params={"provider_key": "deepseek", "connection_id": draft["connections"][0]["connection_id"]})) == refreshed
@@ -943,6 +944,56 @@ def test_catalog_refresh_updates_same_id_name_through_real_probe_without_changin
     assert transport.calls == 3
     assert _ok(h.client.get(PREFIX + "/draft")) == draft
     assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
+def test_catalog_version_record_requires_current_observation_and_preserves_alias(harness):
+    h = harness
+    saved = _save(h)
+    request = _saved_test(saved)
+    request.pop("model_id")
+    request.pop("purpose_id")
+    current = CatalogEntryV1(provider_key=saved["connections"][0]["provider_key"], model_id="synthetic-model",
+                             source="discovered", display_name="Remote", model_version="v1",
+                             account_listed=True, version_source="account", needs_review=False)
+    h.service.probe.discover = lambda *args: [current]
+    _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    current = current.model_copy(update={"model_version": "v2"})
+    refreshed = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert refreshed["entries"][0]["previous_version"] == "v1"
+    payload = _write_back(saved, bind=False)
+    model = payload["connections"][0]["models"][0]
+    model["recorded_version"] = "v1"
+    assert h.client.put(PREFIX + "/draft", json=payload).status_code == 409
+    model["recorded_version"] = "v2"
+    updated = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert updated["models"][0]["recorded_version"] == "v2"
+    assert updated["models"][0]["display_name"] == "Synthetic model"
+    legacy = _ok(h.client.put(PREFIX + "/draft", json=_write_back(updated, bind=False)))
+    assert legacy["models"][0]["recorded_version"] == "v2"
+    assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
+def test_catalog_documentation_outage_only_returns_a_dated_reference(harness):
+    h = harness
+    saved = _save(h)
+    request = _saved_test(saved)
+    request.pop("model_id")
+    request.pop("purpose_id")
+    current = CatalogEntryV1(provider_key=saved["connections"][0]["provider_key"], model_id="synthetic-model",
+                             source="discovered", display_name="Remote", model_version="release-10",
+                             account_listed=True, version_source="deepseek_official", needs_review=False)
+    h.service.probe.discover = lambda *args: [current]
+    first = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    current = current.model_copy(update={"model_version": None, "version_source": None, "documentation_unavailable": True})
+    for _ in range(2):
+        result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+        entry = result["entries"][0]
+        assert result["refresh_state"] == "fresh" and entry["account_listed"]
+        assert entry["version_source"] == "reference" and entry["model_version"] == "release-10"
+        assert entry["reference_date"] == first["last_success_at"][:10]
+    payload = _write_back(saved, bind=False)
+    payload["connections"][0]["models"][0]["recorded_version"] = "release-10"
+    assert h.client.put(PREFIX + "/draft", json=payload).status_code == 409
 
 
 def test_failed_or_changed_model_requires_new_test_and_never_activates(harness):

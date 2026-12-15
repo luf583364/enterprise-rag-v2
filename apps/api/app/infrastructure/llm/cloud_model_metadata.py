@@ -1,5 +1,6 @@
-"""Anonymous capacity suggestions for exact cloud provider and model identities."""
+"""Anonymous model documentation for exact cloud provider and endpoint identities."""
 
+import re
 import time
 from collections.abc import Callable
 
@@ -7,6 +8,34 @@ from app.domain.model_access.contracts import CatalogEntryV1, ModelCapabilitiesV
 from app.domain.network_policy.targets import DestinationDenied, DestinationPolicy
 from app.infrastructure.governed_http import GovernedHttpClient, ProviderRequestFailed
 from app.infrastructure.llm.glm_catalog_documentation import OVERVIEW_DESTINATION, OVERVIEW_URL, parse_chat_limits
+
+DEEPSEEK_URL = "https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md"
+DEEPSEEK_DESTINATION = DestinationPolicy(
+    destination_id="deepseek-public-model-versions", destination_revision=1,
+    display_name="DeepSeek 官方模型版本", network_mode="connected", base_url=DEEPSEEK_URL,
+)
+
+
+def deepseek_versions(document: bytes) -> dict[str, str]:
+    """Join IDs and versions by table column, ignoring repeated labels and footnotes."""
+    header = []
+    for line in document.decode("utf-8").splitlines():
+        if not line.strip().startswith("|"):
+            header = []
+            continue
+        cells = [cell.strip().strip("`") for cell in line.strip().strip("|").split("|")]
+        if cells[0] == "模型":
+            header = [re.sub(r"\(\d+\)$", "", cell).strip("`") for cell in cells]
+        elif cells[0] == "模型版本" and len(header) == len(cells):
+            versions = {}
+            for model_id, version in zip(header, cells):
+                if not re.fullmatch(r"deepseek-[a-z0-9.-]{1,100}", model_id):
+                    continue
+                if not re.fullmatch(r"DeepSeek-[A-Za-z0-9.-]{1,100}", version) or model_id in versions:
+                    return {}
+                versions[model_id] = version
+            return versions
+    return {}
 
 
 # Regional and subscription endpoints can serve different models under the same ID.
@@ -63,24 +92,39 @@ def read_provider_shard(client, shard: str, authorize, timeout: float) -> tuple[
 def enrich_cloud_catalog(entries: dict[str, CatalogEntryV1], connection: dict, client: GovernedHttpClient,
                          authorize: Callable[[], None], deadline: float) -> None:
     shard = PROVIDER_SHARDS.get((connection["provider_key"], connection["base_url"].rstrip("/")))
-    if not entries or not shard:
+    if not shard:
         return
     limits = {}
-    if shard == "zhipuai" and any(not e.metadata or not e.metadata.max_output_tokens or not e.metadata.context_tokens for e in entries.values()):
+    versions = {}
+    if shard in ("zhipuai", "deepseek"):
+        target = DEEPSEEK_DESTINATION if shard == "deepseek" else OVERVIEW_DESTINATION
         remaining = deadline - time.monotonic()
         if remaining > 0:
             try:
-                document = client.request_bytes(OVERVIEW_DESTINATION, OVERVIEW_URL, method="GET", authorize=authorize,
+                document = client.request_bytes(target, target.base_url, method="GET", authorize=authorize,
                                                 headers={"Accept": "text/markdown"}, timeout=remaining / 2, max_bytes=262_144)
-                limits = parse_chat_limits(document)
+                if shard == "deepseek":
+                    versions = deepseek_versions(document)
+                else:
+                    limits = parse_chat_limits(document)
             except (ProviderRequestFailed, DestinationDenied, UnicodeDecodeError):
                 authorize()
+    # Public documentation can suggest a model, never confirm access to it.
+    existing_ids = {key.lower() for key in entries} if shard == "zhipuai" else set(entries)
+    for model_id in versions or limits:
+        if model_id not in existing_ids and len(entries) < 1000:
+            entries[model_id] = CatalogEntryV1(
+                provider_key=connection["provider_key"], model_id=model_id, display_name=model_id,
+                source="official", account_listed=False, needs_review=True,
+            )
     rows = {}
     source = ""
     remaining = deadline - time.monotonic()
-    if remaining > 0 and any(not e.metadata or None in (e.metadata.context_tokens, e.metadata.max_output_tokens,
-                                                         e.metadata.structured_output, e.metadata.vision, e.metadata.tool_calls)
-                             for e in entries.values()):
+    if remaining > 0 and any(
+        not e.metadata or None in (e.metadata.context_tokens, e.metadata.max_output_tokens,
+                                   e.metadata.structured_output, e.metadata.vision, e.metadata.tool_calls)
+        for e in entries.values() if e.account_listed
+    ):
         try:
             source, rows = read_provider_shard(client, shard, authorize, remaining)
         except (ProviderRequestFailed, DestinationDenied):
@@ -97,7 +141,7 @@ def enrich_cloud_catalog(entries: dict[str, CatalogEntryV1], connection: dict, c
                 known.setdefault("max_output_tokens", budgets[1])
                 sources.append(OVERVIEW_URL)
         row = rows.get(model_id)
-        if isinstance(row, dict) and row.get("id") == model_id:
+        if entry.account_listed and isinstance(row, dict) and row.get("id") == model_id:
             extra = {key: value for key, value in community_fields(row).items() if key not in known}
             combined = known | extra
             if (combined.get("context_tokens") and combined.get("max_output_tokens") and
@@ -107,8 +151,12 @@ def enrich_cloud_catalog(entries: dict[str, CatalogEntryV1], connection: dict, c
                 known.update(extra)
                 sources.append(source)
         caps = ModelCapabilitiesV1(**known) if known else None
+        version = versions.get(model_id) if not entry.model_version else None
         entries[model_id] = entry.model_copy(update={
+            "model_version": entry.model_version or version,
+            "version_source": "deepseek_official" if version else entry.version_source,
+            "documentation_unavailable": shard in ("zhipuai", "deepseek") and not (limits or versions),
             "metadata": caps, "metadata_source_ref": "; ".join(sources) or None,
             "model_kind": "chat" if budgets or (caps and source and source in sources) else entry.model_kind,
-            "needs_review": not bool(caps and caps.context_tokens and caps.max_output_tokens),
+            "needs_review": not entry.account_listed or not (caps and caps.context_tokens and caps.max_output_tokens),
         })

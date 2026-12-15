@@ -14,7 +14,7 @@ import ModelSettingsPanel from "@/modules/console/components/ModelSettingsPanel.
 import ModelConnectionDrawer from "@/modules/console/components/ModelConnectionDrawer.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
-import { connectionDisplayName, modelDisplayName } from "@/utils/modelDisplayName";
+import { catalogVersionLabel, connectionDisplayName, matchesCatalogModel, modelDisplayName } from "@/utils/modelDisplayName";
 import { useAuthStore } from "@/stores/auth";
 import { useDialogueStore } from "@/stores/dialogue";
 import { IdentityApiError } from "@/api/identity";
@@ -148,7 +148,9 @@ function modelStatus(model: ModelEntryV1) {
   return model.validation_state === "ready" ? "校验通过 · 待发布" : "草稿 · 待校验";
 }
 function modelOptionLabel(model: ModelEntryV1) {
-  const name = modelDisplayName(model, draft.value?.connections.find(connection => connection.connection_id === model.connection_id)?.provider_key);
+  const connection = draft.value?.connections.find(item => item.connection_id === model.connection_id);
+  const entry = connection && freshEntries(connection).find(item => item.model_id === model.model_id);
+  const name = modelDisplayName(model, connection?.provider_key, entry);
   return name.toLowerCase() === model.model_id.toLowerCase() ? name : `${name} · ${model.model_id}`;
 }
 const modelsForEdit = computed(
@@ -204,8 +206,23 @@ const configurationStatus = computed(() => {
   return state.value?.active_release_id ? "已有发布配置" : "草稿尚未发布";
 });
 const matchesProvider = (name: string) => name.toLocaleLowerCase().includes(providerSearch.value.trim().toLocaleLowerCase());
+function freshEntries(connection: ConnectionDraftV1) {
+  const check = catalogChecks.value[connection.connection_id];
+  if (check?.revision !== connection.revision || check.snapshot?.refresh_state !== "fresh"
+    || state.value?.disabled_connection_ids.includes(connection.connection_id)) return [];
+  return check.snapshot.entries.filter(entry => entry.account_listed || entry.source === "official");
+}
+function serviceModels(connection: ConnectionDraftV1) {
+  const entries = new Map(freshEntries(connection).map(entry => [entry.model_id, entry]));
+  return modelsOf(connection).map(model => {
+    const entry = entries.get(model.model_id);
+    return { model, entry, name: modelDisplayName(model, connection.provider_key, entry) };
+  });
+}
 const visibleConnections = computed(() => modelConnections.value.filter(connection => matchesProvider(connection.display_name)
   || matchesProvider(connection.provider_key)
+  || modelsOf(connection).some(model => matchesProvider(model.model_id) || matchesProvider(model.display_name))
+  || freshEntries(connection).some(entry => matchesCatalogModel(entry, providerSearch.value))
   || matchesProvider(modelProviders.value.find(provider => provider.provider_key === connection.provider_key)?.display_name ?? connection.provider_key)));
 const activeCapabilityNotice = computed(() => {
   if (!active.value) return "";
@@ -368,11 +385,40 @@ function catalogNotice(connection: ConnectionDraftV1) {
   const snapshot = check.snapshot;
   if (check.failed || (snapshot && snapshot.refresh_state !== "fresh")) return "模型目录检查失败，可在“管理模型”中重试。";
   if (!snapshot) return "正在检查云端模型目录…";
-  const configured = new Set(modelsOf(connection).map(item => item.model_id));
+  const models = serviceModels(connection);
+  const configured = new Set(models.map(({ model }) => model.model_id));
   const candidates = snapshot.entries.filter(item => item.account_listed && !configured.has(item.model_id));
-  if (!candidates.length) return "已检查账号目录，暂无待添加模型。";
-  const examples = candidates.slice(0, 3).map(item => modelDisplayName(item, connection.provider_key)).join("、");
-  return `账号目录有 ${candidates.length} 个待添加模型（${examples}），可在“管理模型”中选择。`;
+  const suggestions = snapshot.entries.filter(item => item.source === "official" && !configured.has(item.model_id));
+  const examples = candidates.slice(0, 3).map(item => modelDisplayName(item, connection.provider_key, item)).join("、");
+  const notices = [];
+  if (candidates.length) notices.push(`账号目录有 ${candidates.length} 个待添加模型（${examples}）。`);
+  if (suggestions.length) notices.push(`官方文档另有 ${suggestions.length} 个候选，账号权限待核对。`);
+  if (models.some(({ model, entry }) => entry?.account_listed && entry.model_version && entry.version_source !== "reference"
+    && (model.recorded_version || entry.previous_version) && model.recorded_version !== entry.model_version))
+    notices.push("检测到版本变化，建议重新测试后在管理模型中更新记录。");
+  else if (models.some(({ model, entry }) => !model.recorded_version && entry?.account_listed && entry.model_version && entry.version_source !== "reference"))
+    notices.push("已查到版本，可在「管理模型」中首次记录。");
+  if (models.some(({ entry }) => entry?.previous_display_name && !entry.model_version))
+    notices.push("同一模型 ID 的目录名称已变化，请核对。");
+  if (snapshot.entries.some(item => item.documentation_unavailable)) notices.push("官方资料暂时无法核对，已读取账号目录。");
+  return notices.join(" ") || "账号目录已核对。";
+}
+function testPurpose(kind?: string): ModelPurposeId {
+  if (kind === "rerank") return "document_rerank";
+  if (kind === "embedding" || kind === "ocr") return kind;
+  return "answer";
+}
+async function retestModel(connection: ConnectionDraftV1, model: ModelEntryV1) {
+  if (!canManage.value || busy.value || state.value?.disabled_connection_ids.includes(connection.connection_id)) return;
+  await perform(async isCurrent => {
+    const result = await modelAccessApi.test({
+      connection_id: connection.connection_id, connection_revision: connection.revision,
+      model_id: model.model_id, purpose_id: testPurpose(model.model_kind),
+    });
+    if (!isCurrent()) return;
+    if (result.status !== "passed") throw new Error(`${model.model_id} 测试失败（${result.error_code ?? "请稍后重试"}）`);
+    message.value = `${model.model_id} 连接测试通过。`;
+  });
 }
 function acceptCatalog(connection: ConnectionDraftV1, snapshot: CatalogSnapshotV1) {
   catalogChecks.value[connection.connection_id] = {
@@ -430,6 +476,7 @@ function connectionWrite(connection: ConnectionDraftV1): ConnectionWriteV1 {
       .map((model) => ({
         model_entry_id: model.model_entry_id,
         model_id: model.model_id,
+        recorded_version: model.recorded_version,
         display_name: model.display_name,
         model_kind: model.model_kind,
         capabilities: { ...model.capabilities },
@@ -533,15 +580,7 @@ async function saveConnection(connection: ConnectionWriteV1, testedModels: (stri
         const entry = draft.value!.models.find(
           (item) => item.connection_id === savedConnection.connection_id && item.model_id === model,
         );
-        const kind = entry?.model_kind;
-        const purpose =
-          kind === "rerank"
-            ? "document_rerank"
-            : kind === "embedding"
-              ? "embedding"
-              : kind === "ocr"
-                ? "ocr"
-                : "answer";
+        const purpose = testPurpose(entry?.model_kind);
         const result = await modelAccessApi.test({
           connection_id: savedConnection.connection_id,
           connection_revision: testConnection.revision,
@@ -920,7 +959,7 @@ async function moreHistory() {
           </div>
         </section>
 
-        <div class="service-toolbar"><p class="muted">{{ configurationStatus }} · {{ modelConnections.length }} 个服务</p><label v-if="modelConnections.length > 3" class="provider-search field-shell"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索已配置服务"></label></div>
+        <div class="service-toolbar"><p class="muted">{{ configurationStatus }} · {{ modelConnections.length }} 个服务</p><label v-if="modelConnections.length" class="provider-search field-shell"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索服务、模型 ID 或版本"></label></div>
         <p v-if="activeCapabilityNotice" class="muted" role="status">{{ activeCapabilityNotice }}</p>
         <p v-if="environmentError" class="error" role="alert">{{ environmentError }}请重新加载。</p>
         <p v-if="environmentNotice" class="muted" role="status">{{ environmentNotice }}</p>
@@ -952,10 +991,30 @@ async function moreHistory() {
             <caption class="sr-only">{{ connection.display_name }}的模型</caption><colgroup><col class="name-col"><col class="kind-col"><col class="state-col"><col class="action-col"></colgroup>
             <thead><tr><th>模型名称</th><th>模型类型</th><th>配置状态</th><th>操作</th></tr></thead>
             <tbody>
-              <tr v-for="model in modelsOf(connection)" :key="model.model_entry_id">
-                <td><strong :title="`模型 ID：${model.model_id}`">{{ modelDisplayName(model, connection.provider_key) }}</strong></td>
+              <tr v-for="{ model, entry, name } in serviceModels(connection)" :key="model.model_entry_id">
+                <td>
+                  <strong>{{ name }}</strong>
+                  <small class="muted">模型 ID · {{ model.model_id }}</small>
+                  <small v-if="model.recorded_version" class="muted">已记录 · {{ model.recorded_version }}</small>
+                  <template v-if="entry">
+                    <small v-if="entry.model_version" class="catalog-version">{{ catalogVersionLabel(entry) }}</small>
+                    <small v-else class="muted">目录名称 · {{ entry.display_name }}（未单列版本）</small>
+                    <small v-if="entry.previous_version && !model.recorded_version">上次版本 · {{ entry.previous_version }}</small>
+                    <small v-else-if="entry.previous_display_name && !entry.model_version">上次目录名称 · {{ entry.previous_display_name }}</small>
+                    <small v-if="entry.source === 'official'">仅官方文档列出，账号未确认</small>
+                    <small class="muted">
+                      {{ entry.version_source === 'deepseek_official' ? 'DeepSeek 官方规格表' : entry.source === 'official' ? '官方文档' : '账号目录' }}
+                      {{ entry.last_seen_at ? ' · 核对于 ' + new Date(entry.last_seen_at).toLocaleString('zh-CN', { hour12: false }) : '' }}
+                    </small>
+                    <a v-if="connection.provider_key === 'deepseek'" href="https://api-docs.deepseek.com/zh-cn/updates/" target="_blank" rel="noopener noreferrer">查看更新内容</a>
+                    <a v-else-if="connection.provider_key === 'glm'" href="https://docs.bigmodel.cn/cn/guide/start/model-overview" target="_blank" rel="noopener noreferrer">查看官方模型概览</a>
+                  </template>
+                </td>
                 <td>{{ kindLabels[model.model_kind] }}</td><td><span class="model-state">{{ modelStatus(model) }}</span></td>
-                <td><button :disabled="!canManage || busy" :aria-label="`编辑 ${modelDisplayName(model, connection.provider_key)}`" @click="openConnection(connection, undefined, 'model', model.model_entry_id)">编辑</button></td>
+                <td><div class="row-actions">
+                  <button :disabled="!canManage || busy" :aria-label="`编辑 ${name}`" @click="openConnection(connection, undefined, 'model', model.model_entry_id)">编辑</button>
+                  <button v-if="entry?.account_listed" :disabled="!canManage || busy" title="调用此模型进行连接测试，可能产生 API 费用" @click="retestModel(connection, model)">重新测试</button>
+                </div></td>
               </tr><tr v-if="!modelsOf(connection).length"><td colspan="4" class="muted">尚未添加模型。点击“管理模型”选择目录候选或手动添加。</td></tr>
             </tbody>
           </table>
@@ -1068,6 +1127,7 @@ async function moreHistory() {
   <ModelConnectionDrawer
     v-if="drawerOpen && canManage" :key="editing?.connection_id ?? initialProviderKey ?? 'new'"
     :initial-provider-key="initialProviderKey" :initial-view="drawerView" :initial-model-id="editingModelId"
+    :initial-filter="editing && drawerView === 'models' && freshEntries(editing).some(item => matchesCatalogModel(item, providerSearch)) ? providerSearch : ''"
     :connection="editing" :models="modelsForEdit" :providers="addingSearch ? searchProviders : modelProviders" :destinations="destinations"
     :existing-connections="draft?.connections"
     :opening-catalog="editing && catalogChecks[editing.connection_id]?.revision === editing.revision ? catalogChecks[editing.connection_id].request : undefined"
@@ -1211,6 +1271,9 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 .model-table td:last-child,.model-table th:last-child { text-align: right; }
 .model-table strong { font-weight: var(--weight-medium); }
 .model-table small { display: block; margin-top: 4px; }
+.model-table a { display: inline-block; margin-top: 6px; color: var(--c-brand-link); font-size: var(--text-label); }
+.catalog-version { font-weight: var(--weight-semibold); }
+.row-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 6px; }
 .model-state { font-size: var(--text-label); }
 .binding-list { min-width: 0; }
 .binding-row { display: grid; grid-template-columns: 150px minmax(0,1fr) 100px; align-items: center; gap: 16px; padding: 14px 0; border-bottom: var(--border-width) solid var(--console-border); }

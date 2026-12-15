@@ -88,7 +88,8 @@ BUILTIN_MODELS: Final = {
     # Official text-model candidates; not account entitlements.
     # https://docs.bigmodel.cn/cn/guide/start/model-overview
     "glm": (
-        "glm-5.4", "glm-5.3", "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
+        "glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.3-flashx-legal",
+        "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
         "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6",
         "glm-4.5", "glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash",
         "glm-4-long", "glm-4-flashx-250414", "glm-4-flash-250414",
@@ -98,7 +99,7 @@ BUILTIN_MODELS: Final = {
     "deepseek": ("deepseek-flash", "deepseek-v4-pro"),
     "moonshot": ("kimi-k2.6",),
 }
-CATALOG_VERSION = "model-catalog.2026-12-09.v1"
+CATALOG_VERSION = "model-catalog.2026-12-15.v1"
 # Conservative decimal K/M budgets from the official overview above. Other
 # capabilities stay unknown; a catalogue entry never proves a successful call.
 GLM_TEXT_BUDGETS: Final = {

@@ -5,7 +5,7 @@ import { Plus, Check, ArrowLeft } from "@lucide/vue";
 import ModelSettingsPanel from "./ModelSettingsPanel.vue";
 import ModelFields from "./ModelFields.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
-import { modelDisplayName } from "@/utils/modelDisplayName";
+import { catalogVersionLabel, matchesCatalogModel, modelDisplayName } from "@/utils/modelDisplayName";
 import { modelAccessApi, type ConnectionProbe, type ModelDestination } from "@/api/modelAccess";
 import type { CatalogSnapshotV1, ConnectionDraftV1, ModelEntryV1, ModelAccessDraftWriteV1, ProviderDescriptorV1 } from "@shared/modelAccess";
 
@@ -16,6 +16,7 @@ const props = defineProps<{
   initialProviderKey?: string;
   initialView?: "connection" | "models" | "model";
   initialModelId?: string;
+  initialFilter?: string;
   openingCatalog?: Promise<CatalogSnapshotV1>;
   connection?: ConnectionDraftV1;
   existingConnections?: ConnectionDraftV1[];
@@ -50,6 +51,7 @@ const value = ref<ConnectionWrite>({
   credential: props.connection ? { action: "retain" } : { action: "remove" },
   models: props.models.map(model => ({
     model_entry_id: model.model_entry_id, model_id: model.model_id, display_name: model.display_name,
+    recorded_version: model.recorded_version,
     model_kind: model.model_kind, capabilities: { ...model.capabilities },
     reasoning_effort: model.reasoning_effort ?? null,
     metadata_provenance: { source: model.metadata_provenance.source, source_ref: model.metadata_provenance.source_ref ?? null },
@@ -58,7 +60,7 @@ const value = ref<ConnectionWrite>({
 const key = ref("");
 const credentialAction = ref<"retain" | "replace" | "remove">(props.connection ? "retain" : "replace");
 const catalog = ref<CatalogSnapshotV1>();
-const filter = ref("");
+const filter = ref(props.initialFilter ?? "");
 const busy = ref(false);
 const localError = ref("");
 const message = ref("");
@@ -100,15 +102,36 @@ const destination = computed(() => availableDestinations.value.find(item => item
 const destinationHint = computed(() => !availableDestinations.value.length
   ? `尚未登记 ${provider.value?.display_name ?? "此服务"} 的可用接收地址。请由部署管理员登记后重新读取地址。`
   : "请选择该供应商的服务地址；使用代理时请确认代理支持此供应商。未选择地址前不会发送 API Key。");
-const candidates = computed(() => (catalog.value?.entries ?? []).map(item => ({ ...item, display_name: modelDisplayName(item, value.value.input.provider_key) })).filter(item => `${item.display_name} ${item.model_id}`.toLowerCase().includes(filter.value.toLowerCase())));
+const freshModels = computed(() => new Map((catalog.value?.refresh_state === "fresh" ? catalog.value.entries : [])
+  .map(entry => [entry.model_id, entry])));
+function visibleName(model: ModelWrite) {
+  if (!model.display_name || !model.model_entry_id) return model.display_name;
+  const original = props.models.find(item => item.model_entry_id === model.model_entry_id);
+  if (model.display_name !== original?.display_name) return model.display_name;
+  return modelDisplayName(model, value.value.input.provider_key, freshModels.value.get(model.model_id));
+}
+const candidates = computed(() => (catalog.value?.entries ?? [])
+  .filter(item => matchesCatalogModel(item, filter.value))
+  .map(item => ({ ...item, display_name: modelDisplayName(item, value.value.input.provider_key, freshModels.value.get(item.model_id)) })));
+const availableVersions = computed(() => {
+  const versions = new Map<string, string>();
+  if (!props.connection || credentialAction.value !== "retain" || catalog.value?.refresh_state !== "fresh") return versions;
+  for (const entry of catalog.value.entries) {
+    if (entry.account_listed && entry.model_version && (entry.version_source === "account" || entry.version_source === "deepseek_official"))
+      versions.set(entry.model_id, entry.model_version);
+  }
+  return versions;
+});
 function catalogModelName(modelId: string): string {
-  return modelDisplayName(catalog.value?.entries.find(item => item.model_id === modelId.trim()) ?? { model_id: modelId.trim() }, value.value.input.provider_key);
+  const id = modelId.trim();
+  const model = catalog.value?.entries.find(item => item.model_id === id) ?? { model_id: id };
+  return modelDisplayName(model, value.value.input.provider_key, freshModels.value.get(id));
 }
 watch(catalog, (current, previous) => {
   if (!current) return;
   for (const model of value.value.models) {
     const prior = previous?.entries.find(item => item.model_id === model.model_id);
-    const wasCatalogName = prior && model.display_name === modelDisplayName(prior, value.value.input.provider_key);
+    const wasCatalogName = prior && model.display_name === modelDisplayName(prior, value.value.input.provider_key, previous?.refresh_state === "fresh" ? prior : undefined);
     if (!model.model_entry_id && (!model.display_name.trim() || model.display_name === model.model_id || wasCatalogName)) {
       model.display_name = catalogModelName(model.model_id);
     }
@@ -132,7 +155,7 @@ const selectedCount = computed(() => value.value.models.filter(model => model.mo
 const hasExistingDefault = computed(() => props.defaultModes ? props.defaultModes.includes(destination.value?.network_mode ?? "") : props.hasDefaultModel);
 const defaultOptions = computed(() => [
   { value: "", label: hasExistingDefault.value ? "保持当前默认模型" : "请选择默认对话模型" },
-  ...value.value.models.filter(model => model.model_kind === "chat" && model.model_id.trim()).map(model => ({ value: model.model_id, label: model.display_name.trim() || catalogModelName(model.model_id) })),
+  ...value.value.models.filter(model => model.model_kind === "chat" && model.model_id.trim()).map(model => ({ value: model.model_id, label: visibleName(model).trim() || catalogModelName(model.model_id) })),
 ]);
 const showConnectionOptions = ref(Boolean(props.connection));
 const needsConnectionOptions = computed(() => Boolean(provider.value) && (showConnectionOptions.value || !destination.value || !value.value.input.adapter_id || provider.value?.provider_key === "custom"));
@@ -187,7 +210,7 @@ onMounted(async () => {
     } catch {
       if (!disposed && request === catalogRequest) {
         localError.value = "账号目录检查失败，可重新获取。";
-        await loadCatalog();
+        await loadCatalog(true);
       }
     }
   } else { await loadCatalog(); await autoDiscover(); }
@@ -249,13 +272,14 @@ async function chooseProvider(id: string | number) {
 function isSearchAdapter(adapter: string): boolean {
   return adapter === "brave_search" || adapter === "bing_browser" || adapter === "so_browser";
 }
-async function loadCatalog() {
+async function loadCatalog(failedRefresh = false) {
   const request = ++catalogRequest;
   const providerKey = value.value.input.provider_key;
   const connectionId = props.connection?.provider_key === providerKey ? props.connection.connection_id : undefined;
   try {
     const result = await modelAccessApi.catalog(providerKey, connectionId);
-    if (!disposed && request === catalogRequest && providerKey === value.value.input.provider_key) catalog.value = result;
+    if (!disposed && request === catalogRequest && providerKey === value.value.input.provider_key)
+      catalog.value = failedRefresh ? { ...result, refresh_state: "stale" } : result;
   } catch {
     if (!disposed && request === catalogRequest) localError.value = "模型目录读取失败，仍可手动输入模型。";
   }
@@ -302,7 +326,15 @@ async function refreshCatalog() {
         catalog.value = result;
         if (sameConnection) emit("catalog-refreshed", saved, result);
       }
-    } catch (error) { if (!disposed && request === catalogRequest) throw error; }
+    } catch (error) {
+      if (disposed || request !== catalogRequest) return;
+      if (catalog.value) {
+        catalog.value = { ...catalog.value, refresh_state: "stale" };
+        if (props.connection && credentialAction.value === "retain" && !catalogContext)
+          emit("catalog-refreshed", props.connection, catalog.value);
+      }
+      throw error;
+    }
   });
 }
 async function autoDiscover() {
@@ -327,6 +359,7 @@ function changeModelId(model: ModelWrite, event: Event) {
   const previousName = catalogModelName(model.model_id);
   const useCatalogName = !model.display_name.trim() || model.display_name === model.model_id || model.display_name === previousName;
   model.model_id = (event.target as HTMLInputElement).value;
+  model.recorded_version = null;
   model.reasoning_effort = null;
   if (useCatalogName) model.display_name = catalogModelName(model.model_id);
   model.capabilities = {};
@@ -350,7 +383,11 @@ function save(activate = false, test = true) {
     if (activate && !props.canActivate) throw new Error(props.activationHint || "当前不能直接启用，请先保存草稿。");
     if (activate && !defaultModel.value && !hasExistingDefault.value) throw new Error("请选择默认对话模型。");
     if (activate && defaultModel.value && !defaultOptions.value.some(option => option.value === defaultModel.value)) throw new Error("默认模型已变更，请重新选择。");
-    const models = value.value.input.service_kind === "search" ? [] : value.value.models.map(model => ({ ...model, model_id: model.model_id.trim(), display_name: model.display_name.trim() || catalogModelName(model.model_id), capabilities: { ...model.capabilities }, metadata_provenance: { ...model.metadata_provenance } }));
+    const models = value.value.input.service_kind === "search" ? [] : value.value.models.map(model => ({
+      ...model, model_id: model.model_id.trim(),
+      display_name: (editingModel.value && editingModel.value !== model ? model.display_name : visibleName(model)).trim() || catalogModelName(model.model_id),
+      capabilities: { ...model.capabilities }, metadata_provenance: { ...model.metadata_provenance },
+    }));
     if (value.value.input.service_kind === "model" && (!models.length || models.some(model => !model.model_id))) throw new Error("请填写模型 ID。");
     const payload = { ...value.value, input: { ...value.value.input, display_name: value.value.input.display_name.trim() || provider.value?.display_name || value.value.input.provider_key }, models, credential: credential() };
     const testedModels = !test ? [] : payload.input.service_kind === "search" ? [null] : props.initialView === "model" && editingModel.value ? [editingModel.value.model_id] : models.map(model => model.model_id);
@@ -391,7 +428,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
     <form id="model-connection-form" class="drawer-content" :inert="saving || busy || undefined" @submit.prevent="editingModel && initialView !== 'model' ? backToModels() : connection ? save(false, false) : step === 'connection' ? changeStep('models') : save(Boolean(canActivate))" @input="message = ''; localError = ''">
       <template v-if="editingModel">
         <button v-if="initialView !== 'model'" type="button" class="text-button" @click="backToModels"><ArrowLeft :size="16" />返回模型列表</button>
-        <ModelFields v-model:model="value.models[detailIndex]" :defaults="defaultsFor(editingModel)" :loading-defaults="busy" @apply-defaults="applyCatalogDefaults(editingModel!, true)" @change-id="changeModelId(editingModel!, $event)" />
+        <ModelFields v-model:model="value.models[detailIndex]" :display-name="visibleName(editingModel)" :defaults="defaultsFor(editingModel)" :loading-defaults="busy" @apply-defaults="applyCatalogDefaults(editingModel!, true)" @change-id="changeModelId(editingModel!, $event)" />
       </template>
       <template v-else-if="step === 'connection'">
         <div class="fields">
@@ -426,19 +463,37 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
           <div class="section-heading"><h3>模型目录 <small v-if="catalog">{{ catalog.entries.length }} 个候选模型</small></h3><ConsoleRefreshButton v-if="supportsCatalog" :disabled="busy || saving || !canDiscover" :loading="busy" label="重新获取" @refresh="refreshCatalog" /></div>
           <p v-if="!supportsCatalog" class="muted">当前连接协议暂未接入账号模型查询，可从内置候选中选择或填写模型 ID。</p>
           <p v-else class="muted">根据连接信息获取模型；选择需要的模型加入下方列表，目录列出不代表调用成功。</p>
-          <p v-if="value.input.provider_key === 'deepseek'" class="muted">重新获取会同步官方返回的模型名称；未提供具体版本日期时不补写日期。已有自定义名称和已发布配置保持不变。</p>
+          <p v-if="catalog?.entries.some(item => item.documentation_unavailable)" class="notice">官方资料暂时无法核对。带日期的版本为上次核对记录。</p>
           <p v-if="catalog?.error_code" role="status" class="notice">获取失败（{{ catalog.error_code }}）。保留的旧目录仅供参考，可重试或手动填写。</p>
           <p v-if="catalog?.entries.some(item => item.account_listed && item.needs_review && (!item.model_kind || item.model_kind === 'chat'))" class="muted">部分型号缺少容量参数。选择后可在“编辑模型”中查看来源并补齐参数。</p>
-          <input v-if="catalog?.entries.length" v-model="filter" aria-label="筛选模型" placeholder="筛选名称或 ID">
+          <input v-if="catalog?.entries.length" v-model="filter" aria-label="筛选模型" placeholder="搜索名称、模型 ID 或版本">
           <p v-if="!candidates.length" class="muted">{{ busy ? '正在读取模型目录…' : '暂无匹配模型，可手动填写 ID。' }}</p>
-          <button v-if="candidates.length" type="button" class="text-button" :disabled="busy || saving" @click="selectVisible">选择当前结果</button><div class="catalog-list"><button v-for="item in candidates" :key="item.model_id" type="button" :aria-pressed="value.models.some(model => model.model_id === item.model_id)" :disabled="busy || saving" @click="toggleModel(item.model_id, item.display_name)"><strong>{{ item.display_name }}</strong><span>{{ item.display_name !== item.model_id ? item.model_id + " · " : "" }}{{ item.source === 'builtin' ? '官方候选 · 待测试' : item.account_listed ? '接口已列出 · 待测试' : '旧记录 · 待核验' }}</span><Check v-if="value.models.some(model => model.model_id === item.model_id)" :size="16" aria-label="已选择" /><Plus v-else :size="16" aria-label="选择" /></button></div>
+          <button v-if="candidates.length" type="button" class="text-button" :disabled="busy || saving" @click="selectVisible">选择当前结果</button>
+          <div class="catalog-list">
+            <button v-for="item in candidates" :key="item.model_id" type="button"
+              :aria-pressed="value.models.some(model => model.model_id === item.model_id)"
+              :disabled="busy || saving" @click="toggleModel(item.model_id, item.display_name)">
+              <strong>{{ item.display_name }}</strong>
+              <span>{{ item.display_name !== item.model_id ? item.model_id + " · " : "" }}
+                {{ catalog?.refresh_state === 'stale' ? '历史目录 · 待核验' : item.source === 'official' ? '官方文档列出 · 账号未确认' : item.source === 'builtin' ? '官方候选 · 待测试' : item.account_listed ? '接口已列出 · 待测试' : '旧记录 · 待核验' }}
+                {{ item.model_version ? ' · ' + catalogVersionLabel(item) : '' }}
+              </span>
+              <Check v-if="value.models.some(model => model.model_id === item.model_id)" :size="16" aria-label="已选择" />
+              <Plus v-else :size="16" aria-label="选择" />
+            </button>
+          </div>
         </section>
         <label v-if="!connection">默认对话模型<AppSelect v-model="defaultModel" :options="defaultOptions" aria-label="本次默认对话模型" /><small>保存并启用时生效；专用任务的独立分配保持不变。</small></label>
         <div class="section-heading"><h3>已选模型 <small>{{ selectedCount }} 个</small></h3><button type="button" class="add-model" @click="manualModel()"><Plus :size="16" />手动添加模型</button></div>
 
         <div class="selected-list">
           <article v-for="(model, index) in value.models" :key="model.model_entry_id ?? index" class="selected-model">
-            <div><strong>{{ model.display_name || model.model_id || '手动添加的模型' }}</strong><small>{{ kindOptions.find(kind => kind.value === model.model_kind)?.label }}{{ model.model_id && model.model_id !== model.display_name ? ' · ' + model.model_id : '' }}</small></div>
+            <div><strong>{{ visibleName(model) || model.model_id || '手动添加的模型' }}</strong><small>{{ kindOptions.find(kind => kind.value === model.model_kind)?.label }}{{ model.model_id && model.model_id !== visibleName(model) ? ' · ' + model.model_id : '' }}</small>
+              <small v-if="model.recorded_version">记录版本 · {{ model.recorded_version }}</small>
+              <button v-if="availableVersions.has(model.model_id) && availableVersions.get(model.model_id) !== model.recorded_version"
+                class="text-button" type="button" :disabled="busy || saving"
+                @click="model.recorded_version = availableVersions.get(model.model_id)">更新版本记录为 {{ availableVersions.get(model.model_id) }}</button>
+            </div>
             <button type="button" :aria-label="`编辑模型 ${index + 1}`" @click="editModel(index)">编辑</button>
             <button type="button" :aria-label="`移除模型 ${index + 1}`" @click="removeModel(index)">移除</button>
           </article>

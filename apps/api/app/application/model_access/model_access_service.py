@@ -468,6 +468,7 @@ class ModelAccessService:
                 credentials[connection_id] = write.credential.value.get_secret_value()
                 connection.update(credential_configured=True, credential_source="encrypted")
             connections.append(connection)
+            listed_versions = None
             for model in write.models:
                 existing = (
                     previous_models.get(model.model_entry_id) if model.model_entry_id else None
@@ -488,11 +489,29 @@ class ModelAccessService:
                 except ValueError:
                     raise ModelAccessError("MODEL_REASONING_UNSUPPORTED") from None
                 item = model.model_dump(mode="json")
+                same_model = (existing and existing["model_id"] == model.model_id and old
+                              and _recipient(old) == _recipient(connection) and write.credential.action == "retain")
+                recorded = existing.get("recorded_version") if same_model else None
+                if "recorded_version" not in model.model_fields_set or (existing and not same_model):
+                    item["recorded_version"] = recorded
+                elif model.recorded_version and model.recorded_version != recorded:
+                    if changed:
+                        raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
+                    if listed_versions is None:
+                        snapshot = self.store.get_catalog(self.scope, connection["provider_key"], self._catalog_key(connection))
+                        if not snapshot or snapshot["refresh_state"] != "fresh":
+                            raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
+                        listed_versions = {
+                            e["model_id"]: e.get("model_version") for e in snapshot["entries"]
+                            if e["account_listed"] and e.get("version_source") in ("account", "deepseek_official")
+                        }
+                    if listed_versions.get(model.model_id) != model.recorded_version:
+                        raise ModelAccessError("MODEL_DRAFT_CONFLICT", 409)
                 unchanged = (
                     existing
                     and all(
                         existing.get(key) == item[key]
-                        for key in ("model_id", "display_name", "model_kind", "capabilities", "reasoning_effort")
+                        for key in ("model_id", "display_name", "model_kind", "capabilities", "reasoning_effort", "recorded_version")
                     )
                     and existing["metadata_provenance"].get("source_ref")
                     == model.metadata_provenance.source_ref
@@ -725,10 +744,23 @@ class ModelAccessService:
                 }
                 for entry in discovered or []
             ]
-            current_ids = {entry.model_id for entry in discovered or []}
+            by_id = {entry["model_id"]: entry for entry in entries}
             for old in previous["entries"]:
-                if old["model_id"] not in current_ids:
+                current = by_id.get(old["model_id"])
+                if current is None and old["source"] != "official":
                     entries.append({**old, "account_listed": False, "needs_review": True})
+                elif current and old["account_listed"] and current["account_listed"]:
+                    if (current["documentation_unavailable"] and not current["model_version"]
+                            and old.get("version_source") in ("deepseek_official", "reference")
+                            and old.get("model_version") and old.get("last_seen_at")):
+                        current.update(model_version=old["model_version"], version_source="reference",
+                                       reference_date=old.get("reference_date") or str(old["last_seen_at"])[:10])
+                    if old["display_name"] != current["display_name"]:
+                        current["previous_display_name"] = old["display_name"]
+                    if (current["model_version"] and old.get("model_version")
+                            and current["version_source"] == old.get("version_source")
+                            and current["model_version"] != old["model_version"]):
+                        current["previous_version"] = old["model_version"]
             if len(entries) > 1000:
                 raise ProviderRequestFailed("MODEL_RESPONSE_TOO_LARGE")
             result = {

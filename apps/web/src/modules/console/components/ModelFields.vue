@@ -2,7 +2,7 @@
 import { reasoningLabels } from "@shared/modelAccess";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import type { CatalogEntryV1, ModelEntryWriteV1 } from "@shared/modelAccess";
-defineProps<{ defaults?: CatalogEntryV1; loadingDefaults?: boolean }>();
+defineProps<{ defaults?: CatalogEntryV1; loadingDefaults?: boolean; displayName?: string }>();
 const model = defineModel<ModelEntryWriteV1>("model", { required: true });
 const emit = defineEmits<{ changeId: [event: Event]; applyDefaults: [] }>();
 const kinds = [{ value: "chat", label: "对话" }, { value: "embedding", label: "向量化" }, { value: "rerank", label: "重排" }, { value: "ocr", label: "文字识别" }];
@@ -13,7 +13,7 @@ function positive(event: Event) { const value = Number((event.target as HTMLInpu
 <template>
   <div class="model-fields">
     <h3>基本信息</h3>
-    <label>模型名称<input v-model="model.display_name" aria-label="模型名称" maxlength="120" placeholder="默认使用目录名称或模型 ID"></label>
+    <label>模型名称<input :value="displayName ?? model.display_name" aria-label="模型名称" maxlength="120" placeholder="默认使用目录名称或模型 ID" @input="model.display_name = ($event.target as HTMLInputElement).value"></label>
     <label>模型 ID<input :value="model.model_id" aria-label="模型 ID" maxlength="256" required @input="emit('changeId', $event)"></label>
     <label>模型类型<AppSelect v-model="model.model_kind" :options="kinds" aria-label="模型类型" /></label>
     <label v-if="model.model_kind === 'chat'">默认推理等级

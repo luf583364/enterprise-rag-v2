@@ -241,6 +241,7 @@ def test_search_probe_requires_valid_result_structure_and_sanitized_errors(reply
     [
         ("ollama", {"models": [{"name": "qwen3:8b"}, {"name": "qwen3:8b"}]}),
         ("openai_compatible", {"data": [{"id": "gpt-4.1"}, {"id": "gpt-4.1"}]}),
+        ("openai_compatible", {"models": [{"id": "new-compatible-id"}]}),
     ],
 )
 def test_discovery_uses_declared_protocol_and_deduplicates(adapter, reply):
@@ -326,6 +327,52 @@ def test_deepseek_discovery_rejects_invalid_capability_metadata(fields):
         probe.discover(connection, policy, "synthetic-key", lambda: None)
 
 
+def test_official_release_table_maps_ids_without_guessing_or_sending_secrets():
+    from app.infrastructure.llm.cloud_model_metadata import DEEPSEEK_URL, deepseek_versions
+
+    document = """| 模型 | deepseek-next | deepseek-flash(1) | deepseek-v4-pro |
+| --- | --- | --- | --- |
+| BASE URL | x | x | x |
+| 模型版本 | DeepSeek-Next | DeepSeek-V4.1-Flash-1214 | DeepSeek-V4-Pro-0813 |""".encode()
+    assert deepseek_versions(document.replace(b"1214", b"future"))["deepseek-flash"] == "DeepSeek-V4.1-Flash-future"
+    assert not deepseek_versions(document.replace(b"deepseek-next", b"deepseek-flash"))
+    _, connection, policy, _ = setup_probe("openai_compatible", {})
+    connection.update(provider_key="deepseek", base_url="https://api.deepseek.com")
+    policy = policy.model_copy(update={"base_url": connection["base_url"]})
+
+    class Transport:
+        def request_json(self, target, url, *, authorize, headers, **kwargs):
+            authorize()
+            assert url == "https://api.deepseek.com/models" and headers == {"Authorization": "Bearer synthetic"}
+            return {"data": [{"id": "deepseek-flash", "name": "DeepSeek-V4.1-Flash"},
+                             {"id": "deepseek-v4-pro", "model_version": "account-revision"}]}
+
+        def request_bytes(self, target, url, *, authorize, headers, **kwargs):
+            authorize()
+            target.check_url(url)
+            assert url == DEEPSEEK_URL and headers == {"Accept": "text/markdown"} and "payload" not in kwargs
+            return document
+
+    probe = ModelAccessProbe(Transport(), cloud_catalog_metadata=True)
+    flash, pro, public = probe.discover(connection, policy, "synthetic", lambda: None)
+    assert (flash.model_id, flash.model_version, flash.version_source) == ("deepseek-flash", "DeepSeek-V4.1-Flash-1214", "deepseek_official")
+    assert pro.model_version == "account-revision" and pro.version_source == "account"
+    assert public.model_id == "deepseek-next" and not public.account_listed and public.needs_review
+    assert public.source == "official"
+
+
+def test_future_gateway_version_and_unversioned_models_stay_separate():
+    probe, connection, policy, _ = setup_probe("openai_compatible", {"data": [
+        {"id": "future-id", "version": "v7", "name": "New name", "display_name": None},
+        {"id": "other", "version": {"internal": "unknown"}},
+    ]})
+    connection["provider_key"] = "custom"
+    probe.cloud_catalog_metadata = True
+    entry, other = probe.discover(connection, policy, "synthetic", lambda: None)
+    assert (entry.display_name, entry.model_version, entry.version_source) == ("New name", "v7", "account")
+    assert other.model_version is None and other.version_source is None
+
+
 def test_documented_defaults_are_typed_candidates_not_verified_account_entitlements():
     from app.domain.model_access.catalog import builtin_catalog
     from app.domain.model_access.contracts import CatalogSnapshotV1
@@ -376,7 +423,8 @@ def test_glm_public_limits_prioritize_official_docs_and_keep_account_ids_on_fail
             if not documentation_available:
                 raise ProviderRequestFailed()
             return ("| 模型 | 特点 | 上下文 | 最大输出 |\n"
-                    "| [Future-X](/cn/guide/models/text/future-x.md) | text | 64K | 8K |").encode()
+                    "| [Future-X](/cn/guide/models/text/future-x.md) | text | 64K | 8K |\n"
+                    "| [GLM-Next](/cn/guide/models/text/glm-next.md) | text | 128K | 8K |").encode()
 
         def request_json(self, target, url, *, authorize, **kwargs):
             authorize()
@@ -394,13 +442,15 @@ def test_glm_public_limits_prioritize_official_docs_and_keep_account_ids_on_fail
             }}}
 
     probe = ModelAccessProbe(Transport(), cloud_catalog_metadata=enabled)
-    entry, missing = probe.discover(connection, policy, "synthetic-key", lambda: None)
+    entry, missing, *public = probe.discover(connection, policy, "synthetic-key", lambda: None)
     assert len(urls) == (3 if enabled else 1)
     assert entry.account_listed and missing.account_listed and missing.needs_review
     if documentation_available:
+        assert len(public) == 1 and public[0].model_id == "glm-next" and not public[0].account_listed
         assert entry.metadata.context_tokens == 64000 and entry.metadata.max_output_tokens == 8000
         assert entry.metadata.tool_calls is False and OVERVIEW_URL in entry.metadata_source_ref
     else:
+        assert not public and entry.documentation_unavailable == enabled
         assert entry.metadata is None and entry.needs_review
 
 
