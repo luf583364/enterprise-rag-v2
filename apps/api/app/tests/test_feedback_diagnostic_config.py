@@ -21,6 +21,8 @@ def test_default_off_local_on_and_complete_mirrors(flag):
             "\u4e00" <= c <= "\u9fff" for c in lines[index - 1]
         )
         mirror = yaml.safe_load(
-            configuration_surface_path(ROOT, f"apps/api/config/application.{name}.yaml").read_text(encoding="utf-8")
+            configuration_surface_path(ROOT, f"apps/api/config/application.{name}.yaml").read_text(
+                encoding="utf-8"
+            )
         )
         assert mirror["feature_flags"][flag] is expected

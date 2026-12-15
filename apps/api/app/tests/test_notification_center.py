@@ -238,6 +238,7 @@ def test_api_flags_permissions_origin_and_snapshot_reads(service, monkeypatch):
             == 404
         )
         monkeypatch.setenv("FF_V2_NOTIFICATION_CENTER_V1", "false")
+        settings = Settings(_env_file=None)
         assert client.get("/api/notifications/capability").json() == {"enabled": False}
         assert client.get("/api/notifications").status_code == 404
         assert (
@@ -347,9 +348,11 @@ def test_migration_preserves_existing_rows_and_refuses_loss(tmp_path, monkeypatc
     try:
         init_db(engine)  # Flag-off code still starts against the previous schema.
         monkeypatch.setenv("FF_V2_NOTIFICATION_CENTER_V1", "true")
+        get_settings.cache_clear()
         with pytest.raises(RuntimeError, match="schema revision"):
             init_db(engine)
         monkeypatch.setenv("FF_V2_NOTIFICATION_CENTER_V1", "false")
+        get_settings.cache_clear()
         before = set(inspect(engine).get_table_names())
         command.upgrade(config, "20261107_0060")
         assert set(inspect(engine).get_table_names()) - before == {

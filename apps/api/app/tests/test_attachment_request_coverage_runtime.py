@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis.attachment_draft_review import attachment_draft_review
 from app.application.analysis.attachment_draft_strategy import AttachmentDraftStrategy
@@ -258,12 +259,10 @@ def test_historical_raw_positive_receipt_is_not_a_v2_completion_or_semantic_reje
     from pathlib import Path
 
     wire = json.loads(
-        (
+        retained_replay_text(
             Path(__file__).resolve().parents[4]
             / "tests/dsh_comparison_runtime/controlled-high-fixed/model-wire.jsonl"
-        )
-        .read_text(encoding="utf-8")
-        .splitlines()[0]
+        ).splitlines()[0]
     )
     raw = wire["response"]["choices"][0]["message"]["content"]
     data = json.loads(
@@ -284,8 +283,9 @@ def test_historical_raw_positive_receipt_is_not_a_v2_completion_or_semantic_reje
     assert attachment_draft_review(proposal, artifact, request.evidence) is None
 
 
+@pytest.mark.parametrize("historical", [False, True], ids=["synthetic", "replay"])
 def test_frozen_checker_records_model_headline_separately_from_program_decision(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, historical
 ):
     from pathlib import Path
 
@@ -294,9 +294,25 @@ def test_frozen_checker_records_model_headline_separately_from_program_decision(
     from controlled_high_case_check import check_case
 
     case_id = "C01_missing_status_and_needed_information"
-    original = (
-        root / f"tests/dsh_comparison_runtime/controlled-high-fixed/{case_id}.jsonl"
-    ).read_text(encoding="utf-8")
+    if historical:
+        original = retained_replay_text(
+            root / f"tests/dsh_comparison_runtime/controlled-high-fixed/{case_id}.jsonl"
+        )
+    else:
+        monkeypatch.setattr("controlled_high_case_check.FIXTURES", tmp_path)
+        expected = {"id": case_id, "required_answered": ["R1"], "required_unfulfilled": ["R2"]}
+        (tmp_path / "coverage-expected.json").write_text(
+            json.dumps({"cases": [expected]}), encoding="utf-8"
+        )
+        units = [{"id": key, "status": "answered"} for key in ("R1", "R2")]
+        items = [{"requirement_id": unit["id"], "status": unit["status"]} for unit in units]
+        original = "\n".join(
+            json.dumps(row)
+            for row in [
+                {"status": "call_returned", "raw_public_response": json.dumps({"units": units})},
+                {"status": "completed", "decision": {"items": items}},
+            ]
+        )
     path = tmp_path / (case_id + ".jsonl")
     path.write_text(original, encoding="utf-8")
     assert check_case(tmp_path, case_id)[0] is False
@@ -321,9 +337,9 @@ def test_controlled_v3_projection_of_seams49_preserves_missing_and_blank_optiona
     root = Path(__file__).resolve().parents[4]
     wire = [
         json.loads(line)
-        for line in (root / "tests/dsh_comparison_runtime/seams49-fixed/model-wire.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in retained_replay_text(
+            root / "tests/dsh_comparison_runtime/seams49-fixed/model-wire.jsonl"
+        ).splitlines()
     ][call_index]
     data = json.loads(
         wire["request"]["messages"][0]["content"]
@@ -434,19 +450,17 @@ def test_real_seams51_invalid_quotes_remain_rejected_and_get_located_repair_feed
     root = Path(__file__).resolve().parents[4]
     records = [
         json.loads(line)
-        for line in (
+        for line in retained_replay_text(
             root
             / "tests/dsh_comparison_runtime/seams51-fixed/C01_missing_status_and_needed_information.jsonl"
-        )
-        .read_text(encoding="utf-8")
-        .splitlines()
+        ).splitlines()
     ]
     replies = [row["raw_public_response"] for row in records if row["status"] == "call_returned"]
     wire = next(
         json.loads(line)
-        for line in (root / "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in retained_replay_text(
+            root / "tests/dsh_comparison_runtime/seams51-fixed/model-wire.jsonl"
+        ).splitlines()
         if json.loads(line)["request_id"] == records[0]["request_id"]
     )
     data = json.loads(
@@ -1041,9 +1055,9 @@ def test_saved_c02_status_only_response_cannot_silently_supply_v3_certainty():
     root = Path(__file__).resolve().parents[4]
     records = [
         json.loads(line)
-        for line in (root / "tests/dsh_comparison_runtime/seams50-fixed/model-wire.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in retained_replay_text(
+            root / "tests/dsh_comparison_runtime/seams50-fixed/model-wire.jsonl"
+        ).splitlines()
     ]
     wire = records[1]
     data = json.loads(

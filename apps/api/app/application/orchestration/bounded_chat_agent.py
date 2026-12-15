@@ -28,6 +28,7 @@ from langchain_core.messages import HumanMessage, ToolMessage, SystemMessage
 from app.domain.observability.model_calls import model_call_role
 from langchain_core.messages.utils import convert_to_openai_messages
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.errors import NodeCancelledError
 from langgraph.types import Command
 from langsmith import tracing_context
 from openpyxl import load_workbook
@@ -3402,7 +3403,12 @@ class BoundedChatAgent:
                         ):
                             graph_input = {"messages": [feedback]}
                     with tracing_context(enabled=False):
-                        result = await agent.ainvoke(graph_input, config=config)
+                        try:
+                            result = await agent.ainvoke(graph_input, config=config)
+                        except NodeCancelledError as exc:
+                            if isinstance(exc.__cause__, asyncio.CancelledError):
+                                raise exc.__cause__ from None
+                            raise
                 self.check()
                 transcript = [m.model_dump(mode="json") for m in result["messages"]]
 
@@ -4238,26 +4244,41 @@ class BoundedChatAgent:
                 if re.fullmatch(r"[A-Z][A-Z0-9_]{2,100}", str(exc))
                 else type(exc).__name__,
             )
+            diagnostics = {
+                "error": code,
+                "error_locations": [
+                    {"function": f.name, "line": f.lineno}
+                    for f in traceback.extract_tb(exc.__traceback__)
+                ],
+            }
             if self.state()["operations"] or self.state().get("capability_results"):
                 try:
                     retained = list(self.operation_events(request))
                 except Exception as delivery_error:
-                    # Revocation, cancellation or invalid retained bindings must
-                    # block salvage as well as the original delivery path.
-                    self._update_for_attempt(
-                        retained_delivery_blocked=type(delivery_error).__name__
-                    )
+                    diagnostics["retained_delivery_blocked"] = type(delivery_error).__name__
                 else:
                     for event in retained:
                         yield event
-            self._update_for_attempt(
-                error=code,
-                error_locations=[
-                    {"function": f.name, "line": f.lineno}
-                    for f in traceback.extract_tb(exc.__traceback__)
-                ],
+
+            def record_failure(state):
+                # Only diagnostics can be written after cancellation or timeout.
+                if run_runner(state) != self.runner_id:
+                    raise ValueError("AGENT_RUNNER_BINDING_CHANGED")
+                if state.get("attempt", 0) != stream_attempt or state["status"] in {
+                    "completed",
+                    "failed",
+                }:
+                    raise RuntimeError("AGENT_ATTEMPT_CHANGED")
+                state.update(diagnostics)
+
+            saved = self.store.change(self.run_id, record_failure)
+            terminal = "cancelled" if saved["status"] == "cancelled" else "failed"
+            failure_progress = self._publish_progress(
+                request_id, "execution", terminal, expected_attempt=stream_attempt
             )
-            yield self.progress(request_id, "execution", "failed")
+            if failure_progress is None:
+                return
+            yield failure_progress
             if isinstance(exc, EgressPolicyDenied):
                 yield model_policy_error_event(exc.code)
             else:

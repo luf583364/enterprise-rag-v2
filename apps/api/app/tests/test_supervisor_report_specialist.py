@@ -200,5 +200,9 @@ def test_report_specialist_defaults_off(monkeypatch):
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        config = yaml.safe_load(configuration_surface_path(root, f"apps/api/config/{filename}").read_text(encoding="utf-8"))
+        config = yaml.safe_load(
+            configuration_surface_path(root, f"apps/api/config/{filename}").read_text(
+                encoding="utf-8"
+            )
+        )
         assert config["feature_flags"]["supervisor_report_specialist_v1"] is False

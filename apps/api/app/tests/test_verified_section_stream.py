@@ -360,9 +360,9 @@ def test_new_flag_default_off_dependencies_and_mirrors():
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "verified_section_sse_v1: false" in configuration_surface_path(root, f"apps/api/config/{filename}").read_text(
-            encoding="utf-8"
-        )
+        assert "verified_section_sse_v1: false" in configuration_surface_path(
+            root, f"apps/api/config/{filename}"
+        ).read_text(encoding="utf-8")
 
 
 def test_normal_knowledge_chat_uses_real_five_layer_path_and_delivery_guard(monkeypatch):

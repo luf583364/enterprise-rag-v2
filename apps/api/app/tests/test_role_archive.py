@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.domain.authorization.roles import RoleStatus
 from app.domain.identity.models import UserRole
 from app.infrastructure.persistence.tables import RoleRow, UserActivityRow
@@ -92,6 +93,7 @@ def test_feature_off_rejects_operations_and_does_not_reactivate_archives(
     service, client = workspace
     archived = _archive(client, _custom(client))
     monkeypatch.setenv("FF_V2_ROLE_ARCHIVE_V1", "false")
+    get_settings.cache_clear()
     path = f"/api/admin/roles/{archived['id']}" + (f"/{operation}" if operation != "delete" else "")
     payload = _payload(
         archived, **({"confirm_key": archived["key"]} if operation == "delete" else {})

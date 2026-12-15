@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
@@ -545,7 +546,7 @@ def test_actual_41_positive_response_shape_is_rejected_not_claimed_semantically_
         Path(__file__).resolve().parents[4]
         / "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated41-1-model-wire.json"
     )
-    wire = json.loads(path.read_text(encoding="utf8"))
+    wire = json.loads(retained_replay_text(path))
     for i in (3, 22):
         raw = wire[i]["response"]["choices"][0]["message"]["content"]
         assert json.loads(raw)["checks"] == ["PPPP", "PPPP"]

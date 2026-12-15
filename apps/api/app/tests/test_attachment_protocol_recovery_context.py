@@ -9,6 +9,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis.attachment_draft_strategy import AttachmentDraftStrategy
 from app.application.analysis.attachment_semantic_entailment_verifier import (
@@ -71,16 +72,16 @@ def test_saved_natural_turn_lossless_quotes_avoid_protocol_repair_without_accept
 
     root = Path(__file__).resolve().parents[4]
     state = json.loads(
-        (
-            root / "docs/reports/agent-comprehensive-20261102/evidence/"
-            "dsh-comparison-seams52-recheck-1-state.json"
-        ).read_text(encoding="utf-8")
+        retained_replay_text(
+            root
+            / "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-state.json"
+        )
     )
     wire = [
         json.loads(line)
-        for line in (root / "tests/dsh_comparison_runtime/model-wire.jsonl")
-        .read_text(encoding="utf-8")
-        .splitlines()
+        for line in retained_replay_text(
+            root / "tests/dsh_comparison_runtime/model-wire.jsonl"
+        ).splitlines()
         if "40c69419-3e6b-46c5-9dae-3b206710e975" in line
     ]
     assert len(wire) == 12 and wire[3].get("error")  # Two main calls, ten verifier transports.
@@ -680,15 +681,13 @@ def test_saved_positive_without_parts_is_protocol_failure_not_semantic_fix(case)
     from app.tests.test_attachment_semantic_entailment_verifier import QueueCompletion
 
     run = Path(__file__).resolve().parents[4] / "tests/dsh_comparison_runtime/seams51-repair"
-    records = [
-        json.loads(x) for x in (run / (case + ".jsonl")).read_text(encoding="utf-8").splitlines()
-    ]
+    records = [json.loads(x) for x in retained_replay_text(run / (case + ".jsonl")).splitlines()]
     raw = next(r["raw_public_response"] for r in records if r["status"] == "call_returned")
     old = json.loads(raw)
     assert all(u["verdict"] == "supported" and "parts" not in u for u in old["units"])
     wire = next(
         json.loads(x)
-        for x in (run / "model-wire.jsonl").read_text(encoding="utf-8").splitlines()
+        for x in retained_replay_text(run / "model-wire.jsonl").splitlines()
         if json.loads(x)["request_id"] == records[0]["request_id"]
     )
     payload = json.loads(
@@ -727,14 +726,14 @@ def test_saved_s04_relation_object_gets_actual_schema_on_existing_repair(batch):
     run = Path(__file__).resolve().parents[4] / "tests/dsh_comparison_runtime/seams52-fixed"
     rows = [
         json.loads(x)
-        for x in (run / "S04_explicit_new_proposal.jsonl").read_text(encoding="utf-8").splitlines()
+        for x in retained_replay_text(run / "S04_explicit_new_proposal.jsonl").splitlines()
     ]
     original = json.loads(
         next(r["raw_public_response"] for r in rows if r["status"] == "call_returned")
     )
     wire = next(
         json.loads(x)
-        for x in (run / "model-wire.jsonl").read_text(encoding="utf-8").splitlines()
+        for x in retained_replay_text(run / "model-wire.jsonl").splitlines()
         if json.loads(x)["request_id"] == rows[0]["request_id"]
     )
     frozen = json.loads(

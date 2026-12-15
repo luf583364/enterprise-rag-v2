@@ -325,7 +325,9 @@ def test_refresh_flag_has_explicit_mirrors_and_requires_governed_provider(monkey
     )
     for profile in ("example", "local"):
         flags = yaml.safe_load(
-            configuration_surface_path(root, f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf-8")
+            configuration_surface_path(
+                root, f"apps/api/config/application.{profile}.yaml"
+            ).read_text(encoding="utf-8")
         )["feature_flags"]
         assert key in flags
         if profile == "example":

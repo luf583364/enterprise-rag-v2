@@ -550,7 +550,12 @@ async def run_chat_stream(
     supervisor_goal_control: GoalExecutionControl | None = None,
 ) -> AsyncIterator[BaseModel]:
     selecting = goal_selection_parent_consumer is not None or execution_goal_selection is not None
-    if selecting and (route_plan_service is None or query_envelope is None):
+    if selecting and (
+        route_plan_service is None
+        or query_envelope is None
+        or request.skill_selection
+        or request.instruction_skill_selection
+    ):
         raise ValueError("GOAL_SELECTION_ROUTING_PREREQUISITE_MISSING")
     if supervisor_goal_control is not None and (supervisor_plan is None or selecting):
         raise ValueError("SUPERVISOR_GOAL_CONTROL_PLAN_REQUIRED")
@@ -815,47 +820,50 @@ async def run_chat_stream(
             and route_planning.multi_goal_handoff is not None
             and route_planning.status != "clarify"
         ):
-            async for event in _stream_multi_goal_handoff(
-                route_planning=route_planning,
-                request=request,
-                request_id=request_id,
-                request_started=request_started,
-                release_id=release_id,
-                query_envelope=query_envelope,
-                route_plan_service=route_plan_service,
-                restored_knowledge_plan=restored_knowledge_plan,
-                knowledge_agent_exchange=knowledge_agent_exchange,
-                knowledge_material_finalization_consumer=knowledge_material_finalization_consumer,
-                supervisor_plan=supervisor_plan,
-                supervisor_goal_control=supervisor_goal_control,
-                goal_orchestration_runtime=goal_orchestration_runtime,
-                goal_evidence_assembler=goal_evidence_assembler,
-                goal_business_date_reader=goal_business_date_reader,
-                goal_business_date_review_enabled=goal_business_date_review_enabled,
-                goal_topic_review_reader=goal_topic_review_reader,
-                goal_document_topics_enabled=goal_document_topics_enabled,
-                goal_catalog_snapshot_service=goal_catalog_snapshot_service,
-                goal_catalog_topic_reader=goal_catalog_topic_reader,
-                goal_document_catalog_enabled=goal_document_catalog_enabled,
-                goal_database_query_access_factory=goal_database_query_access_factory,
-                lf_detail_execution=lf_detail_execution,
-                lf_detail_receipt_consumer=lf_detail_receipt_consumer,
-                goal_document_full_text_enabled=goal_document_full_text_enabled,
-                goal_revision_date_reader=goal_revision_date_reader,
-                goal_report_delivery_enabled=goal_report_delivery_enabled,
-                goal_report_artifact_enabled=goal_report_artifact_enabled,
-                goal_report_service=goal_report_service,
-                goal_report_actor=goal_report_actor,
-                goal_knowledge_strategy=goal_knowledge_strategy,
-                goal_knowledge_verifier=goal_knowledge_verifier,
-                goal_section_access_revalidator=goal_section_access_revalidator,
-                goal_analysis_budget=goal_analysis_budget,
-                goal_fact_partial_delivery_enabled=goal_fact_partial_delivery_enabled,
-                delivery_view_consumer=delivery_view_consumer,
-                sink=sink,
-                badcase_store=badcase_store,
-            ):
-                yield event
+            async with aclosing(
+                _stream_multi_goal_handoff(
+                    route_planning=route_planning,
+                    request=request,
+                    request_id=request_id,
+                    request_started=request_started,
+                    release_id=release_id,
+                    query_envelope=query_envelope,
+                    route_plan_service=route_plan_service,
+                    restored_knowledge_plan=restored_knowledge_plan,
+                    knowledge_agent_exchange=knowledge_agent_exchange,
+                    knowledge_material_finalization_consumer=knowledge_material_finalization_consumer,
+                    supervisor_plan=supervisor_plan,
+                    supervisor_goal_control=supervisor_goal_control,
+                    goal_orchestration_runtime=goal_orchestration_runtime,
+                    goal_evidence_assembler=goal_evidence_assembler,
+                    goal_business_date_reader=goal_business_date_reader,
+                    goal_business_date_review_enabled=goal_business_date_review_enabled,
+                    goal_topic_review_reader=goal_topic_review_reader,
+                    goal_document_topics_enabled=goal_document_topics_enabled,
+                    goal_catalog_snapshot_service=goal_catalog_snapshot_service,
+                    goal_catalog_topic_reader=goal_catalog_topic_reader,
+                    goal_document_catalog_enabled=goal_document_catalog_enabled,
+                    goal_database_query_access_factory=goal_database_query_access_factory,
+                    lf_detail_execution=lf_detail_execution,
+                    lf_detail_receipt_consumer=lf_detail_receipt_consumer,
+                    goal_document_full_text_enabled=goal_document_full_text_enabled,
+                    goal_revision_date_reader=goal_revision_date_reader,
+                    goal_report_delivery_enabled=goal_report_delivery_enabled,
+                    goal_report_artifact_enabled=goal_report_artifact_enabled,
+                    goal_report_service=goal_report_service,
+                    goal_report_actor=goal_report_actor,
+                    goal_knowledge_strategy=goal_knowledge_strategy,
+                    goal_knowledge_verifier=goal_knowledge_verifier,
+                    goal_section_access_revalidator=goal_section_access_revalidator,
+                    goal_analysis_budget=goal_analysis_budget,
+                    goal_fact_partial_delivery_enabled=goal_fact_partial_delivery_enabled,
+                    delivery_view_consumer=delivery_view_consumer,
+                    sink=sink,
+                    badcase_store=badcase_store,
+                )
+            ) as events:
+                async for event in events:
+                    yield event
             return
         if route_planning is not None and route_planning.status == "clarify":
             clarification = route_planning.clarification
@@ -1192,52 +1200,58 @@ async def run_chat_stream(
         route_planning, primary_configured=fixed_e0_chat_primary is not None
     )
     if fixed_e0_cockpit_request:
-        async for event in _stream_fixed_e0_cockpit(
-            request=request,
-            request_id=request_id,
-            request_started=request_started,
-            release_id=release_id,
-            fixed_e0_routing_started_at=fixed_e0_routing_started_at,
-            fixed_e0_routing_started=fixed_e0_routing_started,
-            fixed_e0_chat_primary=fixed_e0_chat_primary,
-            query_envelope=query_envelope,
-            shared_packet=shared_packet,
-            route_planning=route_planning,
-            resource_routing_decision=resource_routing_decision,
-            delivery_view_consumer=delivery_view_consumer,
-            delivery_view_attempted=delivery_view_attempted,
-            sink=sink,
-            badcase_store=badcase_store,
-        ):
-            yield event
+        async with aclosing(
+            _stream_fixed_e0_cockpit(
+                request=request,
+                request_id=request_id,
+                request_started=request_started,
+                release_id=release_id,
+                fixed_e0_routing_started_at=fixed_e0_routing_started_at,
+                fixed_e0_routing_started=fixed_e0_routing_started,
+                fixed_e0_chat_primary=fixed_e0_chat_primary,
+                query_envelope=query_envelope,
+                shared_packet=shared_packet,
+                route_planning=route_planning,
+                resource_routing_decision=resource_routing_decision,
+                delivery_view_consumer=delivery_view_consumer,
+                delivery_view_attempted=delivery_view_attempted,
+                sink=sink,
+                badcase_store=badcase_store,
+            )
+        ) as events:
+            async for event in events:
+                yield event
         return
 
     governed_attachment_request = _attachment_primary_interlock_required(route_planning)
     if governed_attachment_request:
-        async for event in _stream_governed_attachment_primary(
-            request=request,
-            request_id=request_id,
-            request_started=request_started,
-            release_id=release_id,
-            attachment_primary_dispatcher=attachment_primary_dispatcher,
-            attachment_full_text_primary=attachment_full_text_primary,
-            attachment_analysis_draft=attachment_analysis_draft,
-            attachment_draft_needed=attachment_draft_needed,
-            attachment_draft_review_consumer=attachment_draft_review_consumer,
-            query_envelope=query_envelope,
-            shared_packet=shared_packet,
-            route_plan_service=route_plan_service,
-            route_planning=route_planning,
-            goal_orchestration_runtime=goal_orchestration_runtime,
-            goal_database_query_access_factory=goal_database_query_access_factory,
-            lf_detail_execution=lf_detail_execution,
-            lf_detail_receipt_consumer=lf_detail_receipt_consumer,
-            delivery_view_consumer=delivery_view_consumer,
-            delivery_view_attempted=delivery_view_attempted,
-            sink=sink,
-            badcase_store=badcase_store,
-        ):
-            yield event
+        async with aclosing(
+            _stream_governed_attachment_primary(
+                request=request,
+                request_id=request_id,
+                request_started=request_started,
+                release_id=release_id,
+                attachment_primary_dispatcher=attachment_primary_dispatcher,
+                attachment_full_text_primary=attachment_full_text_primary,
+                attachment_analysis_draft=attachment_analysis_draft,
+                attachment_draft_needed=attachment_draft_needed,
+                attachment_draft_review_consumer=attachment_draft_review_consumer,
+                query_envelope=query_envelope,
+                shared_packet=shared_packet,
+                route_plan_service=route_plan_service,
+                route_planning=route_planning,
+                goal_orchestration_runtime=goal_orchestration_runtime,
+                goal_database_query_access_factory=goal_database_query_access_factory,
+                lf_detail_execution=lf_detail_execution,
+                lf_detail_receipt_consumer=lf_detail_receipt_consumer,
+                delivery_view_consumer=delivery_view_consumer,
+                delivery_view_attempted=delivery_view_attempted,
+                sink=sink,
+                badcase_store=badcase_store,
+            )
+        ) as events:
+            async for event in events:
+                yield event
         return
 
     execution_target = (
@@ -1253,68 +1267,74 @@ async def run_chat_stream(
         execution_target == "business_analysis"
         or (execution_intent is None and request.workspace_mode == "business")
     ):
-        async for event in _stream_governed_business_primary(
-            governed_lf_request=governed_lf_request,
-            request=request,
-            request_id=request_id,
-            request_started=request_started,
-            release_id=release_id,
-            execution_role=execution_role,
-            governed_analytics_chat_primary=governed_analytics_chat_primary,
-            business_service=business_service,
-            generator=generator,
-            query_envelope=query_envelope,
-            shared_packet=shared_packet,
-            route_planning=route_planning,
-            delivery_view_consumer=delivery_view_consumer,
-            delivery_view_attempted=delivery_view_attempted,
-            replay_capture_service=replay_capture_service,
-            replay_capture_context=replay_capture_context,
-            lineage=lineage,
-            sink=sink,
-            badcase_store=badcase_store,
-        ):
-            yield event
+        async with aclosing(
+            _stream_governed_business_primary(
+                governed_lf_request=governed_lf_request,
+                request=request,
+                request_id=request_id,
+                request_started=request_started,
+                release_id=release_id,
+                execution_role=execution_role,
+                governed_analytics_chat_primary=governed_analytics_chat_primary,
+                business_service=business_service,
+                generator=generator,
+                query_envelope=query_envelope,
+                shared_packet=shared_packet,
+                route_planning=route_planning,
+                delivery_view_consumer=delivery_view_consumer,
+                delivery_view_attempted=delivery_view_attempted,
+                replay_capture_service=replay_capture_service,
+                replay_capture_context=replay_capture_context,
+                lineage=lineage,
+                sink=sink,
+                badcase_store=badcase_store,
+            )
+        ) as events:
+            async for event in events:
+                yield event
         return
 
-    async for event in _stream_standard_chat_pipeline(
-        request=request,
-        request_id=request_id,
-        release_id=release_id,
-        shared_started=shared_started,
-        shared_memory_span=shared_memory_span,
-        shared_packet=shared_packet,
-        memory_comparison=memory_comparison,
-        query_envelope=query_envelope,
-        route_plan_service=route_plan_service,
-        route_planning=route_planning,
-        resource_routing_decision=resource_routing_decision,
-        execution_intent=execution_intent,
-        execution_target=execution_target,
-        execution_role=execution_role,
-        emit_retrieval_progress=emit_retrieval_progress,
-        answer_service=answer_service,
-        db_service=db_service,
-        generator=generator,
-        question_decomposer=question_decomposer,
-        query_rewriter=query_rewriter,
-        query_agent=query_agent,
-        document_rag_primary_runtime=document_rag_primary_runtime,
-        web_search_primary=web_search_primary,
-        governed_record_lookup_primary=governed_record_lookup_primary,
-        governed_knowledge_record_primary=governed_knowledge_record_primary,
-        governed_database_required=governed_database_required,
-        delivery_view_consumer=delivery_view_consumer,
-        delivery_view_attempted=delivery_view_attempted,
-        recall_source_authorizer=recall_source_authorizer,
-        replay_capture_service=replay_capture_service,
-        replay_capture_context=replay_capture_context,
-        evidence_store=evidence_store,
-        badcase_store=badcase_store,
-        lineage=lineage,
-        sink=sink,
-    ):
-        yield event
+    async with aclosing(
+        _stream_standard_chat_pipeline(
+            request=request,
+            request_id=request_id,
+            release_id=release_id,
+            shared_started=shared_started,
+            shared_memory_span=shared_memory_span,
+            shared_packet=shared_packet,
+            memory_comparison=memory_comparison,
+            query_envelope=query_envelope,
+            route_plan_service=route_plan_service,
+            route_planning=route_planning,
+            resource_routing_decision=resource_routing_decision,
+            execution_intent=execution_intent,
+            execution_target=execution_target,
+            execution_role=execution_role,
+            emit_retrieval_progress=emit_retrieval_progress,
+            answer_service=answer_service,
+            db_service=db_service,
+            generator=generator,
+            question_decomposer=question_decomposer,
+            query_rewriter=query_rewriter,
+            query_agent=query_agent,
+            document_rag_primary_runtime=document_rag_primary_runtime,
+            web_search_primary=web_search_primary,
+            governed_record_lookup_primary=governed_record_lookup_primary,
+            governed_knowledge_record_primary=governed_knowledge_record_primary,
+            governed_database_required=governed_database_required,
+            delivery_view_consumer=delivery_view_consumer,
+            delivery_view_attempted=delivery_view_attempted,
+            recall_source_authorizer=recall_source_authorizer,
+            replay_capture_service=replay_capture_service,
+            replay_capture_context=replay_capture_context,
+            evidence_store=evidence_store,
+            badcase_store=badcase_store,
+            lineage=lineage,
+            sink=sink,
+        )
+    ) as events:
+        async for event in events:
+            yield event
 
 
 async def _build_shared_context_packet(

@@ -145,7 +145,9 @@ async def test_goal_ingress_refuses_mismatched_or_revoked_inputs(tmp_path, case)
                 _change_result(
                     first, status="denied", typed_payload=None, error_code="ACCESS_DENIED"
                 ),
-                second,
+                _change_result(
+                    second, status="denied", typed_payload=None, error_code="ACCESS_DENIED"
+                ),
             ],
         )
     elif case == "expired":
@@ -158,7 +160,7 @@ async def test_goal_ingress_refuses_mismatched_or_revoked_inputs(tmp_path, case)
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("status", ["failed", "empty", "blocked"])
+@pytest.mark.parametrize("status", ["failed", "empty", "blocked", "denied"])
 async def test_goal_without_facts_never_borrows_sibling_candidates(tmp_path, status):
     batch, inputs, _ = await _real_inputs(tmp_path)
     first, second = batch.results

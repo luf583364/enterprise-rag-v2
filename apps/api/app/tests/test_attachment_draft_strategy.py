@@ -234,7 +234,6 @@ def test_large_table_preserves_verified_rows_across_delivery_pages():
     from app.application.delivery.attachment_full_text_delivery import (
         AttachmentFullTextDeliveryCoordinator,
     )
-    from app.application.delivery.bounded_agent_delivery import verified_table_export
     from app.tests.test_attachment_document_template import Verifier
 
     raw = record("fact", "same occurrence")
@@ -258,8 +257,11 @@ def test_large_table_preserves_verified_rows_across_delivery_pages():
     )
     view = delivered.answer_view
     assert [block.row_count for block in view.blocks if block.kind == "data_table"] == [32, 3]
-    _, exported, lineage = verified_table_export(view, value)
-    assert exported == rows and len(lineage) == len(rows)
+    delivered_rows = [
+        row for block in view.blocks if block.kind == "data_table" for row in block.rows
+    ]
+    assert [[cell.value for cell in row.cells] for row in delivered_rows] == rows
+    assert all(cell.citation_ids for row in delivered_rows for cell in row.cells)
 
 
 def test_record_draft_rejects_mislabeled_recommendations():

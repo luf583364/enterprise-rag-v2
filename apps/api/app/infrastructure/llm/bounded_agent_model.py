@@ -7,7 +7,7 @@ from uuid import uuid4
 from typing import Any, Callable
 
 from langchain_core.language_models.chat_models import BaseChatModel
-from langchain_core.messages import AIMessage, SystemMessage
+from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
 from langchain_core.messages.utils import convert_to_openai_messages
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.utils.function_calling import convert_to_openai_tool
@@ -105,6 +105,22 @@ class BoundedAgentModel(BaseChatModel):
                 if isinstance(source, SystemMessage) and source.id == TASK_STATE_MESSAGE_ID:
                     messages = [*messages[:index], *messages[index + 1 :], source]
                     break
+            # LangGraph records an error for an invalid proposal that has no wire tool call.
+            messages = [
+                message
+                for index, message in enumerate(messages)
+                if not (
+                    isinstance(message, ToolMessage)
+                    and message.status == "error"
+                    and index > 0
+                    and isinstance(previous := messages[index - 1], AIMessage)
+                    and previous.additional_kwargs.get("bounded_tool_arguments_invalid")
+                    and not previous.tool_calls
+                    and any(
+                        call["id"] == message.tool_call_id for call in previous.invalid_tool_calls
+                    )
+                )
+            ]
             wire_messages = convert_to_openai_messages(messages)
             for source, message in zip(messages, wire_messages):
                 if (

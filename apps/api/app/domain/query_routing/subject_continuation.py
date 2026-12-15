@@ -70,6 +70,8 @@ class SubjectRoutingContextV1(ContractModel):
                 goal = goal.model_copy(
                     update={
                         "subject_mentions": mentions,
+                        # Overview hints were inferred for the unresolved subject only.
+                        "overview_points": (),
                         # One confirmed subject does not introduce a list intent.
                         # Preserve real enumeration in the original query and in
                         # an explicit selection of multiple subjects.

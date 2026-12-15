@@ -36,7 +36,9 @@ def records():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("case", ["matched", "empty_sales", "no_shipments", "failed", "denied"])
+@pytest.mark.parametrize(
+    "case", ["matched", "empty_sales", "no_shipments", "failed", "denied", "expired"]
+)
 async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
     tmp_path, records, case
 ):
@@ -87,6 +89,8 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
                 )
                 ids = tuple(order_id for (order_id,) in keys)
                 calls.append(ids)
+                if case == "expired":
+                    return GoalToolResponseV1(status="denied", error_code="SCOPE_GRANT_EXPIRED")
                 if case in ("failed", "denied"):
                     return GoalToolResponseV1(
                         status=case, error_code="FIXTURE_LOGISTICS_UNAVAILABLE"
@@ -123,8 +127,8 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
         goal_result_binding_enabled=True,
         clock=lambda: now,
     )
-    if case == "denied":
-        with pytest.raises(ExecutionScopeViolation, match="PERMISSION_DENIED"):
+    if case == "expired":
+        with pytest.raises(ExecutionScopeViolation, match="SCOPE_GRANT_EXPIRED"):
             await executor.execute_goals(context)
         assert calls == [("RD2025060001", "RD2025060002")]
         return
@@ -140,8 +144,8 @@ async def test_only_predecessor_order_ids_enter_synthetic_logistics_adapter(
     assert calls == [("RD2025060001", "RD2025060002")]
     orders = sales.typed_payload.records
     assert sum(row.values["amount"] for row in orders) == 300
-    if case == "failed":
-        assert logistics.status == "failed" and logistics.typed_payload is None
+    if case in ("failed", "denied"):
+        assert logistics.status == case and logistics.typed_payload is None
         return
     assert logistics.status == ("empty" if case == "no_shipments" else "ok")
     waybills = logistics.typed_payload.records if logistics.typed_payload else ()

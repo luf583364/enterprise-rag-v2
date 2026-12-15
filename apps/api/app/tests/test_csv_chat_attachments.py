@@ -82,7 +82,7 @@ def test_runtime_parser_factory_preserves_default_closed_csv(monkeypatch):
     from app.core.config import Settings
     from app.infrastructure.ocr import factory
 
-    monkeypatch.setattr(factory, "build_advanced_pdf_parser", lambda _: None)
+    monkeypatch.setattr(factory, "build_advanced_pdf_parser", lambda _, *, allow_ocr: None)
     settings = Settings()
     with pytest.raises(UnsupportedDocument):
         factory.build_parser_router(settings).select("text/csv", "data.csv")

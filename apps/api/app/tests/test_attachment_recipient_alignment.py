@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
     BatchAttachmentSemanticEntailmentVerifier,
@@ -75,9 +76,9 @@ def test_saved_audience_negative_enters_protocol_repair_without_relabeling_it_su
     evidence = (
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
-    cases = json.loads(
-        (evidence / "seams54-audience-original-failures.json").read_text(encoding="utf8")
-    )["cases"]
+    cases = json.loads(retained_replay_text(evidence / "seams54-audience-original-failures.json"))[
+        "cases"
+    ]
     case = next(c for c in cases if c["wire_line"] == wire_line)
     data, raw = case["input"], copy.deepcopy(case["raw_response"])
     document = AttachmentDocumentContentV2.model_validate(data["claim"]["content"])

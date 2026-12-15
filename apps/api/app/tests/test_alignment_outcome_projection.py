@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_verification_alignment import (
     ALIGNMENT_INSTRUCTIONS,
     AlignmentPayload,
@@ -143,7 +144,7 @@ def test_actual42_complete_aggregate_alias_is_protocol_compatible_not_semantic_p
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     wire = json.loads(
-        (evidence / "dsh-comparison-integrated42-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "dsh-comparison-integrated42-1-model-wire.json")
     )
     call = wire[wire_index]
     raw = call["response"]["choices"][0]["message"]["content"]
@@ -160,7 +161,7 @@ def test_actual42_false_positive_remains_a_semantic_counterexample_not_claimed_f
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     wire = json.loads(
-        (evidence / "dsh-comparison-integrated42-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "dsh-comparison-integrated42-1-model-wire.json")
     )
     parsed = AlignmentPayload.model_validate(
         json.loads(wire[2]["response"]["choices"][0]["message"]["content"])
@@ -177,7 +178,7 @@ def test_actual46_fact_expansion_is_still_a_semantic_counterexample(wire_index):
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     wire = json.loads(
-        (evidence / "dsh-comparison-integrated46-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "dsh-comparison-integrated46-1-model-wire.json")
     )
     call = wire[wire_index]
     prompt = next(

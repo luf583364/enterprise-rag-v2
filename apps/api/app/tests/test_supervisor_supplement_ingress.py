@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.conversation import chat_service
 from app.application.analysis.goal_document_analysis import analyze_goal_documents
 from app.application.knowledge_base.retrieval_service import RetrievalService
@@ -69,7 +70,7 @@ def _load_source_backed_pair() -> dict:
         Path(__file__).resolve().parents[4]
         / ".tmp/verification/supervisor-mainline/real-source-supplement-paired/receipt.json"
     )
-    return json.loads(receipt_path.read_text(encoding="utf-8"))
+    return json.loads(retained_replay_text(receipt_path))
 
 
 def _source_backed_record(pair: dict):

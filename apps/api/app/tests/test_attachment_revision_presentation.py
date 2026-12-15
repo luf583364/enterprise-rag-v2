@@ -8,6 +8,7 @@ from types import SimpleNamespace as NS
 import pytest
 from pydantic import ValidationError
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.orchestration.bounded_chat_agent import AttachmentDraftRevision
 from app.domain.agent_run.attachment_analysis_draft import (
     AttachmentAnalysisDraftV1,
@@ -26,7 +27,7 @@ def actual_41():
         Path(__file__).resolve().parents[4]
         / "docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-integrated41-1-model-wire.json"
     )
-    wire = json.loads(path.read_text(encoding="utf-8"))
+    wire = json.loads(retained_replay_text(path))
 
     def args(index):
         return json.loads(

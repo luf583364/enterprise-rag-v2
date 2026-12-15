@@ -40,7 +40,11 @@ def test_supervisor_defaults_and_config_mirrors(monkeypatch, name):
     assert getattr(FeatureFlags(_env_file=None), name) is False
     assert dotenv_values(ROOT / ".env.example")[variable] == "false"
     for filename in ("application.local.yaml", "application.example.yaml"):
-        config = yaml.safe_load(configuration_surface_path(ROOT, f"apps/api/config/{filename}").read_text(encoding="utf-8"))
+        config = yaml.safe_load(
+            configuration_surface_path(ROOT, f"apps/api/config/{filename}").read_text(
+                encoding="utf-8"
+            )
+        )
         assert config["feature_flags"][name] is (
             filename == "application.local.yaml" and name == "bounded_supervisor_v1"
         )

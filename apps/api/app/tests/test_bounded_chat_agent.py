@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
@@ -670,7 +671,7 @@ def test_recorded_business_drafts_identify_actual_finding_limit_without_echoing_
         "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/"
         "7cac4ae6157c09ac67d3a95420b4b875f7dc5014746cb6badbe9fcfd1aeb3460/state.json"
     )
-    recorded = json.loads(state_path.read_text(encoding="utf-8"))
+    recorded = json.loads(retained_replay_text(state_path))
     drafts = [
         call["args"]["draft"]
         for message in recorded["transcript"]
@@ -1031,7 +1032,9 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
     )
     assert isinstance(
         yaml.safe_load(
-            configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+            configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(
+                encoding="utf-8"
+            )
         )["feature_flags"]["bounded_chat_agent_v1"],
         bool,
     )

@@ -115,6 +115,8 @@ def test_existing_structured_result_v2_restores_answer_view_model_v2() -> None:
         "agent_files": None,
         "execution_progress": None,
         "shipment_followup": None,
+        "supervisor_plan": None,
+        "supervisor_state": None,
     }
 
 

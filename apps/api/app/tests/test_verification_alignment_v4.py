@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_verification_alignment import (
     AlignmentPayload,
     AlignmentProtocolError,
@@ -190,7 +191,7 @@ def test_saved_r46_first_response_reports_missing_proofs_and_empty_quote_togethe
     run = Path(__file__).resolve().parents[4] / "tests/dsh_comparison_runtime/seams52-fixed"
     records = [
         json.loads(line)
-        for line in (run / "R46_actual_added_future.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in retained_replay_text(run / "R46_actual_added_future.jsonl").splitlines()
     ]
     raw = next(
         row["raw_public_response"] for row in records if row.get("status") == "call_returned"
@@ -198,7 +199,7 @@ def test_saved_r46_first_response_reports_missing_proofs_and_empty_quote_togethe
     rid = records[0]["request_id"]
     wire = next(
         json.loads(line)
-        for line in (run / "model-wire.jsonl").read_text(encoding="utf-8").splitlines()
+        for line in retained_replay_text(run / "model-wire.jsonl").splitlines()
         if json.loads(line)["request_id"] == rid
     )
     prompt = wire["request"]["messages"][-1]["content"]

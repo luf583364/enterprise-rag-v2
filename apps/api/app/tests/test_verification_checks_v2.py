@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
@@ -45,9 +46,7 @@ def assert_rejected(raw, *, text="A fact.", source_text="A fact."):
 @pytest.mark.parametrize("check_index", [0, 1])
 def test_actual_integrated40_bare_positive_reply_is_protocol_rejected(check_index):
     proof = json.loads(
-        (EVIDENCE / "dsh-comparison-integrated40-1-independent-review.json").read_text(
-            encoding="utf-8"
-        )
+        retained_replay_text(EVIDENCE / "dsh-comparison-integrated40-1-independent-review.json")
     )
     check = proof["semantic_checks"][check_index]
     document = AttachmentDocumentContentV2.model_validate(check["candidate_content"])
@@ -62,7 +61,7 @@ def test_actual_integrated40_bare_positive_reply_is_protocol_rejected(check_inde
 @pytest.mark.parametrize("wire_index", [3, 22])
 def test_actual_integrated41_four_p_receipts_are_protocol_rejected(wire_index):
     wire = json.loads(
-        (EVIDENCE / "dsh-comparison-integrated41-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(EVIDENCE / "dsh-comparison-integrated41-1-model-wire.json")
     )
     call = wire[wire_index]
     raw = call["response"]["choices"][0]["message"]["content"]

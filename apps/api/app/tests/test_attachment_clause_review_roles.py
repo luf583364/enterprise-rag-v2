@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 
+from app.tests.retained_replay import retained_replay_text
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
@@ -115,7 +116,7 @@ def test_actual46_neutral_label_receipts_replay_without_changing_semantic_verdic
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     wire = json.loads(
-        (evidence / "dsh-comparison-integrated46-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "dsh-comparison-integrated46-1-model-wire.json")
     )
     call = wire[wire_index]
     prompt = next(
@@ -201,7 +202,7 @@ def test_actual44_second_sentence_factual_rejection_still_reaches_revision():
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     wire = json.loads(
-        (evidence / "dsh-comparison-integrated44-1-model-wire.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "dsh-comparison-integrated44-1-model-wire.json")
     )
     call = wire[7]
     prompt = next(
@@ -258,7 +259,7 @@ def test_actual53_optional_second_clause_keeps_the_typed_advice_role(position):
         Path(__file__).resolve().parents[4] / "docs/reports/agent-comprehensive-20261102/evidence"
     )
     proof = json.loads(
-        (evidence / "seams53-recommendation-role-first-deviation.json").read_text(encoding="utf-8")
+        retained_replay_text(evidence / "seams53-recommendation-role-first-deviation.json")
     )
     observed = proof["actual_observations"][position]
     prompt = observed["request"]["messages"][0]["content"]

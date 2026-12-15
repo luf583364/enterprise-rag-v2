@@ -87,22 +87,23 @@ def test_supervisor_http_sse_server_memory_history_bridge(tmp_path, monkeypatch)
         )
 
         async def upstream():
-            yield sse(
-                StartEvent(
-                    request_id=request_id,
-                    session_id=request.session_id,
-                    timestamp="2026-11-18T00:00:00+00:00",
-                )
+            yield StartEvent(
+                request_id=request_id,
+                session_id=request.session_id,
+                timestamp="2026-11-18T00:00:00+00:00",
             )
-            yield sse(TaskProgressEvent(progress=progress))
-            yield sse(AnswerDeltaEvent(content="已通过受控 Supervisor 历史链路。"))
-            yield sse(DoneEvent(request_id=request_id, latency_ms=1))
+            yield TaskProgressEvent(progress=progress)
+            yield AnswerDeltaEvent(content="已通过受控 Supervisor 历史链路。")
+            yield DoneEvent(request_id=request_id, latency_ms=1)
 
         return StreamingResponse(
-            memory.wrap_stream(
-                upstream(),
-                prepared,
-                retrieval_progress_text="",
+            (
+                sse(event)
+                async for event in memory.wrap_stream(
+                    upstream(),
+                    prepared,
+                    retrieval_progress_text="",
+                )
             ),
             media_type="text/event-stream",
         )
@@ -118,7 +119,9 @@ def test_supervisor_http_sse_server_memory_history_bridge(tmp_path, monkeypatch)
         )
         run_id = response.headers["x-agent-run-id"]
         body = "".join([chunk async for chunk in response.body_iterator])
-        await online.JOBS[run_id]
+        # Completed jobs remove themselves before the response iterator closes.
+        if job := online.JOBS.get(run_id):
+            await job
         return run_id, body
 
     run_id, body = asyncio.run(run())

@@ -197,8 +197,9 @@ async def test_knowledge_selection_cannot_enter_a_skill_before_routing(selection
                 request().model_copy(update={selection: selected}),
                 query_envelope=envelope,
                 route_plan_service=SimpleNamespace(plan=lambda **kwargs: result),
-                office_skill_chat=forbidden,
-                instruction_skill_runtime=forbidden,
+                answer_service=forbidden,
+                db_service=forbidden,
+                business_service=forbidden,
                 goal_selection_parent_consumer=lambda *_: None,
             )
         ]
