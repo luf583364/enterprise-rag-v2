@@ -270,6 +270,8 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   await select(page, "供应商", "测试兼容服务");
   const dialog = page.getByRole("dialog", { name: "添加模型服务" });
   await expect(page.getByRole("button", { name: "仅保存并测试", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "下一步：选择模型", exact: true })).toBeDisabled();
+  await select(page, "获准接收方", "合成测试接收方");
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("密钥");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
@@ -583,7 +585,9 @@ test("three tabs preserve all purpose bindings and isolated budgets across scena
   for (const width of [1600,1280,390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1050 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await expect(page.getByRole("tabpanel", { name: "用途分配" }).getByRole("combobox")).toHaveCount(14);
+    const purposes = page.getByRole("tabpanel", { name: "用途分配" });
+    await expect(purposes.getByRole("combobox")).toHaveCount(15);
+    await expect(purposes.getByRole("combobox", { name: "文档标签生成 云端问答" })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath(`purposes-${width}.png`), fullPage: true });
   }
   await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
@@ -607,7 +611,7 @@ test("admission refresh preserves visible results with an explicit stale notice,
   await page.getByRole("button", { name: "刷新状态", exact: true }).click();
   await expect(panel.getByRole("status")).toHaveText("正在更新，以下为上次检查结果。");
   await expect(panel.locator("dl > div")).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "刷新中…", exact: true })).toBeDisabled();
+  await expect(panel.getByRole("button", { name: "刷新中", exact: true })).toBeDisabled();
   finish();
   await expect(panel.getByRole("status")).toContainText("以下为上次检查结果。");
   await expect(page.getByRole("button", { name: "刷新状态", exact: true })).toBeEnabled();

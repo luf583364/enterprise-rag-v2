@@ -438,8 +438,7 @@ test("sales BI renders verified metrics, trends and a table; changed filters cle
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   await expect(page.getByLabel("销售数据结果")).toContainText("9007199254740993.0100");
   await expect(page.getByRole("table")).toBeVisible();
-  await page.getByLabel("销售数据结果").locator(".limitation-details > summary").click();
-  await expect(page.getByText("金额单位尚未确认。")).toBeVisible();
+  await expect(page.getByLabel("销售数据结果").locator(".limitation-summary")).toContainText("金额单位尚未确认。");
   await expect(page.getByLabel("数据范围")).toContainText("lf-2024-2025.synthetic-v1");
   expect(inputs[0]).toEqual({ schema_version: "sales-data-query.v1", rule_id: "sales_amount_total", rule_version: "1", definition_hash: "a".repeat(64), period_start: "2025-01-01", period_end_exclusive: "2026-01-01", granularity: "month" });
   await chooseRange(page, "2024-01", "2024-03");
@@ -483,7 +482,7 @@ test("sales BI summary follows desktop tokens, keeps exact details and queries c
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-full.png"), fullPage: true });
   const original = await hero.evaluate(element => getComputedStyle(element).backgroundColor);
   await page.getByRole("button", { name: /^选择配色，当前：/ }).click();
-  await page.getByRole("menuitemradio", { name: /^木紫米白/ }).click();
+  await page.getByRole("button", { name: /^木紫米白/ }).click();
   await expect.poll(() => hero.evaluate(element => getComputedStyle(element).backgroundColor)).not.toBe(original);
   await page.screenshot({ path: testInfo.outputPath("sales-bi-summary-violet.png"), fullPage: true });
   const disclosure = page.locator(".bi-details > summary"); await disclosure.focus(); await page.keyboard.press("Enter");

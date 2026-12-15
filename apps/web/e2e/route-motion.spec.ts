@@ -330,7 +330,7 @@ test("each secondary menu has its own distinct one-shot icon and repeatable feed
     await expect.poll(() => glyph.evaluate(el => el.getAnimations({ subtree: true }).filter(animation => animation.playState === "running").length)).toBe(0);
     await page.locator(".sidebar").screenshot({ path: testInfo.outputPath(`submenu-${group}.png`) });
   }
-  expect(checked).toBe(14);
+  expect(checked).toBe(13);
 });
 
 test("secondary icons keep immediate selection without animation under reduced motion", async ({ page }, testInfo) => {
@@ -345,12 +345,12 @@ test("secondary icons keep immediate selection without animation under reduced m
   await expect(overview.locator("svg.lucide-gauge")).toBeVisible();
   expect(await overview.locator("svg").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   await page.locator("#navigation-trigger-platform").click();
-  const skills = page.locator('#navigation-platform .submenu-item[href="/admin/managed-skills"]');
-  await skills.focus(); await page.keyboard.press("Enter");
-  await expect(skills).toHaveAttribute("aria-current", "page");
-  await expect(skills.locator("svg.lucide-puzzle")).toBeVisible();
-  expect(await skills.locator("svg").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
-  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("skills-reduced-motion.png") });
+  const models = page.locator('#navigation-platform .submenu-item[href="/admin/model-config"]');
+  await models.focus(); await page.keyboard.press("Enter");
+  await expect(models).toHaveAttribute("aria-current", "page");
+  await expect(models.locator("svg.lucide-sliders-horizontal")).toBeVisible();
+  expect(await models.locator("svg").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("models-reduced-motion.png") });
 });
 
 declare global {

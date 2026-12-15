@@ -77,25 +77,22 @@ for (const [width, grade] of [[1440, 'T03'], [1680, 'PV20']] as const) {
     const textarea = page.getByLabel('输入对话问题', { exact: true });
     const query = `查询牌号 ${grade} 的订单/销售记录，输出成交方式、数量、销售单价、销售总额、采购单价、采购总额、交期。`;
     await textarea.fill(query); await textarea.press('Enter');
-    const card = page.getByRole('region', { name: '补充查询条件' });
-    await expect(card).toContainText('还需要一点信息');
-    await card.getByText('查看当前问题', { exact: true }).click();
-    await expect(card).toContainText(query);
-    await textarea.fill('保留的草稿');
-    await card.getByRole('button', { name: '补充条件', exact: true }).click();
-    await expect(textarea).toBeFocused(); await expect(textarea).toHaveValue('保留的草稿');
+    const card = page.getByRole("form", { name: "补充信息" });
+    const supplement = card.getByRole("textbox", { name: "你的补充" });
+    await expect(card).toContainText("请补充订单/销售日期或时间范围。");
+    await expect(page.locator(".message--user").first()).toContainText(query);
+    await expect(supplement).toBeFocused();
+    await textarea.fill("保留的草稿");
+    await supplement.fill("7月份");
+    await expect(textarea).toHaveValue("保留的草稿");
     expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
-    await textarea.fill('7月份'); await textarea.press('Enter');
-    await expect(card).toContainText('还需要一点信息');
-    await expect(page.getByText('已收到7月份，请补充年份。', { exact: true })).toBeVisible();
-    await card.getByText('查看当前问题', { exact: true }).click();
-    await expect(card).toContainText(query);
-    await expect(card).toContainText('7月份');
+    await supplement.press("Enter");
+    await expect(card).toContainText("已收到7月份，请补充年份。");
+    await expect(textarea).toHaveValue("保留的草稿");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await card.getByRole('button', { name: '补充条件', exact: true }).scrollIntoViewIfNeeded();
-    await expect(card.getByRole('button', { name: '补充条件', exact: true })).toBeInViewport();
-    await page.screenshot({ path: testInfo.outputPath('clarification.png') });
-    await textarea.fill('2026年'); await textarea.press('Enter');
+    await expect(card.getByRole("button", { name: "继续", exact: true })).toBeInViewport();
+    await page.screenshot({ path: testInfo.outputPath("clarification.png") });
+    await supplement.fill("2026年"); await supplement.press("Enter");
     await expect(card).toHaveCount(0);
     await expect(page.getByRole('table')).toBeVisible();
     await expect(page.getByRole('columnheader')).toHaveCount(7);
@@ -108,7 +105,7 @@ for (const [width, grade] of [[1440, 'T03'], [1680, 'PV20']] as const) {
 
 for (const [code, expected] of [
   ['RECORD_ORDER_DATE_FIELD_MISSING', '资料缺少订单/销售日期'],
-  ['permission_denied', '当前账号权限不足'],
+  ['permission_denied', '当前账号业务权限不足'],
   ['UNKNOWN_TEST_FAILURE', '这次回答没有完成'],
 ]) {
   test(`a ${code} failure explains the next step without redundant input actions`, async ({ page }, testInfo) => {
@@ -298,6 +295,7 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await expect(stop).toBeVisible();
   await expect(elapsed).toContainText("已用时");
   await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
+  await page.locator(".execution-progress__summary").click();
   const records = page.getByRole("list", { name: "操作记录" });
   await expect(records.getByRole("button", { name: "理解请求与选择操作" })).toBeVisible();
   await page.evaluate(() => (window as unknown as { nextOperation(): void }).nextOperation());
@@ -314,9 +312,9 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await expect(records.getByText("运行中", { exact: true })).toBeVisible();
   const operation = records.getByRole("button", { name: "查询样本资料" });
   await operation.press("Enter");
-  await expect(records.getByText("核对测试目录中的样本记录")).toBeHidden();
-  await operation.press("Enter");
   await expect(records.getByText("核对测试目录中的样本记录")).toBeVisible();
+  await operation.press("Enter");
+  await expect(records.getByText("核对测试目录中的样本记录")).toBeHidden();
   expect(stepReads).toBe(0);
   await page.getByText("查看本次请求的执行明细", { exact: true }).click();
   const steps = page.getByRole("list", { name: "服务端执行明细" });
@@ -329,7 +327,7 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await expect(steps).toHaveCount(0);
   await page.evaluate(() => (window as unknown as { failBoundedChat(): void }).failBoundedChat());
   await expect(stop).toHaveCount(0);
-  await expect(elapsed).toHaveText("用时 2.0 秒");
+  await expect(elapsed).toHaveText("用时 2 秒");
   await expect(spinner).toHaveCount(0);
   await send();
   await expect(page.getByText("新回答 2", { exact: true })).toBeVisible();
@@ -341,7 +339,8 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
   await expect(page.getByText("这条提问未完成", { exact: true })).toBeVisible();
   const historyProgress = page.getByRole("article", { name: "未完成的处理记录" });
-  await historyProgress.getByRole("button", { name: /进度已停止更新/ }).click();
+  const historyToggle = historyProgress.getByRole("button", { name: /进度已停止更新/ });
+  if (await historyToggle.getAttribute("aria-expanded") === "false") await historyToggle.click();
   await expect(historyProgress.getByText("最后记录为处理中")).toBeVisible();
   await historyProgress.getByText("查看本次请求的执行明细", { exact: true }).click();
   await expect(historyProgress.getByRole("list", { name: "服务端执行明细" })).toContainText("合并各库候选 · 已开始，未记录结束");
@@ -846,7 +845,7 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
           sequence, plan_revision: 1, phase: "analysis", status,
           nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }],
         } });
-      }, finishDialogueTestStream(id: string) {
+      }, hasDialogueStream(id: string) { return streams.has(id); }, finishDialogueTestStream(id: string) {
       emit(id, { type: "answer_delta", content: `；${id} 完成` });
       emit(id, { type: "done", request_id: `request-${id}`, latency_ms: 100 });
       streams.get(id)!.close(); streams.delete(id);
@@ -860,7 +859,7 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
         emit(request.session_id, { type: "start", request_id: `request-${request.session_id}`,
           session_id: request.session_id, timestamp: new Date().toISOString() });
         emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
-      } });
+      }, cancel() { streams.delete(request.session_id); } });
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     };
   });
@@ -877,7 +876,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("读取资料并归纳"); await editor.press("Enter");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeVisible();
-  await editor.fill("下一件事"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await editor.fill("下一件事"); await editor.press("Enter");
   await editor.fill("保留这份草稿");
   await page.getByRole("button", { name: "停止回答", exact: true }).click();
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
@@ -885,7 +884,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   await expect(page.locator(".queued-messages")).toContainText("下一件事");
   await expect(page.locator(".message__stopped-label")).toContainText("已停止");
   await expect(page.locator(".message__failure-help")).toHaveCount(0);
-  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { hasDialogueStream(id: string): boolean }).hasDialogueStream("A"))).toBe(false);
   await expect(page.locator(".message--assistant")).not.toContainText("A 完成");
   expect(await page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(1);
   for (const width of [1440, 1920, 3840]) {
@@ -902,7 +901,7 @@ test("PC pending-task cancellation uses its credential and leaves the next draft
   await page.goto("/dialogue");
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("查询资料中的记录"); await editor.press("Enter");
-  await expect(page.locator(".composer-continuation")).toContainText("继续当前问题");
+  await expect(page.locator(".composer-continuation")).toContainText("补充信息");
   await editor.fill("下一条草稿");
   await page.getByRole("button", { name: "取消当前任务", exact: true }).click();
   await expect(page.locator(".composer-continuation")).toHaveCount(0);
@@ -1007,7 +1006,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   const frame = () => orb.evaluate(el => (el as HTMLCanvasElement).toDataURL());
   const firstFrame = await frame();
   await expect.poll(frame).not.toBe(firstFrame);
-  await expect(page.locator(".message--assistant .message__duration")).toContainText(/\d+ 秒/);
+  await expect(page.locator(".execution-progress__summary .execution-progress__time")).toContainText(/\d+ 秒/);
   for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => (await page.locator(".message--assistant").boundingBox())!.width).toBeGreaterThan(200);
@@ -1024,10 +1023,10 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
   }).progressDialogueTestStream("A", 2, "failed"));
   await expect(page.locator(".thinking-orb")).toHaveCount(0);
-  await expect(page.getByText("本次处理未完成", { exact: true })).toBeVisible();
-  await expect(page.locator(".message__meta")).not.toContainText("正在生成");
-  await expect(page.locator(".message__failure-help")).toContainText("详细说明尚未返回");
-  const duration = page.locator(".message--assistant .message__duration");
+  await expect(page.locator(".execution-progress__summary")).toContainText("处理未完成");
+  await expect(page.locator(".message--assistant")).not.toContainText("正在生成");
+  await expect(page.locator(".message__failure-help")).toHaveCount(0);
+  const duration = page.locator(".execution-progress__summary .execution-progress__time");
   const frozenDuration = await duration.innerText();
   await page.waitForTimeout(1200);
   expect(await duration.innerText()).toBe(frozenDuration);
@@ -1038,8 +1037,8 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     emit("A", { type: "answer_delta", content: "接口一致性校验未通过，请核对接口版本与授权绑定。" });
     emit("A", { type: "done", request_id: "request-A", latency_ms: 13000 });
   });
+  await expect(page.locator(".execution-progress__summary")).toContainText("处理未完成");
   await expect(page.locator(".message__failure-help")).toContainText("业务分析接口校验未通过");
-  await expect(page.locator(".message__meta")).toContainText("处理失败");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
   await expect(page.locator(".message--assistant")).toContainText("接口一致性校验未通过");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -1231,7 +1230,7 @@ test("typing follows growing lines without scroll animation jitter and respects 
   await page.screenshot({ path: testInfo.outputPath("stable-stream.png") });
 });
 
-test("paced SSE keeps the message footer stable between chunks and only emphasizes headings", async ({ page }, testInfo) => {
+test("paced SSE keeps the message footer stable and preserves Markdown emphasis and headings", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
   await page.setViewportSize({ width: 1240, height: 995 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
@@ -1258,7 +1257,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
       await new Promise(resolve => setTimeout(resolve, 120));
     }
     emit("A", { type: "task_progress", progress: { ...progress, sequence: 2, status: "completed" } });
-    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("回答已核验"); i++) {
+    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("已完成"); i++) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     await new Promise(requestAnimationFrame);
@@ -1266,7 +1265,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
     return frames;
   });
   await testInfo.attach("paced-sse-message-frames", { body: JSON.stringify(samples), contentType: "application/json" });
-  await expect(page.locator(".execution-progress")).toContainText("回答已核验");
+  await expect(page.locator(".execution-progress")).toContainText("已完成");
   expect(Math.max(...samples.slice(1).map((frame, i) => samples[i].height - frame.height))).toBeLessThan(1);
   await page.evaluate(() => {
     const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void; finishDialogueTestStream(id: string): void };
@@ -1278,7 +1277,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
   const weights = await prose.evaluate(el => ({ prose: getComputedStyle(el).fontWeight,
     emphasis: getComputedStyle(el.querySelector("strong")!).fontWeight,
     heading: getComputedStyle(el.parentElement!.querySelector("h2")!).fontWeight }));
-  expect(weights.emphasis).toBe(weights.prose);
+  expect(Number(weights.emphasis)).toBeGreaterThan(Number(weights.prose));
   expect(Number(weights.heading)).toBeGreaterThan(Number(weights.prose));
 });
 
@@ -1302,8 +1301,8 @@ test("verified batches reveal in order and keep a waiting cue until completion",
   await expect(paragraphs.first()).toContainText("第一段");
   expect((await paragraphs.first().innerText()).length).toBeLessThan(first.section.finding.text.length);
   await expect(paragraphs).toHaveCount(1);
-  await expect(section.getByRole("status")).toContainText("正在显示");
-  await expect(section.getByRole("status")).toContainText("正在等待后续内容", { timeout: 10_000 });
+  await expect(section.getByRole("status")).toContainText("正在继续回答");
+  await expect(section.getByRole("status")).toContainText("还在处理中，请稍等", { timeout: 10_000 });
   const dots = section.locator(".batch-status__dots > span");
   await expect(dots).toHaveCount(3);
   expect(await dots.evaluateAll(items => items.map(dot => getComputedStyle(dot).animationDelay))).toEqual(["0s", "0.18s", "0.36s"]);
@@ -1312,12 +1311,12 @@ test("verified batches reveal in order and keep a waiting cue until completion",
   await expect(paragraphs.last()).toContainText(second.section.finding.text);
   await page.clock.install();
   await page.clock.fastForward(15_000);
-  await expect(section.getByRole("status")).toContainText("正在等待后续内容");
+  await expect(section.getByRole("status")).toContainText("还在处理中，请稍等");
   await page.screenshot({ path: testInfo.outputPath("between-verified-batches.png") });
   const third = sectionEvent("request-A", 3);
   third.section.finding.text = "下一批到达。".repeat(24);
   await send([third]);
-  await expect(section.getByRole("status")).toContainText("正在显示");
+  await expect(section.getByRole("status")).toContainText("正在继续回答");
   await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
   await expect(section).toHaveCount(0);
   await expect(page.locator(".message--assistant")).toContainText("A 完成");
@@ -1335,7 +1334,7 @@ test("reduced-motion batches appear at once and stop clears the waiting cue", as
   await page.evaluate(event => (window as unknown as { emitDialogueTestEvent(id: string, event: object): void })
     .emitDialogueTestEvent("A", event), item);
   const sections = page.getByLabel("已核验内容");
-  await expect(sections.getByRole("status")).toContainText("正在等待后续内容", { timeout: 1500 });
+  await expect(sections.getByRole("status")).toContainText("还在处理中，请稍等", { timeout: 1500 });
   expect(await sections.locator(".batch-status__dots").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(sections.locator(".safe-markdown")).toHaveText(item.section.finding.text);
   await page.getByRole("button", { name: "停止回答", exact: true }).click();
@@ -2150,7 +2149,8 @@ test("five-layer comparison keeps the selected request and long identifier reada
   });
 
   await page.goto("/admin/traces");
-  await page.getByRole("button", { name: /执行链路对比/ }).click();
+  await page.locator(".technical-details > summary").click();
+  await page.locator(".record-check > summary").click();
   const card = page.locator(".review-card");
   const requestId = card.locator(".request-strip .mono");
   await expect(requestId).toHaveText(longRequestId);
