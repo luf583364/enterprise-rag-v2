@@ -6,6 +6,7 @@ import time
 
 import pytest
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
 from app.schemas.chat import ChatRequest
@@ -1019,7 +1020,7 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
     )
     assert re.search(
         r"^FF_V2_BOUNDED_CHAT_AGENT_V1=(true|false)$",
-        (root / ".env").read_text(encoding="utf-8"),
+        configuration_surface_path(root, ".env").read_text(encoding="utf-8"),
         re.MULTILINE,
     )
     assert (
@@ -1030,7 +1031,7 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
     )
     assert isinstance(
         yaml.safe_load(
-            (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+            configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
         )["feature_flags"]["bounded_chat_agent_v1"],
         bool,
     )

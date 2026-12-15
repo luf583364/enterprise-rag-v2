@@ -6,6 +6,7 @@ import pytest
 from pydantic import ValidationError
 import yaml
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.application.delivery.governed_sales_delivery import build_report_answer_view
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.application.orchestration.supervisor_report_specialist import stream_standard_report
@@ -199,5 +200,5 @@ def test_report_specialist_defaults_off(monkeypatch):
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        config = yaml.safe_load((root / "apps/api/config" / filename).read_text(encoding="utf-8"))
+        config = yaml.safe_load(configuration_surface_path(root, f"apps/api/config/{filename}").read_text(encoding="utf-8"))
         assert config["feature_flags"]["supervisor_report_specialist_v1"] is False

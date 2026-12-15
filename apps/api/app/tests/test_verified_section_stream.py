@@ -7,6 +7,7 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.application.delivery.attachment_delivery_access import revalidate_verified_sections
 from app.application.conversation.chat_service import _primary_progress_events
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
@@ -359,7 +360,7 @@ def test_new_flag_default_off_dependencies_and_mirrors():
         encoding="utf-8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "verified_section_sse_v1: false" in (root / "apps/api/config" / filename).read_text(
+        assert "verified_section_sse_v1: false" in configuration_surface_path(root, f"apps/api/config/{filename}").read_text(
             encoding="utf-8"
         )
 

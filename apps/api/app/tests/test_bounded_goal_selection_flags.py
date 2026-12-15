@@ -4,6 +4,7 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.core.config import FeatureFlags
 from app.tests._configuration_surface_fixtures import local_application_config
 
@@ -36,7 +37,7 @@ def test_audit_mirrors_and_chinese_comments_are_complete():
         "apps/api/config/application.example.yaml",
         "apps/api/config/application.local.yaml",
     ):
-        text = (ROOT / path).read_text(encoding="utf-8")
+        text = configuration_surface_path(ROOT, path).read_text(encoding="utf-8")
         flags = yaml.safe_load(text)["feature_flags"]
         assert flags[NAME] is False
         rows = text.splitlines()

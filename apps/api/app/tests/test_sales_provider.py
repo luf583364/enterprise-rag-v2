@@ -18,6 +18,7 @@ from cryptography.hazmat.primitives.asymmetric import ec, ed25519
 from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
 import pytest
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.cli.sales_provider import BusinessGrant, ServiceConfig, build_server
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.analytics.sales_provider import (
@@ -324,7 +325,7 @@ def test_refresh_flag_has_explicit_mirrors_and_requires_governed_provider(monkey
     )
     for profile in ("example", "local"):
         flags = yaml.safe_load(
-            (root / f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf-8")
+            configuration_surface_path(root, f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf-8")
         )["feature_flags"]
         assert key in flags
         if profile == "example":

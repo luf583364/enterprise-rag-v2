@@ -5,6 +5,7 @@ import sqlite3
 
 import pytest
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.domain.db.lf_order_detail import (
     GRADE_DETAIL,
     PAGE_SIZE,
@@ -41,7 +42,7 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
             "apps/api/config/application.example.yaml",
             "apps/api/config/application.local.yaml",
         ):
-            lines = (root / path).read_text(encoding="utf-8").splitlines()
+            lines = configuration_surface_path(root, path).read_text(encoding="utf-8").splitlines()
             assert name in yaml.safe_load("\n".join(lines))["feature_flags"]
             index = next(i for i, line in enumerate(lines) if line.strip().startswith(name + ":"))
             assert lines[index - 1].lstrip().startswith("#") and "依赖" in lines[index - 1]

@@ -4,6 +4,7 @@ from pathlib import Path
 import asyncio
 import pytest
 
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 from app.api import chat as chat_api
 from app.application.conversation.legacy_chat_ingress_adapter import LegacyChatIngressAdapter
 from app.application.delivery.presentation_reuse import (
@@ -26,13 +27,11 @@ def test_presentation_reuse_flag_defaults_off_and_is_mirrored():
     assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env.example").read_text(
         encoding="utf8"
     )
-    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env").read_text(
+    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in configuration_surface_path(root, ".env").read_text(
         encoding="utf8"
     )
     for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "presentation_delivery_reuse_v1: false" in (
-            root / "apps/api/config" / filename
-        ).read_text(encoding="utf8")
+        assert "presentation_delivery_reuse_v1: false" in configuration_surface_path(root, f"apps/api/config/{filename}").read_text(encoding="utf8")
 
 
 def _view():
