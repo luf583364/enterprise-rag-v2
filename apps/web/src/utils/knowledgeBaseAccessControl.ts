@@ -1,7 +1,20 @@
+import { shiftMonth } from "@/components/ui/calendar";
 import type {
   KnowledgeBaseAccessGrant,
   KnowledgeBaseQueryScopeMode,
 } from "@/types/knowledgeBaseGovernance";
+
+export function userGrantExpiry(count: number, unit: "day" | "month" | "year", now = new Date()): string | null {
+  if (!Number.isSafeInteger(count) || count < 1) return null;
+  const end = new Date(now);
+  if (unit === "day") {
+    end.setDate(now.getDate() + count);
+  } else {
+    const target = shiftMonth(now, unit === "year" ? count * 12 : count);
+    end.setFullYear(target.getFullYear(), target.getMonth(), target.getDate());
+  }
+  return end > now && end.getUTCFullYear() <= 9999 ? end.toISOString() : null;
+}
 
 export interface GrantSynchronizationPlan {
   desiredDepartmentIds: string[];

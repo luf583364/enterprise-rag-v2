@@ -418,6 +418,57 @@ for (const width of [1440, 390]) {
   });
 }
 
+test("rename a different conversation, retry a failed save and reload history", async ({ page }) => {
+  const titles: Record<string, string> = {};
+  await mockConcurrentDialogue(page, titles);
+  const writes: string[] = [];
+  await page.route("**/api/sessions/B", route => {
+    const request = route.request();
+    if (request.method() !== "PATCH") return route.fallback();
+    writes.push(request.postDataJSON().title);
+    if (writes.length === 1) return route.fulfill({ status: 503, json: {} });
+    titles.B = request.postDataJSON().title;
+    return route.fulfill({ json: { session_id: "B", title: titles.B } });
+  });
+  await page.goto("/dialogue");
+  await openHistory(page);
+  const history = page.locator("#dialogue-history");
+  const active = history.locator(".session-main[aria-current='true'] .session-title");
+  const original = await active.innerText();
+  const row = history.locator(".session-item").filter({ hasText: "会话 B" });
+  const dialog = page.getByRole("dialog", { name: "重命名会话" });
+  const input = dialog.getByRole("textbox", { name: "会话名称" });
+  const save = dialog.getByRole("button", { name: "保存" });
+  async function openRename() {
+    await row.hover();
+    await row.getByRole("button", { name: "更多会话操作" }).click();
+    await page.getByRole("button", { name: "重命名会话" }).click();
+    await expect(input).toBeFocused();
+  }
+  await openRename();
+  await expect(input).toHaveValue("会话 B");
+  await input.fill("   ");
+  await expect(save).toBeDisabled();
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(writes).toHaveLength(0);
+
+  await openRename();
+  await input.fill("  请假制度  ");
+  await input.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(input).toHaveValue("  请假制度  ");
+  await expect(row).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(writes).toEqual(["请假制度", "请假制度"]);
+  await expect(active).toHaveText(original);
+  await expect(history.getByText("请假制度", { exact: true })).toBeVisible();
+  await page.reload();
+  await openHistory(page);
+  await expect(history.getByText("请假制度", { exact: true })).toBeVisible();
+});
+
 test("history emphasizes the hovered or focused row without moving the current selection", async ({ page }) => {
   await mockConcurrentDialogue(page);
   await page.addInitScript(() => localStorage.setItem("dhe.color-theme", "apricot"));
@@ -809,12 +860,12 @@ test("dialogue entry restores history and creates a session only on explicit new
   expect(errors).toEqual([]);
 });
 
-async function mockConcurrentDialogue(page: Page): Promise<void> {
+async function mockConcurrentDialogue(page: Page, titles: Record<string, string> = {}): Promise<void> {
   await mockAuthenticatedUser(page);
   await mockGovernedAnswerModelBinding(page, [
     { model_entry_id: "model-a", display_name: "测试模型", model_id: "test", is_default: true },
   ]);
-  const session = (id: string) => ({ session_id: id, session_type: "dialogue", title: `会话 ${id}`,
+  const session = (id: string) => ({ session_id: id, session_type: "dialogue", title: titles[id] ?? `会话 ${id}`,
     message_revision: 0, created_at: "2026-10-13T08:00:00Z", updated_at: "2026-10-13T08:00:00Z",
     network_binding: { session_id: id, actor_id: "user-e2e", workspace_id: "workspace-default",
       data_profile_version: "profile-e2e", answer_method: "cloud", revision: 1,
@@ -1999,7 +2050,7 @@ test("answer method stays independent and a single published model remains visib
   await expect(menu.getByRole("button", { name: /云端问答/ })).toBeEnabled();
   await expect(menu.getByText("联网搜索", { exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: /联网搜索/ })).toBeDisabled();
-  await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toBeVisible();
+  await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath('answer-method.png'),
     animations: "disabled",

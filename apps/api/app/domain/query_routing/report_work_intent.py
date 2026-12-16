@@ -6,7 +6,7 @@ import re
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ReportWorkIntentV1(BaseModel):
@@ -34,11 +34,12 @@ def rejected_report_work(code: str | None) -> ReportWorkIntentV1 | None:
     return None
 
 
+_SALES_REGION = r"华[东南北中]|西[南北]|东北"
 _FOCUS = re.compile(
     r"(?:重点(?:看|分析|关注|讲|解释|说明)|聚焦(?:于)?|限定(?:在|为)|专门分析)"
     r"\s*[^，。；！？,;!?\s]|(?:只看|仅看)(?!(?:标准|正式|固定|销售)*(?:月报|报表|报告))[^，。；！？,;!?\s]"
     r"|(?:对(?:公司|集团|全公司|整体|总体)[^，。；！？,;!?]{0,12}的贡献|专题(?:简报|报告|月报))"
-    r"|(?:华[东南北中]|西[南北]|东北)(?:地区|区域|大区|区)?(?:的)?销售(?:月报|报表|报告|简报)"
+    rf"|(?:{_SALES_REGION})(?:地区|区域|大区|区)?(?:的)?销售(?:月报|报表|报告|简报)"
 )
 _INVESTIGATION = re.compile(
     r"为什么|为何|原因(?:是|在)哪|(?:查明|解释|排查|分析|调查|查清|核查).{0,12}(?:原因|成因)"
@@ -68,6 +69,7 @@ class AttachmentSalesQuestion(BaseModel):
     year_basis: bool
     direction: Literal["increase", "decrease", "change"]
     limitation: str | None = None
+    customer_impact: bool = Field(default=False, exclude_if=lambda value: not value)
 
     @property
     def route_code(self) -> str:
@@ -78,6 +80,11 @@ ATTACHMENT_SALES_ROUTES = {
     "focused": "ATTACHMENT_SALES_FOCUSED",
     "investigation": "ATTACHMENT_SALES_INVESTIGATION",
 }
+
+_CUSTOMER_IMPACT = re.compile(
+    r"(?:影响|贡献|变化额|变动额)最大(?:的)?客户(?!群|所在|所属|区域|类型|类别)|"
+    r"客户(?:对(?:整体|销售额?|营收|净变化|销售变化))?(?:的)?(?:影响|贡献|变化额|变动额)最大"
+)
 
 
 def attachment_sales_question(query: str, reference_date: date) -> AttachmentSalesQuestion | None:
@@ -91,7 +98,13 @@ def attachment_sales_question(query: str, reference_date: date) -> AttachmentSal
     ):
         return None
     intent = explicit_report_work_intent(query, delivery="inline")
-    if intent.work_mode == "standard":
+    customer_impact = bool(_CUSTOMER_IMPACT.search(query) and re.search(r"销售|营收", query))
+    if customer_impact and (
+        ("环比" in query) == ("同比" in query)
+        or re.search(r"不|无需|禁止|别查|别列|排除|剔除|除.{0,12}外|外部|正式系统", query)
+    ):
+        return None
+    if intent.work_mode == "standard" and not customer_impact:
         return None
     try:
         period = resolve_time_expression(
@@ -102,8 +115,15 @@ def attachment_sales_question(query: str, reference_date: date) -> AttachmentSal
             named_calendar_month_start(query, reference_date)
     except ValueError:
         month = None
-    regions = tuple(dict.fromkeys(re.findall(r"华[东南北中]|西[南北]|东北", query)))
+    regions = tuple(dict.fromkeys(re.findall(_SALES_REGION, query)))
+    focus = re.search(r"只看|仅看|限定在", query)
+    focus_only = bool(focus)
     limitation = None
+    if customer_impact and focus:
+        target = query[focus.end() :].lstrip()
+        focus_only = bool(re.match(_SALES_REGION, target))
+        if not focus_only and not re.match(r"(?:本次)?(?:附件|文件)", target):
+            limitation = "请明确要核对的客户销售区域，或使用附件内全部可见记录比较。"
     if len(regions) > 1 or re.search(
         r"产品|品类|毛利|利润|销量|渠道|品种|单价|应付|回款|目标达成|发货地|收货地", query
     ):
@@ -113,10 +133,11 @@ def attachment_sales_question(query: str, reference_date: date) -> AttachmentSal
     elif re.search(r"截至|截止|月初至|上旬|中旬|下旬", query):
         limitation = "这份简报按自然月比较。指定截止日或月内区间需要另行核对同长度的基期。"
     return AttachmentSalesQuestion(
-        mode=intent.work_mode,
+        mode="investigation" if customer_impact else intent.work_mode,
         month=month,
+        customer_impact=customer_impact,
         regions=regions,
-        focus_only=bool(re.search(r"只看|仅看|限定在", query)),
+        focus_only=focus_only,
         year_basis="同比" in query and "环比" not in query,
         limitation=limitation,
         direction=(

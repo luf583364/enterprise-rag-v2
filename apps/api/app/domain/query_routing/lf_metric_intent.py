@@ -146,6 +146,41 @@ _REPORT_PURPOSE = re.compile(
     r"(?:用于|用来|给|供|准备|拿去).{0,18}(?:经营会|管理层|董事会|汇报|例会)"
 )
 _DOCUMENT_NAME = re.compile(r"《[^》]*》|[^\s，。；,;]*\.(?:docx?|pdf|xlsx?|pptx?)", re.I)
+# In “本月报告中”, the source word is 报告, not the overlapping 月报.
+_REPORT_MENTION = re.compile("(?:" + "|".join(map(re.escape, _REPORT_TERMS)) + r")(?![告表])")
+_REPORT_CLAUSES = re.compile(r"[，。；,;！!？?]|但(?:是)?|而是|改为")
+_REPORT_ROLE = re.compile(
+    r"(?P<output>生成|导出|制作|输出|撰写|编制|编写|整理成|(?:给我|出|做|写)一份)"
+    r"|根据|依据|参照|查阅|阅读|解读|引用|提取|摘录|核对|下面是|以下是"
+)
+_REPORT_FIELD = re.compile(
+    r"中|里|内|《|》|期|写的|的(?:结论|正文|标题|摘要|作者)|(?:的)?(?:发布|印发|出具)?(?:日期|时间)"
+)
+
+
+def _without_input_reports(clause: str) -> str:
+    """Resolve each mention locally, so reading a weekly report can produce a monthly one."""
+
+    def strip_source(match: re.Match[str]) -> str:
+        prefix = clause[max(0, match.start() - 20) : match.start()]
+        roles = list(_REPORT_ROLE.finditer(prefix))
+        if roles:
+            return match.group() if roles[-1].lastgroup == "output" else ""
+        if re.search(r"(?:请|要|需)在", prefix) and re.match(
+            r"(?:中|里|内)(?:列出|展示|注明)", clause[match.end() :]
+        ):
+            return match.group()
+        return "" if _REPORT_FIELD.match(clause, match.end()) else match.group()
+
+    return _REPORT_MENTION.sub(strip_source, clause)
+
+
+def _report_granularities(text: str) -> tuple[str, ...]:
+    return tuple(
+        period
+        for period, terms in _REPORT_GRANULARITY_TERMS.items()
+        if any(term in text for term in terms)
+    )
 
 
 def _report_request_text(query: str) -> str:
@@ -153,15 +188,26 @@ def _report_request_text(query: str) -> str:
 
     def source_or_output(match: re.Match[str]) -> str:
         name = match.group()
+        if name.startswith("《"):
+            return "《》"
         # A requested output filename is an instruction; an input filename is opaque.
         return name if re.match(r"(?:请)?(?:帮我)?(?:生成|导出|制作|输出)", name) else ""
 
-    text = "".join(_DOCUMENT_NAME.sub(source_or_output, query).split()).lower()
     selected = ""
-    for clause in re.split(r"[，。；,;！!？?]", text):
+    # A report being read, a report field and an output report can coexist.
+    # Keep quoted titles opaque even when they contain clause punctuation.
+    text = "".join(_DOCUMENT_NAME.sub(source_or_output, query).split()).lower()
+    for clause in _REPORT_CLAUSES.split(text):
+        clause = _without_input_reports(clause)
         if not any(term in clause for term in _REPORT_TERMS) and not _REPORT_PURPOSE.search(clause):
             continue
-        selected = "" if _REPORT_NEGATION.search(clause) else clause
+        if _REPORT_NEGATION.search(clause):
+            requested, declined = _report_granularities(selected), _report_granularities(clause)
+            if requested and declined and set(requested).isdisjoint(declined):
+                continue
+            selected = ""
+        else:
+            selected = clause
     return selected
 
 
@@ -207,6 +253,11 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     # aggregate-metric request.  Let semantic routing keep it on the lookup or
     # explicitly selected knowledge path unless the user separately asks for
     # an analytical operation.
+    if any(
+        _without_input_reports(clause) != clause and not _REPORT_NEGATION.search(clause)
+        for clause in _REPORT_CLAUSES.split(normalized)
+    ):
+        return None
     if extract_order_identifiers(query) or (
         any(term in normalized for term in _LOOKUP_PROJECTION_TERMS)
         and not any(term in normalized for term in _ANALYTICS_ACTION_TERMS)
@@ -335,11 +386,12 @@ def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
 
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
     normalized = "".join(query.split()).lower()
-    if not _report_request_text(query) or any(term in normalized for term in _BLOCKED):
+    requested_text = _report_request_text(query)
+    if not requested_text or any(term in normalized for term in _BLOCKED):
         return False
     if any(term in normalized for term in ("物流", "履约", "成本", "客户", "产品")):
         return False
-    if not any(term in normalized for term in _SALES_MONTHLY_REPORT_TERMS):
+    if not any(term in requested_text for term in _SALES_MONTHLY_REPORT_TERMS):
         return False
     return (
         explicit_report_work_intent(_DOCUMENT_NAME.sub("", query), delivery="report").work_mode
@@ -387,11 +439,7 @@ def classify_lf_report_intent(
             else None,
             reason_code="REPORT_GRANULARITY_NOT_SUPPORTED",
         )
-    granularities = tuple(
-        granularity
-        for granularity, terms in _REPORT_GRANULARITY_TERMS.items()
-        if any(term in requested_text for term in terms)
-    )
+    granularities = _report_granularities(requested_text)
     if len(granularities) > 1:
         return LfReportIntent(
             requested=True,

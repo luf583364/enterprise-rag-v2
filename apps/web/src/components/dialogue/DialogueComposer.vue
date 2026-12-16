@@ -127,9 +127,6 @@ function submitClarification(): void {
 const fallbackModelLabel = computed(() => selectedMethod.value?.model_summary.find(item => item.purpose_id === "answer")?.display_name ?? "暂无可用模型");
 const methodMenu = ref<HTMLDetailsElement | null>(null);
 const methodLabels: Record<AnswerMethod, string> = { intranet: "内网问答", cloud: "云端问答", web_search: "联网搜索" };
-const methodHints: Record<AnswerMethod, string> = {
-  intranet: "内部知识与文件分析", cloud: "使用获准的外部模型", web_search: "查询公开网页与最新资料",
-};
 const selectedMethod = computed(() =>
   props.answerMethods.find((method) => method.answer_method === props.answerMethod),
 );
@@ -460,7 +457,7 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
         @paste="onPaste"
       />
 
-      <p v-if="readyAttachments.length && !modelValue.trim()" role="status" class="attachment-status">文件已就绪，请说明希望如何处理，或选择下方操作。</p>
+      <p v-if="readyAttachments.length && !modelValue.trim()" role="status" class="attachment-status">文件已就绪</p>
       <div v-if="readyAttachments.length && !modelValue.trim()" class="attachment-actions" aria-label="文件分析快捷操作">
         <span>基于文件提问</span>
         <button type="button" @click="applyAttachmentAction('summary')">总结文件</button>
@@ -519,11 +516,10 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
               >
                 <component :is="method.answer_method === 'cloud' ? Cloud : method.answer_method === 'web_search' ? Globe : LockKeyhole" :size="19" />
                 <span><b>{{ methodLabels[method.answer_method] }}</b>
-                  <small>{{ method.available ? methodHints[method.answer_method] : networkReason(method.reason_code) }}</small>
+                  <small v-if="!method.available">{{ networkReason(method.reason_code) }}</small>
                 </span>
                 <AppIcon v-if="answerMethod === method.answer_method" name="check" :size="16" />
               </button>
-              <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
               <details v-if="selectedMethod?.available && recipientCount" class="method-recipients">
                 <summary>查看接收方</summary>
                 <ul>

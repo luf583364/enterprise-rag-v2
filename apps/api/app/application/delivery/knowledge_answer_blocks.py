@@ -3,6 +3,7 @@
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Literal
 
 from app.domain.agent_run.answer_view_model import (
     CitationItemV2,
@@ -23,11 +24,25 @@ def claim_with_references(claim: GoalDeliveryClaimV1, citation_numbers: dict[str
     return claim.text + ("\n\n" if references and "\n" in claim.text else "") + references
 
 
-_LIST_REQUEST = re.compile(
-    r"(?:不要|不用|无需|别用|避免).{0,5}表格|无表格|纯文[字本]|仅用文字|"
-    r"列表|项目符号|分点|分条|编号步骤|plain\s*text|\bbullets?\b|\blist\b|no tables?",
+_PROSE_REQUEST = re.compile(
+    r"(?:不要|不用|无需|不需要|别用|避免).{0,5}表格|无表格|纯文[字本]|[仅只]用文字|"
+    r"用一段话|用一句话|plain\s*text|no tables?",
     re.I,
 )
+_LIST_REQUEST = re.compile(
+    r"列表(?!格)|项目符号|(?<!百)分点|分条|编号步骤|\bbullets?\b|\blist\b", re.I
+)
+_NO_LIST = re.compile(r"(?:不要|不用|无需|不需要|别用|避免)(?:使用|用)?(?:分点|分条|列表(?!格))")
+
+
+def reading_preference(query: str) -> Literal["prose", "list", "auto"]:
+    if _NO_LIST.search(query):
+        return "auto" if "表格" in query and not _PROSE_REQUEST.search(query) else "prose"
+    if _LIST_REQUEST.search(query):
+        return "list"
+    if _PROSE_REQUEST.search(query):
+        return "prose"
+    return "auto"
 
 
 def _table_content(
@@ -82,7 +97,18 @@ class _Table:
     dimension_id: str | None
     title: str | None
     headers: tuple[str, ...]
+    sources: frozenset[tuple[str, str | None, str | None, str | None]]
+    preference: str
     rows: list[tuple[GoalDeliveryClaimV1, tuple[str, ...]]] = field(default_factory=list)
+
+    def as_text(self, numbers: dict[str, int]) -> str:
+        lines = [self.title] if self.title else []
+        prefix = "- " if self.preference == "list" else ""
+        for claim, values in self.rows:
+            pairs = zip(self.headers, values, strict=True)
+            references = "".join(f"〔{numbers[cid]}〕" for cid in claim.citation_ids)
+            lines.append(prefix + "，".join(f"{k}：{v}" for k, v in pairs) + references)
+        return ("\n" if prefix else "\n\n").join(lines)
 
     def block(self, block_id: str, order: int) -> DataTableBlockV1:
         claims = [claim for claim, _ in self.rows]
@@ -126,20 +152,19 @@ class _Table:
         )
 
 
-def knowledge_answer_blocks(
-    body: str,
-    entries: Sequence[GoalDeliveryEntryV1],
-    citations: Sequence[CitationItemV2],
-    digest: str,
-) -> tuple[SummaryBlockV1 | DataTableBlockV1, ...]:
+def _parts(body, entries, numbers, citations) -> list[str | _Table]:
     """Lift only standalone, cited claims actually present in this authorized rendering."""
-    numbers = {item.citation_id: i for i, item in enumerate(citations, 1)}
-    summary_id = f"goal-summary-{digest[:24]}"
+    if not entries:
+        return [body]
+    locators = {
+        c.citation_id: (c.source_type, c.file_id, None if c.file_id else c.file_name, c.table_id)
+        for c in citations
+    }
     matches = []
     for entry in entries:
-        allow_pairs = not _LIST_REQUEST.search(entry.standalone_query)
+        preference = reading_preference(entry.standalone_query)
         for claim in entry.claims:
-            content = _table_content(claim.text, allow_pairs=allow_pairs)
+            content = _table_content(claim.text, allow_pairs=preference == "auto")
             if content is None or not all(cid in numbers for cid in claim.citation_ids):
                 continue
             # A legacy multi-source claim binds the whole table, not each row to each source.
@@ -155,10 +180,14 @@ def knowledge_answer_blocks(
                 or body.find(rendered, end) >= 0
             ):
                 continue
-            matches.append((start, end, entry.goal_id, claim, content))
+            sources = frozenset(locators[cid] for cid in claim.citation_ids)
+            matches.append((start, end, entry.goal_id, claim, content, sources, preference))
     parts: list[str | _Table] = []
     cursor = 0
-    for start, end, goal_id, claim, (title, headers, rows) in sorted(matches, key=lambda m: m[0]):
+    for start, end, goal_id, claim, content, sources, preference in sorted(
+        matches, key=lambda m: m[0]
+    ):
+        title, headers, rows = content
         if start < cursor:
             continue
         paragraph = body[cursor:start].strip("\n")
@@ -169,16 +198,66 @@ def knowledge_answer_blocks(
             not isinstance(table, _Table)
             or (table.goal_id, table.subjects, table.dimension_id, table.title, table.headers)
             != (goal_id, claim.subject_ids, claim.dimension_id, title, headers)
+            or table.sources != sources
+            or len(sources) != 1
             or len(table.rows) + len(rows) > 200
         ):
-            table = _Table(goal_id, claim.subject_ids, claim.dimension_id, title, headers)
+            table = _Table(
+                goal_id, claim.subject_ids, claim.dimension_id, title, headers, sources, preference
+            )
             parts.append(table)
         table.rows.extend((claim, row) for row in rows)
         cursor = end
     if remainder := body[cursor:].strip("\n"):
         parts.append(remainder)
     if not matches or len(parts) > 32:
-        parts = [body]
+        return [body]
+    # Use the same reading order for the text stream, copied answer and AnswerView.
+    result: list[str | _Table] = []
+    for part in parts:
+        if isinstance(part, _Table) and part.preference != "auto":
+            part = part.as_text(numbers)
+        if isinstance(part, str) and result and isinstance(result[-1], str):
+            result[-1] += "\n\n" + part
+        else:
+            result.append(part)
+    # Repeating long headers per row can exceed the SummaryBlock body budget.
+    if any(isinstance(item, str) and len(item) > 32_000 for item in result):
+        return parts
+    return result
+
+
+def knowledge_answer_text(body, entries, citations) -> str:
+    """Keep streamed and copied Markdown in the same row groups as the typed view."""
+    numbers = {item.citation_id: i for i, item in enumerate(citations, 1)}
+    parts = _parts(body, entries, numbers, citations)
+    paragraphs = []
+    for part in parts:
+        if isinstance(part, str):
+            paragraphs.append(part)
+            continue
+        if len({c.claim_id for c, _ in part.rows}) == 1:
+            paragraphs.append(claim_with_references(part.rows[0][0], numbers))
+            continue
+        lines = [f"### {part.title}"] if part.title else []
+        lines.append("| " + " | ".join(part.headers) + " |")
+        lines.append("| " + " | ".join("---" for _ in part.headers) + " |")
+        for claim, values in part.rows:
+            refs = "".join(f"〔{numbers[cid]}〕" for cid in claim.citation_ids)
+            lines.append("| " + " | ".join(values) + f" {refs} |")
+        paragraphs.append("\n".join(lines))
+    return "\n\n".join(paragraphs)
+
+
+def knowledge_answer_blocks(
+    body: str,
+    entries: Sequence[GoalDeliveryEntryV1],
+    citations: Sequence[CitationItemV2],
+    digest: str,
+) -> tuple[SummaryBlockV1 | DataTableBlockV1, ...]:
+    numbers = {item.citation_id: i for i, item in enumerate(citations, 1)}
+    summary_id = f"goal-summary-{digest[:24]}"
+    parts = _parts(body, entries, numbers, citations)
     blocks = []
     for i, part in enumerate(parts):
         if isinstance(part, _Table):

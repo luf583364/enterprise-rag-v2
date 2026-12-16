@@ -434,6 +434,28 @@ def test_mixed_attachment_requirement_chat_refuses_without_flattening_or_executi
     assert isinstance(events[-1], DoneEvent)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "按订单号逐笔核对附件与系统里同一期间的订单。分别列一致、金额不同、仅附件有、仅系统有、无法唯一匹配。",
+        "解释本月销售变化，核对上传的订单明细和正式系统，结合适用制度给总经理简报，并标明尚不能证明的原因。",
+    ],
+)
+def test_system_order_reconciliation_cannot_degrade_to_an_attachment_answer(
+    tmp_path, monkeypatch, question
+):
+    # The default model fixture would accept the complete text as one attachment goal.
+    events, model, plans, calls, results, delivered = _chat_case(
+        tmp_path, monkeypatch, question=question
+    )
+    assert not model.calls and len(plans) == 1
+    assert "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE" in plans[0].reason_codes
+    assert plans[0].grant is None and not calls and not results and not delivered
+    assert "本次未执行" in _answer_text(events)
+    assert all(not event.items for event in events if isinstance(event, CitationsEvent))
+    assert isinstance(events[-1], DoneEvent)
+
+
 @pytest.mark.parametrize("allowed", [False, True])
 def test_mixed_summary_delivers_before_waiting_only_for_authorized_logistics(
     tmp_path, monkeypatch, allowed, facts

@@ -83,6 +83,26 @@ def test_published_tombstone_is_excluded_before_automatic_kb_selection():
     assert artifacts.calls == ["kb-b"]
 
 
+@pytest.mark.parametrize(
+    "documents, eligible",
+    [
+        (("kept",), ("kb-a",)),
+        (("kept", "removed"), ()),
+    ],
+)
+def test_explicit_document_grant_checks_only_its_own_subset(documents, eligible):
+    from dataclasses import replace
+
+    records = (replace(_confirmed("kb-a"), tombstoned_manifest_documents=("removed",)),)
+    grant = _grant(("kb-a",)).model_copy(update={"document_ids": documents})
+    result = EligibleKnowledgeBaseResolver(
+        knowledge_bases=_Catalog(records),
+        snapshot_source=_Source(records),
+        artifact_resolver=_Artifacts(),
+    ).resolve(grant=grant)
+    assert result.knowledge_base_ids == eligible
+
+
 def test_five_authorized_knowledge_bases_yield_only_two_runnable_targets() -> None:
     ready_a = _confirmed("kb-a")
     ready_b = _confirmed("kb-b")

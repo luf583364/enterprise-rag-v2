@@ -32,7 +32,6 @@ function actionIcon(action: DeliveryActionV1) {
     <div>
       <p>{{ artifact.status === "ready" ? "报告已就绪" : artifact.status === "failed" ? "报告生成失败" : "报告正在准备" }}</p>
       <h2 :id="`${block.block_id}-title`">{{ artifact.title }}</h2>
-      <small>{{ artifact.status === "ready" ? "可用操作见下方" : artifact.status === "failed" ? "当前没有可用文件。" : "文件就绪后显示可用操作。" }}</small>
     </div>
     <ShieldCheck v-if="artifact.status === 'ready'" :size="18" class="shield" aria-label="报告已就绪" />
   </section>

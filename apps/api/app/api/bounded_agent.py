@@ -22,6 +22,7 @@ from app.application.orchestration.bounded_agent_online import (
     store_for,
     view,
     require_runner_execution,
+    knowledge_execution_receipt,
 )
 from app.core.config import get_settings
 from app.core.app_config import get_app_config
@@ -358,7 +359,10 @@ def list_runs(session_id: str, principal=Depends(require_authenticated)):
 
 @router.get("/{run_id}", response_model=BoundedAgentRunViewV1)
 def get_run(run_id: str, principal=Depends(require_authenticated)):
-    return view(owned(run_id, principal)[2])
+    state = owned(run_id, principal)[2]
+    summary = view(state)
+    summary["knowledge_receipt"] = knowledge_execution_receipt(state, summary["supervisor_state"])
+    return summary
 
 
 @router.get("/{run_id}/events")

@@ -10,12 +10,14 @@ from app.application.conversation.chat_service import _decompose_if_multi
 from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.core.config import FeatureFlags
 from app.domain.query.classifier import classify_query
-from app.domain.retrieval.identifiers import extract_identifiers
+from app.domain.retrieval.identifiers import extract_identifiers, matched_identifiers
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.table_facts.repository import InMemoryTableFactRepository
 from app.infrastructure.vector.base import VectorRecord
 from app.infrastructure.vector.memory_store import InMemoryVectorStore
+from app.infrastructure.vector.sqlite_store import SqliteVectorStore
 from app.tests._configuration_surface_fixtures import local_application_config
+from app.tests.test_persistence_sqlite import _session_factory
 
 
 class _MisleadingEmbedder:
@@ -82,6 +84,46 @@ def test_generic_identifier_extraction_is_not_bound_to_one_product() -> None:
     assert extract_identifiers("查询GQ3522的性能指标") == ("GQ3522",)
     assert "T800" in extract_identifiers("T800 12K 的技术参数")
     assert "GBT267522020" in extract_identifiers("GB/T 26752-2020 标准")
+
+
+@pytest.mark.parametrize("backend", ["memory", "sqlite"])
+def test_exact_rows_exclude_longer_models_and_disconnected_cells(backend, tmp_path):
+    store = (
+        InMemoryVectorStore()
+        if backend == "memory"
+        else SqliteVectorStore(_session_factory(tmp_path / "rows.db"))
+    )
+    rows = ["XC29S", "XC29", "XC290", "XC29-A", "XC2; 数量=9", "TXC29", "XC29", "XC29"]
+    store.upsert(
+        "c",
+        [
+            VectorRecord(
+                id=str(i),
+                text=f"row: 型号={model}; 规格={i}K",
+                metadata={
+                    "kb_id": "kb",
+                    "file_id": "f",
+                    "table_id": "t",
+                    "row_id": f"r{i}",
+                    "enabled": i != 7,
+                },
+            )
+            for i, model in enumerate(rows)
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(), store, collection="c", identifier_hybrid_enabled=True
+    )
+    service = RetrievalService(planner, identifier_hybrid_enabled=True)
+    pack = service.retrieve("列出 XC29 的全部规格", "kb", top_k=2)
+    assert [item.row_id for item in pack.items] == ["r1", "r6"]
+
+
+def test_exact_match_preserves_aliases_and_partial_comparison_coverage():
+    assert matched_identifiers("XC29 120K", "XC29S; 120K") == ("120K",)
+    assert matched_identifiers("M100H 和 M200H", "注塑料 m100h/M200H") == ("M100H", "M200H")
+    assert matched_identifiers("AB-123", "牌号=AB123") == ("AB123",)
+    assert matched_identifiers("GB/T 26752-2020", "GB/T 26752—2020") == ("GBT267522020",)
 
 
 def test_enabled_identifier_hybrid_outranks_semantic_neighbour() -> None:

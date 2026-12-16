@@ -266,7 +266,6 @@ async function waitForArtifact(
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
       <LoaderCircle class="spinner" :size="28" />
       <strong>正在整理交付视图</strong>
-      <p>仅格式化已批准的分析结果，不会重新检索或查询数据库。</p>
     </div>
 
     <div v-else-if="state === 'error'" class="renderer-state is-error" role="alert">
@@ -356,7 +355,6 @@ async function waitForArtifact(
       </div>
       <footer v-if="!externalStatus && !resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
-        <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
         <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
       </footer>
       <p v-if="actionStatus" class="report-action-status" role="status">{{ actionStatus }}</p>

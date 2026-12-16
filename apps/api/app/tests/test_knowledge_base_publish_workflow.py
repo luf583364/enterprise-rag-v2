@@ -957,6 +957,91 @@ def test_update_reuses_active_profile_and_only_builds_new_content_release() -> N
     assert service.calls == ["candidate-indexes", "release", "validate", "activate"]
 
 
+@pytest.mark.parametrize(
+    "case", ["approved", "stale", "hash", "date", "topic", "index", "empty", "off"]
+)
+def test_same_content_review_reopens_active_indexes_without_rebuilding(case):
+    content = _content(1)
+    item = content.manifest[0]
+    indexes = _candidate_indexes(content)
+    release = _release(
+        release_id="release-1",
+        content_version_id=content.content_version_id,
+    ).model_copy(
+        update={
+            "document_index_version_id": indexes.document_index_version.document_index_version_id,
+            "table_fact_index_version_id": indexes.table_fact_index_version.table_fact_index_version_id,
+        }
+    )
+    service = _PublishHarness(
+        knowledge_base=KnowledgeBase(
+            kb_id="kb-a",
+            name="Catalog",
+            collection_name="kb_kb-a",
+            active_release_id=release.release_id,
+            row_version=3,
+            migration_state="release_v1",
+        ),
+        content=content,
+        active_content=content,
+        active_release=release,
+    )
+    saved = []
+    service._document_topic_review_enabled = case != "off"
+    service._business_date_reviews = SimpleNamespace(
+        publication_dates=lambda *_: {"existing": NOW.date()} if case == "date" else {},
+        publication_topics=lambda *_: {"existing": ("original",)} if case == "topic" else {},
+        save=saved.append,
+    )
+    service._releases.indexes[release.document_index_version_id] = indexes.document_index_version
+    service._releases.get_table_fact_index_version = lambda *_: (
+        None if case == "index" else indexes.table_fact_index_version
+    )
+    service._document_artifact_reader = SimpleNamespace(
+        get_document_index_artifact=lambda *_: indexes.document_artifact,
+        get_table_fact_index_artifact=lambda *_: indexes.table_fact_artifact,
+    )
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
+    _install_authenticated_admin(app)
+    response = TestClient(app).post(
+        "/api/admin/knowledge-base-operations/kb/kb-a/publish",
+        json={
+            "expected_active_release_id": release.release_id,
+            "expected_row_version": 2 if case == "stale" else 3,
+            "expected_content_version_id": content.content_version_id,
+            "expected_content_manifest_hash": content.manifest_hash,
+            "model_access_snapshot_id": "model-snapshot-1",
+            "network_mode": "connected",
+            "reason": "Approve document topics",
+            "document_topics": []
+            if case == "empty"
+            else [
+                {
+                    "document_id": item.document_id,
+                    "revision_id": item.revision_id,
+                    "content_hash": "f" * 64 if case == "hash" else item.content_hash,
+                    "topics": ["产品目录"],
+                }
+            ],
+        },
+    )
+    if case == "approved":
+        assert response.status_code == 200
+        assert service.calls == ["release", "validate", "activate"]
+        assert response.json()["candidate_indexes"] == indexes.model_dump(mode="json")
+        (review,) = saved
+        assert (
+            review.release_id == "release-new"
+            and review.content_manifest_hash == content.manifest_hash
+        )
+        assert review.topic_entries[0].topics == ("产品目录",) and not review.entries
+    else:
+        assert response.status_code == (503 if case == "off" else 409)
+        assert not service.calls and not saved
+
+
 def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
     service = _first_release_harness()
     app = FastAPI()

@@ -124,6 +124,7 @@ class _Availability:
 
 def _record(kb_id: str = "kb-1"):
     return SimpleNamespace(
+        tombstoned_manifest_documents=(),
         knowledge_base=SimpleNamespace(kb_id=kb_id, name="Fallback name"),
         release=SimpleNamespace(release_id="release-1", ready_at=NOW),
         profile_version=SimpleNamespace(
@@ -173,6 +174,27 @@ def test_catalog_intersects_capabilities_grant_and_active_release() -> None:
     assert result.knowledge_bases[0].grant_sources == ("department",)
     assert result.catalog_visibility == "granted"
     assert availability.calls == [("kb-1",)]
+
+
+@pytest.mark.parametrize("manager", [False, True])
+def test_catalog_omits_unusable_release_until_clean_manifest_is_active(manager):
+    stale, ready = _record(), _record("kb-2")
+    stale.tombstoned_manifest_documents = ("deleted-document",)
+    availability = _Availability((stale, ready), published_release_ids=("kb-1", "kb-2"))
+    service = _service(
+        _authorization(resources=(_resource(), _resource("kb-2"))),
+        availability,
+        platform_manager_all_published=manager,
+    )
+    actor = _actor("knowledge.kb.read", "knowledge.query.execute", "system.platform.manage")
+    result = service.list_accessible(actor=actor)
+    assert [kb.kb_id for kb in result.knowledge_bases] == ["kb-2"]
+    assert result.unavailable_count == 1
+    stale.tombstoned_manifest_documents = ()
+    stale.release.release_id = "release-2"
+    restored = service.list_accessible(actor=actor)
+    assert [kb.active_release_id for kb in restored.knowledge_bases] == ["release-2", "release-1"]
+    assert restored.unavailable_count == 0
 
 
 def test_catalog_labels_canonical_organization_grant_without_calling_it_department() -> None:

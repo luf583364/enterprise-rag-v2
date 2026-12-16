@@ -242,20 +242,115 @@ def test_admin_reprocess_failure_restores_job_quality_vectors_and_facts(tmp_path
         app.dependency_overrides.clear()
 
 
-def test_admin_delete_kb_cascades_jobs_vectors_and_raw_files(tmp_path):
+def test_admin_delete_kb_retains_files_but_blocks_access_and_id_reuse(tmp_path):
     container = _container_with_text_file(tmp_path)
     _enable_admin(container, api_key=_SECRET)
     headers = {"X-API-Key": _SECRET}
     try:
+        assert client.post("/api/admin/kb/kb1/archive").status_code == 401
+        assert container.document_available("kb1", "f1")
+        vectors = container.vector_store.count(container.collection)
         deleted = client.delete("/api/admin/kb/kb1", headers=headers)
 
         assert deleted.status_code == 200
         assert container.kb_registry.get("kb1") is None
-        assert container.jobs == {}
-        assert container.vector_store.count(container.collection) == 0
-        assert not container.file_store.exists("kb1", "f1", suffix=".txt")
+        assert "j1" in container.jobs
+        assert container.vector_store.count(container.collection) == vectors
+        assert container.file_store.exists("kb1", "f1", suffix=".txt")
+        assert not container.document_available("kb1", "f1")
+        assert client.get("/api/admin/kb", headers=headers).json() == []
+        assert client.get("/api/admin/summary", headers=headers).json()["file_count"] == 0
+        assert client.get("/api/admin/files/f1", headers=headers).status_code == 404
+        assert client.post("/api/admin/kb/kb1/archive", headers=headers).status_code == 404
+        assert (
+            client.post(
+                "/api/admin/kb", json={"kb_id": "kb1", "name": "Other"}, headers=headers
+            ).status_code
+            == 409
+        )
     finally:
         app.dependency_overrides.clear()
+
+
+def test_archive_restore_and_purge_are_scoped_and_retryable(tmp_path, monkeypatch):
+    from app.infrastructure.persistence.sqlite_knowledge_base_purge import SqliteKnowledgeBasePurge
+    from app.infrastructure.persistence.tables import EvidenceRow, KnowledgeBasePurgeRow, OutboxRow
+
+    container = _container_with_text_file(tmp_path)
+    engine = make_engine(f"sqlite:///{(tmp_path / 'archive.db').as_posix()}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    registry = container.kb_registry = SqliteKnowledgeRegistry(sessions)
+    registry.create("kb1", "First")
+    registry.create("kb2", "Second")
+    files = container.file_store
+    files.save("kb2", "f1", b"keep", suffix=".txt")
+    jobs = SqliteIngestionJobStore(sessions)
+    jobs["j1"] = container.jobs["j1"]
+    container.jobs = jobs
+    container.knowledge_base_purge = SqliteKnowledgeBasePurge(sessions, files, None, None)
+    _enable_admin(container, api_key=_SECRET)
+    headers = {"X-API-Key": _SECRET}
+    root = "/api/admin/kb/kb1"
+    body = {"confirm_kb_id": "kb1", "row_version": 1}
+
+    def purge():
+        return client.post(root + "/purge", headers=headers, json=body)
+
+    try:
+        assert purge().status_code == 409
+        assert client.post(root + "/archive", headers=headers).status_code == 200
+        archived = client.get("/api/admin/kb/archived", headers=headers).json()
+        assert archived[0]["row_version"] == 1
+        assert client.post(root + "/restore", headers=headers, json={"row_version": 1}).is_success
+        assert registry.get("kb1") and files.read("kb1", "f1")
+        assert client.post(root + "/archive", headers=headers).is_success
+        assert purge().status_code == 409
+        body["row_version"] = 3
+        body["confirm_kb_id"] = "kb2"
+        assert purge().status_code == 409
+        body["confirm_kb_id"] = "kb1"
+        with sessions() as session:
+            session.add(EvidenceRow(request_id="protected", kb_id="kb1"))
+            session.commit()
+        assert "证据" in purge().json()["detail"]
+        assert files.read("kb1", "f1")
+        with sessions() as session:
+            session.delete(session.get(EvidenceRow, "protected"))
+            session.commit()
+        with monkeypatch.context() as patcher:
+            patcher.setattr(files, "clear_kb_state", lambda _: (_ for _ in ()).throw(OSError()))
+            assert purge().status_code == 503
+        assert registry.archived()[0][1] is True
+        assert not registry.restore("kb1", 3)
+        extra = files.save("kb1", "new-file", b"outside the original plan", suffix=".txt")
+        assert purge().status_code == 409
+        assert extra.read_bytes() == b"outside the original plan"
+        extra.unlink()
+        assert purge().status_code == 200
+        assert purge().status_code == 409
+        assert registry.archived() == []
+        assert registry.get("kb1") is None
+        assert files.read("kb1", "f1") is None
+        assert files.read("kb2", "f1") == b"keep"
+        assert "j1" not in jobs
+        with sessions() as session:
+            assert session.get(KnowledgeBasePurgeRow, "kb1").completed_at
+            assert session.query(OutboxRow).one().payload_json["query_type"] == "admin_kb_purge"
+        assert (
+            client.post(
+                "/api/admin/kb",
+                headers=headers,
+                json={
+                    "kb_id": "kb1",
+                    "name": "Reused",
+                },
+            ).status_code
+            == 409
+        )
+    finally:
+        app.dependency_overrides.clear()
+        engine.dispose()
 
 
 def test_admin_vector_collections_and_clear_writes_audit(tmp_path):
@@ -781,16 +876,18 @@ def test_admin_release_delete_fails_closed_when_dependency_is_missing(
     ("method", "path"),
     [
         ("delete", "/api/admin/kb/kb1"),
+        ("post", "/api/admin/kb/kb1/archive"),
         ("post", "/api/admin/vector/clear"),
     ],
 )
-def test_admin_release_pipeline_rejects_unsafe_legacy_operations(
+def test_admin_release_pipeline_archives_kb_and_rejects_vector_clear_without_legacy_mutation(
     tmp_path,
     monkeypatch: pytest.MonkeyPatch,
     method,
     path,
 ):
     container = _container_with_text_file(tmp_path)
+    container.observability_sink = JsonlSink(tmp_path / "logs")
     store = _FakeDocumentStore({("kb1", "f1")})
     service = _FakeDeleteChangeService(store)
     _enable_release_admin(container, service=service, store=store)
@@ -815,11 +912,17 @@ def test_admin_release_pipeline_rejects_unsafe_legacy_operations(
     try:
         response = getattr(client, method)(path, headers={"X-API-Key": _SECRET})
 
-        assert response.status_code == 409
-        assert response.json()["detail"]["code"] == (
-            "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION"
-        )
-        assert container.kb_registry.get("kb1") is not None
+        if path == "/api/admin/vector/clear":
+            assert response.status_code == 409
+            assert response.json()["detail"]["code"] == (
+                "KNOWLEDGE_BASE_RELEASE_PIPELINE_UNSUPPORTED_OPERATION"
+            )
+            assert container.kb_registry.get("kb1") is not None
+        else:
+            assert response.status_code == 200
+            assert response.json()["fields"]["kb_id"] == "kb1"
+            assert container.kb_registry.get("kb1") is None
+            assert container.observability_sink.read_audit()[-1].query_type == "admin_kb_archive"
         assert container.jobs["j1"].enabled is True
         assert container.file_store.is_enabled("kb1", "f1") is True
         assert container.file_store.read("kb1", "f1") is not None

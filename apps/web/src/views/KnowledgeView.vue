@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import ConsoleDialog from "@/modules/console/components/ConsoleDialog.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   AlertTriangle,
+  Archive,
   ArrowLeft,
   BookOpen,
   ChevronLeft,
@@ -15,6 +17,9 @@ import {
   Plus,
   RefreshCw,
   Rocket,
+  Search,
+  Tags,
+  SlidersHorizontal,
   RotateCw,
   Sparkles,
   Trash2,
@@ -34,7 +39,8 @@ import AppActionMenu from "@/components/ui/AppActionMenu.vue";
 import type { AppSelectValue } from "@/components/ui/select";
 import { useAdminStore } from "@/stores/admin";
 import { useAuthStore } from "@/stores/auth";
-import type { AdminFile, AdminKb, FileChunksResponse, IngestionJob } from "@/types/admin";
+import { useAppDialog } from "@/composables/useAppDialog";
+import type { AdminFile, AdminKb, ArchivedKb, FileChunksResponse, IngestionJob } from "@/types/admin";
 import type {
   KnowledgeBaseChangeJob,
   KnowledgeBaseDocumentCatalog,
@@ -111,7 +117,6 @@ interface KnowledgeSpaceSummary {
 
 interface KnowledgeSpace extends AdminKb {
   description: string;
-  hasPublishedDescription: boolean;
   visibility: "个人" | "公共";
   createdAt: string;
   documentCount: number;
@@ -120,6 +125,7 @@ interface KnowledgeSpace extends AdminKb {
 }
 
 const auth = useAuthStore();
+const ask = useAppDialog();
 const store = useAdminStore();
 const router = useRouter();
 const route = useRoute();
@@ -136,12 +142,9 @@ const readableKnowledgeError = ref("");
 const readableKnowledgeUnavailableCount = ref(0);
 const publishedKnowledgeProfiles = ref<Record<string, ReadableKnowledgeBase>>({});
 
-const newKbId = ref("");
-const newKbName = ref("");
 const uploadInputRef = ref<HTMLInputElement | null>(null);
 const dragging = ref(false);
 const uploadItems = ref<UploadQueueItem[]>([]);
-const showCreateDialog = ref(false);
 const showChunkDialog = ref(false);
 const chunkDialogFile = ref<AdminFile | null>(null);
 let chunkDialogRequest = 0;
@@ -151,6 +154,7 @@ const chunkDialogError = ref<string | null>(null);
 const activeJobs = ref<IngestionJob[]>([]);
 const persistedChangeJobs = ref<KnowledgeBaseChangeJob[]>([]);
 const taskHistoryError = ref<string | null>(null);
+const detailPanel = ref<"files" | "access" | "history">("files");
 const filePage = ref(1);
 const taskPage = ref(1);
 const publishReadiness = ref<KnowledgeBasePublishReadiness | null>(null);
@@ -175,6 +179,10 @@ const publishEmbeddingSelection = computed(
     ) ?? null,
 );
 const showPublishDialog = ref(false);
+const showTopics = ref(false);
+const topicSearch = ref("");
+const previewHeading = ref<HTMLElement>();
+let previewTrigger: HTMLElement | null = null;
 const publishBusinessDates = ref<NonNullable<PublishKnowledgeBaseRequest["business_dates"]>>([]);
 const publishDocumentTopics = ref<Record<string, string>>({});
 const suggestedTopics = ref<Record<string, string>>({});
@@ -183,7 +191,8 @@ const topicSuggestionLoading = ref(false);
 const topicSuggestionError = ref(false);
 const topicSuggestionRetry = ref(0);
 const topicDisclosure = ref<KnowledgeBaseDocumentTopicSuggestions["disclosure"]>(null);
-const topicReviewBusy = ref(false);
+const reviewingDocument = ref("");
+const topicReviewBusy = computed(() => !!reviewingDocument.value);
 const topicReviewNotice = ref("");
 let topicReviewController: AbortController | undefined;
 const candidateReviewDocuments = computed(() =>
@@ -193,6 +202,17 @@ const candidateReviewDocuments = computed(() =>
 );
 const taggedFileCount = computed(() => candidateReviewDocuments.value.filter(doc =>
   documentTopicText(doc.document_id).trim()).length);
+const hasTopics = computed(() => !!publishReadiness.value?.document_topic_review_enabled
+  && candidateReviewDocuments.value.length > 0);
+const canPreviewTopics = computed(() => publishReadiness.value?.document_topic_confirmation_enabled
+  && publishReadiness.value.document_topic_suggestion_enabled
+  && auth.hasCapability("network.egress_grant.manage") && auth.hasCapability("network.external_model.use"));
+const visibleTopicFiles = computed(() => {
+  const filter = topicSearch.value.trim().toLowerCase();
+  return candidateReviewDocuments.value.filter(doc => doc.display_name.toLowerCase().includes(filter));
+});
+const previewFile = computed(() => candidateReviewDocuments.value.find(doc =>
+  doc.document_id === topicDisclosure.value?.document_id && doc.revision_id === topicDisclosure.value.revision_id));
 const profileName = ref("");
 const profileDescription = ref("");
 const profileRoutingTerms = ref<string[]>([]);
@@ -261,9 +281,7 @@ const knowledgeSpaces = computed<KnowledgeSpace[]>(() => {
     const profile = publishedKnowledgeProfiles.value[kb.kb_id];
     return {
       ...kb,
-      description:
-        profile?.description.trim() || "尚未设置内容简介；首次发布时可补充适用范围与业务主题。",
-      hasPublishedDescription: Boolean(profile?.description.trim()),
+      description: profile?.description.trim() || "",
       visibility: "个人",
       createdAt: formatAdminKbCreatedTime(kb),
       documentCount: summary.documentCount,
@@ -371,6 +389,8 @@ const canImportLegacy = computed(
     legacyImportPreview.value?.status === "ready" &&
     Boolean(legacyImportPreview.value.plan_hash),
 );
+const processingCount = computed(() => taskRows.value.filter(row => !isTerminalStatus(row.status)).length);
+const upToDate = computed(() => publishReadiness.value?.status === "up_to_date" && !publishError.value && !publishLoading.value);
 const publishStatusTitle = computed(() => {
   if (publishLoading.value) return "正在发布知识库";
   if (publishResult.value) return `版本 ${publishResult.value.release.release_number} 已发布`;
@@ -391,9 +411,6 @@ const publishStatusTitle = computed(() => {
 const publishStatusDetail = computed(() => {
   const readiness = publishReadiness.value;
   if (publishLoading.value) return "正在构建并验证索引，完成后切换到新版本。";
-  if (publishResult.value) {
-    return `${publishResult.value.document_count} 个文件已进入正式检索版本，现在可用于知识库问答。`;
-  }
   if (!readiness) return "正在读取发布状态。";
   if (readiness.status === "no_content" && legacyImportPreview.value?.status === "ready") {
     return `已通过旧任务、原文件和 SHA-256 校验，可导入 ${legacyImportPreview.value.document_count} 个历史文件；导入后不会自动发布或激活。`;
@@ -402,15 +419,12 @@ const publishStatusDetail = computed(() => {
     return "检测到历史数据，但完整性校验未通过，当前不会导入或修改知识库。";
   }
   if (readiness.status === "profile_required") {
-    return `${readiness.candidate_document_count} 个文件已处理完成。首次发布时需确认知识库简介和适用范围。`;
+    return `${readiness.candidate_document_count} 个文件已就绪，请确认知识库画像。`;
   }
   if (readiness.status === "ready") {
     return `${readiness.candidate_document_count} 个候选文件将替换当前 ${readiness.active_document_count} 个生效文件。`;
   }
-  if (readiness.status === "up_to_date") {
-    return `${readiness.active_document_count} 个文件已纳入当前检索范围。`;
-  }
-  return "请先上传并等待文件处理完成。";
+  return processingCount.value ? "文件正在处理，完成后可发布。" : "请先上传文件。";
 });
 const filePageCount = computed(() => pageCount(displayedFiles.value.length));
 const taskPageCount = computed(() => pageCount(taskRows.value.length));
@@ -420,6 +434,7 @@ const pagedTaskRows = computed(() => pageItems(taskRows.value, taskPage.value));
 watch(
   () => store.selectedKbId,
   () => {
+    detailPanel.value = "files";
     filePage.value = 1;
     taskPage.value = 1;
     publishReadiness.value = null;
@@ -448,7 +463,8 @@ watch([
   onCleanup(() => topicReviewController?.abort());
   topicDisclosure.value = null;
   topicReviewNotice.value = "";
-  topicReviewBusy.value = false;
+  previewTrigger = null;
+  reviewingDocument.value = "";
   suggestedTopics.value = {};
   unapprovedTopicDocuments.value.clear();
   topicSuggestionLoading.value = false;
@@ -606,29 +622,25 @@ function retrievalStatusLabel(status: KnowledgeSpaceRetrievalStatus): string {
   }[status];
 }
 
-async function createKb(): Promise<void> {
-  const kbId = newKbId.value.trim();
-  if (!kbId) return;
-  try {
-    await adminApi.createKb(store.apiKey, { kb_id: kbId, name: newKbName.value.trim() || kbId });
-    newKbId.value = "";
-    newKbName.value = "";
-    showCreateDialog.value = false;
-    await refreshAll();
-    await openKb(kbId);
-  } catch (caught) {
-    store.error = caught instanceof Error ? caught.message : String(caught);
-  }
-}
-
-function openCreateDialog(): void {
-  newKbId.value = "";
-  newKbName.value = "";
-  showCreateDialog.value = true;
-}
-
-function closeCreateDialog(): void {
-  showCreateDialog.value = false;
+async function openCreateDialog() {
+  const created = await ask({
+    title: "新建知识库", confirmLabel: "创建知识库",
+    fields: [{ label: "知识库 ID", maxLength: 64 }, { label: "名称（选填）", optional: true, maxLength: 256 }],
+    async submit([kbId, name]) {
+      if (!canManageKnowledge.value) return "当前账号没有管理权限。";
+      try {
+        await adminApi.createKb(store.apiKey, { kb_id: kbId, name: name || kbId });
+      } catch (caught) {
+        if (caught instanceof Error && caught.message.startsWith("409 ")) {
+          return "此 ID 已被占用，归档或彻底删除后也不能复用。";
+        }
+        return "创建未完成，请检查知识库 ID 和管理权限。";
+      }
+    },
+  });
+  if (!created) return;
+  await refreshAll();
+  await openKb(created[0]);
 }
 
 async function openKb(kbId: string): Promise<void> {
@@ -666,6 +678,9 @@ async function loadPublishReadiness(kbId = store.selectedKbId): Promise<void> {
       }
     }
     if (store.selectedKbId === kbId) {
+      if (readiness.status !== "up_to_date" || publishResult.value?.release.release_id !== readiness.expected_active_release_id) {
+        publishResult.value = null;
+      }
       publishReadiness.value = readiness;
       documentCatalog.value = catalog;
       legacyImportPreview.value = importPreview;
@@ -684,10 +699,12 @@ async function importLegacyFiles(): Promise<void> {
   const kbId = store.selectedKbId;
   const preview = legacyImportPreview.value;
   if (!kbId || !preview?.plan_hash || !canImportLegacy.value) return;
-  const confirmed = window.confirm(
-    `确认复用并导入 ${preview.document_count} 个历史文件吗？\n\n系统会再次校验旧任务、原文件和 SHA-256；导入后不会自动发布或激活。`,
-  );
-  if (!confirmed) return;
+  const confirmed = await ask({
+    title: `导入 ${preview.document_count} 个历史文件？`,
+    message: "导入前会重新校验文件和任务，导入后不会自动发布。",
+    confirmLabel: "导入",
+  });
+  if (!confirmed || store.selectedKbId !== kbId || !canImportLegacy.value) return;
 
   legacyImportLoading.value = true;
   publishError.value = null;
@@ -704,11 +721,6 @@ async function importLegacyFiles(): Promise<void> {
   } finally {
     legacyImportLoading.value = false;
   }
-}
-
-async function refreshKnowledgeFiles(): Promise<void> {
-  await store.refreshFiles();
-  await Promise.all([loadPublishReadiness(), loadTaskHistory()]);
 }
 
 function selectDisplayedFile(file: AdminFile): void {
@@ -735,6 +747,8 @@ async function openPublishFlow(): Promise<void> {
     profileSuggestion.value = null;
     profileSuggestionError.value = null;
   }
+  showTopics.value = false;
+  topicSearch.value = "";
   showPublishDialog.value = true;
   if (readiness.profile_required) void loadProfileSuggestion(kbId);
 }
@@ -772,7 +786,13 @@ async function loadActiveEmbeddingOptions(): Promise<void> {
   }
 }
 
+function backToTopics() {
+  topicDisclosure.value = null;
+  nextTick(() => previewTrigger?.focus({ preventScroll: true }));
+}
+
 function closePublishDialog(): void {
+  if (topicDisclosure.value) return backToTopics();
   if (!publishLoading.value) {
     profileSuggestionGeneration += 1;
     profileSuggestionLoading.value = false;
@@ -805,9 +825,9 @@ async function reviewDocumentTopics(documentId: string, revisionId: string, conf
   if (!request || !kbId || topicReviewBusy.value || publishLoading.value) return;
   const controller = new AbortController();
   topicReviewController = controller;
-  topicReviewBusy.value = true;
+  reviewingDocument.value = documentId;
+  if (!confirmationId && document.activeElement instanceof HTMLElement) previewTrigger = document.activeElement;
   const previousEdit = publishDocumentTopics.value[documentId];
-  topicDisclosure.value = null;
   topicReviewNotice.value = "";
   try {
     const result = await knowledgeBasePublishingApi.topicSuggestions(store.apiKey, kbId, {
@@ -818,6 +838,8 @@ async function reviewDocumentTopics(documentId: string, revisionId: string, conf
       || result.content_manifest_hash !== request.expected_content_manifest_hash) throw new Error();
     if (!confirmationId && result.disclosure?.document_id === documentId && result.disclosure.revision_id === revisionId) {
       topicDisclosure.value = result.disclosure;
+      await nextTick();
+      previewHeading.value?.focus();
       return;
     }
     const item = result.document_topics.find(doc => doc.document_id === documentId && doc.revision_id === revisionId);
@@ -825,15 +847,18 @@ async function reviewDocumentTopics(documentId: string, revisionId: string, conf
       suggestedTopics.value[documentId] = item.topics.join("，");
       if (publishDocumentTopics.value[documentId] === previousEdit) delete publishDocumentTopics.value[documentId];
       unapprovedTopicDocuments.value.delete(documentId);
-      topicReviewNotice.value = "模型已返回本次修订的建议标签。";
+      topicReviewNotice.value = "已生成建议标签。";
     } else {
-      topicReviewNotice.value = confirmationId ? "模型未返回主题标签。" : "本次修订没有可供制标签的正文。";
+      topicReviewNotice.value = confirmationId ? "模型未返回主题标签。" : "此修订暂无可用正文。";
     }
   } catch (error) {
     if (!controller.signal.aborted) topicReviewNotice.value = publishDocumentError(String(error))
-      ?? "本次制标签未完成，请重新预览全文后再试。";
+      ?? "生成标签失败，请重新预览全文后再试。";
   } finally {
-    if (!controller.signal.aborted) topicReviewBusy.value = false;
+    if (!controller.signal.aborted) {
+      reviewingDocument.value = "";
+      if (confirmationId) backToTopics();
+    }
   }
 }
 
@@ -945,6 +970,7 @@ async function publishKnowledgeBase(): Promise<void> {
     return;
   }
   if (readiness.profile_required) {
+    if (!profileConfirmed.value || !profileName.value.trim() || !profileDescription.value.trim()) showTopics.value = false;
     if (!profileName.value.trim() || !profileDescription.value.trim()) {
       publishError.value = "首次发布需要填写画像名称和画像说明。";
       return;
@@ -988,6 +1014,7 @@ async function publishKnowledgeBase(): Promise<void> {
       .sort((a, b) => a.document_id < b.document_id ? -1 : 1);
     if (request.document_topics.some(item => item.topics.length > 32
       || item.topics.some(topic => [...topic].length > 128))) {
+      showTopics.value = true;
       publishError.value = "每个文件最多填写 32 个标签，每个标签最多 128 个字符。";
       return;
     }
@@ -1057,15 +1084,70 @@ function backToOverview(): void {
   void loadKnowledgeSpaceSummaries();
 }
 
-async function removeKb(kb: AdminKb): Promise<void> {
-  if (!window.confirm(`确认删除知识库？\n${kb.name || kb.kb_id} (${kb.kb_id})`)) return;
+const showingArchive = ref(false);
+const archived = ref<ArchivedKb[]>([]);
+const loadingArchive = ref(false);
+const archiveError = ref("");
+
+watch(() => auth.identityRevision, () => {
+  showingArchive.value = false;
+  archived.value = [];
+  loadingArchive.value = false;
+});
+
+async function loadArchive() {
+  if (!canManageKnowledge.value || loadingArchive.value) return;
+  const revision = auth.identityRevision;
+  showingArchive.value = true;
+  loadingArchive.value = true;
+  archiveError.value = "";
   try {
-    await adminApi.deleteKb(store.apiKey, kb.kb_id);
-    if (store.selectedKbId === kb.kb_id) backToOverview();
-    await refreshAll();
-  } catch (caught) {
-    store.error = caught instanceof Error ? caught.message : String(caught);
+    const items = await adminApi.archivedKbs(store.apiKey);
+    if (revision === auth.identityRevision) archived.value = items;
+  } catch {
+    if (revision === auth.identityRevision) archiveError.value = "无法加载归档记录，请检查服务版本后刷新。";
+  } finally {
+    if (revision === auth.identityRevision) loadingArchive.value = false;
   }
+}
+
+async function changeArchive(...[kb, action]: [AdminKb, "archive"] | [ArchivedKb, "restore" | "purge"]) {
+  const title = { archive: "归档知识库", restore: "恢复知识库", purge: "彻底删除知识库" }[action];
+  const message = {
+    archive: `“${kb.name}”将移至已归档并停止检索。文件、版本和权限都会保留。`,
+    restore: `“${kb.name}”将返回知识库列表，原有发布状态和访问权限将重新生效。`,
+    purge: `将永久清除“${kb.name}”的所有文件和历史版本，仅保留审计记录和 ID。此操作无法撤销。`,
+  }[action];
+  const purge = action === "purge";
+  const done = await ask({
+    title, message, danger: purge,
+    confirmLabel: { archive: "归档", restore: "恢复", purge: "彻底删除" }[action],
+    fields: purge ? [{ label: `输入知识库 ID 确认（${kb.kb_id}）` }] : undefined,
+    async submit([confirmation]) {
+      if (!canManageKnowledge.value) return "当前账号没有管理权限。";
+      if (purge && confirmation !== kb.kb_id) return "输入的知识库 ID 不匹配。";
+      try {
+        const result = action === "archive" ? await adminApi.archiveKb(store.apiKey, kb.kb_id)
+          : action === "purge" ? await adminApi.purgeKb(store.apiKey, kb, confirmation)
+          : await adminApi.restoreKb(store.apiKey, kb);
+        if (!result.ok || result.fields?.kb_id !== kb.kb_id) return "未确认操作结果，请刷新列表。";
+      } catch (caught) {
+        const reason = caught instanceof Error ? caught.message : "";
+        if (/^(401|403)\b/.test(reason)) return "请重新登录并确认管理权限。";
+        if (/^(404|405)\b/.test(reason)) return "知识库不存在或服务版本过旧，请刷新列表并检查服务版本。";
+        if (/^409\b/.test(reason)) {
+          const detail = parseAdminErrorDetail(reason.replace(/^409\s*/, ""));
+          if (typeof detail === "string") return detail;
+        }
+        if (purge) void loadArchive();
+        return "操作未完成，请检查服务后重试。";
+      }
+    },
+  });
+  if (!done) return;
+  if (action === "archive") store.kbs = store.kbs.filter(item => item.kb_id !== kb.kb_id);
+  else archived.value = archived.value.filter(item => item.kb_id !== kb.kb_id);
+  if (!purge) await refreshAll();
 }
 
 function bindSelectedKbToDialogue(): void {
@@ -1296,8 +1378,14 @@ function reprocess(file: AdminFile): void {
   void lifecycle(() => adminApi.reprocessFile(store.apiKey, file.file_id, file.kb_id));
 }
 
-function remove(file: AdminFile): void {
-  if (!window.confirm(`确认删除文件？\n${file.filename}`)) return;
+async function remove(file: AdminFile): Promise<void> {
+  const warning = file.source === "release"
+    ? "\n如果当前发布版本仍启用这份文件，删除后整库将暂停自动检索，直到重新构建并发布不含该文件的版本。"
+    : "";
+  const confirmed = await ask({
+    title: "删除文件", message: `确定删除“${file.filename}”吗？${warning}`, danger: true, confirmLabel: "删除文件",
+  });
+  if (!confirmed || store.selectedKbId !== file.kb_id) return;
   void lifecycle(() => adminApi.deleteFile(store.apiKey, file.file_id, file.kb_id));
 }
 
@@ -1479,11 +1567,7 @@ function sleep(ms: number): Promise<void> {
     <template v-if="readOnlyMode">
       <header class="kb-hero readable-hero">
         <div>
-          <span class="hero-eyebrow">Accessible Knowledge</span>
           <h1>可访问知识库</h1>
-          <p>
-            这里只显示当前账号已获查询授权且已经发布的知识库。知识问答时，系统会在这些范围内自动选择合适的知识库。
-          </p>
         </div>
         <div class="hero-actions">
           <ConsoleRefreshButton :disabled="readableKnowledgeLoading" :loading="readableKnowledgeLoading" @refresh="loadReadableKnowledgeBases" />
@@ -1518,7 +1602,7 @@ function sleep(ms: number): Promise<void> {
             <small class="readable-grant">{{ readableGrantLabel(kb) }}</small>
             <h2>{{ kb.name }}</h2>
           </div>
-          <p class="space-description" :title="kb.description">{{ kb.description }}</p>
+          <p v-if="kb.description" class="space-description" :title="kb.description">{{ kb.description }}</p>
           <div v-if="kb.business_domains.length" class="readable-tags">
             <span v-for="domain in kb.business_domains" :key="domain">{{ domain }}</span>
           </div>
@@ -1533,7 +1617,6 @@ function sleep(ms: number): Promise<void> {
             </span>
           </div>
           <footer>
-            <span>系统将在授权范围内自动选库</span>
             <button class="readable-chat-link" type="button" @click="openReadableDialogue">
               去提问 <ChevronRight :size="15" />
             </button>
@@ -1547,7 +1630,6 @@ function sleep(ms: number): Promise<void> {
         >
           <span class="empty-icon"><RefreshCw :size="24" aria-hidden="true" /></span>
           <strong>正在读取授权范围</strong>
-          <p>正在核对角色能力、资源授权和当前发布版本。</p>
         </section>
 
         <section
@@ -1559,22 +1641,42 @@ function sleep(ms: number): Promise<void> {
           <strong>{{
             readableKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库"
           }}</strong>
-          <p v-if="readableKnowledgeError">页面不会退回全量知识库或使用示例数据，请稍后重试。</p>
-          <p v-else>你的角色可以使用知识问答，但管理员尚未向你或你的部门授予知识库查询范围。</p>
         </section>
       </main>
+    </template>
+
+    <template v-else-if="canManageKnowledge && !selectedKb && showingArchive">
+      <header class="detail-hero">
+        <button class="back-btn" type="button" @click="showingArchive = false">
+          <ArrowLeft :size="17" />知识库列表
+        </button>
+        <div class="detail-title"><h1>已归档</h1></div>
+        <ConsoleRefreshButton :loading="loadingArchive" :disabled="loadingArchive" @refresh="loadArchive" />
+      </header>
+      <p v-if="archiveError" class="notice danger" role="alert">{{ archiveError }}</p>
+      <p v-else-if="loadingArchive" role="status">正在读取归档记录…</p>
+      <p v-else-if="!archived.length" class="empty-overview">暂无已归档的知识库</p>
+      <ul v-else class="archive-list">
+        <li v-for="kb in archived" :key="kb.kb_id">
+          <Archive :size="19" />
+          <div><strong>{{ kb.name }}</strong><span>ID · {{ kb.kb_id }}</span></div>
+          <span>{{ kb.purging ? "清理未完成" : kb.archived_at ? new Date(kb.archived_at).toLocaleDateString("zh-CN") + " 归档" : "已归档" }}</span>
+          <button v-if="!kb.purging" type="button" class="ghost-btn" @click="changeArchive(kb, 'restore')">恢复</button>
+          <button type="button" class="ghost-btn purge" @click="changeArchive(kb, 'purge')">
+            <Trash2 :size="15" />{{ kb.purging ? "继续清理" : "彻底删除" }}
+          </button>
+        </li>
+      </ul>
     </template>
 
     <template v-else-if="canManageKnowledge && !selectedKb">
       <header class="kb-hero">
         <div>
-          <span class="hero-eyebrow">Knowledge Spaces</span>
           <h1>知识空间</h1>
-          <p class="hero-tagline">把文档变成 Agent 可调用的知识现场。</p>
-          <p>管理当前账号可管理的知识库，打开空间后查看文件与处理任务。</p>
         </div>
         <div class="hero-actions">
           <ConsoleRefreshButton :disabled="store.loading" :loading="store.loading" @refresh="refreshAll" />
+          <button class="ghost-btn" type="button" @click="loadArchive"><Archive :size="16" />已归档</button>
           <button class="primary-btn create-top-btn" type="button" @click="openCreateDialog()">
             <Plus :size="16" />
             <span>新建知识库</span>
@@ -1599,22 +1701,16 @@ function sleep(ms: number): Promise<void> {
               kb.visibility
             }}</span>
             <AppActionMenu
-              :items="[{ id: 'delete', label: '删除知识库', danger: true }]"
+              :items="[{ id: 'archive', label: '归档知识库' }]"
               :label="`更多操作：${kb.name || kb.kb_id}`"
               icon-only
               @click.stop
               @keydown.stop
-              @select="removeKb(kb)"
+              @select="changeArchive(kb, 'archive')"
             />
           </div>
           <h2>{{ kb.name || kb.kb_id }}</h2>
-          <p
-            class="space-description"
-            :class="{ 'description-unavailable': !kb.hasPublishedDescription }"
-            :title="kb.description"
-          >
-            {{ kb.description }}
-          </p>
+          <p v-if="kb.description" class="space-description" :title="kb.description">{{ kb.description }}</p>
           <div class="space-metrics">
             <span>
               <small>文档</small>
@@ -1640,14 +1736,11 @@ function sleep(ms: number): Promise<void> {
         >
           <span class="empty-icon"><RefreshCw :size="24" aria-hidden="true" /></span>
           <strong>正在读取知识库</strong>
-          <p>正在从管理服务获取当前账号可管理的真实知识空间。</p>
         </section>
 
         <section v-else-if="!knowledgeSpaces.length" class="empty-overview" aria-live="polite">
           <span class="empty-icon"><BookOpen :size="24" aria-hidden="true" /></span>
           <strong>{{ displayError ? "知识库列表加载失败" : "当前还没有知识库" }}</strong>
-          <p v-if="displayError">请检查服务状态后重试；页面不会使用示例空间替代真实结果。</p>
-          <p v-else>创建第一个知识空间后，真实的文档与检索状态会显示在这里。</p>
         </section>
 
         <button
@@ -1658,8 +1751,6 @@ function sleep(ms: number): Promise<void> {
         >
           <span class="create-plus"><Plus :size="42" /></span>
           <h2>创建新的知识空间</h2>
-          <p>为一组文档建立独立检索范围。</p>
-          <span class="create-card-action">点击填写信息</span>
         </button>
       </main>
     </template>
@@ -1671,12 +1762,10 @@ function sleep(ms: number): Promise<void> {
           <span>知识库列表</span>
         </button>
         <div class="detail-title">
-          <span>{{ selectedKb.kb_id }}</span>
-          <h1>{{ selectedKb.name || selectedKb.kb_id }}</h1>
-          <p>上传文件，查看处理结果和当前发布状态。</p>
+          <h1 :title="selectedKb.kb_id">{{ selectedKb.name || selectedKb.kb_id }}</h1>
         </div>
         <div class="detail-actions">
-          <ConsoleRefreshButton :disabled="store.loading" :loading="store.loading" @refresh="refreshAll" />
+          <ConsoleRefreshButton v-if="detailPanel !== 'access'" :disabled="store.loading" :loading="store.loading" @refresh="refreshAll" />
           <KnowledgeRetrievalPreview
             v-if="auth.isAuthenticated && auth.hasCapability('knowledge.kb.manage')"
             :key="selectedKb.kb_id"
@@ -1690,26 +1779,33 @@ function sleep(ms: number): Promise<void> {
         </div>
       </header>
 
-      <section class="kb-summary">
-        <article>
-          <span>文件总数</span>
-          <strong>{{ displayedFiles.length }}</strong>
-        </article>
-        <article>
-          <span>已解析</span>
-          <strong>{{ readyFiles }}</strong>
-        </article>
-        <article>
-          <span>切片数</span>
-          <strong>{{ displayedChunkCount }}</strong>
-        </article>
-        <article>
-          <span>处理中任务</span>
-          <strong>{{ taskRows.filter((row) => !isTerminalStatus(row.status)).length }}</strong>
-        </article>
+      <nav class="detail-nav" aria-label="知识库管理">
+        <button type="button" :aria-pressed="detailPanel === 'files'" @click="detailPanel = 'files'">文件管理</button>
+        <button
+          v-if="auth.hasCapability('authorization.grant.read')"
+          type="button"
+          :aria-pressed="detailPanel === 'access'"
+          @click="detailPanel = 'access'"
+        >
+          访问控制
+        </button>
+        <button type="button" :aria-pressed="detailPanel === 'history'" @click="detailPanel = 'history'">
+          处理记录{{ taskHistoryError ? "（加载失败）" : "" }}
+        </button>
+      </nav>
+
+      <section v-show="detailPanel === 'files'" class="kb-summary" aria-label="文件统计">
+        <span>文件 <strong>{{ displayedFiles.length }}</strong></span>
+        <span>已解析 <strong>{{ readyFiles }}</strong></span>
+        <span>切片 <strong>{{ displayedChunkCount }}</strong></span>
+        <span v-if="processingCount">处理中 <strong>{{ processingCount }}</strong></span>
+        <strong v-if="upToDate" class="release-status" role="status">
+          {{ publishStatusTitle }} · {{ publishReadiness?.active_document_count }} 个文件
+        </strong>
       </section>
 
       <section
+        v-show="detailPanel === 'files'"
         class="upload-panel"
         :class="{ dragging, disabled: !store.selectedKbId || uploading }"
         @dragover.prevent="onDragOver"
@@ -1737,12 +1833,12 @@ function sleep(ms: number): Promise<void> {
           <span class="upload-icon" aria-hidden="true"><Upload :size="22" /></span>
           <span class="upload-copy">
             <strong>{{ dragging && !uploading ? "松开以上传文件" : "拖拽文件到这里" }}</strong>
-            <small id="knowledge-upload-formats">支持多选 · TXT、MD、PDF、DOCX、XLSX、PNG、JPG、JPEG（图片自动识别文字）</small>
+            <small id="knowledge-upload-formats">TXT、MD、PDF、DOCX、XLSX、PNG、JPG、JPEG</small>
           </span>
           <span class="upload-action">{{ uploading ? "正在上传…" : "选择文件" }}</span>
         </button>
 
-        <section v-if="uploadQueue.length" class="upload-queue" aria-live="polite">
+        <section v-if="uploading || uploadStats.failed" class="upload-queue" aria-live="polite">
           <header>
             <div>
               <strong>本次上传</strong>
@@ -1780,11 +1876,11 @@ function sleep(ms: number): Promise<void> {
       </section>
 
       <section
+        v-show="detailPanel === 'files' && !upToDate"
         class="publish-banner"
         aria-label="知识库发布"
         :class="{
           ready: publishReadiness?.status === 'ready' || publishReadiness?.status === 'profile_required',
-          success: publishReadiness?.status === 'up_to_date' || publishResult,
           danger: publishError,
         }"
       >
@@ -1813,19 +1909,13 @@ function sleep(ms: number): Promise<void> {
         </span>
       </section>
 
-      <section class="workbench-grid">
+      <section v-show="detailPanel === 'files'" class="workbench-grid">
         <article class="file-card">
           <div class="section-head">
-            <div>
-              <h2>文件信息</h2>
-              <p>每个文件的解析、切片与启用状态。</p>
-              <p v-if="documentCatalog">当前版本{{ documentCatalog.active_release_id ? '已发布' : '未发布' }}；下方开关表示候选文件的启用状态，修改发布后生效。实际查询还受知识库授权与当前索引状态约束。</p>
-            </div>
-            <ConsoleRefreshButton @refresh="refreshKnowledgeFiles" />
+            <h2>文件列表</h2>
           </div>
           <div v-if="duplicateContentNames.length" class="notice" role="status">
             <strong>发现 {{ duplicateContentNames.length }} 组相同内容</strong>
-            <p>请核对这些文件是否为必要的业务副本，启用和发布继续按原流程确认。</p>
             <ul><li v-for="(names, index) in duplicateContentNames" :key="index">{{ names.join('、') }}</li></ul>
           </div>
           <div class="table-wrap">
@@ -1866,8 +1956,7 @@ function sleep(ms: number): Promise<void> {
                     <div class="file-label">
                       <FileText :size="17" />
                       <span>
-                        <strong :title="file.filename">{{ file.filename }}</strong>
-                        <small :title="file.file_id">{{ shortId(file.file_id) }}</small>
+                        <strong :title="`${file.filename} · ${file.file_id}`">{{ file.filename }}</strong>
                       </span>
                     </div>
                   </td>
@@ -1887,7 +1976,7 @@ function sleep(ms: number): Promise<void> {
                     </template>
                     <template v-else>
                       <span class="parse-method">{{ parseMethod(file) }}</span>
-                      <small>{{ stageLabel(displayStage(file)) }}</small>
+                      <small v-if="file.source !== 'release'">{{ stageLabel(displayStage(file)) }}</small>
                     </template>
                   </td>
                   <td class="file-chunks-cell">
@@ -2051,19 +2140,16 @@ function sleep(ms: number): Promise<void> {
       </section>
 
       <KnowledgeBaseAccessControl
+        v-show="detailPanel === 'access'"
         v-if="auth.hasCapability('authorization.grant.read')"
         :key="selectedKb.kb_id"
         :kb-id="selectedKb.kb_id"
       />
 
-      <details :key="selectedKb.kb_id" class="task-card task-disclosure">
-        <summary>
-          <strong>文件处理记录</strong>
-          <span>{{ taskHistoryError ? "加载失败" : `共 ${taskRows.length} 条` }}</span>
-        </summary>
-        <p class="empty-text">仅显示可关联到具体文件的处理记录。</p>
-        <div class="section-head-actions">
-          <ConsoleRefreshButton @refresh="refreshKnowledgeFiles" />
+      <section v-show="detailPanel === 'history'" class="task-card">
+        <div class="section-head">
+          <h2>文件处理记录</h2>
+          <span v-if="!taskHistoryError" title="仅显示可关联到具体文件的处理记录">共 {{ taskRows.length }} 条</span>
         </div>
         <p v-if="taskHistoryError" class="task-history-error" role="alert">
           {{ taskHistoryError }}
@@ -2135,237 +2221,230 @@ function sleep(ms: number): Promise<void> {
             </button>
           </div>
         </nav>
-      </details>
+      </section>
     </template>
 
-    <div v-if="showPublishDialog" class="chunk-dialog-backdrop" @click.self="closePublishDialog">
-      <section
-        class="publish-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="publish-dialog-title"
-      >
-        <header>
-          <div>
-            <span>Publish Release</span>
-            <h2 id="publish-dialog-title">
-              {{ publishReadiness?.profile_required ? "确认画像并首次发布" : "构建并激活知识库" }}
-            </h2>
-            <p>
-              本次将发布
-              {{ publishReadiness?.candidate_document_count ?? 0 }}
-              个文件；成功前不会改变当前检索版本。
-            </p>
-          </div>
-          <button class="dialog-close" type="button" aria-label="关闭" @click="closePublishDialog">
-            ×
+    <ConsoleDialog
+      v-if="showPublishDialog" class="publish-dialog" size="wide"
+      :title="topicDisclosure ? '预览全文' : publishReadiness?.profile_required ? '首次发布' : '发布更新'"
+      :close-label="topicDisclosure ? '返回主题标签' : '关闭'"
+      :busy="publishLoading || (!!topicDisclosure && topicReviewBusy)"
+      @close="closePublishDialog"
+    >
+      <div v-show="!topicDisclosure" class="publish-workspace">
+        <nav v-if="hasTopics" class="publish-nav" aria-label="发布选项">
+          <button type="button" :disabled="topicReviewBusy" :aria-pressed="!showTopics" @click="showTopics = false">
+            <SlidersHorizontal :size="16" />发布设置
           </button>
-        </header>
+          <button type="button" :aria-pressed="showTopics" @click="showTopics = true">
+            <Tags :size="16" />主题标签 <span>{{ taggedFileCount }}/{{ candidateReviewDocuments.length }}</span>
+          </button>
+          <label v-if="showTopics" class="field-shell topic-search">
+            <Search :size="15" />
+            <input v-model="topicSearch" :disabled="topicReviewBusy" type="search" placeholder="搜索文件" aria-label="搜索文件">
+          </label>
+        </nav>
+        <section v-show="!showTopics || !hasTopics" class="publish-settings" aria-label="发布设置">
+          <KnowledgePublicationDates v-if="publishReadiness?.business_date_review_enabled && candidateReviewDocuments.length"
+            :key="publishReadiness.candidate_content_version_id ?? ''" :documents="candidateReviewDocuments"
+            @change="publishBusinessDates = $event" />
 
-        <KnowledgePublicationDates v-if="publishReadiness?.business_date_review_enabled && candidateReviewDocuments.length"
-          :key="publishReadiness.candidate_content_version_id ?? ''" :documents="candidateReviewDocuments"
-          @change="publishBusinessDates = $event" />
-        <details v-if="publishReadiness?.document_topic_review_enabled && candidateReviewDocuments.length" class="profile-form">
-          <summary>主题标签（{{ taggedFileCount }} / {{ candidateReviewDocuments.length }} 份）</summary>
-          <p v-if="topicSuggestionError" role="status">
-            暂时无法完成自动识别。已生成的标签可继续使用，空白文件也可以发布。
-            <button type="button" class="ghost-btn" @click="topicSuggestionRetry += 1">重新识别</button>
-          </p>
-          <p v-else-if="!topicSuggestionLoading">可修改标签，多个标签使用逗号分隔。确认发布会保存当前的标签。</p>
-          <p v-if="unapprovedTopicDocuments.size" role="status">
-            {{ unapprovedTopicDocuments.size }} 份文件尚未授权自动发送摘录，可手动填写标签。
-          </p>
-          <p v-if="topicReviewNotice" role="status">{{ topicReviewNotice }}</p>
-          <div v-for="item in candidateReviewDocuments" :key="item.document_id">
-            <label>
-              <span>{{ item.display_name }} · 修订 {{ item.revision_number }} · 主题标签</span>
-              <input :value="documentTopicText(item.document_id)" type="text" maxlength="1024"
-                :placeholder="unapprovedTopicDocuments.has(item.document_id) ? '尚未授权自动识别，可手动填写'
-                  : topicSuggestionLoading ? '正在读取标签…' : '暂无标签，可手动填写'"
-                @input="publishDocumentTopics[item.document_id] = ($event.target as HTMLInputElement).value">
-            </label>
-            <template v-if="publishReadiness.document_topic_confirmation_enabled
-              && auth.hasCapability('network.egress_grant.manage') && auth.hasCapability('network.external_model.use')
-              && !topicSuggestionLoading">
-              <section v-if="topicDisclosure?.document_id === item.document_id" aria-label="制标签外发确认">
-                <p>将本修订的完整解析正文和文件 ID 发给 {{ topicDisclosure.recipient }} 的 {{ topicDisclosure.model }}，仅用于本次制标签。确认五分钟内有效。</p>
-                <pre class="topic-full-text" tabindex="0" aria-label="本次发送的完整正文">{{ topicDisclosure.full_text }}</pre>
-                <button type="button" class="ghost-btn" :disabled="topicReviewBusy || publishLoading"
-                  @click="reviewDocumentTopics(item.document_id, item.revision_id, topicDisclosure.confirmation_id)">确认发送全文并生成标签</button>
-                <button type="button" class="ghost-btn" @click="topicDisclosure = null">取消</button>
-              </section>
-              <button v-else type="button" class="ghost-btn" :disabled="topicReviewBusy || publishLoading"
-                @click="reviewDocumentTopics(item.document_id, item.revision_id)">预览制标签全文</button>
-            </template>
-          </div>
-        </details>
-        <p v-if="topicSuggestionLoading" role="status">{{ publishReadiness?.document_topic_confirmation_enabled
-          ? '正在读取已审核标签…' : '正在识别文件主题，完成后可确认发布。' }}</p>
-
-        <p v-if="publishEmbeddingSelection">本次索引使用{{ publishEmbeddingSelection.network_mode === "intranet" ? "内网" : "联网" }}向量模型 · {{ publishEmbeddingSelection.modelLabel }}</p>
-        <div v-if="publishEmbeddingOptions.length > 1" class="profile-form">
-          <label>
-            <span>Embedding 网络模式</span>
-            <AppSelect
+          <div v-if="publishEmbeddingOptions.length" class="embedding-setting">
+            <strong>索引模型</strong>
+            <span v-if="publishEmbeddingSelection">
+              {{ publishEmbeddingSelection.modelLabel }}<template v-if="publishEmbeddingOptions.length === 1"> · {{ publishEmbeddingSelection.network_mode === "intranet" ? "内网" : "联网" }}</template>
+            </span>
+            <AppSelect v-if="publishEmbeddingOptions.length > 1"
               :model-value="publishEmbeddingNetworkMode"
               :options="publishEmbeddingOptions.map((option) => ({ value: option.network_mode, label: option.network_mode === 'intranet' ? '内网' : '联网' }))"
-              aria-label="Embedding 网络模式"
+              aria-label="Embedding 网络模式" placeholder="选择网络模式"
               @update:model-value="selectPublishEmbeddingNetworkMode"
             />
-            <small>当前活动模型提供多个模式，请选择本次索引使用的模式。</small>
-          </label>
-        </div>
-
-        <div v-if="publishReadiness?.profile_required" class="profile-form">
-          <p class="profile-explanation">
-            系统会根据本次候选文件生成可编辑的画像草稿。请核查资料范围、离群文件和关键词；只有你勾选确认并点击发布后，画像才会生效。
-          </p>
-          <div v-if="profileSuggestionLoading" class="profile-suggestion-state" role="status">
-            <RotateCw class="spin" :size="18" aria-hidden="true" />
-            <div>
-              <strong>正在阅读候选文件并生成草稿</strong>
-              <p>文件不会自动发布，生成后仍需你核查和确认。</p>
-            </div>
           </div>
-          <template v-else>
-            <section
-              v-if="profileSuggestion"
-              class="profile-suggestion-state ready"
-              aria-label="自动画像草稿信息"
-            >
-              <Sparkles :size="18" aria-hidden="true" />
+
+          <div v-if="publishReadiness?.profile_required" class="profile-form">
+            <div v-if="profileSuggestionLoading" class="profile-suggestion-state" role="status">
+              <RotateCw class="spin" :size="18" aria-hidden="true" />
               <div>
-                <div class="profile-suggestion-title">
-                  <strong>{{ profileSuggestionMethodLabel }}</strong>
-                  <span :class="`confidence-${profileSuggestion.confidence}`">
-                    {{ profileSuggestionConfidenceLabel }}
-                  </span>
+                <strong>正在阅读候选文件并生成草稿</strong>
+              </div>
+            </div>
+            <template v-else>
+              <section
+                v-if="profileSuggestion"
+                class="profile-suggestion-state ready"
+                aria-label="自动画像草稿信息"
+              >
+                <Sparkles :size="18" aria-hidden="true" />
+                <div>
+                  <div class="profile-suggestion-title">
+                    <strong>{{ profileSuggestionMethodLabel }}</strong>
+                    <span :class="`confidence-${profileSuggestion.confidence}`">
+                      {{ profileSuggestionConfidenceLabel }}
+                    </span>
+                  </div>
+                  <p>
+                    已分析 {{ profileSuggestion.analyzed_document_count }} /
+                    {{ profileSuggestion.document_count }} 个文件。
+                  </p>
                 </div>
-                <p>
-                  已分析 {{ profileSuggestion.analyzed_document_count }} /
-                  {{ profileSuggestion.document_count }} 个候选文件；以下字段可以直接修改。
-                </p>
-              </div>
-              <button
-                class="ghost-btn profile-regenerate-btn"
-                type="button"
-                :disabled="publishLoading"
-                @click="retryProfileSuggestion"
+                <button
+                  class="ghost-btn profile-regenerate-btn"
+                  type="button"
+                  :disabled="publishLoading"
+                  @click="retryProfileSuggestion"
+                >
+                  重新生成
+                </button>
+              </section>
+              <section
+                v-else-if="profileSuggestionError"
+                class="profile-suggestion-state warning"
+                role="alert"
               >
-                重新生成
-              </button>
-            </section>
-            <section
-              v-else-if="profileSuggestionError"
-              class="profile-suggestion-state warning"
-              role="alert"
-            >
-              <AlertTriangle :size="18" aria-hidden="true" />
-              <div>
-                <strong>已保留手动填写</strong>
-                <p>{{ profileSuggestionError }}</p>
-              </div>
-              <button
-                class="ghost-btn profile-regenerate-btn"
-                type="button"
-                :disabled="publishLoading"
-                @click="retryProfileSuggestion"
+                <AlertTriangle :size="18" aria-hidden="true" />
+                <div>
+                  <strong>已保留手动填写</strong>
+                  <p>{{ profileSuggestionError }}</p>
+                </div>
+                <button
+                  class="ghost-btn profile-regenerate-btn"
+                  type="button"
+                  :disabled="publishLoading"
+                  @click="retryProfileSuggestion"
+                >
+                  重试
+                </button>
+              </section>
+
+              <div
+                v-if="
+                  profileSuggestion?.warnings.length || profileSuggestion?.outlier_documents.length
+                "
+                class="profile-review-notes"
               >
-                重试
+                <strong><AlertTriangle :size="15" aria-hidden="true" /> 发布前请核查</strong>
+                <ul>
+                  <li v-for="warning in profileSuggestion?.warnings" :key="warning">
+                    {{ warning }}
+                  </li>
+                  <li v-if="profileSuggestion?.outlier_documents.length">
+                    疑似偏离主主题：{{ profileSuggestion.outlier_documents.join("、") }}
+                  </li>
+                </ul>
+              </div>
+
+              <label>
+                <span>画像名称</span>
+                <input v-model="profileName" maxlength="256" placeholder="例如：企业制度与员工规范">
+              </label>
+              <label>
+                <span>画像说明</span>
+                <textarea
+                  v-model="profileDescription"
+                  maxlength="4000"
+                  rows="4"
+                  placeholder="说明知识库包含的资料、适用场景和不适用范围"
+                />
+              </label>
+              <div class="profile-classification-fields">
+                <ProfileTagEditor
+                  v-model="profileRoutingTerms"
+                  label="路由关键词"
+                  placeholder="输入关键词，按 Enter 或逗号添加"
+                  :max-items="64"
+                />
+                <ProfileTagEditor
+                  v-model="profileBusinessDomains"
+                  label="业务领域"
+                  placeholder="例如：考勤与工时管理"
+                  :max-items="32"
+                />
+                <ProfileTagEditor
+                  v-model="profileEntityTypes"
+                  label="实体类型"
+                  placeholder="例如：员工、请假申请、费用标准"
+                  :max-items="32"
+                />
+              </div>
+              <label class="profile-confirmation">
+                <input v-model="profileConfirmed" type="checkbox">
+                <span>我已检查并确认以上画像，可用于知识库自动选择。</span>
+              </label>
+            </template>
+          </div>
+        </section>
+        <section v-if="hasTopics" v-show="showTopics" class="topic-panel" aria-label="主题标签">
+          <div v-if="topicSuggestionError" class="topic-feedback" role="status">
+            自动识别未完成，已生成的标签仍可使用。
+            <button type="button" @click="topicSuggestionRetry += 1">重新识别</button>
+          </div>
+          <div v-if="unapprovedTopicDocuments.size" class="topic-feedback" role="status">
+            {{ unapprovedTopicDocuments.size }} 个文件未授权自动发送摘录，可手动填写。
+          </div>
+          <div v-if="topicReviewNotice" class="topic-feedback review-notice" role="status">{{ topicReviewNotice }}</div>
+          <div class="topic-list">
+            <div class="topic-row topic-columns" :class="{ 'with-preview': canPreviewTopics }">
+              <span>文件名</span><span class="revision">修订</span><span>主题标签</span><span v-if="canPreviewTopics">生成标签</span>
+            </div>
+            <div v-for="item in visibleTopicFiles" :key="item.revision_id" class="topic-row"
+              :class="{ 'with-preview': canPreviewTopics }">
+              <div class="topic-name">
+                <FileText :size="16" aria-hidden="true" />
+                <span :title="item.display_name">{{ item.display_name }}</span>
+              </div>
+              <span class="revision">{{ item.revision_number }}</span>
+              <input :value="documentTopicText(item.document_id)" type="text" maxlength="1024"
+                :aria-label="item.display_name + ' 主题标签'" title="多个标签用逗号分隔" :disabled="publishLoading"
+                :placeholder="unapprovedTopicDocuments.has(item.document_id) ? '手动填写'
+                  : topicSuggestionLoading ? '正在读取…' : '添加标签'"
+                @input="publishDocumentTopics[item.document_id] = ($event.target as HTMLInputElement).value">
+              <button v-if="canPreviewTopics" type="button" :aria-label="'预览全文 ' + item.display_name"
+                :disabled="!publishEmbeddingSelection || topicSuggestionLoading || topicReviewBusy || publishLoading"
+                @click="reviewDocumentTopics(item.document_id, item.revision_id)">
+                <RotateCw v-if="reviewingDocument === item.document_id" class="spin" :size="15" />
+                <Eye v-else :size="15" />预览全文
               </button>
-            </section>
-
-            <div
-              v-if="
-                profileSuggestion?.warnings.length || profileSuggestion?.outlier_documents.length
-              "
-              class="profile-review-notes"
-            >
-              <strong><AlertTriangle :size="15" aria-hidden="true" /> 发布前请核查</strong>
-              <ul>
-                <li v-for="warning in profileSuggestion?.warnings" :key="warning">
-                  {{ warning }}
-                </li>
-                <li v-if="profileSuggestion?.outlier_documents.length">
-                  疑似偏离主主题：{{ profileSuggestion.outlier_documents.join("、") }}
-                </li>
-              </ul>
             </div>
-
-            <label>
-              <span>画像名称</span>
-              <input v-model="profileName" maxlength="256" placeholder="例如：企业制度与员工规范">
-            </label>
-            <label>
-              <span>画像说明</span>
-              <textarea
-                v-model="profileDescription"
-                maxlength="4000"
-                rows="4"
-                placeholder="说明知识库包含的资料、适用场景和不适用范围"
-              />
-            </label>
-            <div class="profile-classification-fields">
-              <ProfileTagEditor
-                v-model="profileRoutingTerms"
-                label="路由关键词"
-                placeholder="输入关键词，按 Enter 或逗号添加"
-                hint="填写用户可能使用的高信号表达；具体金额、城市和完整条款留给文档检索。"
-                :max-items="64"
-              />
-              <ProfileTagEditor
-                v-model="profileBusinessDomains"
-                label="业务领域"
-                placeholder="例如：考勤与工时管理"
-                hint="描述知识库负责的业务范围，不要只填写“管理”“流程”等宽泛词。"
-                :max-items="32"
-              />
-              <ProfileTagEditor
-                v-model="profileEntityTypes"
-                label="实体类型"
-                placeholder="例如：员工、请假申请、费用标准"
-                hint="填写文档中经常被查询的对象类型，用于增强自动选库判断。"
-                :max-items="32"
-              />
-            </div>
-            <label class="profile-confirmation">
-              <input v-model="profileConfirmed" type="checkbox">
-              <span>我已检查并确认以上画像，可用于知识库自动选择。</span>
-            </label>
-          </template>
-        </div>
-        <div v-else class="publish-summary">
-          <strong>系统将自动完成：</strong>
-          <ol>
-            <li>根据最新 ContentVersion 构建候选索引</li>
-            <li>组合并验证新的 Release</li>
-            <li>验证通过后原子切换为当前生效版本</li>
-          </ol>
-        </div>
-
-        <p v-if="publishError" class="publish-dialog-error">{{ publishError }}</p>
-        <footer>
-          <button
-            class="ghost-btn"
-            type="button"
-            :disabled="publishLoading"
-            @click="closePublishDialog"
-          >
-            取消
+            <p v-if="!visibleTopicFiles.length" class="topic-empty">没有匹配的文件</p>
+          </div>
+        </section>
+      </div>
+      <section v-if="topicDisclosure && previewFile" class="topic-preview" aria-label="制标签外发确认">
+        <h3 ref="previewHeading" tabindex="-1">{{ previewFile.display_name }} · 修订 {{ previewFile.revision_number }}</h3>
+        <p>确认后将完整解析正文和文件 ID 发送给 {{ topicDisclosure.recipient }} 的 {{ topicDisclosure.model }}，仅用于生成标签。确认在 5 分钟内有效。</p>
+        <pre class="topic-full-text" tabindex="0" aria-label="本次发送的完整正文">{{ topicDisclosure.full_text }}</pre>
+      </section>
+      <p v-if="publishError && !topicDisclosure" class="publish-dialog-error" role="alert">{{ publishError }}</p>
+      <template #footer>
+        <template v-if="topicDisclosure && previewFile">
+          <button type="button" :disabled="topicReviewBusy" @click="backToTopics"><ArrowLeft :size="15" />返回列表</button>
+          <button class="primary" type="button" :disabled="topicReviewBusy || publishLoading"
+            @click="reviewDocumentTopics(previewFile.document_id, previewFile.revision_id, topicDisclosure.confirmation_id)">
+            {{ topicReviewBusy ? "正在生成…" : "确认发送全文并生成标签" }}
           </button>
+        </template>
+        <template v-else>
+          <span class="publish-summary" role="status">
+            <template v-if="topicSuggestionLoading">{{ publishReadiness?.document_topic_confirmation_enabled
+              ? '正在读取已审核标签…' : '正在识别文件主题…' }}</template>
+            <template v-else-if="!publishEmbeddingSelection && publishEmbeddingOptions.length > 1">请在发布设置中选择网络模式</template>
+            <template v-else>{{ publishReadiness?.candidate_document_count ?? 0 }} 个文件</template>
+          </span>
+          <button type="button" :disabled="publishLoading" @click="closePublishDialog">取消</button>
           <button
-            class="primary-btn"
+            class="primary"
             type="button"
             :disabled="publishLoading || profileSuggestionLoading || topicSuggestionLoading || topicReviewBusy || publishEmbeddingLoading || !publishEmbeddingSelection"
             @click="publishKnowledgeBase"
           >
             <RotateCw v-if="publishLoading" class="spin" :size="15" />
             <Rocket v-else :size="15" />
-            {{ publishLoading ? "正在构建并激活..." : "确认并发布" }}
+            {{ publishLoading ? "正在构建并激活…" : "确认并发布" }}
           </button>
-        </footer>
-      </section>
-    </div>
+        </template>
+      </template>
+    </ConsoleDialog>
 
     <div v-if="showChunkDialog" class="chunk-dialog-backdrop" @click.self="closeChunkDialog">
       <section
@@ -2422,48 +2501,10 @@ function sleep(ms: number): Promise<void> {
       </section>
     </div>
 
-    <div v-if="showCreateDialog" class="create-dialog-backdrop" @click.self="closeCreateDialog">
-      <form
-        class="create-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="create-kb-title"
-        @submit.prevent="createKb"
-      >
-        <header>
-          <div>
-            <span>New knowledge space</span>
-            <h2 id="create-kb-title">创建新的知识空间</h2>
-            <p>填写知识库标识和显示名称，创建后即可上传文件进入解析流程。</p>
-          </div>
-          <button class="dialog-close" type="button" aria-label="关闭" @click="closeCreateDialog">
-            ×
-          </button>
-        </header>
-
-        <label>
-          kb_id
-          <input v-model="newKbId" autocomplete="off" placeholder="例如 product-manuals">
-        </label>
-        <label>
-          名称
-          <input v-model="newKbName" autocomplete="off" placeholder="例如 产品手册库">
-        </label>
-
-        <footer>
-          <button class="ghost-btn" type="button" @click="closeCreateDialog">取消</button>
-          <button class="primary-btn" type="submit" :disabled="!newKbId.trim()">
-            <Plus :size="15" />
-            创建知识库
-          </button>
-        </footer>
-      </form>
-    </div>
   </section>
 </template>
 
 <style scoped>
-.topic-full-text { max-height: 18rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
 .knowledge-page {
   --kb-bg: var(--c-bg);
   --kb-surface: var(--c-surface-soft);
@@ -2514,14 +2555,7 @@ function sleep(ms: number): Promise<void> {
   padding: 4px 0 20px;
 }
 
-.kb-hero .hero-eyebrow,
-.detail-title span {
-  color: var(--c-brand-link);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
+
 
 .kb-hero h1,
 .detail-title h1 {
@@ -2534,8 +2568,7 @@ function sleep(ms: number): Promise<void> {
   text-wrap: balance;
 }
 
-.kb-hero p,
-.detail-title p {
+.kb-hero p {
   max-width: 760px;
   margin: 0;
   color: var(--kb-sub);
@@ -2543,10 +2576,6 @@ function sleep(ms: number): Promise<void> {
   line-height: 1.7;
 }
 
-.kb-hero .hero-tagline {
-  margin-bottom: 4px;
-  font-weight: var(--weight-semibold);
-}
 
 .hero-actions {
   display: flex;
@@ -2560,32 +2589,31 @@ function sleep(ms: number): Promise<void> {
 }
 
 .kb-summary {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.kb-summary article {
-  border: 1px solid var(--kb-border);
-  border-radius: 8px;
-  background: var(--kb-surface);
-  padding: 12px 14px;
-}
-
-.kb-summary span {
-  display: block;
-  color: var(--kb-muted);
-  font-size: var(--text-caption);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  color: var(--kb-sub);
+  font-size: var(--text-body);
+  margin-bottom: 16px;
 }
 
 .kb-summary strong {
-  display: block;
-  margin-top: 4px;
   color: var(--kb-text);
-  font-size: 22px;
-  line-height: 1;
+  font-variant-numeric: tabular-nums;
 }
 
+.kb-summary .release-status {
+  margin-left: auto;
+  color: var(--c-success);
+}
+
+.archive-list { margin: 0; padding: 0 20px; border: 1px solid var(--c-border); border-radius: 14px; background: var(--c-surface); }
+.archive-list li { display: flex; align-items: center; gap: 16px; padding: 16px 0; }
+.archive-list li + li { border-top: 1px solid var(--c-border); }
+.archive-list li div { display: grid; gap: 4px; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.archive-list span { font-size: var(--text-label); color: var(--c-text-sub); }
+.archive-list .purge { color: var(--c-danger); }
 .space-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -2902,19 +2930,7 @@ function sleep(ms: number): Promise<void> {
   color: var(--c-brand-link);
 }
 
-.create-card-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 132px;
-  height: 36px;
-  border-radius: 12px;
-  background: transparent;
-  color: var(--c-brand-link);
-  padding: 0 14px;
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-}
+
 
 .knowledge-page button:focus-visible,
 .knowledge-page [role="button"]:focus-visible {
@@ -2922,7 +2938,6 @@ function sleep(ms: number): Promise<void> {
   outline-offset: 3px;
 }
 
-.create-dialog-backdrop,
 .chunk-dialog-backdrop {
   position: fixed;
   inset: 0;
@@ -2933,9 +2948,7 @@ function sleep(ms: number): Promise<void> {
   padding: 24px;
 }
 
-.create-dialog,
-.chunk-dialog,
-.publish-dialog {
+.chunk-dialog {
   display: grid;
   gap: 16px;
   width: min(520px, 100%);
@@ -2953,23 +2966,145 @@ function sleep(ms: number): Promise<void> {
 }
 
 .publish-dialog {
-  width: min(820px, calc(100vw - 40px));
-  max-height: min(820px, calc(100vh - 48px));
-  overflow: hidden auto;
+  --console-card-bg: var(--c-surface);
+  --console-text-primary: var(--kb-text);
+  --console-border: var(--kb-border);
+  --console-neutral-soft: var(--c-surface-2);
+  --console-primary: var(--c-brand);
+  font-size: var(--text-body);
+}
+.publish-dialog :deep(.dialog-body), .publish-workspace, .topic-panel, .topic-preview {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.publish-dialog :deep(.dialog-body) { padding: 0; overflow: hidden; }
+.publish-dialog :deep(footer button), .publish-nav button, .topic-row button, .topic-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.publish-nav {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 24px;
+  border-bottom: 1px solid var(--kb-border);
+}
+.publish-nav button, .topic-row button, .topic-feedback button {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--c-brand-link);
+  cursor: pointer;
+}
+.publish-nav button {
+  min-height: 56px;
+  color: var(--kb-sub);
+  border-block: 2px solid transparent;
+}
+.publish-nav button[aria-pressed="true"] {
+  color: var(--c-brand-link);
+  font-weight: var(--weight-semibold);
+  border-bottom-color: var(--c-brand);
+}
+.publish-nav span, .publish-summary, .revision, .topic-columns {
+  color: var(--kb-sub);
+  font-size: var(--text-label);
+  font-weight: var(--weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+.topic-search { margin-left: auto; width: 200px; padding-inline: 12px; color: var(--kb-sub); }
+.topic-search input { width: 100%; min-width: 0; }
+.publish-summary { margin-right: auto; }
+.publish-settings, .topic-list, .topic-full-text {
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--kb-border-strong) transparent;
+}
+.publish-settings { display: grid; gap: 20px; padding: 24px; }
+.embedding-setting {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.embedding-setting span { color: var(--kb-sub); }
+.embedding-setting > :last-child { margin-left: auto; }
+.topic-panel { height: min(480px, 58vh); }
+.topic-preview { max-height: 64vh; }
+.topic-list { scroll-padding-top: 40px; }
+.topic-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) 42px minmax(0, 3fr);
+  align-items: center;
+  gap: 20px;
+  padding: 9px 24px;
+  border-bottom: 1px solid var(--kb-border);
+}
+.topic-row.with-preview { grid-template-columns: minmax(0, 2fr) 42px minmax(0, 3fr) 88px; }
+.topic-row.with-preview > :last-child { justify-self: end; }
+.topic-row input { width: 100%; min-width: 0; }
+.topic-row input::placeholder, .topic-search input::placeholder { color: var(--c-text-muted); opacity: 1; }
+.topic-columns {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--c-surface-2);
+}
+.topic-name { display: flex; align-items: center; gap: 9px; }
+.topic-name span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.topic-name svg { flex: none; color: var(--kb-sub); }
+.revision { text-align: center; }
+.topic-row button { min-height: 36px; font-size: var(--text-label); }
+.topic-row button:disabled { opacity: .55; cursor: not-allowed; }
+.topic-row:focus-within { background: var(--kb-surface); }
+@media (hover: hover) {
+  .topic-row:not(.topic-columns):hover { background: var(--kb-surface); }
+  .topic-row button:enabled:hover, .topic-feedback button:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .publish-nav button:hover { color: var(--c-brand-link); }
+}
+.topic-feedback, .publish-dialog-error {
+  padding: 10px 24px;
+  color: var(--kb-amber);
+  background: var(--kb-amber-soft);
+  font-size: var(--text-label);
+}
+.review-notice { color: var(--kb-text); background: var(--kb-surface-soft); }
+.topic-feedback button { margin-left: 12px; }
+.topic-empty { padding: 28px; text-align: center; color: var(--kb-sub); }
+.topic-preview { gap: 12px; padding: 20px 24px; }
+.topic-preview h3, .topic-preview p { margin: 0; line-height: 1.6; }
+.topic-preview p { color: var(--kb-sub); }
+.topic-full-text {
+  margin: 0;
+  padding: 16px;
+  border-radius: var(--r-md);
+  background: var(--kb-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  line-height: 1.8;
+}
+@media (max-width: 760px) {
+  .publish-nav { flex-wrap: wrap; gap: 0 16px; }
+  .topic-search { width: 100%; margin-bottom: 10px; }
+  .topic-row, .topic-row.with-preview { grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .topic-row .revision::before { content: "修订 "; }
+  .topic-columns { display: none; }
 }
 
-.create-dialog header,
-.chunk-dialog header,
-.publish-dialog header,
-.create-dialog footer,
-.publish-dialog footer {
+.chunk-dialog header {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
   gap: 14px;
 }
 
-.create-dialog header span {
+
+.chunk-dialog header span {
   color: var(--c-brand-link);
   font-size: var(--text-caption);
   font-weight: var(--weight-semibold);
@@ -2977,27 +3112,8 @@ function sleep(ms: number): Promise<void> {
   text-transform: uppercase;
 }
 
-.chunk-dialog header span,
-.publish-dialog header > div > span {
-  color: var(--c-brand-link);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-}
-
-.create-dialog h2,
-.chunk-dialog h2,
-.publish-dialog h2,
-.create-dialog p {
+.chunk-dialog h2 {
   margin: 0;
-}
-
-.create-dialog h2 {
-  margin-top: 6px;
-  color: var(--kb-text);
-  font-size: var(--text-title);
-  line-height: 1.2;
 }
 
 .chunk-dialog h2 {
@@ -3007,22 +3123,7 @@ function sleep(ms: number): Promise<void> {
   line-height: 1.22;
 }
 
-.publish-dialog h2 {
-  margin-top: 6px;
-  color: var(--kb-text);
-  font-size: var(--text-title);
-  line-height: 1.22;
-}
-
-.create-dialog p {
-  margin-top: 8px;
-  color: var(--kb-sub);
-  font-size: var(--text-label);
-  line-height: 1.6;
-}
-
-.chunk-dialog p,
-.publish-dialog header p {
+.chunk-dialog p {
   margin: 6px 0 0;
   color: var(--kb-sub);
   font-size: var(--text-label);
@@ -3094,23 +3195,6 @@ function sleep(ms: number): Promise<void> {
   line-height: 1.65;
 }
 
-.create-dialog label {
-  display: grid;
-  gap: 7px;
-  color: var(--kb-sub);
-  font-size: var(--text-label);
-  font-weight: var(--weight-semibold);
-}
-
-.create-dialog input {
-  height: 42px;
-}
-
-.create-dialog footer {
-  align-items: center;
-  justify-content: flex-end;
-  margin-top: 4px;
-}
 
 .dialog-close {
   flex: none;
@@ -3181,17 +3265,37 @@ function sleep(ms: number): Promise<void> {
 }
 
 .detail-hero {
-  align-items: flex-start;
+  min-height: 0;
+  border: 0;
+  padding-bottom: 10px;
+}
+
+.detail-nav {
+  display: flex;
+  gap: 24px;
   margin-bottom: 16px;
+  border-bottom: 1px solid var(--kb-border);
+}
+
+.detail-nav button {
+  padding: 10px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--kb-sub);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+}
+
+.detail-nav button:hover,
+.detail-nav button[aria-pressed="true"] {
+  color: var(--c-brand-link);
+  border-bottom-color: currentColor;
 }
 
 .detail-title {
   flex: 1;
   min-width: 0;
-}
-
-.kb-summary {
-  margin-bottom: 16px;
 }
 
 .upload-panel {
@@ -3584,8 +3688,7 @@ tbody tr.disabled {
 .file-label > svg { flex: none; }
 
 .file-name-cell span,
-.file-name-cell strong,
-.file-name-cell small {
+.file-name-cell strong {
   display: block;
   min-width: 0;
   overflow: hidden;
@@ -3597,7 +3700,6 @@ tbody tr.disabled {
   flex: 1;
 }
 
-.file-name-cell small,
 td small {
   margin-top: 3px;
   color: var(--kb-muted);
@@ -3776,23 +3878,6 @@ td small {
   color: var(--kb-red);
 }
 
-.task-disclosure > summary {
-  color: var(--kb-text);
-  cursor: pointer;
-}
-
-.task-disclosure > summary span {
-  margin-left: 8px;
-  color: var(--kb-sub);
-  font-size: var(--text-caption);
-}
-
-.section-head-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin: 8px 0;
-}
-
 .publish-banner {
   display: grid;
   grid-template-columns: 42px minmax(0, 1fr) auto;
@@ -3808,11 +3893,6 @@ td small {
 .publish-banner.ready {
   border-color: rgba(155, 107, 36, 0.22);
   background: var(--kb-amber-soft);
-}
-
-.publish-banner.success {
-  border-color: rgba(var(--c-brand-rgb, 47, 109, 85), 0.2);
-  background: var(--kb-green-soft);
 }
 
 .publish-banner.danger {
@@ -3884,18 +3964,6 @@ td small {
 .profile-form {
   display: grid;
   gap: 14px;
-}
-
-.profile-explanation,
-.publish-summary {
-  margin: 0;
-  border: 1px solid var(--kb-border);
-  border-radius: 9px;
-  background: var(--kb-surface-soft);
-  color: var(--kb-sub);
-  padding: 12px 14px;
-  font-size: var(--text-caption);
-  line-height: 1.65;
 }
 
 .profile-suggestion-state {
@@ -4049,28 +4117,10 @@ td small {
   accent-color: var(--kb-green);
 }
 
-.publish-summary strong {
-  color: var(--kb-text);
-}
-
-.publish-summary ol {
-  margin: 8px 0 0 20px;
-  padding: 0;
-}
-
 .publish-dialog-error {
   margin: 0;
-  border-radius: 8px;
   background: var(--kb-red-soft);
   color: var(--kb-red);
-  padding: 10px 12px;
-  font-size: var(--text-caption);
-}
-
-.publish-dialog footer {
-  align-items: center;
-  justify-content: flex-end;
-  padding-top: 2px;
 }
 
 .task-table table {
@@ -4198,9 +4248,6 @@ td small {
     grid-template-columns: 1fr;
   }
 
-  .kb-summary {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
 }
 
 @media (max-width: 560px) {

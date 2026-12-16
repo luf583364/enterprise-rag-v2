@@ -62,6 +62,8 @@ it("shows the same row and cell source references in live and saved knowledge ta
     renderToString(h(AnswerViewRenderer, { viewModel: { ...view, capabilities: [], citations, blocks: [table] } })),
   ]);
   for (const html of renderings) {
+    expect(html).not.toContain("明细已接收");
+    expect(html).not.toContain("正在接收明细");
     const cells = Array.from(html.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g), match => match[1]);
     expect(cells.map(cell => [...cell.matchAll(/aria-label="查看引用 (\d)，/g)].map(match => match[1])))
       .toEqual([[], ["2"], ["3"], ["2"]]);
@@ -122,6 +124,11 @@ describe.each(cases)("Delivery stream cross-language $view.schema_version", ({ v
       if (b.header.kind === "metric_grid") {
         expect(html).toContain("待接收");
         expect(html).toContain('aria-label="待接收"');
+      }
+      if (b.header.kind === "data_table") {
+        expect(html).toContain("正在接收明细");
+        const stopped = await renderToString(h(DeliveryDraftRenderer, { draft, interrupted: true }));
+        expect(stopped).toContain("明细未接收完整");
       }
       if (b.header.kind === "chart") {
         expect(html).toContain("接收完整后展示图形");

@@ -95,9 +95,9 @@ async function withdraw(): Promise<void> {
       <button type="button" :disabled="store.loading" @click="actionError = ''; store.refresh()">重试加载</button>
     </p>
     <p v-if="store.unavailableSources.length" class="notice-warning">报告通知暂不可用，其他通知正常显示。</p>
-    <div v-if="store.enabled === false" class="notice-empty"><Bell :size="24" /><strong>通知中心尚未启用</strong><span>报告通知仍可从左侧入口查看。</span></div>
+    <div v-if="store.enabled === false" class="notice-empty"><Bell :size="24" /><strong>通知中心尚未启用</strong></div>
     <div v-else-if="store.loading && !store.items.length" class="notice-empty" role="status">正在加载通知…</div>
-    <div v-else-if="!store.items.length && !store.error" class="notice-empty"><Bell :size="24" /><strong>暂无新通知</strong><span>任务结果和已发布的系统公告会显示在这里。</span></div>
+    <div v-else-if="!store.items.length && !store.error" class="notice-empty"><Bell :size="24" /><strong>暂无新通知</strong></div>
     <button v-for="n in store.items" :key="n.id" class="notice-row" :class="{ unread: !n.read, failed: n.status === 'failed', partial: n.status === 'partial' }"
       type="button" :disabled="busy || store.writing" :aria-label="`${n.read ? '' : '未读，'}${n.title}`" @click="open(n)">
       <span class="notice-icon"><component :is="n.kind === 'system' ? Megaphone : n.status === 'failed' ? CircleAlert : n.kind === 'report' ? FileText : MessageCircle" :size="18" aria-hidden="true" /></span>

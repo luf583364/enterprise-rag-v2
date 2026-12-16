@@ -26,9 +26,8 @@ interface State {
   canRead: Ref<boolean>; canManage: Ref<boolean>; canPublish: Ref<boolean>;
   drawerOpen: Ref<boolean>; error: Ref<string>; message: Ref<string>; reason: Ref<string>; pendingBindings: Ref<boolean>;
   bindings: Ref<PurposeBindingWriteV1[]>; search: Ref<SearchServiceWriteV1 | null>;
-  activeCapabilityNotice: Ref<string>;
   environment: Ref<import("@shared/modelAccess").EnvironmentModelConfigurationV1 | undefined>;
-  environmentError: Ref<string>; environmentNotice: Ref<string>; configurationStatus: Ref<string>;
+  environmentError: Ref<string>; environmentLabel: Ref<string>;
   availability: Ref<NetworkAvailabilityV1 | null | undefined>; availabilityError: Ref<string>;
   availabilityLoading: Ref<boolean>;
   refreshAvailability(): Promise<void>;
@@ -75,7 +74,7 @@ describe("model access configuration behavior", () => {
     });
     await page.saveDefaultModel("connected", "model-1");
     expect(page.pendingBindings.value).toBe(false);
-    expect(page.message.value).toContain("刷新后会保留");
+    expect(page.message.value).toBe("默认对话模型已保存为草稿。");
     await page.load();
     expect(page.bindings.value.find(binding => binding.purpose_id === "answer")?.model_entry_id).toBe("model-1");
     expect(modelAccessApi.save).toHaveBeenCalledOnce();
@@ -219,8 +218,7 @@ describe("model access configuration behavior", () => {
     });
     const page = setup(); await settle();
     expect(page.environment.value?.models[0].model_id).toBe("glm-test");
-    expect(page.configurationStatus.value).toBe("环境配置已识别");
-    expect(page.environmentNotice.value).toContain("连接状态尚未测试");
+    expect(page.environmentLabel.value).toBe("环境配置");
     await page.load();
     expect(page.environment.value?.models).toHaveLength(1);
     expect(page.draft.value?.connections).toHaveLength(1);
@@ -240,7 +238,7 @@ describe("model access configuration behavior", () => {
     vi.mocked(modelAccessApi.environment).mockResolvedValue({ schema_version: "environment-models.v1", enabled: false, runtime_mode: null, models: [] });
     await page.load();
     expect(page.environmentError.value).toBe("");
-    expect(page.configurationStatus.value).toBe("草稿尚未发布");
+    expect(page.environment.value?.enabled).toBe(false);
   });
   it("reports published runtime selection without claiming environment models are active", async () => {
     vi.mocked(modelAccessApi.environment).mockResolvedValue({
@@ -248,8 +246,7 @@ describe("model access configuration behavior", () => {
       models: [{ provider_key: "glm", model_id: "glm-test", role: "primary", credential_configured: true }],
     });
     const page = setup(); await settle();
-    expect(page.configurationStatus.value).toBe("发布配置管理中");
-    expect(page.environmentNotice.value).toContain("以下环境模型仅供核对");
+    expect(page.environmentLabel.value).toBe("环境配置 · 未启用");
   });
   it("filters the server directory and preserves every configured connection without granting access or writing", async () => {
     vi.mocked(modelAccessApi.providers).mockResolvedValue([
@@ -328,8 +325,9 @@ describe("model access configuration behavior", () => {
     expect(page.modelOptions("chat", "intranet")).toEqual([{ value: "", label: "未配置" }]);
     expect(page.modelOptions("chat", "connected")).toHaveLength(2);
   });
-  it("states when the active text model is not enough for knowledge-base answers", async () => {
+  it("keeps published model state separate from runtime admission", async () => {
     const page = setup(); await settle();
+    const before = page.availability.value;
     page.active.value = {
       release_id: "release-1", created_at: "2026-09-16T00:00:00Z", created_by: "owner",
       source_draft_revision: 2, connections: structuredClone(initial.connections),
@@ -337,7 +335,8 @@ describe("model access configuration behavior", () => {
       purpose_bindings: [{ purpose_id: "answer", network_mode: "connected", model_entry_id: "model-1", model_revision: 1, timeout_seconds: 30, required_capabilities: [] }],
     };
     await nextTick();
-    expect(page.activeCapabilityNotice.value).toBe("模型配置已发布；知识库问答是否可用以当前运行状态为准。");
+    expect(page.availability.value).toBe(before);
+    expect(page.statusOf(initial.connections[0])).toBe("配置已发布");
   });
   it("keeps search providers and search connections out of the model-service entry", async () => {
     vi.mocked(modelAccessApi.providers).mockResolvedValue([

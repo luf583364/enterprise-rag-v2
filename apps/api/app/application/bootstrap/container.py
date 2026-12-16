@@ -1044,6 +1044,19 @@ class Container:
         )
         self.authorized_knowledge_base_snapshot_source = None
         self.authorized_knowledge_base_snapshot_service = None
+        self.knowledge_base_purge = None
+        if session_factory is not None:
+            from app.infrastructure.persistence.sqlite_knowledge_base_purge import (
+                SqliteKnowledgeBasePurge,
+            )
+
+            self.knowledge_base_purge = SqliteKnowledgeBasePurge(
+                session_factory,
+                self.file_store,
+                self.knowledge_base_candidate_artifact_reader,
+                self.knowledge_base_profile_index_artifact_store,
+            )
+
         self.knowledge_base_snapshot_artifact_resolver = None
         self.eligible_knowledge_base_resolver = None
         self.knowledge_base_access_guard = None
@@ -3580,7 +3593,9 @@ class Container:
         ):
             return False
         if not self.knowledge_base_release_pipeline_enabled:
-            return self.file_store.is_enabled(kb_id, document_id)
+            return self.kb_registry.get(kb_id) is not None and self.file_store.is_enabled(
+                kb_id, document_id
+            )
         store = self.knowledge_base_change_store
         if store is None:
             return False

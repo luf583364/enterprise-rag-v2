@@ -13,6 +13,14 @@ export interface AdminKb {
   updated_at?: string | null;
 }
 
+export interface ArchivedKb {
+  kb_id: string;
+  name: string;
+  archived_at: string | null;
+  row_version: number;
+  purging: boolean;
+}
+
 export interface AdminFile {
   file_id: string;
   kb_id: string;

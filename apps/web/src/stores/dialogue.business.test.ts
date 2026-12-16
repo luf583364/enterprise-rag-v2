@@ -1232,6 +1232,24 @@ describe("dialogue business result isolation", () => {
     expect(store.messages[0].status).toBe(["failed", "refused"].includes(status) ? "error" : "complete");
   });
 
+  it.each(["request-y40", "other-request"])("restores only the current request's execution refusal for %s", async requestId => {
+    authenticate();
+    const session = "refusal";
+    listSessions.mockResolvedValueOnce([{ session_id: session, session_type: "dialogue", title: "拒绝", created_at: "2026-08-11T00:00:00Z" }]);
+    listMessages.mockResolvedValueOnce([messageDto(session, {
+      version: "message-structured-result.v1", blocks: [],
+      execution_progress: {
+        schema_version: "execution-task-progress.v2", request_id: requestId, agent_run_id: null,
+        plan_revision: 0, sequence: 1, phase: "execution", status: "refused", nodes: [],
+      },
+    })]);
+    await useSessionsStore().ensureHydrated();
+    const store = useDialogueStore();
+    store.selectSession(session);
+    await vi.waitFor(() => expect(store.messages).toHaveLength(1));
+    expect(store.messages[0].status).toBe(requestId === "request-y40" ? "error" : "complete");
+  });
+
   it("restores a failed server-memory turn as failed and excludes it from history", async () => {
     authenticate();
     listSessions.mockResolvedValueOnce([

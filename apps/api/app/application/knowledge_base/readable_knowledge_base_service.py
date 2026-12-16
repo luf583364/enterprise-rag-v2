@@ -15,6 +15,7 @@ from app.domain.authorization.capabilities import PLATFORM_MANAGEMENT_CAPABILITY
 from app.domain.identity.models import UserStatus
 from app.domain.identity.ports import ResourceAuthorizationStorePort
 from app.domain.identity.resource_authorization import ResourceGrantSourceKind
+from app.domain.knowledge_base.eligibility import includes_deleted_documents
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
 GrantSourceLabel = Literal["organization", "department", "direct_user"]
@@ -164,7 +165,9 @@ class ReadableKnowledgeBaseService:
                     "KNOWLEDGE_BASE_READ_SNAPSHOT_SCOPE_MISMATCH"
                 )
             record = records[0]
-            if record.release.ready_at is None:
+            if record.release.ready_at is None or includes_deleted_documents(
+                record.tombstoned_manifest_documents
+            ):
                 unavailable_count += 1
                 continue
             visible.append(

@@ -298,6 +298,95 @@ def view(state):
     }
 
 
+def knowledge_execution_receipt(state, supervisor):
+    """Project only completed, ownership-checked attempts. Never export private lineage."""
+    from app.domain.agent_run.execution_result import DocumentExcerptsPayload
+    from app.domain.agent_run.goal_execution_result import GoalToolResultV1
+    from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextPayloadV1
+
+    if (
+        state["status"] != "completed"
+        or not supervisor
+        or supervisor.agent_run_id != state["run_id"]
+        or supervisor.attempt != state["attempt"]
+    ):
+        return None
+    events = state["events"][state["attempt_start"] :]
+    if not events or events[0].get("request_id") != supervisor.request_id:
+        return None
+    scope = state.get("knowledge_scope") or {}
+    releases = scope.get("releases", {})
+    execution = state.get("supervisor_goal_execution") or {}
+    hashes = {g.goal_id: g.result_hash for g in supervisor.goals if g.status == "completed"}
+    selected = set()
+    documents = set()
+    for node, raw in execution.get("results", {}).items():
+        if raw["capability_id"] not in {"knowledge_search", "knowledge_document_full_text"}:
+            continue
+        try:
+            result = GoalToolResultV1.model_validate(raw)
+        except ValueError:
+            return None
+        if (
+            result.node_id != node
+            or result.request_id != supervisor.request_id
+            or result.actor_id != state["actor_id"]
+            or result.parent_grant_hash != execution.get("grant_hash")
+            or result.content_hash != hashes.get(result.goal_id)
+            or result.status != "ok"
+        ):
+            return None
+        # Both tools stamp their exact selected snapshot, including KBs with no cited hit.
+        targets = {key[3:] for key in result.source_versions if key.startswith("kb:")}
+        if (
+            not targets
+            or not targets <= set(scope.get("kb_ids", ()))
+            or not targets <= releases.keys()
+        ):
+            return None
+        selected.update(targets)
+        payload = result.typed_payload
+        if result.capability_id == "knowledge_search" and isinstance(
+            payload, DocumentExcerptsPayload
+        ):
+            for excerpt in payload.excerpts:
+                lineage = excerpt.knowledge_base_lineage
+                if (
+                    not lineage
+                    or lineage.kb_id not in targets
+                    or releases[lineage.kb_id] != lineage.kb_release_id
+                ):
+                    return None
+                documents.add((lineage.kb_id, lineage.document_id))
+        elif result.capability_id == "knowledge_document_full_text" and isinstance(
+            payload, KnowledgeRevisionFullTextPayloadV1
+        ):
+            for doc in payload.documents:
+                kb = doc.identity.kb_id
+                if kb not in targets or releases[kb] != doc.identity.release_id:
+                    return None
+                documents.add((kb, doc.identity.document_id))
+        else:
+            return None
+    if not selected:
+        return None
+    pinned = {(d["kb_id"], d["document_id"]) for d in state.get("knowledge_documents", ())}
+    citations = []
+    for event in events:
+        if event["type"] != "citations":
+            continue
+        for item in event["items"]:
+            if item["source_type"] not in {"chunk", "table_fact"}:
+                continue
+            matches = [kb for kb, fid in pinned if fid == item.get("file_id")]
+            if len(matches) != 1 or (matches[0], item["file_id"]) not in documents:
+                return None
+            citations.append(
+                dict(citation_id=item["citation_id"], file_id=item["file_id"], kb_id=matches[0])
+            )
+    return {"selected_kb_ids": sorted(selected), "citations": citations}
+
+
 async def observe(store, run_id, authorize, after=0, *, record_denial=None):
     def authorized_snapshot(snapshot=None):
         try:

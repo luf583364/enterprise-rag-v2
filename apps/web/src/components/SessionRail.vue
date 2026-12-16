@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import { dialogRequest, useAppDialog } from "@/composables/useAppDialog";
 import { LoaderCircle, MessageCirclePlus, MoreHorizontal, Pencil, Search, SlidersHorizontal, Trash2 } from "@lucide/vue";
 import type { ChatSession } from "@/stores/sessions";
 import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
@@ -7,6 +8,7 @@ import { formatHistoryTime, groupSessionHistory } from "@/utils/sessionHistory";
 const props = withDefaults(
   defineProps<{
     sessions: ChatSession[];
+    renameSession: (sessionId: string, title: string) => Promise<boolean>;
     activeSessionId: string;
     actionsLocked: boolean;
     navigationLocked: boolean;
@@ -27,12 +29,12 @@ const props = withDefaults(
 const emit = defineEmits<{
   create: [];
   select: [sessionId: string];
-  rename: [sessionId: string, title: string];
   remove: [sessionId: string];
 }>();
 
 const railRef = ref<HTMLElement | null>(null);
 const menuRef = ref<HTMLElement | null>(null);
+const ask = useAppDialog();
 const controlsRef = ref<HTMLElement | null>(null);
 const openMenuSessionId = ref<string | null>(null);
 const previewSessionId = ref<string | null>(null);
@@ -73,6 +75,7 @@ const sessionPreviewStatus = computed(() => {
 
 function toggleMenu(sessionId: string, event: Event): void {
   controlsOpen.value = false;
+  closeSessionPreview();
   if (openMenuSessionId.value === sessionId) {
     closeMenu();
     return;
@@ -99,6 +102,7 @@ function closeControls(): void {
 }
 
 function showSessionPreview(session: ChatSession, event: Event): void {
+  if (openMenuSessionId.value || dialogRequest.value) return;
   previewSessionId.value = session.id;
   const anchor = event.currentTarget as HTMLElement | null;
   if (!anchor) {
@@ -152,37 +156,32 @@ function positionMenu(anchor: HTMLElement): void {
   };
 }
 
-function requestRename(session: ChatSession): void {
+function canChange(session: ChatSession) {
+  return !props.actionsLocked && !runningSessionIdSet.value.has(session.id) &&
+    props.sessions.some(item => item.id === session.id);
+}
+
+async function requestSessionAction(action: "rename" | "delete"): Promise<void> {
+  const session = openMenuSession.value;
+  if (!session || !canChange(session)) return;
+  railRef.value?.querySelector<HTMLButtonElement>(".menu-open .more-btn")?.focus({ preventScroll: true });
   closeMenu();
-  const nextTitle = window.prompt("重命名会话", session.title);
-  if (nextTitle === null) {
+  if (action === "delete") {
+    const confirmed = await ask({
+      title: "删除会话", message: `确定删除“${session.title}”吗？此操作不会影响其他会话。`,
+      danger: true, confirmLabel: "删除会话",
+    });
+    if (confirmed && canChange(session)) emit("remove", session.id);
     return;
   }
-  emit("rename", session.id, nextTitle);
-}
-
-function requestRenameOpenSession(): void {
-  if (openMenuSession.value) {
-    requestRename(openMenuSession.value);
-  }
-}
-
-function requestDelete(session: ChatSession): void {
-  closeMenu();
-  if (props.actionsLocked || runningSessionIdSet.value.has(session.id)) return;
-  const confirmed = window.confirm(
-    `确定删除会话“${session.title}”吗？此操作不会影响其他模块的会话。`,
-  );
-  if (!confirmed) {
-    return;
-  }
-  emit("remove", session.id);
-}
-
-function requestDeleteOpenSession(): void {
-  if (openMenuSession.value) {
-    requestDelete(openMenuSession.value);
-  }
+  await ask({
+    title: "重命名会话", confirmLabel: "保存",
+    fields: [{ label: "会话名称", initial: session.title, maxLength: 256 }],
+    async submit([title]) {
+      if (!canChange(session)) return "当前会话无法修改。";
+      if (!(await props.renameSession(session.id, title))) return "名称未保存，请重试。";
+    },
+  });
 }
 
 function formatSessionTime(session: ChatSession): string {
@@ -376,11 +375,11 @@ onBeforeUnmount(() => {
       :style="{ top: `${menuPosition.top}px`, left: `${menuPosition.left}px` }"
       @click.stop
     >
-      <button type="button" @click="requestRenameOpenSession">
+      <button type="button" aria-haspopup="dialog" :disabled="actionsLocked || runningSessionIdSet.has(openMenuSession.id)" @click="requestSessionAction('rename')">
         <Pencil :size="14" />
         <span>重命名会话</span>
       </button>
-      <button type="button" class="danger" :disabled="actionsLocked || runningSessionIdSet.has(openMenuSession.id)" @click="requestDeleteOpenSession">
+      <button type="button" class="danger" aria-haspopup="dialog" :disabled="actionsLocked || runningSessionIdSet.has(openMenuSession.id)" @click="requestSessionAction('delete')">
         <Trash2 :size="14" />
         <span>删除会话</span>
       </button>

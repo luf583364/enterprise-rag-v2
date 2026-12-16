@@ -10,7 +10,6 @@ import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vu
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 
 const items = ref<ReportNotification[]>([]);
-const unread = ref(0);
 const busy = ref(false);
 const error = ref("");
 
@@ -22,7 +21,6 @@ async function load(): Promise<void> {
   try {
     const result = await listReportNotifications();
     items.value = result.items;
-    unread.value = result.unread_count;
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : "通知加载失败";
   } finally {
@@ -35,7 +33,6 @@ async function open(item: ReportNotification): Promise<void> {
   try {
     const result = await openReportNotification(item.delivery_record_id);
     item.opened_at = result.notification.opened_at;
-    unread.value = items.value.filter((entry) => !entry.opened_at).length;
     window.open(result.secure_report_path, "_blank", "noopener,noreferrer");
   } catch (reason) {
     error.value = reason instanceof Error ? reason.message : "报告打开失败";
@@ -47,7 +44,7 @@ async function open(item: ReportNotification): Promise<void> {
 
 <template>
   <section class="notification-page">
-    <ConsolePageHeader crumb="报告中心 / 通知" title="报告通知" :subtitle="`${unread} 条未打开报告`">
+    <ConsolePageHeader title="报告通知">
       <template #actions><ConsoleRefreshButton :loading="busy" @refresh="load" /></template>
     </ConsolePageHeader>
     <p v-if="error" class="error">{{ error }}</p>

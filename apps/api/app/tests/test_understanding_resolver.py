@@ -379,6 +379,31 @@ def test_registry_entity_from_query_overrides_conflicting_model_mention() -> Non
     assert "ENTITY_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
 
 
+@pytest.mark.parametrize(
+    ("query", "proposal", "year"),
+    [
+        ("工龄达到12年可休几天？", "12年", None),
+        ("工作年限12年，按2024年制度能休假几天？", "12年", 2024),
+        ("工作年限12年，查2025年制度里12年的规定。", "12年", 2025),
+        ("查《预算模板2020.xlsx》里的2026年金额。", "2020", 2026),
+        ("按《采购年度计划2021》说明2023年预算。", "2021", 2023),
+    ],
+)
+def test_legacy_knowledge_duration_and_title_do_not_replace_a_calendar_query(query, proposal, year):
+    candidate = UnderstandingCandidate(
+        workspace_candidate="knowledge",
+        task_candidate="knowledge.question_answer",
+        time_expression=proposal,
+        desired_output="answer",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        confidence=0.91,
+    )
+    resolved = DeterministicResolver(reference_date=date(2026, 1, 1)).resolve(
+        candidate, _packet(query)
+    )
+    assert (resolved.time_range.start.year if resolved.time_range else None) == year
+
+
 def test_deterministic_resolver_uses_only_approved_entity_time_and_binding() -> None:
     candidate = UnderstandingCandidate(
         workspace_candidate="business",

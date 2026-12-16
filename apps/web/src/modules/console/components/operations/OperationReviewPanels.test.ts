@@ -85,7 +85,7 @@ describe("operation review panels", () => {
       expect(html).toContain(label);
     }
     expect(html).toContain("未记录");
-    expect(html).toContain("不等同于该层一定没有执行");
+    expect(html).toContain("未记录");
   });
 
   it("renders answer checks and citation-safe evidence", async () => {

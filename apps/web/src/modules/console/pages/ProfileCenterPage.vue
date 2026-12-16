@@ -35,22 +35,6 @@ const sections = [
   { id: "activity", label: "操作记录", icon: "scroll" },
 ] as const;
 const activeSection = ref<(typeof sections)[number]["id"]>("capabilities");
-const capabilityDescriptions = computed<Record<string, string>>(() => ({
-  dialogue: canQueryKnowledge.value
-    ? auth.hasCapability("business.analytics.execute") ? "围绕企业知识与业务数据提问，查看回答和来源。" : "围绕已授权的企业知识提问，查看回答和来源。"
-    : "查询已授权的业务数据，查看分析与结果。",
-  knowledge: "浏览知识资源，查看文档与已发布内容。",
-  "sales-bi": "查看销售指标、趋势与月度明细。",
-  "logistics-bi": "查看物流指标与运输业务分析。",
-  "foreign-trade": "查看外贸业务数据与分析结果。",
-  exports: auth.hasCapability("report.export") ? "查看报告任务，下载已生成的报告。" : "预览已生成的报告，回看历史版本。",
-  "report-schedules": "管理报告计划与执行时间。",
-  "report-notifications": "查看报告生成结果与通知。",
-  "data-services": "查看数据服务、资源状态与映射关系。",
-  operations: "查看运行情况，跟踪请求与问题。",
-  organization: "查看人员、角色与资源授权。",
-  platform: "查看数据源、查询规则与模型配置。",
-}));
 const accessReady = computed(() =>
   Boolean(user.value && auth.user?.user_id === user.value.user_id &&
     auth.user.status === "ACTIVE" && auth.accessContext?.status === "ACTIVE" &&
@@ -414,10 +398,7 @@ function formatDateParts(date: Date, timeZone: string): string {
 
 <template>
   <div class="profile-page">
-    <ConsolePageHeader
-      title="个人中心"
-      subtitle="了解你的工作能力，管理个人资料与账号安全。"
-    />
+    <ConsolePageHeader title="个人中心" />
 
     <section v-if="loading" class="state-panel">加载账号信息...</section>
     <section v-else-if="loadError" class="state-panel error">
@@ -476,8 +457,7 @@ function formatDateParts(date: Date, timeZone: string): string {
 
       <section v-show="activeSection === 'capabilities'" id="profile-panel-capabilities" class="capabilities-panel" role="tabpanel" aria-labelledby="profile-tab-capabilities" tabindex="0">
         <header class="section-heading">
-          <div><h3>你的工作能力</h3><p>从已授权的功能开始，进入对应工作空间。</p></div>
-          <span class="scope-note"><ConsoleIcon name="shield-check" :size="15" />具体数据范围以资源授权为准</span>
+          <div><h3>你的工作能力</h3></div>
         </header>
         <div v-if="!accessReady" class="state-panel" role="status">
           <strong>暂时无法确认可用能力</strong>
@@ -491,7 +471,7 @@ function formatDateParts(date: Date, timeZone: string): string {
               <article v-for="item in group.items" :key="item.id" class="capability-item">
                 <RouterLink :to="item.to" class="capability-link">
                   <span class="capability-icon"><NavigationIcon :icon="item.icon" :active="true" :playing="false" /></span>
-                  <span class="capability-copy"><strong>{{ item.label }}</strong><span>{{ capabilityDescriptions[item.id] }}</span></span>
+                  <span class="capability-copy"><strong>{{ item.label }}</strong></span>
                   <ConsoleIcon class="capability-arrow" name="chevron-right" :size="16" />
                 </RouterLink>
                 <div v-if="item.children" class="capability-children">
@@ -506,7 +486,7 @@ function formatDateParts(date: Date, timeZone: string): string {
 
       <section v-show="activeSection === 'profile'" id="profile-panel-profile" class="settings-grid" role="tabpanel" aria-labelledby="profile-tab-profile" tabindex="0">
         <article class="settings-card profile-form">
-          <header class="section-heading"><div><h3>基本资料</h3><p>更新联系信息，方便团队认识你。</p></div></header>
+          <header class="section-heading"><div><h3>基本资料</h3></div></header>
           <div class="profile-fields">
             <label><span>用户名</span><input :value="user.username" disabled></label>
             <label><span>角色</span><input :value="accessReady ? auth.accessContext?.roles.map(role => role.name).join('、') || '无有效角色' : '权限信息未就绪'" disabled></label>
@@ -548,7 +528,6 @@ function formatDateParts(date: Date, timeZone: string): string {
               />
             </label>
           </div>
-          <p class="form-hint">用户名、角色与部门由管理员维护，如需变更请联系管理员。</p>
           <p v-if="profileMessage" class="form-ok" role="status">{{ profileMessage }}</p>
           <p v-if="profileError" class="form-error" role="alert">{{ profileError }}</p>
           <div class="form-actions">
@@ -573,16 +552,15 @@ function formatDateParts(date: Date, timeZone: string): string {
         </article>
 
         <article class="settings-card preferences-card">
-          <header class="section-heading"><div><h3>偏好设置</h3><p>每项修改单独保存到当前账号。</p></div></header>
+          <header class="section-heading"><div><h3>偏好设置</h3></div></header>
           <template v-if="preferences">
             <label><span>默认知识库</span><AppSelect :model-value="preferences.default_kb_id ?? ''" :options="[{ value: '', label: '不设置' }, ...knowledgeBases.map((kb) => ({ value: kb.kb_id, label: kb.name }))]" :disabled="savingPreference !== ''" aria-label="默认知识库" @update:model-value="savePreference('default_kb_id', String($event) || null)" /></label>
             <label><span>每页显示数量</span><AppSelect :model-value="preferences.page_size" :options="[10, 20, 50, 100].map((size) => ({ value: size, label: `${size} 条` }))" :disabled="savingPreference !== ''" aria-label="每页显示数量" @update:model-value="savePreference('page_size', Number($event))" /></label>
             <div class="setting-row">
-              <div><strong>逐步显示回答</strong><p>保存对话流式输出偏好。</p></div>
+              <div><strong>逐步显示回答</strong></div>
               <button class="switch-btn" type="button" role="switch" aria-label="SSE 流式输出" :aria-checked="preferences.streaming_output" :disabled="savingPreference !== ''" @click="savePreference('streaming_output', !preferences.streaming_output)"><span class="switch" :class="{ on: preferences.streaming_output }" aria-hidden="true" /></button>
             </div>
             <p v-if="preferences.updated_at" class="form-hint">上次保存 {{ formatTime(preferences.updated_at) }}</p>
-            <p v-else class="form-hint">当前为系统默认偏好。</p>
           </template>
           <div v-if="preferencesError" class="preference-error" role="alert"><p class="form-error">{{ preferencesError }}</p><ConsoleRefreshButton v-if="!preferences" label="重试" @refresh="loadPreferences" /></div>
         </article>
@@ -590,7 +568,7 @@ function formatDateParts(date: Date, timeZone: string): string {
 
       <section v-show="activeSection === 'security'" id="profile-panel-security" role="tabpanel" aria-labelledby="profile-tab-security" tabindex="0">
         <article class="settings-card security-card">
-          <header class="section-heading"><div><h3>账号安全</h3><p>管理密码与登录设备，及时注销不再使用的会话。</p></div></header>
+          <header class="section-heading"><div><h3>账号安全</h3></div></header>
           <dl class="security-summary">
             <div><dt>账号创建时间</dt><dd>{{ user.created_at ? formatTime(user.created_at).slice(0, 10) : '未记录' }}</dd></div>
             <div><dt>登录失败次数</dt><dd>{{ user.failed_login_count }} <small>连续失败将临时锁定</small></dd></div>
@@ -599,7 +577,6 @@ function formatDateParts(date: Date, timeZone: string): string {
           <div class="setting-row">
             <div>
               <strong>修改密码</strong>
-              <p>定期更新密码有助于保护账户安全</p>
             </div>
             <button class="ghost-btn" type="button" @click="togglePasswordForm">
               {{ passwordOpen ? "取消" : "修改密码" }}
@@ -628,7 +605,7 @@ function formatDateParts(date: Date, timeZone: string): string {
           <div class="setting-row">
             <div>
               <strong>登录会话</strong>
-              <p>共 {{ sessions.length }} 个有效会话；密码修改后全部失效</p>
+              <p>共 {{ sessions.length }} 个有效会话</p>
             </div>
             <button
               class="ghost-btn"
@@ -1215,7 +1192,6 @@ dd { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .capability-icon { display: grid; place-items: center; flex: 0 0 38px; height: 38px; border-radius: 10px; color: var(--console-primary-ink); background: var(--console-primary-soft); }
 .capability-copy { display: grid; gap: 6px; min-width: 0; flex: 1; }
 .capability-copy strong { font-size: var(--text-body); font-weight: var(--weight-semibold); }
-.capability-copy > span { font-size: var(--text-label); color: var(--console-text-secondary); line-height: 1.6; }
 .capability-arrow { flex: none; color: var(--console-text-muted); }
 .capability-children { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 18px 16px 70px; }
 .capability-children a { color: var(--console-primary-ink); font-size: var(--text-caption); text-underline-offset: 4px; }

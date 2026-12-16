@@ -100,7 +100,7 @@ const focusMetrics = computed(() => [
     <div class="bi-dashboard__scope" role="status">
       <span class="quality">{{ view.status === 'ready' ? '已验证数据' : '数据受限' }}</span>
       <span>数据截止：{{ view.data_as_of || '来源未提供' }}</span>
-      <span v-if="view.status === 'partial'">仅覆盖本次已验证证据，详见口径与限制。</span>
+      <span v-if="view.status === 'partial'">部分数据可用</span>
       <span v-if="currencyLabel">{{ currencyLabel }}</span>
     </div>
     <section class="bi-cards" aria-label="销售核心指标">
@@ -116,15 +116,14 @@ const focusMetrics = computed(() => [
     <aside class="bi-summary" aria-label="期间观察"><Info :size="17" /><p>期间合计 <strong>{{ display(total).value }}{{ display(total).scale }}</strong>，月均 <strong>{{ display(statistic('mean')).value }}{{ display(statistic('mean')).scale }}</strong>。<template v-if="statistic('half_change')">{{ statistic('half_change')!.label }} <strong>{{ statistic('half_change')!.formatted_value }}</strong>。</template></p><span>描述统计 · 不代表原因判断</span></aside>
     <div class="bi-analysis">
       <section class="bi-trend" aria-label="销售月度趋势">
-        <ChartPanel v-if="chart" :title="businessDisplayLabel(chart.title, '月度趋势')" :subtitle="`实线为月度值，虚线为期间月均；精确值见明细${currencyLabel ? ' · 人民币（元）' : ''}`" :option="chartOption" :height="290" :empty="!chart.series.length" />
+        <ChartPanel v-if="chart" :title="businessDisplayLabel(chart.title, '月度趋势')" :subtitle="`实线为月度值，虚线为期间月均${currencyLabel ? ' · 人民币（元）' : ''}`" :option="chartOption" :height="290" :empty="!chart.series.length" />
         <div v-if="quarters.length" class="bi-quarters" aria-label="完整季度对比">
           <button v-for="quarter in quarters" :key="quarter.metric_id" type="button" @click="selectQuarter(quarter)"><span>{{ quarter.label }}</span><strong :title="quarter.formatted_value">{{ display(quarter).value }}<small>{{ display(quarter).scale }}</small></strong><span :class="trend(statistic(`quarter_change.${quarter.metric_id.split('.').at(-1)}`))">{{ statistic(`quarter_change.${quarter.metric_id.split('.').at(-1)}`)?.formatted_value || '暂无可比变化率' }}</span></button>
         </div>
       </section>
-      <aside class="bi-focus" aria-labelledby="bi-focus-title"><h2 id="bi-focus-title">值得关注的变化</h2><p class="bi-focus__hint">从当前范围识别变化，再核查业务原因。</p>
+      <aside class="bi-focus" aria-labelledby="bi-focus-title"><h2 id="bi-focus-title">值得关注的变化</h2>
         <article v-for="item in focusMetrics" :key="item.metric_id"><TrendingDown v-if="trend(item) === 'is-down'" :size="17" /><ArrowUpRight v-else :size="17" /><div><p>{{ item.label }}</p><strong :class="trend(item)">{{ item.formatted_value }}</strong></div></article>
         <p v-if="!focusMetrics.length">月份不足或基期为零，暂无变化率。</p>
-        <div class="bi-focus__next"><strong>下一步核查</strong><p>可结合客户、产品与订单明细核查变化来源。当前结果没有这些维度，不据此推断增长或回落原因。</p></div>
       </aside>
     </div>
     <details v-if="table" class="bi-details"><summary><strong>月度明细</strong><span>保留来源精度 · {{ table.row_count }} 行</span><ChevronDown :size="16" /></summary><DeliveryTableBlock :block="table" /></details>

@@ -89,11 +89,7 @@ async function load(): Promise<void> {
 
 <template>
   <div class="policies-page">
-    <ConsolePageHeader
-      crumb="工作台"
-      title="权限策略"
-      subtitle="通过角色与策略管理数据访问权限，支持细粒度控制到数据行与字段级别，保障数据安全合规。"
-    >
+    <ConsolePageHeader title="权限策略">
       <template #actions>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="load" />
       </template>
@@ -176,9 +172,6 @@ async function load(): Promise<void> {
               </p>
             </div>
           </header>
-          <div class="legend">
-            角色由代码强制（内置三角色），此处为只读投影；受管查询目录的变更走配置评审。
-          </div>
           <div class="table-wrap">
             <table v-if="roleMatrix.length" class="matrix-table">
               <colgroup>

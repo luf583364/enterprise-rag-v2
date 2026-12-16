@@ -68,6 +68,15 @@ describe("message structured result AnswerViewModelV2", () => {
       supervisorPlan: plan,
       supervisorState: state,
     });
+    expect(supervisorProjectionsFromStructuredResult(stored, "other-request")).toEqual({});
+    expect(supervisorProjectionsFromStructuredResult({
+      version: "message-structured-result.v1", blocks: [],
+      execution_progress: {
+        schema_version: "execution-task-progress.v2", request_id: state.request_id, agent_run_id: state.agent_run_id,
+        plan_revision: 1, sequence: 1, phase: "execution", status: "completed", nodes: [],
+      },
+      supervisor_state: { ...state, goals: null as unknown as typeof state.goals },
+    })).toEqual({});
   });
 });
 

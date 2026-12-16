@@ -955,7 +955,8 @@ def test_configuration_default_off_and_mirrors(monkeypatch):
         assert "依赖" in comment and "关闭" in comment and "????" not in comment
 
 
-def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeypatch):
+@pytest.mark.parametrize("progress", [False, True])
+def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeypatch, progress):
     import app.application.conversation.chat_service as chat_service
     from app.tests.test_route_plan_cutover import _collect, _enable_shared_context, _answer_text
     from app.tests.test_multi_goal_runtime_handoff import _ForbiddenTool
@@ -988,8 +989,13 @@ def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeyp
             return NOW + timedelta(seconds=4)
 
     monkeypatch.setattr(chat_service, "datetime", FixtureDateTime)
+    monkeypatch.setattr(chat_service.get_settings().flags, "execution_progress_sse_v1", progress)
     events = _collect(
-        ChatRequest(message=handoff.envelope.query_input.raw_query, kb_id="kb-a"),
+        ChatRequest(
+            message=handoff.envelope.query_input.raw_query,
+            kb_id="kb-a",
+            execution_progress_version="execution-task-progress.v2" if progress else None,
+        ),
         query_envelope=handoff.envelope,
         route_plan_service=service,
         goal_orchestration_runtime=runtime,
@@ -999,6 +1005,9 @@ def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeyp
     )
     route = next(event for event in events if isinstance(event, RouteEvent))
     assert route.reason == "SUBJECT_CLARIFICATION_REQUIRED"
+    if progress:
+        statuses = [e.progress.status for e in events if e.type == "task_progress"]
+        assert statuses[-1] == "limited" and "failed" not in statuses
     assert route.clarification.subject_choice.options == ()
     assert route.clarification.resume_token
     assert "完整公司或主体名称" in _answer_text(events)
@@ -1031,9 +1040,9 @@ def test_fact_partial_configuration(monkeypatch):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("blocked", [False, True])
+@pytest.mark.parametrize("blocked, multiline", [(False, False), (True, False), (False, True)])
 async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
-    tmp_path, monkeypatch, blocked
+    tmp_path, monkeypatch, blocked, multiline
 ):
     import json
     from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request
@@ -1041,6 +1050,8 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
     from app.application.delivery.goal_delivery_projection import build_goal_delivery_request
     from app.application.delivery.goal_composite_delivery_projection import (
         GoalCompositeDeliveryProjectionV2,
+        project_goal_composite_answer_view,
+        render_goal_composite_delivery_text,
     )
     from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
     from app.application.analysis.knowledge_semantic_analysis import (
@@ -1157,7 +1168,9 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
                     "claims": [
                         {
                             "subject_id": subject["subject_id"],
-                            "text": labels[1] + "的负责人为乙。",
+                            "text": ("### 负责人\n" if multiline else "")
+                            + labels[1]
+                            + "的负责人为乙。",
                             "risk_level": "high",
                             "evidence_ids": [payload["EVIDENCE"][0]["evidence_id"]],
                         }
@@ -1207,6 +1220,18 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
         )
         assert projection.text.count("| --- | --- | --- |") == 1
         assert "| 查询事项 | 核验结果 | 资料与时间限制 |" in projection.text
+        signed = projection.model_dump_json()
+        restored = GoalCompositeDeliveryProjectionV2.model_validate_json(signed)
+        displayed = render_goal_composite_delivery_text(restored)
+        answer_view = project_goal_composite_answer_view(
+            restored, locale="zh-CN", timezone="Asia/Shanghai"
+        )
+        assert restored.model_dump_json() == signed
+        assert answer_view.blocks[0].body == displayed
+        assert ("| 查询事项 |" not in displayed) is multiline
+        if multiline:
+            assert "### 负责人\n" in displayed and "〔1〕" in displayed
+            assert "资料不足" in displayed and "部分完成" in displayed
         assert all(
             line in projection.text
             for entry in wire.analysis_batch.entries
@@ -1283,5 +1308,6 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
         assert any(e.items for e in events if isinstance(e, CitationsEvent)) == has_answer
         if has_answer:
             assert "部分完成" in _answer_text(events)
+            assert _answer_text(events) == displayed
             assert not any(isinstance(e, ErrorEvent) for e in events)
             assert sink.queries[-1].reason_codes == ["GOAL_DELIVERY_PARTIAL"]

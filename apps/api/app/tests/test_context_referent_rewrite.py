@@ -10,6 +10,45 @@ from app.schemas.chat import ChatTurn
 
 
 @pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("请问它什么时候成立？", "蓝海精密设备有限公司什么时候成立？"),
+        ("那该企业的注册地在哪里？", "蓝海精密设备有限公司的注册地在哪里？"),
+        ("换成青山电子有限公司", "青山电子有限公司是做什么的？"),
+        ("青山电子有限公司呢？", "青山电子有限公司是做什么的？"),
+        ("那它呢？", None),
+        ("该企业呢？", None),
+        ("换成该企业", None),
+    ],
+)
+def test_company_followup_distinguishes_reference_from_replacement(query, expected):
+    agent = ConversationQueryAgent()
+    history = [ChatTurn(role="user", content="蓝海精密设备有限公司是做什么的？")]
+    plan = agent.plan(query, history, history)
+    assert plan.action == ("clarify" if expected is None else "rewrite")
+    assert plan.effective_query == expected
+    assert agent.plan(query, [], []).action == "clarify"
+
+
+def test_company_followup_uses_single_user_subject_even_when_rewrite_is_unavailable():
+    company = "青岳（南方）设备有限公司"
+    history = [
+        ChatTurn(role="user", content=f"{company}是做什么的？"),
+        ChatTurn(role="assistant", content=f"{company}是合成集团的子公司，主营设备制造。"),
+    ]
+    followup = "那它具体哪天设立的？"
+    agent = ConversationQueryAgent()
+    plan = agent.plan(followup, history, history)
+    assert plan.action == "rewrite"
+    assert plan.effective_query == company + "具体哪天设立的？"
+    assert agent.plan(followup, [], []).action == "clarify"
+    history[0] = ChatTurn(role="user", content="甲方公司和乙方公司是做什么的？")
+    assert agent.plan(followup, history, history).action == "clarify"
+    history[0] = ChatTurn(role="user", content="请介绍本地产业")
+    assert agent.plan(followup, history, history).action == "clarify"
+
+
+@pytest.mark.parametrize(
     ("previous_question", "previous_answer", "question", "rewritten", "label"),
     [
         (

@@ -114,7 +114,7 @@ onBeforeUnmount(() => dialog.value?.close());
         </button>
         <p v-if="!filteredThemes.length" class="theme-picker__empty">没有找到配色，试试其他名称或切换分类。</p>
       </div>
-      <footer class="theme-picker__note"><span role="status">{{ filteredThemes.length }} 款配色</span><span>即时切换 · 偏好保存在当前浏览器</span></footer>
+      <footer class="theme-picker__note"><span role="status">{{ filteredThemes.length }} 款配色</span></footer>
     </dialog>
   </div>
 </template>

@@ -40,13 +40,6 @@ const element = ref<HTMLElement | null>(null);
 defineExpose({ copyText: () => renderedAnswerText(element.value, props.draft.manifest.citations) });
 // Render-only block props; this never constructs or persists a sealed ViewModel.
 const blockProps = (block: DeliveryDraftBlock) => draftBlockContent(block) as AnswerBlockV1;
-function received(block: DeliveryDraftBlock): number {
-  return block.header.kind === "metric_grid"
-    ? block.metrics.length
-    : block.header.kind === "data_table"
-      ? block.rows.length
-      : block.periods.length;
-}
 </script>
 
 <template>
@@ -73,9 +66,9 @@ function received(block: DeliveryDraftBlock): number {
       </template>
       <DeliveryMetricGridBlock v-else-if="block.header.kind === 'metric_grid'" :block="blockProps(block)" :schema-version="draft.manifest.view_schema_version" :pending-items="block.header.items" :receiving="!block.complete && !interrupted" :interrupted="interrupted && !block.complete" />
       <template v-else-if="block.header.kind === 'data_table'">
-        <p role="status" class="draft-reception">
-          {{ block.complete ? "明细已接收" : interrupted ? "明细未接收完整" : "正在接收明细" }}
-          {{ received(block) }}/{{ block.total }}
+        <p v-if="!block.complete" role="status" class="draft-reception">
+          {{ interrupted ? "明细未接收完整" : "正在接收明细" }}
+          {{ block.rows.length }}/{{ block.total }}
         </p>
         <DeliveryTableBlock
           :block="blockProps(block)"

@@ -14,6 +14,7 @@ from app.domain.agent_run.resolver import (
     resolve_goal_document_identities,
     resolve_goal_document_reply,
     resolve_goal_document_subjects,
+    mask_bound_document_titles,
 )
 from app.domain.agent_run.understanding import (
     MultiGoalUnderstandingError,
@@ -101,6 +102,65 @@ def _with_document_subjects(candidate, query: str, names: tuple[str, ...]):
             ),
         }
     )
+
+
+@pytest.mark.parametrize(
+    ("reference", "names", "expected"),
+    [
+        ("按《指南2021》查定义", ("指南2021.pdf",), "按 查定义"),
+        ("文件名以20220105结尾的《行业周报》，日期", ("行业周报：样本20220105.pdf",), " ，日期"),
+        (
+            "比较行业周报《甲》和《乙》的变化",
+            ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf"),
+            "比较 的变化",
+        ),
+    ],
+)
+def test_only_mask_verified_title_metadata(reference, names, expected):
+    query = reference + "，截至2023年是否有效？\n" + reference
+    assert (
+        mask_bound_document_titles(query, names) == expected + "，截至2023年是否有效？\n" + expected
+    )
+    assert mask_bound_document_titles(query, ("错误.docx", *names[1:])) == query
+    if len(names) > 1:
+        assert mask_bound_document_titles(query, names[::-1]) == query
+
+
+@pytest.mark.parametrize(
+    ("query", "labels", "names"),
+    [
+        ("根据《公开手册》查阅。", ("公开手册",), ("公开手册.docx", "公开手册.pdf")),
+        ("根据《公开手册》查阅。", ("公开手册",), ("公开手册旧版.pdf",)),
+        ("根据《公开手册》查阅。", ("手册",), ("手册.pdf",)),
+        ("不要按《公开手册》查阅。", ("公开手册",), ("公开手册.pdf",)),
+        ("按《旧版.pdf》查阅。", ("旧版.pdf",), ("旧版.pdf.docx",)),
+        ("文件名以20220105结尾的《行业周报》", ("行业周报",), ("行业周报：样本20220104.pdf",)),
+        (
+            "比较行业周报《甲》和《乙》",
+            ("甲", "乙"),
+            ("行业周报：甲20220105.pdf", "其他周报：乙20220112.pdf"),
+        ),
+        (
+            "比较行业周报《甲》和《乙》",
+            ("甲", "乙"),
+            ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf", "行业周报：乙20220119.pdf"),
+        ),
+    ],
+)
+def test_alias_cannot_select_by_substring_negation_or_guessed_version(query, labels, names):
+    candidate, _, _ = _query_context(((query, "knowledge.question_answer"),))
+    candidate = _with_document_subjects(candidate, query, labels)
+    goal = candidate.goal_candidates[0].model_copy(
+        update={"document_answer_purpose": "document_content"}
+    )
+    (result,) = resolve_goal_document_subjects(
+        candidate.model_copy(update={"goal_candidates": (goal,)}),
+        query,
+        tuple(_identity("kb-a", f"d-{i}", name) for i, name in enumerate(names)),
+        document_available=lambda *_: True,
+        allow_title_aliases=True,
+    )
+    assert not result.subject_bindings and result.missing_requirements == ("document_identity",)
 
 
 def test_same_goal_two_exact_documents_get_complete_non_authorizing_match() -> None:

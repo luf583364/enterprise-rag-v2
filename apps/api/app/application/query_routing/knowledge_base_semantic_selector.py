@@ -3,11 +3,32 @@
 from __future__ import annotations
 
 import math
+import re
 
 from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     KnowledgeBaseProfileSemanticIndex,
 )
 from app.domain.knowledge_base.profile_routing import KnowledgeBaseProfileMatch
+from app.domain.db.slots import extract_brand_identifiers
+
+
+def _unique_routing_terms(
+    query: str, matches: tuple[KnowledgeBaseProfileMatch, ...]
+) -> tuple[str | None, set[str]]:
+    """Protect one existing semantic candidate, never search outside the returned set."""
+    if len(matches) < 2 or re.search(r"《|》|排除|忽略|不要查|不要用|不含|跳过|除外", query):
+        return None, set()
+    text = query.casefold()
+    hits: dict[str, set[str]] = {}
+    for match in matches:
+        for value in match.routing_terms:
+            term = value.casefold()
+            if len(term) < 2 or term not in text:
+                continue
+            # A prefix/suffix of a longer product code is not an explicit routing term.
+            if re.search(r"(?<![a-z0-9_.-])" + re.escape(term) + r"(?![a-z0-9_.-])", text):
+                hits.setdefault(match.kb_id, set()).add(term)
+    return next(iter(hits.items())) if len(hits) == 1 else (None, set())
 
 
 class KnowledgeBaseSemanticSelectorError(ValueError):
@@ -140,10 +161,26 @@ class KnowledgeBaseSemanticSelector:
             return ()
         top_score = ordered[0].similarity_score
         selected = [ordered[0]]
+        retained, terms = _unique_routing_terms(query, ordered) if snapshot_mode else (None, set())
+        # Narrow only when one approved profile covers every grade and a separate topic.
+        if (
+            retained
+            and set(exact_ids) == allowed
+            and not re.search(r"[\r\n；;]|跨库|另外|同时|以及|排除|不要|不查|不看|除去|除了", query)
+        ):
+            grades = {g.casefold() for g in extract_brand_identifiers(query)}
+            if (
+                len(grades) >= 2
+                and grades < terms
+                and any(not any(g in t for g in grades) for t in terms - grades)
+            ):
+                match = next(m for m in ordered if m.kb_id == retained)
+                if match.similarity_score > 0:
+                    return (match,)
         for match in ordered[1:bounded_top_k]:
             if (
                 match.similarity_score >= self._min_similarity_score
                 and (top_score - match.similarity_score) <= self._max_score_drop
-            ):
+            ) or (match.kb_id == retained and match.similarity_score > 0):
                 selected.append(match)
         return tuple(selected)

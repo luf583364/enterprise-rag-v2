@@ -19,6 +19,7 @@ from app.infrastructure.persistence.tables import (
     AuthorizationStateRow,
     DepartmentRow,
     KnowledgeBaseAccessGrantRow,
+    KnowledgeBaseRow,
     UserDepartmentMembershipRow,
     UserRow,
 )
@@ -104,7 +105,12 @@ class SqliteKnowledgeScopeAuthorizationReader:
                 )
             grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow)
+                .join(
+                    KnowledgeBaseRow,
+                    KnowledgeBaseAccessGrantRow.knowledge_base_id == KnowledgeBaseRow.kb_id,
+                )
                 .where(
+                    KnowledgeBaseRow.status == "active",
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",
                     KnowledgeBaseAccessGrantRow.capability == "QUERY",
                     _or_all(predicates),

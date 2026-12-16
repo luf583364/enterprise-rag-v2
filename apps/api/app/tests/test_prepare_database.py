@@ -1,3 +1,5 @@
+import sqlite3
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -18,6 +20,37 @@ def old_database(tmp_path: Path) -> Path:
     database = tmp_path / "state.db"
     command.upgrade(migration_config(database), "20260909_0042")
     return database
+
+
+@pytest.mark.parametrize("layout", ["early", "current", "unverifiable"])
+def test_upgrade_purge_receipt_layouts(tmp_path, layout):
+    database = tmp_path / "purge.db"
+    # Minimal snapshots of both published layouts, independent of the current 0063 DDL.
+    with closing(sqlite3.connect(database)) as conn:
+        conn.execute("CREATE TABLE knowledge_base_purges (kb_id TEXT PRIMARY KEY)")
+        if layout == "current":
+            conn.execute("ALTER TABLE knowledge_base_purges ADD COLUMN file_stamps JSON NOT NULL")
+            conn.execute("INSERT INTO knowledge_base_purges VALUES ('k', ?)", ('["original"]',))
+        elif layout == "unverifiable":
+            conn.execute("INSERT INTO knowledge_base_purges VALUES ('k')")
+        conn.commit()
+    command.stamp(migration_config(database), "20261216_0063")
+    assert prepare_database(database, check_only=True)["state"] == "needs_upgrade"
+    if layout == "unverifiable":
+        before = database.read_bytes()
+        with pytest.raises(RuntimeError, match="lack file stamps"):
+            prepare_database(database)
+        assert database.read_bytes() == before
+        return
+    result = prepare_database(database)
+    assert revisions(Path(result["backup"])) == ("20261216_0063",)
+    with closing(sqlite3.connect(database)) as conn:
+        columns = conn.execute("PRAGMA table_info(knowledge_base_purges)").fetchall()
+        assert [(row[2], row[3]) for row in columns if row[1] == "file_stamps"] == [("JSON", 1)]
+        if layout == "current":
+            row = conn.execute("SELECT file_stamps FROM knowledge_base_purges").fetchone()
+            assert row == ('["original"]',)
+    assert prepare_database(database)["state"] == "current"
 
 
 def test_check_is_read_only_then_upgrade_backs_up_and_repeated_start_is_noop(tmp_path):
@@ -68,8 +101,6 @@ def test_empty_database_is_initialized_through_migrations(tmp_path):
 
 
 def test_unversioned_existing_database_is_not_stamped(tmp_path):
-    import sqlite3
-
     database = tmp_path / "old.db"
     with sqlite3.connect(database) as connection:
         connection.execute("create table important_data(value text)")
@@ -78,8 +109,6 @@ def test_unversioned_existing_database_is_not_stamped(tmp_path):
 
 
 def test_unknown_revision_and_multiple_heads_are_rejected(tmp_path):
-    import sqlite3
-
     database = tmp_path / "future.db"
     with sqlite3.connect(database) as connection:
         connection.execute("create table alembic_version(version_num text)")

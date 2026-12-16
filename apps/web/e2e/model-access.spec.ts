@@ -65,7 +65,6 @@ async function setup(page: Page, conflict = false, seed?: ModelAccessDraftV1, re
     if (endpoint === "/releases/release-1") return route.fulfill({ json: published });
     return route.fulfill({ status: 404, json: { detail: "TEST_ROUTE_NOT_CONFIGURED" } });
   });
-  page.on("dialog", dialog => dialog.accept());
   await page.setViewportSize({ width: 1600, height: 1050 });
   await page.goto("/admin/model-config");
   await expect(page.getByRole("heading", { name: "模型配置", exact: true })).toBeVisible();
@@ -88,7 +87,7 @@ for (const failSave of [false, true]) {
       await expect(page.locator(".default-model-field")).toContainText("有未保存的修改");
       await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("新默认模型");
     } else {
-      await expect(page.getByText("默认对话模型已保存，刷新后会保留；发布后新会话生效。", { exact: true })).toBeVisible();
+      await expect(page.getByText("默认对话模型已保存为草稿。", { exact: true })).toBeVisible();
       expect(operations).toEqual(["save"]);
       expect(writes[0].purpose_bindings.find(binding => binding.purpose_id === "analysis_planning")?.model_entry_id).toBe("saved-chat");
       await page.reload();
@@ -96,10 +95,10 @@ for (const failSave of [false, true]) {
       await expect(page.locator(".default-model-field")).toContainText("草稿已保存，待发布生效。");
       expect(probes).toHaveLength(0);
       await page.getByRole("button", { name: "发布配置", exact: true }).click();
-      await expect(page.getByText("新配置已发布；网络服务开放后，新会话将使用该版本。", { exact: true })).toBeVisible();
+      await expect(page.getByText("新配置已发布。", { exact: true })).toBeVisible();
       await page.reload();
       await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText("新默认模型");
-      await expect(page.locator(".default-model-field")).toContainText("当前配置已发布。");
+      await expect(page.locator(".default-model-field")).not.toContainText("待发布");
     }
     for (const width of [1600]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -152,7 +151,7 @@ test("publishing a default synchronizes the current conversation name and provid
     dialogue.sessionId = remote.session_id;
   }, remote);
   await select(page, "默认文字模型 云端问答", "DeepSeek Flash · deepseek-flash");
-  await expect(page.getByText("默认对话模型已保存，刷新后会保留；发布后新会话生效。", { exact: true })).toBeVisible();
+  await expect(page.getByText("默认对话模型已保存为草稿。", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "发布配置", exact: true }).click();
   await expect(page.getByText(/当前会话已同步默认模型/)).toBeVisible();
   expect(writes).toHaveLength(1);
@@ -239,7 +238,7 @@ for (const outcome of ["passed", "test-failed", "validation-failed"] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     expect(writes).toHaveLength(2);
     if (outcome === "passed") {
-      await expect(page.locator(".notice-success")).toHaveText("新配置已发布；网络服务开放后，新会话将使用该版本。");
+      await expect(page.locator(".notice-success")).toHaveText("新配置已发布。");
       expect(operations).toEqual(["save", "save", "validate", "test", "test", "validate", "test", "publish"]);
       expect(probes.filter(probe => probe.model_id === "glm-5.1" && probe.purpose_id === "answer")).toHaveLength(1);
       for (const width of [1280, 1600, 1920]) {
@@ -266,12 +265,9 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   const { writes, probes } = await setup(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const opener = page.getByRole("button", { name: "添加模型服务", exact: true });
-  await opener.click();
-  await select(page, "供应商", "测试兼容服务");
+  await openProvider(page, "测试兼容服务");
   const dialog = page.getByRole("dialog", { name: "添加模型服务" });
   await expect(page.getByRole("button", { name: "仅保存并测试", exact: true })).toHaveCount(0);
-  await expect(dialog.getByRole("button", { name: "下一步：选择模型", exact: true })).toBeDisabled();
-  await select(page, "获准接收方", "合成测试接收方");
   await page.getByRole("button", { name: "下一步：选择模型", exact: true }).click();
   await expect(dialog.getByRole("alert")).toContainText("密钥");
   await page.getByLabel("API Key", { exact: true }).fill("synthetic-not-a-secret");
@@ -292,6 +288,7 @@ test("two-step drawer preserves edits, traps keyboard focus and keeps actions vi
   await expect(dialog.getByRole("button", { name: "关闭面板" })).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath("selection-mobile.png") });
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "放弃修改" }).click();
   await expect(opener).toBeFocused();
   await opener.click();
   await expect(page.getByLabel("API Key", { exact: true })).toHaveValue("");
@@ -365,22 +362,27 @@ test(`same model ID refreshes the version and displays ${shownName}`, async ({ p
   } }));
   await page.reload();
   await page.getByLabel("搜索模型服务").fill("1214");
-  const row = page.getByRole("row").filter({ hasText: "deepseek-flash" });
-  await expect(row.locator("strong")).toHaveText(shownName);
+  const row = page.getByRole("row").filter({ has: page.getByText(shownName, { exact: true }) });
+  await expect(row.getByRole("cell").first()).toHaveText(shownName);
+  await expect(row.locator("[aria-expanded]")).toHaveCount(0);
+  await expect(row).not.toContainText("1017");
   if (savedName === shownName) {
-    await expect(row).toContainText("1017");
     await expect(page.getByText(/检测到版本变化/)).toBeVisible();
   } else {
-    await expect(row).not.toContainText("1017");
     await expect(page.getByRole("combobox", { name: "默认文字模型 云端问答" })).toContainText(shownName);
   }
-  await expect(row).toContainText("官方版本 · DeepSeek-V4.1-Flash-1214");
-  await page.screenshot({ path: testInfo.outputPath("version.png"), fullPage: true });
+  await page.screenshot({ path: testInfo.outputPath("version.png"), fullPage: true, animations: "disabled" });
+  expect(writes).toHaveLength(0);
+  expect(probes).toHaveLength(0);
   await row.getByRole("button", { name: "重新测试" }).click();
   await expect.poll(() => probes.length).toBe(1);
   expect(probes[0]).toMatchObject({ model_id: "deepseek-flash", purpose_id: "answer" });
   await page.getByRole("button", { name: "管理模型" }).click();
   await expect(page.locator(".selected-model strong").first()).toHaveText(shownName);
+  await expect(page.locator(".catalog-list")).toContainText("官方版本 · DeepSeek-V4.1-Flash-1214");
+  if (savedName === shownName) {
+    await expect(page.locator(".selected-model").first()).toContainText("记录版本 · DeepSeek-V4.1-Flash-1017");
+  }
   await page.getByRole("button", { name: "编辑模型 1", exact: true }).click();
   await expect(page.getByLabel("模型名称", { exact: true })).toHaveValue(shownName);
   await page.getByRole("button", { name: "返回模型列表", exact: true }).first().click();
@@ -413,7 +415,7 @@ for (const [provider, adapter] of [["glm", "glm"], ["openai", "openai_compatible
       return route.fulfill({ json: { catalog_version: String(refreshes), refresh_state: "fresh", entries: [latest, builtin] } });
     });
     await page.reload();
-    await expect(page.getByRole("status").filter({ hasText: "待添加模型" })).toContainText("synthetic-future");
+    await expect(page.getByText(/待添加模型/)).toHaveCount(0);
     await page.getByRole("button", { name: "管理模型", exact: true }).click();
     const catalogue = page.getByRole("region", { name: "模型目录", exact: true });
     await expect(catalogue.getByRole("button", { name: /builtin-candidate/ })).toBeVisible();
@@ -492,23 +494,25 @@ test("simple model setup saves and tests once, then publishes the default model"
   await page.getByRole("option", { name: /synthetic-model/ }).click();
   await expect(page.getByRole("table")).toHaveCount(1);
   await page.getByRole("button", { name: "保存并发布", exact: true }).click();
-  await expect(page.getByText("新配置已发布；网络服务开放后，新会话将使用该版本。")).toBeVisible();
+  await expect(page.getByText("新配置已发布。")).toBeVisible();
   expect(writes).toHaveLength(2);
   expect(writes[1].purpose_bindings.length).toBeGreaterThan(1);
   expect(writes[1].purpose_bindings.every(binding => binding.network_mode === "connected" && binding.model_entry_id === "model-0-0")).toBe(true);
   expect(operations).toEqual(["save", "test", "save", "validate", "test", "publish"]);
   expect(new Set(probes.filter(probe => probe.purpose_id).map(probe => probe.purpose_id))).toEqual(new Set(["answer", "query_understanding"]));
-  await expect(page.locator(".service-name")).toContainText("配置已发布");
+  await expect(page.locator(".model-state").first()).toContainText("配置已发布");
   await expect(page.getByRole('button', { name: '保存并发布', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: '仅保存草稿', exact: true })).toHaveCount(0);
   await screenshot("configured");
-  await expect(page.getByRole('region', { name: '当前账号检查结果' })).toContainText('准入检查通过');
+  await expect(page.locator(".model-page")).not.toContainText(/平台配置\s*\/\s*模型配置|管理模型连接和任务分配|自动保存，发布后对新会话生效|已有发布配置|知识库问答是否可用|\d+ 个模型 · 配置已发布|账号目录有 \d+ 个待添加模型|官方资料暂时无法核对/);
+  await expect(page.getByRole('region', { name: '当前账号检查结果' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: '问答准入' })).toBeVisible();
   await expect(page.locator('.service-panel > .publish-panel')).toHaveCount(0);
   await page.getByRole('tab', { name: '用途分配', exact: true }).click();
   await screenshot("advanced");
   await page.reload();
   await expect(page.getByRole("heading", { name: writes[0].connections[0].input.display_name, exact: true })).toBeVisible();
-  await expect(page.locator(".service-name")).toContainText("配置已发布");
+  await expect(page.locator(".model-state").first()).toContainText("配置已发布");
   expect(pageErrors).toEqual([]);
 });
 
@@ -520,16 +524,47 @@ test("conflict retains inputs only in the open form and restores focus on cancel
   await page.getByRole("button", { name: "上一步", exact: true }).click();
   await expect(page.getByLabel("API Key", { exact: true })).toHaveValue("synthetic-not-a-secret");
   await page.getByLabel("API Key", { exact: true }).press("Escape");
+  await page.getByRole("button", { name: "放弃修改" }).click();
   await expect(page.getByRole("dialog", { name: "添加模型服务" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "添加模型服务", exact: true }).first()).toBeFocused();
+});
+
+test("cancel discards purpose edits and Escape closes the model list first", async ({ page }) => {
+  const { writes, probes } = await setup(page, false, existingConfiguration(), true);
+  await page.getByRole("tab", { name: "用途分配" }).click();
+  const opener = page.getByRole("button", { name: "分析规划 云端问答" });
+  await opener.click();
+  const selector = page.getByRole("combobox", { name: "分析规划 云端问答" });
+  await selector.click();
+  await page.keyboard.press("Escape");
+  await expect(selector).toHaveAttribute("aria-expanded", "false");
+  const timeout = page.getByLabel("超时（秒）", { exact: true });
+  await timeout.fill("100");
+  await page.getByRole("button", { name: "取消" }).click();
+  const discard = page.getByRole("dialog", { name: "放弃尚未保存的修改？" });
+  await discard.getByRole("button", { name: "取消" }).click();
+  await expect(timeout).toHaveValue("100");
+  await page.getByRole("button", { name: "取消" }).click();
+  await discard.getByRole("button", { name: "放弃修改" }).click();
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(timeout).toHaveValue("120");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "保存用途分配" })).toHaveCount(0);
+  expect(writes).toHaveLength(0);
+  expect(probes).toHaveLength(0);
 });
 
 test("restoring published embeddings leaves the planning model and live release intact", async ({ page }) => {
   const { writes, operations } = await setup(page, false, existingConfiguration(), true);
   await page.getByRole("tab", { name: "用途分配", exact: true }).click();
-  const embedding = page.getByRole("combobox", { name: "向量化 云端问答", exact: true });
+  const embedding = page.locator(".binding-row").filter({ hasText: "向量化" }).locator(".binding-model");
   const original = await embedding.textContent();
+  await page.getByRole("button", { name: "向量化 云端问答" }).click();
   await select(page, "向量化 云端问答", "未配置");
+  await page.getByRole("button", { name: "应用修改" }).click();
+  await expect(embedding).toHaveText("未配置");
   await page.getByRole("button", { name: "恢复已发布的向量化分配" }).click();
   await expect(embedding).toHaveText(original!);
   await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
@@ -544,7 +579,7 @@ test("viewing another scenario does not dirty configuration and publishing waits
   await page.getByRole('tab', { name: '用途分配', exact: true }).click();
   await page.getByRole('button', { name: '内网问答', exact: true }).click();
   expect(writes).toHaveLength(0);
-  await expect(page.getByText('当前配置：内网问答。', { exact: false })).toBeVisible();
+  await expect(page.getByRole('button', { name: '内网问答', exact: true })).toHaveAttribute("aria-pressed", "true");
   await fillConnection(page);
   const region = page.getByRole('dialog', { name: '添加模型服务' });
   await expect(region).toBeVisible();
@@ -564,30 +599,29 @@ test("three tabs preserve all purpose bindings and isolated budgets across scena
   await page.getByRole("tab", { name: "模型服务", exact: true }).press("ArrowRight");
   const tab = page.getByRole("tab", { name: "用途分配", exact: true });
   await expect(tab).toBeFocused();
+  await page.getByRole("button", { name: "分析规划 云端问答" }).click();
   await select(page, "分析规划 云端问答", "synthetic-model");
-  await page.getByRole("button", { name: "分析规划调用参数", exact: true }).click();
   await page.getByLabel("超时（秒）", { exact: true }).fill("120");
   await page.getByLabel("输出上限（Token）", { exact: true }).fill("2048");
   await page.getByRole("button", { name: "应用修改", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "回答生成 云端问答", exact: true })).toContainText("未配置");
+  await expect(page.locator(".binding-row").filter({ hasText: "回答生成" }).locator(".binding-model")).toContainText("未配置");
   await page.getByRole("button", { name: "内网问答", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "分析规划 内网问答", exact: true })).toContainText("未配置");
+  await expect(page.locator(".binding-row").filter({ hasText: "分析规划" }).locator(".binding-model")).toContainText("未配置");
   await page.getByRole("button", { name: "云端问答", exact: true }).click();
   await tab.press("End"); await expect(page.getByRole("tab", { name: "搜索服务", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "变更记录", exact: true }).click();
   await expect(page.getByRole("dialog")).toContainText("尚无发布记录");
   await page.getByRole("button", { name: "关闭面板" }).click();
   await tab.click();
-  await page.getByRole("button", { name: "分析规划调用参数", exact: true }).click();
+  await page.getByRole("button", { name: "分析规划 云端问答", exact: true }).click();
   await expect(page.getByLabel("输出上限（Token）", { exact: true })).toHaveValue("2048");
   await expect(page.getByLabel("超时（秒）", { exact: true })).toHaveValue("120");
   await page.getByRole("button", { name: "关闭面板" }).click();
   for (const width of [1600,1280,390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1050 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    const purposes = page.getByRole("tabpanel", { name: "用途分配" });
-    await expect(purposes.getByRole("combobox")).toHaveCount(15);
-    await expect(purposes.getByRole("combobox", { name: "文档标签生成 云端问答" })).toBeVisible();
+    await expect(page.getByRole("tabpanel", { name: "用途分配" }).getByRole("combobox")).toHaveCount(0);
+    await expect(page.locator(".binding-model")).toHaveCount(15);
     await page.screenshot({ path: testInfo.outputPath(`purposes-${width}.png`), fullPage: true });
   }
   await page.getByRole("button", { name: "保存用途分配", exact: true }).click();
@@ -599,8 +633,10 @@ test("three tabs preserve all purpose bindings and isolated budgets across scena
 
 test("admission refresh preserves visible results with an explicit stale notice, including failure", async ({ page }, testInfo) => {
   const { writes, probes } = await setup(page);
-  await page.getByRole("button", { name: "查看详情", exact: true }).click();
+  await page.getByRole("button", { name: "问答准入", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "当前账号问答准入" });
+  await expect(panel.getByRole("heading", { name: "当前账号问答准入" })).toHaveCount(1);
+  await expect(panel).not.toContainText("准入检查不调用模型");
   await expect(panel.locator("dl > div")).toHaveCount(3);
   let finish!: () => void;
   const wait = new Promise<void>(resolve => { finish = resolve; });
@@ -631,9 +667,9 @@ test("read-only users can navigate settings without enabling editing or model ca
   await page.route("**/api/auth/me/access-context", route => route.fulfill({ json: { user_id: "model-e2e", status: "ACTIVE", roles: [], capabilities: ["model_access.read"], authorization_revision: 2 } }));
   await page.reload();
   await page.getByRole("tab", { name: "用途分配", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "分析规划 云端问答", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "分析规划 云端问答", exact: true })).toBeDisabled();
   await page.getByRole("button", { name: "内网问答", exact: true }).click();
-  await expect(page.getByRole("combobox", { name: "分析规划 内网问答", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "分析规划 内网问答", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "添加模型服务", exact: true })).toBeDisabled();
   expect(writes).toHaveLength(0); expect(probes).toHaveLength(0);
 });
@@ -646,15 +682,21 @@ test("search settings remain directly reachable and retain pending values across
   } }));
   await page.reload();
   await page.getByRole("tab", { name: "搜索服务", exact: true }).click();
+  const settings = page.getByRole("button", { name: "搜索设置", exact: true });
+  await settings.click();
   await select(page, "搜索连接", "合成搜索连接");
-  await page.getByLabel("最多结果数", { exact: true }).fill("5");
+  await page.getByLabel("最多结果数", { exact: true }).fill("7");
+  await page.getByRole("button", { name: "应用修改" }).click();
   await page.getByRole("tab", { name: "模型服务", exact: true }).click();
   await page.getByRole("tab", { name: "搜索服务", exact: true }).click();
-  await expect(page.getByLabel("最多结果数", { exact: true })).toHaveValue("5");
+  await expect(page.locator(".search-summary")).toContainText("最多 7 条结果");
+  await settings.click();
+  await expect(page.getByLabel("最多结果数", { exact: true })).toHaveValue("7");
+  await page.getByRole("button", { name: "取消" }).click();
   expect(writes).toHaveLength(0); expect(probes).toHaveLength(0);
   await page.getByRole("button", { name: "保存搜索配置", exact: true }).click();
-  await expect(page.getByText("用途分配已保存为草稿，尚未发布。")).toBeVisible();
-  expect(writes[0].search_service).toMatchObject({ connection_id: "search-test", max_results: 5 });
+  await expect(page.getByText("搜索配置已保存为草稿，尚未发布。")).toBeVisible();
+  expect(writes[0].search_service).toMatchObject({ connection_id: "search-test", max_results: 7 });
   expect(probes).toHaveLength(0);
 });
 
@@ -668,7 +710,11 @@ test("search connection names recover from legacy encoding and tests show explic
   await page.reload();
   await page.getByRole("tab", { name: "搜索服务", exact: true }).click();
   await expect(page.getByRole("heading", { name: "360 网页搜索" })).toBeVisible();
+  await expect(page.locator(".search-summary")).toContainText("360 网页搜索");
+  await page.getByRole("button", { name: "搜索设置" }).click();
   await expect(page.getByRole("combobox", { name: "搜索连接" })).toContainText("360 网页搜索");
+  await expect(page.getByLabel("最多正文页数")).toHaveValue("0");
+  await page.getByRole("button", { name: "取消" }).click();
   await expect(page.getByText("配置已发布 · 当前搜索连接", { exact: true })).toBeVisible();
   await expect(page.getByText("本次尚未测试连接", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "测试连接", exact: true }).click();
@@ -724,10 +770,12 @@ test("existing model edits preserve identity, hidden parameters, key references,
   await page.evaluate(() => document.documentElement.setAttribute("data-color-theme", "pine"));
   for (const width of [1280,390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 1000 });
+    // Wait for the media query change before finishing animations and measuring the list.
+    if (width === 390) await expect(page.locator(".compact-viewport .sidebar.collapsed")).toBeVisible();
+    await page.screenshot({ path: testInfo.outputPath(`services-${width}.png`), fullPage: true, animations: "disabled" });
     const cells = await page.locator(".model-table tr td:last-child").evaluateAll(items => items.map(item => ({ x: item.getBoundingClientRect().x, right: item.getBoundingClientRect().right })));
     expect(cells[0]).toEqual(cells[1]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: testInfo.outputPath(`services-${width}.png`), fullPage: true });
   }
   const edit = page.getByRole("button", { name: "编辑 合成对话模型", exact: true });
   await edit.scrollIntoViewIfNeeded();
@@ -768,6 +816,7 @@ test("model edit cancellation and failed tests never replace the active release"
   await page.getByRole("button", { name: "编辑 合成对话模型", exact: true }).click();
   await page.getByLabel("模型名称", { exact: true }).fill("不会保存的名称");
   await page.getByRole("button", { name: "取消", exact: true }).click();
+  await page.getByRole("button", { name: "放弃修改" }).click();
   expect(writes).toHaveLength(0);
   await expect(page.getByRole("button", { name: "编辑 合成对话模型", exact: true })).toBeFocused();
   await page.route("**/api/model-access/v1/connection-tests", route => route.fulfill({ json: { status: "failed", error_code: "MODEL_PROVIDER_TIMEOUT" } }));

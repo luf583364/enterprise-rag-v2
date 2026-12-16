@@ -44,7 +44,6 @@ function assessmentLabel(value: string): string {
       <div>
 
         <h2>执行记录检查</h2>
-        <p>保留原有采集检查结果；不适用或未记录的阶段不能直接判为请求失败。</p>
       </div>
       <StatusBadge :tone="verdictTone">
         {{ verdictLabels[review.comparison.verdict] }}
@@ -77,9 +76,6 @@ function assessmentLabel(value: string): string {
       </article>
     </div>
 
-    <p class="truth-note">
-      “未记录”表示当前存储中没有该层的 Primary 事实，不等同于该层一定没有执行。
-    </p>
   </section>
 </template>
 

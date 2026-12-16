@@ -74,8 +74,8 @@ const chartOption = computed<EChartsCoreOption>(() => {
 <template>
   <div class="month-detail">
     <header class="month-detail__heading">
-      <div><p class="month-detail__eyebrow">单月分析</p><h2>{{ monthLabel }} · {{ label }}</h2></div>
-      <p>本月指标与近期对比分开呈现<span>数据截止：{{ view.data_as_of || '来源未提供' }}</span></p>
+      <h2>{{ monthLabel }} · {{ label }}</h2>
+      <p><span>数据截止：{{ view.data_as_of || '来源未提供' }}</span></p>
     </header>
     <section class="month-detail__cards" aria-label="本月核心指标">
       <article class="month-card month-card--primary" data-metric="month-total">
@@ -111,12 +111,12 @@ const chartOption = computed<EChartsCoreOption>(() => {
           <p v-if="previousValue !== undefined">上月为 <strong>{{ amount(previousValue).value }}{{ amount(previousValue).scale }}</strong>。<template v-if="change">本月环比 <strong :class="changeClass">{{ change.formatted_value }}</strong>。</template><template v-else>{{ changeNote }}</template></p>
           <p v-else>{{ unavailable }}</p>
         </div>
-        <div><h4>近期参照</h4><p v-if="statistic('mean') && chart">在 {{ contextRange }} 的对比范围内，月均为 <strong>{{ amount(statistic('mean')?.value).value }}{{ amount(statistic('mean')?.value).scale }}</strong>。高低月份见趋势下方，可结合对应月份的明细定位变化。</p><p v-else>取得近期对比数据后，可核对月均和高低月份。</p></div>
-        <p class="month-detail__cause"><strong>原因结论：待明细核查</strong>月度汇总能说明规模和变化，尚不能确认客户、产品或价格因素的影响。</p>
+        <div><h4>近期参照</h4><p v-if="statistic('mean') && chart">在 {{ contextRange }} 的对比范围内，月均为 <strong>{{ amount(statistic('mean')?.value).value }}{{ amount(statistic('mean')?.value).scale }}</strong>。</p><p v-else>取得近期对比数据后，可核对月均和高低月份。</p></div>
+        <p class="month-detail__cause"><strong>原因结论：待明细核查</strong></p>
       </section>
     </div>
     <section class="month-detail__suggestions" aria-label="原因核查与建议">
-      <header><div><h3>原因核查与建议</h3><p>以下为核查方向，尚未被当前数据证实；建议先核对，再采取业务措施。</p></div></header>
+      <header><div><h3>原因核查与建议</h3><p>以下为待核查项</p></div></header>
       <ol>
         <li><span>01</span><div><h4>{{ metricId === 'sales_order_count' ? '核对订单增减' : '拆分数量与金额变化' }}</h4><p>{{ metricId === 'sales_order_count' ? '对比本月与上月新增、取消及跨月确认的订单，核对订单统计口径是否一致。' : '结合订单数量、销售数量及单价明细，核查金额变化来自业务规模还是价格调整。' }}</p></div></li>
         <li><span>02</span><div><h4>定位客户与产品贡献</h4><p>按客户、产品拆分本月与上月，优先复核变动较大的项目，再判断是否存在集中订单或结构变化。</p></div></li>
@@ -135,7 +135,7 @@ const chartOption = computed<EChartsCoreOption>(() => {
           :option="chartOption" :height="360" />
       </div>
       <details v-if="comparisonTable" class="month-detail__details month-detail__raw-data">
-        <summary><strong>查看精确数据</strong><span>{{ comparisonTable.row_count }} 行 · 保留来源精度，可复制</span><ChevronDown :size="16" /></summary>
+        <summary><strong>查看精确数据</strong><span>{{ comparisonTable.row_count }} 行</span><ChevronDown :size="16" /></summary>
         <DeliveryTableBlock :block="comparisonTable" />
       </details>
     </details>
@@ -157,7 +157,6 @@ const chartOption = computed<EChartsCoreOption>(() => {
 .month-detail { display: grid; gap: var(--sp-4); min-width: 0; }
 h2, h3, h4, p { margin: 0; } h2 { font-size: var(--text-section); } h3 { font-size: var(--text-body); } h4 { font-size: var(--text-label); }
 .month-detail__heading { display: flex; justify-content: space-between; gap: var(--sp-4); align-items: end; }
-.month-detail__eyebrow { color: var(--c-brand-link); font-size: var(--text-caption); margin-bottom: var(--sp-1); }
 .month-detail__heading > p { text-align: right; color: var(--c-text-sub); font-size: var(--text-caption); line-height: 1.8; }.month-detail__heading > p > span { display: block; }
 .month-detail__cards { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: var(--sp-4); }
 .month-card, .month-detail__trend, .month-detail__reading, .month-detail__suggestions, .month-detail__details { border: var(--panel-border); border-radius: var(--r-lg); background: var(--panel-bg); min-width: 0; }

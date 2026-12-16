@@ -625,6 +625,9 @@ class FileSystemKnowledgeBaseCandidateIndexArtifactStore(KnowledgeBaseCandidateI
             raise CandidateIndexBuildError("TABLE_FACT_INDEX_ARTIFACT_HASH_MISMATCH")
         return inspection, tuple(facts)
 
+    def archive_artifact(self, kind: str, version_id: str) -> Path:
+        return self._artifact_path(kind, version_id)
+
     def _artifact_path(self, kind: str, version_id: str) -> Path:
         if kind not in {"document", "table"}:
             raise ValueError("unsupported candidate artifact kind")

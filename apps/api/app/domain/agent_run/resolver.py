@@ -13,6 +13,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.understanding import (
+    FILENAME_SUFFIX_HINT,
+    QUOTED_DOCUMENT_TITLE as _QUOTED_TITLE_RE,
+    SERIES_TITLE_PAIR,
     MultiGoalUnderstandingError,
     GoalConstraintCandidateV1,
     GoalUnderstandingCandidateV2,
@@ -26,6 +29,7 @@ from app.domain.agent_run.understanding import (
 from app.domain.analytics.time_model import TimeRange, TimeResolution, resolve_time_expression
 from app.domain.db.slots import (
     DbQueryType,
+    extract_brand_identifiers,
     extract_order_identifiers,
     extract_slots,
     mask_order_identifiers,
@@ -33,7 +37,10 @@ from app.domain.db.slots import (
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
 from app.domain.query_routing.hashing import resolved_slot_ref as _slot_ref
-from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
+from app.domain.query_routing.intent_taxonomy import (
+    NAMED_FILE_REFERENCE_RE,
+    document_point_difference,
+)
 from app.domain.query_routing.lf_metric_intent import (
     calendar_half_comparison_year,
     analytical_metric_status,
@@ -197,6 +204,7 @@ def resolve_goal_document_subjects(
     identities: tuple[AuthorizedDocumentIdentityV1, ...],
     *,
     document_available: Callable[[str, str], bool],
+    allow_title_aliases: bool = False,
 ) -> tuple[GoalDocumentMatchV2, ...]:
     """Resolve exact, span-proven document subjects without issuing authority.
 
@@ -221,6 +229,7 @@ def resolve_goal_document_subjects(
                 effective_query,
                 identities,
                 document_available,
+                allow_title_aliases and goal.document_answer_purpose == "document_content",
             )
             if binding is None:
                 break
@@ -253,6 +262,7 @@ def resolve_goal_document_subjects_partial(
     identities: tuple[AuthorizedDocumentIdentityV1, ...],
     *,
     document_available: Callable[[str, str], bool],
+    allow_title_aliases: bool = False,
 ) -> dict[str, tuple[GoalDocumentSubjectBindingV1 | None, ...]]:
     """Clarification-only view; missing subjects never become executable bindings."""
 
@@ -272,6 +282,7 @@ def resolve_goal_document_subjects_partial(
                 effective_query,
                 identities,
                 document_available,
+                allow_title_aliases and goal.document_answer_purpose == "document_content",
             )
             for subject in goal.subject_mentions
         ]
@@ -284,6 +295,79 @@ def resolve_goal_document_subjects_partial(
     return result
 
 
+def _matches_title(local: str, title: re.Match[str], name: str) -> bool:
+    """Match only a complete quoted stem, or both exact parts of a series reference."""
+    if not NAMED_FILE_REFERENCE_RE.fullmatch(f"《{name}》") or _NEGATED_SOURCE.search(local):
+        return False
+    if NAMED_FILE_REFERENCE_RE.fullmatch(title[0]):
+        return False
+    stem = name.rsplit(".", 1)[0]
+    prefix = FILENAME_SUFFIX_HINT.search(local)
+    if prefix and prefix.end() == title.start():
+        return stem.startswith((title[1] + "：", title[1] + ":")) and stem.endswith(
+            prefix["suffix"]
+        )
+    series = SERIES_TITLE_PAIR.match(local)
+    if series and title.end() <= series.end():
+        family, sep, part = stem.replace("：", ":").partition(":")
+        return bool(
+            sep
+            and family == series["series"]
+            and (part == title[1] or re.fullmatch(re.escape(title[1]) + r"[0-9]{8}", part))
+        )
+    return stem == title[1]
+
+
+def mask_bound_document_titles(text: str, names: tuple[str, ...]) -> str:
+    """Mask source selectors only when the authorized file names prove their scope."""
+
+    def mask(line: str) -> str:
+        titles = list(_QUOTED_TITLE_RE.finditer(line))
+        if len(titles) != len(names) or not titles:
+            return line
+        if not all(_matches_title(line, title, name) for title, name in zip(titles, names)):
+            return line
+        series = SERIES_TITLE_PAIR.match(line)
+        prefix = FILENAME_SUFFIX_HINT.search(line)
+        if series and len(titles) == 2:
+            return line[: series.start("series")] + " " + line[series.end() :]
+        if prefix and prefix.end() == titles[0].start():
+            return line[: prefix.start()] + " " + line[titles[0].end() :]
+        return _QUOTED_TITLE_RE.sub(" ", line)
+
+    return "\n".join(mask(line) for line in text.split("\n"))
+
+
+def _matches_quoted_subject(
+    requirement: RequirementSpanV1, subject: SubjectMentionV1, query: str, name: str
+) -> bool:
+    span = subject.span
+    if span is None or query[span.start : span.end] != subject.label:
+        return False
+    local = query[requirement.start : requirement.end]
+    position = span.start - requirement.start, span.end - requirement.start
+    return any(
+        position in (title.span(), title.span(1)) and _matches_title(local, title, name)
+        for title in _QUOTED_TITLE_RE.finditer(local)
+    )
+
+
+def derived_subject_label(grant, goal_id, source, subject, query: str) -> str:
+    """Keep the original verified mention in the candidate and the canonical name in the plan."""
+    proof = grant.document_scope_derivation
+    if proof and source.document_answer_purpose == "document_content":
+        for pair in proof.pairs:
+            if (
+                pair.goal_id == goal_id
+                and pair.subject_id == subject.subject_id
+                and _matches_quoted_subject(
+                    source.requirement_span, subject, query, pair.identity.display_name
+                )
+            ):
+                return pair.identity.display_name
+    return subject.label
+
+
 def _match_document_subject(
     candidate_id: str,
     requirement: RequirementSpanV1,
@@ -291,6 +375,7 @@ def _match_document_subject(
     effective_query: str,
     identities: tuple[AuthorizedDocumentIdentityV1, ...],
     document_available: Callable[[str, str], bool],
+    allow_title_aliases: bool,
 ) -> GoalDocumentSubjectBindingV1 | None:
     span = subject.span
     if (
@@ -306,7 +391,15 @@ def _match_document_subject(
             span is not None,
         )
         return None
-    matching = [item for item in identities if item.display_name == subject.label]
+    matching = [
+        item
+        for item in identities
+        if item.display_name == subject.label
+        or (
+            allow_title_aliases
+            and _matches_quoted_subject(requirement, subject, effective_query, item.display_name)
+        )
+    ]
     live: list[AuthorizedDocumentIdentityV1] = []
     for identity in matching:
         try:
@@ -530,6 +623,75 @@ _CALENDAR_DURATION_PREFIX_RE = re.compile(
 )
 _CALENDAR_DURATION_SUFFIX_RE = re.compile(r"^\s*(?:前|后|以来|之前|之后|之内|以内|内)")
 _MEASUREMENT_CAPACITY_RE = re.compile(r"能|可|最多")
+_NEGATED_SOURCE = re.compile(
+    r"(?:不要|无需|别|勿|不)(?:按|依据|使用|看|查阅|查|根据|对照|比较|对比)"
+)
+_DURATION_COUNT = r"(?:\d{1,2}|[一二两三四五六七八九十百]{1,4})\s*"
+_POLICY_DURATION_RE = re.compile(
+    r"(?:当年)?(?:累计|连续)?(?:工作(?:年限)?|任职|在职|入职|工龄|司龄|年资|服务年限|[病事休请]假)"
+    r"(?:累计|连续)?(?:正好|达到|已达|已满|未满|满|超过|不足|为|有|了)?\s*"
+    rf"(?:{_DURATION_COUNT}年?(?:至|到|[-~])\s*)?{_DURATION_COUNT}"
+    rf"(?:年(?:\s*{_DURATION_COUNT}个月)?|个月|天)(?!前|后|以来|内)"
+    rf"|(?<!\d){_DURATION_COUNT}年(?:的)?(?:工龄|司龄|工作经验)"
+)
+
+
+def _mask_policy_durations(text: str) -> str:
+    """Keep offsets for candidate validation while removing non-calendar units."""
+    return _POLICY_DURATION_RE.sub(lambda match: " " * len(match.group()), text)
+
+
+def requires_source_name_confirmation(resolved: ResolvedGoalsV1) -> bool:
+    """A file hint can require clarification. It cannot identify a document."""
+    goals = resolved.candidate.goal_candidates
+    if len(goals) != 1:
+        return False
+    goal = goals[0]
+    if (
+        goal.goal_type != "knowledge.question_answer"
+        or goal.document_answer_purpose != "document_content"
+        or goal.output_intent not in {"answer", "list"}
+    ):
+        return False
+    if len(goal.subject_mentions) == 2:
+        return document_point_difference(goal.standalone_query) is not None
+    if len(goal.subject_mentions) != 1:
+        return False
+    subject = goal.subject_mentions[0]
+    text, requirement, span = goal.standalone_query, goal.requirement_span, subject.span
+    title = _QUOTED_TITLE_RE.search(text)
+    if (
+        span is None
+        or title is None
+        or NAMED_FILE_REFERENCE_RE.fullmatch(title.group())
+        or text.count("《") != 1
+        or text.count("》") != 1
+        or not requirement.start <= span.start < span.end <= requirement.end
+        or (span.start - requirement.start, span.end - requirement.start)
+        not in (title.span(), (title.start() + 1, title.end() - 1))
+        or hashlib.sha256(text.encode()).hexdigest() != requirement.text_sha256
+        or text[span.start - requirement.start : span.end - requirement.start] != subject.label
+        or hashlib.sha256(subject.label.encode()).hexdigest() != span.text_sha256
+    ):
+        return False
+    before, after = text[: title.start()], text[title.end() :]
+    if _NEGATED_SOURCE.search(before):
+        return False
+    if FILENAME_SUFFIX_HINT.search(text):
+        return True
+    file_hint = re.search(r"(?:文件|文档|工作表)(?:中|里|的)?$", before) or re.match(
+        r"(?:的)?(?:文件|文档|[^，。；！？\n]{0,16}工作表)", after
+    )
+    if file_hint:
+        return True
+    if not re.search(r"(?:按|根据|依据|仅看|只看|列出|对照)$", before):
+        return False
+    return bool(
+        re.search(r"手册|说明书|资料表|图册|折页", subject.label)
+        or re.search(r"(?:仅看|只看)$", before)
+        and title.group().endswith("页》")
+        or extract_brand_identifiers(before + " " + after)
+    )
 
 
 def _document_measurement_duration(
@@ -562,16 +724,26 @@ def _document_measurement_duration(
     )
 
 
+def mask_filename_suffix_hints(query: str) -> str:
+    return FILENAME_SUFFIX_HINT.sub(lambda match: " " * len(match[0]), query)
+
+
 def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> str:
     """Named source text is not a business condition; verify its span before masking."""
     requirement = goal.requirement_span
     text = query[requirement.start : requirement.end]
     if goal.goal_type != "knowledge.question_answer" or goal.output_intent not in {
         "answer",
+        "list",
         "summary",
         "comparison",
     }:
         return text
+    # Preserve source offsets. A length of service or leave is not a calendar
+    # year, even when the semantic candidate labels it as a time constraint.
+    text = _mask_policy_durations(text)
+    if goal.document_answer_purpose == "document_content":
+        text = mask_filename_suffix_hints(text)
     characters = list(text)
     for subject in goal.subject_mentions:
         span = subject.span
@@ -579,12 +751,17 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
             continue
         if not requirement.start <= span.start < span.end <= requirement.end:
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
-        literal_file = (
-            query[span.start - 1 : span.start] == "《"
-            and query[span.end : span.end + 1] == "》"
-            and NAMED_FILE_REFERENCE_RE.fullmatch(f"《{subject.label}》")
+        inner_title = (
+            requirement.start < span.start
+            and span.end < requirement.end
+            and query[span.start - 1] == "《"
+            and query[span.end] == "》"
         )
-        if goal.output_intent == "answer" and not literal_file:
+        literal_file = inner_title and NAMED_FILE_REFERENCE_RE.fullmatch(f"《{subject.label}》")
+        quoted_title = (inner_title or _QUOTED_TITLE_RE.fullmatch(subject.label)) and not (
+            extract_order_identifiers(subject.label)
+        )
+        if goal.output_intent in {"answer", "list"} and not (literal_file or quoted_title):
             continue
         if (
             query[span.start : span.end] != subject.label
@@ -707,19 +884,30 @@ class DeterministicResolver:
             else:
                 missing.append("entity")
 
-        query_time_resolution = resolve_time_expression(
-            packet.effective_query,
-            reference_date=self._reference_date,
-            compact_same_year_ranges=self._compact_date_range_enabled,
-            relative_periods=self._relative_time_enabled,
-        )
+        def resolve_period(text: str) -> TimeResolution:
+            return resolve_time_expression(
+                text,
+                reference_date=self._reference_date,
+                compact_same_year_ranges=self._compact_date_range_enabled,
+                relative_periods=self._relative_time_enabled,
+            )
+
+        time_query = calendar_query = packet.effective_query
         candidate_time_expression = _candidate_time_expression(candidate)
-        candidate_time_resolution = resolve_time_expression(
-            candidate_time_expression,
-            reference_date=self._reference_date,
-            compact_same_year_ranges=self._compact_date_range_enabled,
-            relative_periods=self._relative_time_enabled,
-        )
+        if candidate.workspace_candidate == "knowledge":
+            time_query = _mask_policy_durations(time_query)
+            # V1 has no verified title subjects. Prefer a period explicitly
+            # outside the title without discarding the only time condition.
+            calendar_query = _QUOTED_TITLE_RE.sub(" ", time_query)
+            if (
+                candidate_time_expression in packet.effective_query
+                and candidate_time_expression not in time_query
+            ):
+                candidate_time_expression = ""
+        query_time_resolution = resolve_period(calendar_query)
+        if calendar_query != time_query and query_time_resolution.time_range is None:
+            query_time_resolution = resolve_period(time_query)
+        candidate_time_resolution = resolve_period(candidate_time_expression)
         time_resolution = (
             query_time_resolution
             if query_time_resolution.time_range is not None
@@ -870,8 +1058,6 @@ class DeterministicResolver:
 
             detail_rule = DETAIL_GOAL_RULES.get(goal.goal_type)
             if goal.goal_type == PRODUCT_TREND_GOAL and not goal.depends_on_candidate_ids:
-                from app.domain.db.slots import extract_brand_identifiers
-
                 products = extract_brand_identifiers(condition_text)
                 identifier = products[0] if len(products) == 1 else None
                 if not identifier:
@@ -914,7 +1100,18 @@ class DeterministicResolver:
                 and goal.goal_type == "business.order.lookup"
                 and slots.is_record_range
             )
-            if record_range or detail_rule:
+            if (
+                record_range
+                or detail_rule
+                or (
+                    goal.goal_type == "knowledge.question_answer"
+                    and goal.document_answer_purpose == "document_content"
+                    and (
+                        FILENAME_SUFFIX_HINT.search(original)
+                        or document_point_difference(original) is not None
+                    )
+                )
+            ):
                 goal = goal.model_copy(update={"standalone_query": original})
             canonical_goals.append(goal)
             if len(identifiers) > 1 and "business_identifier" in definition.blocking_slot_types:
@@ -968,6 +1165,16 @@ class DeterministicResolver:
                 or any(
                     item.kind == "time"
                     and not _document_measurement_duration(goal, item, packet.effective_query)
+                    and not (
+                        goal.goal_type == "knowledge.question_answer"
+                        and item.span is not None
+                        and span.start <= item.span.start < item.span.end <= span.end
+                        and item.value_candidate
+                        == packet.effective_query[item.span.start : item.span.end]
+                        and not condition_text[
+                            item.span.start - span.start : item.span.end - span.start
+                        ].strip()
+                    )
                     for item in goal.per_goal_constraints
                 )
                 or record_range

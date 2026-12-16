@@ -502,7 +502,7 @@ describe("attachment document reading", () => {
     expect(html.indexOf("部分交付")).toBeGreaterThan(html.lastIndexOf("限制说明"));
     expect(html.indexOf('class="document-status"')).toBeGreaterThan(html.indexOf('class="block-stack"'));
     expect(html).toContain("附件仍有未完成处理的内容");
-    expect(html).toContain("本次仅展示已核验内容。");
+    expect(html).not.toContain("本次仅展示已核验内容。");
   });
 
   it.each(["partial", "failed", "refused"] as const)("retains the %s status", async (status) => {
@@ -528,8 +528,8 @@ describe("attachment document reading", () => {
       const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
       expect(html).not.toContain("is-document");
       expect(html).toContain("已验证交付");
-      expect(html).toContain("结构化分析");
-      expect(html).toContain("分析要点");
+      expect(html).not.toContain("结构化分析");
+      expect(html).not.toContain("分析要点");
       expect(html).toContain("2 项");
       expect(html).toContain("**年休假天数**");
     },

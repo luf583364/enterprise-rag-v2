@@ -66,9 +66,16 @@ async function copyTable(): Promise<void> {
     .map(row => row.map(field).join("\t")).join("\n");
   copyNotice.value = await copyPlainText(text) ? "表格已复制" : "复制失败，请重试";
 }
-function numericCell(value: unknown): boolean {
-  return typeof value === "number" || (typeof value === "string" && /^[-+]?\d[\d,]*(?:\.\d+)?%?$/.test(value));
-}
+const numericColumns = computed(() => props.columns.map((_, index) => {
+  let found = false;
+  for (const row of props.rows) {
+    const value = row[index];
+    if (value == null || value === "" || value === "-" || value === "—") continue;
+    if (typeof value !== "number" && !(typeof value === "string" && /^[-+]?\d[\d,]*(?:\.\d+)?%?$/.test(value))) return false;
+    found = true;
+  }
+  return found;
+}));
 
 const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
 let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -151,7 +158,13 @@ function cellText(value: unknown): string {
         </colgroup>
         <thead>
           <tr>
-            <th v-for="(column, columnIndex) in props.columns" :key="`${columnIndex}-${column}`" :title="column" scope="col">
+            <th
+              v-for="(column, columnIndex) in props.columns"
+              :key="`${columnIndex}-${column}`"
+              :title="column"
+              :class="{ 'is-numeric': numericColumns[columnIndex] }"
+              scope="col"
+            >
               {{ column }}
             </th>
           </tr>
@@ -170,9 +183,9 @@ function cellText(value: unknown): string {
               v-for="(column, columnIndex) in props.columns"
               :key="`${rowIndex}-${columnIndex}`"
               :title="cellText(row[columnIndex])"
-              :class="{ 'is-numeric': numericCell(row[columnIndex]) }"
+              :class="{ 'is-numeric': numericColumns[columnIndex] }"
             >
-              {{ cellText(row[columnIndex]) }}<slot name="cellSuffix" :row-index="rowIndex" :column-index="columnIndex" />
+              {{ cellText(row[columnIndex]) }}<span v-if="$slots.cellSuffix" class="cell-suffix"><slot name="cellSuffix" :row-index="rowIndex" :column-index="columnIndex" /></span>
             </td>
           </tr>
         </tbody>
@@ -313,7 +326,8 @@ td {
   line-height: 1.55;
   white-space: pre-wrap;
 }
-td.is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.is-numeric .cell-suffix:not(:empty) { display: block; line-height: 1; }
 
 tbody tr:hover td {
   background: var(--c-brand-soft);

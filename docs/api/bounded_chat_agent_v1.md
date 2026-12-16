@@ -149,6 +149,8 @@ Agent显式接收既有QueryEnvelope，仅将`request_context.received_at`和`qu
 
 - `GET /api/chat/agent-runs?session_id=...`：本人会话的任务摘要。
 - `GET /api/chat/agent-runs/{run_id}`：`bounded-chat-run.v1` 摘要、状态、时间、尝试、模型调用数、事件序号和文件数，不返回内部输入快照。
+  仅在本人任务详情通过当前权限与原发布复验、当前尝试已完成、文档工具结果与 Supervisor 回执一致时，可附带 `knowledge_receipt`。其中 `selected_kb_ids` 来自实际执行的检索或全文工具所绑定的选库快照，包含未产生引用的目标。该字段不能证明路由排序、逐库命中或失败原因。
+  `citations` 的每项仅含公开的 `citation_id`、`file_id` 和已授权的 `kb_id`。它们须同时匹配当前尝试已交付的知识引用、已固定的唯一文档归属及工具结果的版本血缘。无法核验时省略整个回执。事件流、历史 Citation、列表和内部证据合同不变，不返回私有版本、文档正文或未选中的授权范围。
 - `GET /api/chat/agent-runs/{run_id}/events?after=N`：从持久序号之后观察，观察断线不取消执行。
 - 初次流式 `POST /api/chat` 与上述观察入口使用 HTTP `X-Request-ID` 关联本次流的访问审计。已有 `start.request_id` 仍标识原聊天尝试。事件流在交付每帧前复核当前会话和该快照已绑定的权限及来源版本。若已发送响应头后发现会话失效、权限或来源版本变化，返回 `error`（`agent_scope_changed`）并关闭本次流，应用审计沿用该 HTTP 请求 ID。客户端将此错误处理为权限终态，清除本次流已呈现的部分正文、引用和交付数据。原任务状态仍由各自查询接口提供。
 - 任务摘要的 `request_id` 取当前尝试的 `start` 事件，和不传 `after` 时回放的尝试一致。当前尝试尚未发送 `start` 时为 `null`，`run_id` 跨尝试保持稳定。

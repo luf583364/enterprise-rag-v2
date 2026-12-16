@@ -76,6 +76,11 @@ management action.
 - No effective QUERY Grant: `200` with an empty `knowledge_bases` list.
 - A granted KB without a usable Active Release: omit it and increment
   `unavailable_count`.
+- For both catalog views, an enabled item in the active manifest that has
+  since been deleted makes that release unavailable for whole-KB queries.
+  Omit the KB until a clean release is active. A ready candidate is insufficient.
+  The catalog discloses no excluded IDs or deletion details. Explicitly
+  document-scoped grants retain their separate per-document checks.
 - Authorization revision mismatch, store failure, Release lineage mismatch, or
   integrity failure: fail closed with `503`; never fall back to a global,
   owner/shared, management, or demonstration list.

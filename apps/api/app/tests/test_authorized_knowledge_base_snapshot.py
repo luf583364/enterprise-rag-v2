@@ -19,6 +19,7 @@ from app.application.knowledge_base.knowledge_scope_registry_provider import (
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.knowledge_base.index_registry import (
     KnowledgeBaseDocumentIndexVersion,
     KnowledgeBaseTableFactIndexVersion,
@@ -312,6 +313,65 @@ def test_snapshot_routing_rejects_selector_output_without_snapshot_ref() -> None
         service.select(envelope=envelope, route_planning=_routing(envelope, grant))
 
 
+def test_archive_purge_enforces_retention_and_cleans_exclusive_versions(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from app.application.ingestion.index_rebuild_service import (
+        FileSystemKnowledgeBaseCandidateIndexArtifactStore,
+    )
+    from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
+        FileSystemProfileIndexArtifactStore,
+    )
+    from app.infrastructure.persistence.sqlite_knowledge_base_purge import (
+        PurgeBlocked,
+        SqliteKnowledgeBasePurge,
+    )
+    from app.infrastructure.storage.file_store import FileStore
+
+    engine = make_engine(f"sqlite:///{tmp_path / 'purge.db'}")
+    init_db(engine)
+    sessions = make_session_factory(engine)
+    registry = SqliteKnowledgeRegistry(sessions)
+    registry.create("kb-a", "A")
+    record = _record("kb-a", 9)
+    store = SqliteKnowledgeBaseVersionStore(sessions)
+    store.add_content_version("kb-a", record.content_version)
+    store.add_document_index_version("kb-a", record.document_index_version)
+    store.add_table_fact_index_version("kb-a", record.table_fact_index_version)
+    store.add_profile_version("kb-a", record.profile_version)
+    _add_profile_index_fixture(store, record.profile_index_version)
+    store.add_release("kb-a", record.release)
+    assert registry.delete("kb-a")
+    files = FileStore(tmp_path / "raw")
+    blob = files.save_revision_blob("kb-a", b"same content")
+    other = files.save_revision_blob("other-kb", b"same content")
+    candidates = FileSystemKnowledgeBaseCandidateIndexArtifactStore(
+        tmp_path / "indexes", vector_store=None
+    )
+    profiles = FileSystemProfileIndexArtifactStore(tmp_path / "profiles")
+    cleanup = SqliteKnowledgeBasePurge(sessions, files, candidates, profiles)
+    target = candidates.archive_artifact("document", record.release.document_index_version_id)
+    target.parent.mkdir(parents=True)
+    target.write_text("fixture")
+    with patch(
+        "app.infrastructure.persistence.sqlite_knowledge_base_purge.datetime", wraps=datetime
+    ) as clock:
+        clock.now.return_value = NOW + timedelta(days=10)
+        with pytest.raises(PurgeBlocked, match="保留"):
+            cleanup.run("kb-a", 1, "admin")
+        assert blob.path.exists()
+        assert target.exists()
+        assert store.get_release("kb-a", record.release.release_id) == record.release
+        clock.now.return_value = RETAIN_UNTIL + timedelta(days=2)
+        cleanup.run("kb-a", 1, "admin")
+    assert not target.exists()
+    assert not blob.path.exists()
+    assert other.path.read_bytes() == b"same content"
+    assert store.get_release("kb-a", record.release.release_id) is None
+    assert registry.archived() == []
+    engine.dispose()
+
+
 def test_sqlite_source_uses_one_session_and_reads_only_exact_grant_ids(tmp_path: Path) -> None:
     engine = make_engine(f"sqlite:///{tmp_path / 'snapshot.db'}")
     init_db(engine)
@@ -347,6 +407,19 @@ def test_sqlite_source_uses_one_session_and_reads_only_exact_grant_ids(tmp_path:
     assert open_count == [1]
     assert tuple(item.knowledge_base.kb_id for item in restored) == ("kb-a",)
     assert restored[0].release == record.release
+
+    assert registry.delete("kb-a")
+    restarted = SqliteKnowledgeRegistry(sessions)
+    assert restarted.get("kb-a") is None
+    assert [kb.kb_id for kb in restarted.list()] == ["kb-hidden"]
+    with pytest.raises(DuplicateKnowledgeBase):
+        restarted.create("kb-a", "New")
+    assert store.get_active_release("kb-a") is None
+    assert store.get_release("kb-a", record.release.release_id) == record.release
+    source = SqliteAuthorizedKnowledgeBaseSnapshotSource(sessions)
+    assert source.list_published_release_ids() == ()
+    with pytest.raises(KnowledgeBaseSnapshotError, match="SNAPSHOT_KB_UNAVAILABLE"):
+        source.read_authorized_release_records(("kb-a",))
 
 
 def test_sqlite_source_never_mixes_two_kb_generations_during_atomic_activation(

@@ -21,8 +21,10 @@ import {
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 
 const auth = useAuthStore();
+const ask = useAppDialog();
 const canManage = computed(() => auth.hasCapability("report.schedule.manage"));
 const items = ref<ReportScheduleProjection[]>([]);
 const runs = reactive<Record<string, ReportRunProjection[]>>({});
@@ -124,18 +126,25 @@ async function quickEdit(item: ReportScheduleProjection): Promise<void> {
 }
 
 async function recipients(item: ReportScheduleProjection): Promise<void> {
-  const value = window.prompt("输入接收人 actor ID，多个用逗号分隔");
-  if (!value) return;
+  const result = await ask({
+    title: "修改接收人", fields: [{ label: "接收人 ID（多个用逗号分隔）" }], confirmLabel: "保存",
+  });
+  if (!result) return;
   await perform(() => reviseReportScheduleRecipients(
     item.schedule.schedule_id,
     item.schedule.revision,
-    value.split(",").map((entry) => entry.trim()).filter(Boolean),
+    result[0].split(",").map((entry) => entry.trim()).filter(Boolean),
   ));
 }
 
 async function upgradeTemplate(item: ReportScheduleProjection): Promise<void> {
-  const revision = Number(window.prompt("输入已发布 Definition 的新 revision"));
-  const hash = window.prompt("输入该 Definition revision 的 SHA-256");
+  const result = await ask({
+    title: "升级报告模板", confirmLabel: "升级",
+    fields: [{ label: "已发布的模板版本号", number: true }, { label: "该版本的 SHA-256" }],
+  });
+  if (!result) return;
+  const revision = Number(result[0]);
+  const hash = result[1];
   if (!Number.isInteger(revision) || revision < 1 || !hash) return;
   await perform(() => upgradeReportScheduleTemplate(
     item.schedule.schedule_id,
@@ -177,7 +186,7 @@ async function perform(action: () => Promise<unknown>, reload = true): Promise<v
 
 <template>
   <section class="schedule-page">
-    <ConsolePageHeader crumb="报告中心 / 定时计划" title="定时报告" subtitle="计划、运行、交付与导出状态均由服务端持久化并投影。">
+    <ConsolePageHeader title="定时报告">
       <template #actions>
         <button v-if="canManage" class="primary" type="button" @click="showCreate = !showCreate">新建草稿</button>
       </template>

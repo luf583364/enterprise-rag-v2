@@ -76,7 +76,7 @@ class SqliteKnowledgeBaseRetentionStore:
         with self._sessions() as session:
             session.connection().exec_driver_sql("BEGIN")
             try:
-                plan = self._inspect(
+                plan = self.inspect_locked(
                     session,
                     kb_id=kb_id,
                     release_id=release_id,
@@ -103,7 +103,7 @@ class SqliteKnowledgeBaseRetentionStore:
         with self._sessions() as session:
             try:
                 session.connection().exec_driver_sql("BEGIN IMMEDIATE")
-                plan = self._inspect(
+                plan = self.inspect_locked(
                     session,
                     kb_id=kb_id,
                     release_id=release_id,
@@ -288,7 +288,7 @@ class SqliteKnowledgeBaseRetentionStore:
                 session.rollback()
                 raise
 
-    def _inspect(
+    def inspect_locked(
         self,
         session: object,
         *,
@@ -502,7 +502,7 @@ class SqliteKnowledgeBaseRetentionStore:
             )
         ):
             blockers.add("EVIDENCE_REFERENCE")
-        if _citation_reference_exists(session, kb_id=kb_id, release_id=release_id):
+        if citation_reference_exists(session, kb_id=kb_id, release_id=release_id):
             blockers.add("CITATION_REFERENCE")
 
         return KnowledgeBaseGcPlanV1(
@@ -749,7 +749,9 @@ def _aware_datetime(value: object) -> datetime:
     return parsed
 
 
-def _citation_reference_exists(session: object, *, kb_id: str, release_id: str) -> bool:
+def citation_reference_exists(
+    session: object, *, kb_id: str, release_id: str | None = None
+) -> bool:
     rows = session.scalars(select(PrivateServerCitationCatalogRow)).all()
     for row in rows:
         payload = row.payload_json
@@ -768,7 +770,7 @@ def _citation_reference_exists(session: object, *, kb_id: str, release_id: str) 
             lineage_release_id = lineage.get("kb_release_id")
             if not isinstance(lineage_kb_id, str) or not isinstance(lineage_release_id, str):
                 raise KnowledgeBaseRetentionError("KNOWLEDGE_BASE_GC_CITATION_LINEAGE_INVALID")
-            if lineage_kb_id == kb_id and lineage_release_id == release_id:
+            if lineage_kb_id == kb_id and (release_id is None or lineage_release_id == release_id):
                 return True
     return False
 

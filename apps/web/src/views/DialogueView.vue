@@ -31,6 +31,7 @@ import {
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
 import type {
@@ -52,6 +53,7 @@ const showcaseScenarios: { id: string; label: string; question: string }[] =
 
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
+const ask = useAppDialog();
 const sessions = useSessionsStore();
 const route = useRoute();
 const router = useRouter();
@@ -370,10 +372,6 @@ function deleteSession(sessionId: string): void {
   }
 }
 
-function renameSession(sessionId: string, title: string): void {
-  sessions.renameSession(sessionId, title);
-}
-
 function consumeHomeQuestion(): void {
   const query = typeof route.query.q === "string" ? route.query.q.trim() : "";
   if (!query || dialogue.isStreaming) return;
@@ -635,7 +633,7 @@ async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
   } catch (error) {
     previewWindow?.close();
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法打开");
+    void ask({ title: "附件打开失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   }
 }
 
@@ -651,7 +649,7 @@ async function downloadAttachment(item: ChatAttachmentItem): Promise<void> {
     saveAttachmentBlob(blob, item.file_name);
   } catch (error) {
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法下载");
+    void ask({ title: "附件下载失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   }
 }
 
@@ -675,7 +673,7 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
     );
   } catch (error) {
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法删除");
+    void ask({ title: "附件删除失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   } finally {
     if (isCurrent()) deletingAttachmentRef.value = null;
   }
@@ -1125,9 +1123,9 @@ watch(() => [route.query.notification_session, route.query.notification_message,
       :navigation-locked="attachmentUploadBusy"
       :unread-session-ids="dialogue.unreadSessionIds"
       :running-session-ids="dialogue.runningSessionIds"
+      :rename-session="sessions.renameSession"
       @create="createNewSession"
       @select="selectSession"
-      @rename="renameSession"
       @remove="deleteSession"
     />
     </div>
@@ -1263,7 +1261,6 @@ watch(() => [route.query.notification_session, route.query.notification_message,
             <button v-for="scene in showcaseScenarios" :key="scene.id" type="button"
               @click="draft = scene.question; composerRef?.focus()">{{ scene.label }}</button>
           </div>
-          <p>选择场景并发送，展开回答上方的处理记录，可查看选库、任务分工和证据。</p>
         </section>
         <p v-if="attachmentPolicyNotice && composerAttachments.length" class="welcome-note attachment-policy-notice" role="status">{{ attachmentPolicyNotice }}</p>
         <div v-if="!hasMessages && sessionAttachments.length" class="welcome-start">

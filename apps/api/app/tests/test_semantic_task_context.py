@@ -262,6 +262,71 @@ def test_knowledge_measurement_unit_does_not_become_calendar_slot(query, value, 
     assert bool(local.missing_requirements or local.time_scope) == requires_time
 
 
+@pytest.mark.parametrize(
+    ("query", "purpose", "terms", "year"),
+    [
+        ("按制度，员工累计工作正好12年可休几天？", "document_content", (), None),
+        (
+            "按制度，累计工作6年、当年事假累计正好3个月符合要求吗？",
+            "business_validity",
+            ("累计工作6年", "当年事假累计正好3个月"),
+            None,
+        ),
+        ("按制度，工龄满15年可休几天？", "document_content", ("15年",), None),
+        ("根据2023年规定，员工累计工作12年有多少假？", "business_validity", ("2023年",), 2023),
+        ("查阅《年度物料汇总2021》中的项目名称。", "document_content", (), None),
+        ("查阅《年度物料汇总2021》中的2022年产量。", "document_content", ("2022年",), 2022),
+        (
+            "《20210308项目概况》能证明2025年实际运营情况吗？",
+            "business_validity",
+            ("2025年",),
+            2025,
+        ),
+        ("制度中已有12年工龄的员工能休几天？", "document_content", ("12年",), None),
+        ("工作年限达到12年，查2026年标准。", "document_content", ("12年", "2026年"), 2026),
+        ("按规定，司龄为15年可获假期吗？", "document_content", ("司龄为15年",), None),
+        ("员工连续工作了 12 年，带薪假有多少？", "document_content", ("12 年",), None),
+        ("按制度，2022年工龄达到 12 年可休几天？", "business_validity", ("2022年",), 2022),
+        ("《预算汇总2020》中2024年收入是多少？", "document_content", ("2024年",), 2024),
+        ("文件说工龄15至20年能休几天？", "document_content", ("15至20年",), None),
+        ("员工在职12年3个月，年假按哪档算？", "document_content", ("12年3个月",), None),
+    ],
+)
+def test_document_duration_and_title_do_not_select_a_business_period(query, purpose, terms, year):
+    task = proposal(query, "knowledge.question_answer", output="answer")
+    item = task["requirements"][0]
+    item.update(
+        document_answer_purpose=purpose,
+        constraints=[
+            {
+                "kind": "time",
+                "value_candidate": term,
+                "span": {"start": query.index(term), "end": query.index(term) + len(term)},
+            }
+            for term in terms
+        ],
+    )
+    if "《" in query:
+        start, end = query.index("《"), query.index("》") + 1
+        if query.startswith("《") and purpose == "document_content":
+            start, end = start + 1, end - 1  # The subject may exclude the quotation marks.
+        item["subjects"] = [
+            {
+                "subject_id": "source",
+                "label": query[start:end],
+                "span": {"start": start, "end": end},
+                "needs_identity_confirmation": False,
+            }
+        ]
+    service, _, _, _, envelope, packet = runtime(query, tasks=[task])
+    result = service._goal_routing.route(envelope=envelope, packet=packet)
+    (goal,) = result.resolved.candidate.goal_candidates
+    (local,) = result.resolved.goal_resolutions
+    assert goal.document_answer_purpose == purpose and goal.standalone_query == query
+    assert not local.missing_requirements
+    assert (local.time_scope.start.year if local.time_scope else None) == year
+
+
 def decision(action="supplement", **kwargs):
     return {
         "schema_version": "pending-reply-decision.v1",

@@ -6,7 +6,7 @@ from collections.abc import Callable
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any, Literal, Protocol
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.knowledge_base.knowledge_base_release_service import (
@@ -72,6 +72,7 @@ from app.domain.knowledge_base.releases import (
     KnowledgeBaseWorkflowExpectedState,
     ProfileIndexMember,
     ProfileIndexFirstReleaseSource,
+    ProfileIndexUpdatePrecondition,
     ReleaseCredentialKind,
 )
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
@@ -156,6 +157,15 @@ class KnowledgeBaseProfileIndexBuildOperationRequest(ContractModel):
     members: tuple[ProfileIndexMember, ...] = Field(min_length=1, max_length=10_000)
     model_access_snapshot_id: ContractId
     network_mode: Literal["intranet", "connected"]
+    profile_update: ProfileIndexUpdatePrecondition | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+    @model_validator(mode="after")
+    def _single_profile_update(self) -> KnowledgeBaseProfileIndexBuildOperationRequest:
+        if self.profile_update is not None and len(self.members) != 1:
+            raise ValueError("profile update requires exactly one member")
+        return self
 
     @field_validator("members")
     @classmethod
@@ -617,6 +627,7 @@ class ProfileIndexCandidateBuilderFactory(Protocol):
         members: tuple[ProfileIndexMember, ...],
         authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
         first_release_source: ProfileIndexFirstReleaseSource | None = None,
+        profile_update: ProfileIndexUpdatePrecondition | None = None,
     ) -> ProfileIndexBuildRuntime: ...
 
 
@@ -1579,10 +1590,11 @@ class KnowledgeBaseOperationsService:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         if readiness.status == "no_content":
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")
-        if readiness.status == "up_to_date":
+        topics_only = readiness.status == "up_to_date"
+        if topics_only and (not request.document_topics or request.business_dates):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")
 
-        _, content_version, active_release = self._read_publish_state(
+        kb, content_version, active_release = self._read_publish_state(
             request.kb_id,
             actor_id=actor_id,
             role=role,
@@ -1590,7 +1602,9 @@ class KnowledgeBaseOperationsService:
         if content_version is None or not content_version.manifest:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_NOTHING_TO_PUBLISH")
         if (
-            content_version.content_version_id != request.expected_content_version_id
+            kb.row_version != request.expected_row_version
+            or kb.active_release_id != request.expected_active_release_id
+            or content_version.content_version_id != request.expected_content_version_id
             or content_version.manifest_hash != request.expected_content_manifest_hash
         ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
@@ -1598,6 +1612,7 @@ class KnowledgeBaseOperationsService:
         if any(
             (
                 item.document_id not in candidate_items
+                or (topics_only and not candidate_items[item.document_id].enabled)
                 or item.revision_id != candidate_items[item.document_id].revision_id
                 or item.content_hash != candidate_items[item.document_id].content_hash
             )
@@ -1618,6 +1633,12 @@ class KnowledgeBaseOperationsService:
         if not snapshot_is_active:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
 
+        if topics_only and (
+            active_release is None
+            or active_release.release_id != request.expected_active_release_id
+            or active_release.content_version_id != content_version.content_version_id
+        ):
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         if active_release is None:
             profile_input = request.first_release_profile
             if profile_input is None or not profile_input.human_confirmed:
@@ -1684,21 +1705,25 @@ class KnowledgeBaseOperationsService:
             profile_version_id = active_release.profile_version_id
             profile_index_version_id = active_release.profile_index_version_id
 
-        candidate_indexes = self.build_candidate_indexes(
-            KnowledgeBaseCandidateIndexBuildOperationRequest(
-                kb_id=request.kb_id,
-                content_version_id=content_version.content_version_id,
-                expected_content_manifest_hash=content_version.manifest_hash,
-                model_access_snapshot_id=request.model_access_snapshot_id,
-                network_mode=request.network_mode,
-                expected_active_release_id=request.expected_active_release_id,
-                expected_row_version=request.expected_row_version,
-            ),
-            actor_id=actor_id,
-            role=role,
-            credential_kind=credential_kind,
-            auth_session_id=auth_session_id,
-        )
+        if topics_only:
+            assert active_release is not None
+            candidate_indexes = self._indexes_for_topic_review(active_release, content_version)
+        else:
+            candidate_indexes = self.build_candidate_indexes(
+                KnowledgeBaseCandidateIndexBuildOperationRequest(
+                    kb_id=request.kb_id,
+                    content_version_id=content_version.content_version_id,
+                    expected_content_manifest_hash=content_version.manifest_hash,
+                    model_access_snapshot_id=request.model_access_snapshot_id,
+                    network_mode=request.network_mode,
+                    expected_active_release_id=request.expected_active_release_id,
+                    expected_row_version=request.expected_row_version,
+                ),
+                actor_id=actor_id,
+                role=role,
+                credential_kind=credential_kind,
+                auth_session_id=auth_session_id,
+            )
         release = self.build_release_candidate(
             KnowledgeBaseReleaseBuildOperationRequest(
                 kb_id=request.kb_id,
@@ -1800,6 +1825,50 @@ class KnowledgeBaseOperationsService:
             release=release,
             activation_event=activation_event,
         )
+
+    def _indexes_for_topic_review(
+        self,
+        release: KnowledgeBaseRelease,
+        content: KnowledgeBaseContentVersion,
+    ) -> KnowledgeBaseCandidateIndexBuildResult:
+        """Reopen the exact active artifacts. A review never triggers re-ingestion."""
+        reviews = self._business_date_reviews
+        reader = self._document_artifact_reader
+        if reviews is None or reader is None:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
+        kb_id = release.kb_id
+        source = (
+            kb_id,
+            release.release_id,
+            release.manifest_hash,
+            content.content_version_id,
+            content.manifest_hash,
+        )
+        doc_id = release.document_index_version_id
+        table_id = release.table_fact_index_version_id
+        try:
+            # This workflow only seals the first review, never drops prior approvals.
+            if reviews.publication_topics(*source) or reviews.publication_dates(*source):
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
+            document = self._releases.get_document_index_version(kb_id, doc_id)
+            table = self._releases.get_table_fact_index_version(kb_id, table_id)
+            if (
+                document is None
+                or document.document_index_version_id != doc_id
+                or table is None
+                or table.table_fact_index_version_id != table_id
+            ):
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
+            return KnowledgeBaseCandidateIndexBuildResult(
+                document_index_version=document,
+                table_fact_index_version=table,
+                document_artifact=reader.get_document_index_artifact(kb_id, doc_id),
+                table_fact_artifact=reader.get_table_fact_index_artifact(kb_id, table_id),
+            )
+        except KnowledgeBaseOperationsError:
+            raise
+        except Exception as exc:
+            raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE") from exc
 
     def create_profile_draft(
         self,
@@ -2054,6 +2123,10 @@ class KnowledgeBaseOperationsService:
         fingerprint = self._profile_index_embedding_fingerprint
         if (
             (builder is None and builder_factory is None)
+            or (
+                request.profile_update is not None
+                and (builder_factory is None or first_release_source is not None)
+            )
             or profile_authorizer is None
             or (
                 builder_factory is None
@@ -2103,6 +2176,11 @@ class KnowledgeBaseOperationsService:
                     **(
                         {"first_release_source": first_release_source}
                         if first_release_source is not None
+                        else {}
+                    ),
+                    **(
+                        {"profile_update": request.profile_update}
+                        if request.profile_update is not None
                         else {}
                     ),
                 )

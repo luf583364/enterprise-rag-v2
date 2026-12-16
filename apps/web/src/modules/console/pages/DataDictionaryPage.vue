@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleDialog from "../components/ConsoleDialog.vue";
 /* eslint-disable vue/html-closing-bracket-newline, vue/html-indent -- Prettier owns Vue template formatting. */
 import { computed, onMounted, ref } from "vue";
 import {
@@ -56,6 +57,7 @@ const noticeMessage = ref("");
 const editorOpen = ref(false);
 const batchOpen = ref(false);
 const editorDraft = ref<EntityDraft | null>(null);
+const historyOpen = ref(false);
 const publishConfirmOpen = ref(false);
 const rollbackTarget = ref<EntityRegistryRelease | null>(null);
 const rollbackReason = ref("");
@@ -237,6 +239,7 @@ async function confirmRollback(): Promise<void> {
       expected_active_release_id: runtime.value.active_release_id,
       reason: rollbackReason.value.trim(),
     });
+    historyOpen.value = false;
     rollbackTarget.value = null;
     rollbackReason.value = "";
     noticeMessage.value = `已激活历史版本 v${targetVersion}，发布快照与审计记录均保留。`;
@@ -297,15 +300,11 @@ function formatDate(value: string | null | undefined): string {
 
 <template>
   <div class="dict-page">
-    <ConsolePageHeader
-      crumb="治理"
-      title="数据字典 · 实体治理"
-      subtitle="维护逻辑实体、别名和来源绑定；只有通过校验并发布的不可变版本才会进入 Query Routing。"
-    >
+    <ConsolePageHeader title="数据字典 · 实体治理">
       <template #actions>
-        <StatusBadge :tone="runtime ? 'success' : 'warning'">
-          {{ runtime ? `运行 v${runtime.active_release_version}` : "待首次发布" }}
-        </StatusBadge>
+        <button class="ghost" type="button" :disabled="pageState !== 'ready' || Boolean(busyAction)" @click="historyOpen = true">
+          <History :size="16" />发布历史
+        </button>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
         <button
           type="button"
@@ -354,24 +353,15 @@ function formatDate(value: string | null | undefined): string {
         </button>
       </p>
 
-      <aside class="boundary-note">
-        <ShieldCheck :size="19" />
-        <div>
-          <strong>仅可选择已批准的逻辑字段</strong>
-          <span v-if="bindingOptions.length"
-            >已接入 {{ bindingOptions.length }} 个受控来源字段。创建绑定时请选择字段，并手动确认匹配值；不会显示数据库表、列或 SQL。</span
-          >
-          <span v-else
-            >当前没有可绑定的逻辑字段。字段目录保持 fail-closed，草稿可保存但不能启用发布。</span
-          >
-        </div>
-      </aside>
+      <p v-if="!bindingOptions.length" class="boundary-note" role="status">
+        暂无可用的逻辑字段，新增草稿暂不能启用。
+      </p>
 
       <section class="metrics" aria-label="实体字典状态概览">
         <article>
           <span>活动版本</span
           ><strong>{{ runtime ? `v${runtime.active_release_version}` : "未发布" }}</strong
-          ><small>{{ runtime ? formatDate(runtime.updated_at) : "运行时仍使用既有注册表" }}</small>
+          ><small>{{ runtime ? formatDate(runtime.updated_at) : "沿用既有配置" }}</small>
         </article>
         <article>
           <span>草稿实体</span><strong>{{ drafts.length }}</strong
@@ -379,11 +369,11 @@ function formatDate(value: string | null | undefined): string {
         </article>
         <article :class="{ warning: blockers.length }">
           <span>发布阻断</span><strong>{{ blockers.length }}</strong
-          ><small>{{ validation?.valid ? "确定性校验通过" : "发布前必须处理" }}</small>
+          ><small>{{ validation?.valid ? "校验通过" : "待处理" }}</small>
         </article>
         <article>
           <span>历史版本</span><strong>{{ releases.length }}</strong
-          ><small>发布快照不可修改</small>
+          >
         </article>
       </section>
 
@@ -391,14 +381,13 @@ function formatDate(value: string | null | undefined): string {
         <section class="panel drafts-panel" aria-labelledby="entity-drafts-title">
           <header class="panel-head">
             <div>
-              <p class="eyebrow">DRAFT REGISTRY</p>
               <h2 id="entity-drafts-title">实体草稿</h2>
             </div>
             <span>{{ drafts.length }} 项</span>
           </header>
           <div v-if="!drafts.length" class="empty-state">
             <strong>还没有实体草稿</strong>
-            <span>新增草稿不会影响当前运行时，只有发布版本才会生效。</span>
+            <span>草稿发布后生效。</span>
             <div class="empty-actions">
               <button type="button" class="ghost" @click="openBatchCreate">
                 <ClipboardPaste :size="15" />从 Excel 批量粘贴
@@ -462,7 +451,6 @@ function formatDate(value: string | null | undefined): string {
         <section class="panel validation-panel" aria-labelledby="validation-title">
           <header class="panel-head">
             <div>
-              <p class="eyebrow">PUBLICATION GATE</p>
               <h2 id="validation-title">发布校验</h2>
             </div>
             <StatusBadge :tone="validation?.valid ? 'success' : 'danger'">
@@ -480,12 +468,7 @@ function formatDate(value: string | null | undefined): string {
               >移除 <strong>{{ overview.preview.removed_entity_ids.length }}</strong></span
             >
           </div>
-          <div v-if="validation?.valid" class="validation-ok">
-            <CheckCircle2 :size="20" /><span
-              >当前草稿通过确定性校验。发布仍会校验草稿 revision 与活动版本指针。</span
-            >
-          </div>
-          <ul v-else class="issue-list" aria-label="发布阻断项">
+          <ul v-if="!validation?.valid" class="issue-list" aria-label="发布阻断项">
             <li v-for="issue in blockers" :key="`${issue.path}:${issue.code}`">
               <AlertTriangle :size="15" />
               <div>
@@ -517,16 +500,9 @@ function formatDate(value: string | null | undefined): string {
         </section>
       </div>
 
-      <section class="panel releases-panel" aria-labelledby="release-history-title">
-        <header class="panel-head">
-          <div>
-            <p class="eyebrow">IMMUTABLE HISTORY</p>
-            <h2 id="release-history-title">发布历史</h2>
-          </div>
-          <History :size="18" />
-        </header>
+      <ConsoleDialog v-if="historyOpen && !rollbackTarget" title="发布历史" size="drawer" @close="historyOpen = false">
         <div v-if="!releases.length" class="empty-state compact">
-          <span>尚无发布版本。首次发布后会在这里显示不可变快照。</span>
+          <span>尚无发布版本。</span>
         </div>
         <div v-else class="table-wrap">
           <table>
@@ -565,7 +541,7 @@ function formatDate(value: string | null | undefined): string {
                     type="button"
                     class="rollback"
                     :disabled="
-                      runtime?.active_release_id === release.release_id || Boolean(busyAction)
+                      !runtime || runtime.active_release_id === release.release_id || Boolean(busyAction)
                     "
                     :aria-label="`激活历史版本 v${release.release_version}`"
                     @click="openRollback(release)"
@@ -577,7 +553,7 @@ function formatDate(value: string | null | undefined): string {
             </tbody>
           </table>
         </div>
-      </section>
+      </ConsoleDialog>
     </template>
 
     <EntityDraftEditor
@@ -601,37 +577,11 @@ function formatDate(value: string | null | undefined): string {
       @save="saveBatchDrafts"
     />
 
-    <div
-      v-if="publishConfirmOpen"
-      class="modal-backdrop"
-      @click.self="publishConfirmOpen = false"
-      @keydown.esc="publishConfirmOpen = false"
-    >
-      <section
-        class="confirm-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="publish-confirm-title"
-      >
-        <header>
-          <div>
-            <p class="eyebrow">PUBLISH RELEASE</p>
-            <h2 id="publish-confirm-title">确认发布实体字典？</h2>
-          </div>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label="关闭发布确认"
-            @click="publishConfirmOpen = false"
-          >
-            <X :size="18" />
-          </button>
-        </header>
-        <p>
-          将把
-          {{ drafts.length }}
-          个草稿冻结为不可变版本，并原子切换当前运行时指针。发布不会连接业务数据库。
-        </p>
+    <ConsoleDialog
+v-if="publishConfirmOpen" title="确认发布实体字典？" close-label="关闭发布确认"
+      :busy="Boolean(busyAction)" @close="publishConfirmOpen = false">
+      <section class="confirm-dialog">
+        <p>将发布 {{ drafts.length }} 个实体草稿，新请求将使用新版本。</p>
         <p v-if="errorMessage" class="dialog-error" role="alert">{{ errorMessage }}</p>
         <dl>
           <div>
@@ -647,8 +597,9 @@ function formatDate(value: string | null | undefined): string {
             </dd>
           </div>
         </dl>
-        <footer>
-          <button type="button" class="ghost" @click="publishConfirmOpen = false">取消</button
+      </section>
+      <template #footer>
+          <button type="button" class="ghost" :disabled="Boolean(busyAction)" @click="publishConfirmOpen = false">取消</button
           ><button
             type="button"
             class="primary"
@@ -658,41 +609,14 @@ function formatDate(value: string | null | undefined): string {
           >
             {{ busyAction === "publish" ? "正在发布…" : "确认发布" }}
           </button>
-        </footer>
-      </section>
-    </div>
+      </template>
+    </ConsoleDialog>
 
-    <div
-      v-if="rollbackTarget"
-      class="modal-backdrop"
-      @click.self="rollbackTarget = null"
-      @keydown.esc="rollbackTarget = null"
-    >
-      <form
-        class="confirm-dialog"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rollback-confirm-title"
-        @submit.prevent="confirmRollback"
-      >
-        <header>
-          <div>
-            <p class="eyebrow">ACTIVATE HISTORY</p>
-            <h2 id="rollback-confirm-title">激活历史版本 v{{ rollbackTarget.release_version }}</h2>
-          </div>
-          <button
-            type="button"
-            class="icon-button"
-            aria-label="关闭回滚确认"
-            @click="rollbackTarget = null"
-          >
-            <X :size="18" />
-          </button>
-        </header>
-        <p>
-          该操作只切换活动指针，不会删除当前或历史快照。新请求将使用目标版本，已固定版本的请求保持原状态或
-          fail closed。
-        </p>
+    <ConsoleDialog
+v-if="rollbackTarget" :title="`激活历史版本 v${rollbackTarget.release_version}`"
+      :busy="Boolean(busyAction)" @close="rollbackTarget = null">
+      <form id="activate-release" class="confirm-dialog" @submit.prevent="confirmRollback">
+        <p>新请求将切换到此版本，当前和历史快照均会保留。</p>
         <p v-if="errorMessage" class="dialog-error" role="alert">{{ errorMessage }}</p>
         <label
           ><span>激活原因（进入审计）</span
@@ -703,19 +627,20 @@ function formatDate(value: string | null | undefined): string {
             placeholder="说明为什么需要激活该历史版本"
           />
         </label>
-        <footer>
-          <button type="button" class="ghost" @click="rollbackTarget = null">取消</button
+      </form>
+      <template #footer>
+          <button type="button" class="ghost" :disabled="Boolean(busyAction)" @click="rollbackTarget = null">取消</button
           ><button
             type="submit"
             class="primary"
+            form="activate-release"
             data-testid="confirm-rollback"
             :disabled="!rollbackReason.trim() || busyAction === 'rollback'"
           >
             {{ busyAction === "rollback" ? "正在切换…" : "确认激活" }}
           </button>
-        </footer>
-      </form>
-    </div>
+      </template>
+    </ConsoleDialog>
   </div>
 </template>
 
@@ -796,27 +721,12 @@ function formatDate(value: string | null | undefined): string {
   color: currentColor;
 }
 .boundary-note {
-  display: flex;
-  gap: 11px;
-  align-items: start;
+  margin: 0;
   padding: 13px 15px;
   border: 1px solid rgba(var(--c-brand-rgb), 0.15);
   border-radius: 10px;
   color: var(--console-primary-ink);
   background: var(--console-primary-soft);
-}
-.boundary-note svg {
-  flex: none;
-  margin-top: 2px;
-}
-.boundary-note div {
-  display: grid;
-  gap: 2px;
-}
-.boundary-note span {
-  color: var(--console-text-secondary);
-  font-size: var(--text-caption);
-  line-height: 1.6;
 }
 .metrics {
   display: grid;
@@ -867,8 +777,7 @@ function formatDate(value: string | null | undefined): string {
   padding: 14px 16px;
   border-bottom: var(--border-width) solid var(--console-border);
 }
-.panel-head h2,
-.confirm-dialog h2 {
+.panel-head h2 {
   margin: 3px 0 0;
   color: var(--console-text-primary);
   font-size: 17px;
@@ -876,13 +785,6 @@ function formatDate(value: string | null | undefined): string {
 .panel-head > span {
   color: var(--console-text-muted);
   font-size: var(--text-caption);
-}
-.eyebrow {
-  margin: 0;
-  color: var(--console-primary-ink);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.12em;
 }
 .table-wrap {
   overflow: auto;
@@ -991,17 +893,6 @@ tbody tr:hover td {
   color: var(--console-text-primary);
   font-size: var(--text-section);
 }
-.validation-ok {
-  display: flex;
-  gap: 9px;
-  padding: 17px;
-  color: var(--console-success);
-  font-size: var(--text-caption);
-  line-height: 1.6;
-}
-.validation-ok svg {
-  flex: none;
-}
 .issue-list {
   display: grid;
   gap: 8px;
@@ -1054,33 +945,7 @@ tbody tr:hover td {
   min-height: 30px;
   padding: 0 10px;
 }
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(26, 28, 25, 0.42);
-  
-}
-.confirm-dialog {
-  display: grid;
-  gap: 17px;
-  width: min(520px, 100%);
-  padding: 24px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 14px;
-  background: var(--console-card-bg);
-  box-shadow: 0 28px 80px rgba(23, 24, 22, 0.24);
-}
-.confirm-dialog > header,
-.confirm-dialog > footer {
-  display: flex;
-  align-items: start;
-  justify-content: space-between;
-  gap: 12px;
-}
+.confirm-dialog { display:grid; gap:16px; }
 .confirm-dialog > p {
   margin: 0;
   color: var(--console-text-secondary);
@@ -1126,9 +991,6 @@ tbody tr:hover td {
 .confirm-dialog textarea {
   width: 100%;
   resize: vertical;
-}
-.confirm-dialog > footer {
-  justify-content: flex-end;
 }
 @media (max-width: 1120px) {
   .metrics {

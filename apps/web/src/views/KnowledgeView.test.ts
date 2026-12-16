@@ -78,7 +78,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain('v-if="readOnlyMode"');
     expect(source).toContain("可访问知识库");
     expect(source).toContain("当前没有可访问的知识库");
-    expect(source).toContain("管理员尚未向你或你的部门授予知识库查询范围");
+    expect(source).toContain("当前没有可访问的知识库");
 
     const mounted = source.match(/onMounted\(\(\) => \{[\s\S]*?^\}\);/m)?.[0] ?? "";
     expect(mounted).toContain("if (canManageKnowledge.value)");
@@ -87,7 +87,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
   });
 
   it("keeps automatic server-side knowledge routing authoritative", () => {
-    expect(source).toContain("系统将在授权范围内自动选库");
+    expect(source).toContain("@click=\"openReadableDialogue\"");
     expect(source).toContain('router.push("/dialogue")');
     expect(source).not.toContain("router.push(`/dialogue?kb_id=");
   });
@@ -98,7 +98,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("正在读取知识库");
     expect(source).toContain("知识库列表加载失败");
     expect(source).toContain("当前还没有知识库");
-    expect(source).toContain("不会使用示例空间替代真实结果");
+    expect(source).not.toContain("示例空间");
   });
 
   it("shows Release-backed retrieval state instead of a hardcoded algorithm label", () => {
@@ -216,6 +216,7 @@ describe("KnowledgeView chunk preview", () => {
     expect(source).toContain("adminApi.downloadFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.reprocessFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.deleteFile(store.apiKey, file.file_id, file.kb_id)");
+    expect(source).toContain("删除后整库将暂停自动检索");
     expect(adminApiSource).toContain("kb_id=${encodeURIComponent(kbId)}");
   });
 
@@ -411,6 +412,16 @@ describe("KnowledgeView temporary legacy import", () => {
 });
 
 describe("KnowledgeView governance access control", () => {
+  it("separates routine file work, grants and history and keeps failed uploads visible", () => {
+    for (const panel of ["files", "access", "history"]) {
+      expect(source).toContain(`@click="detailPanel = '${panel}'"`);
+      expect(source).toContain(`v-show="detailPanel === '${panel}'"`);
+    }
+    expect(source).toContain('v-if="uploading || uploadStats.failed"');
+    expect(source).toContain('@click="retryFailedUploads"');
+    expect(source).not.toContain("shortId(file.file_id)");
+  });
+
   it("shows access control only to a session with grant-read capability", () => {
     expect(source).toContain("KnowledgeBaseAccessControl");
     expect(source).toContain("v-if=\"auth.hasCapability('authorization.grant.read')\"");

@@ -516,6 +516,7 @@ class RetrievalPlanner:
 
 
 _ALLOWED_METADATA_FILTERS = {
+    "file_id_in",
     "source_span_in",
     "revision_content_hash",
     "revision_id",
@@ -558,6 +559,12 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     unknown = set(value) - _ALLOWED_METADATA_FILTERS
     if unknown:
         raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
+    if "file_id_in" in value and (
+        not isinstance(value["file_id_in"], tuple)
+        or not value["file_id_in"]
+        or any(not isinstance(doc, str) or not doc.strip() for doc in value["file_id_in"])
+    ):
+        raise ValueError("invalid document selection")
     if "source_span_in" in value and (
         not isinstance(value["source_span_in"], (list, tuple))
         or not value["source_span_in"]

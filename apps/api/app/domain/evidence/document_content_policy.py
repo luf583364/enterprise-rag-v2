@@ -23,6 +23,10 @@ def allows_undated_content(goal: GoalSpecV2, *, query: str, enabled: bool) -> bo
     text = query + "\n" + goal.standalone_query
     # A source filename is not a business date; dates outside it still apply.
     source_names = {subject.display_label for subject in goal.subjects}
+    if goal.document_answer_purpose == "document_content" and source_names:
+        from app.domain.agent_run.resolver import mask_bound_document_titles
+
+        text = mask_bound_document_titles(text, tuple(s.display_label for s in goal.subjects))
     text = NAMED_FILE_REFERENCE_RE.sub(
         lambda match: "" if match.group("name") in source_names else match.group(), text
     )

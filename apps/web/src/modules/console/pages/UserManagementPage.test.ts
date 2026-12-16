@@ -54,9 +54,10 @@ describe("UserManagementPage", () => {
     expect(html).toContain("没有符合当前条件的人员。");
   });
 
-  it("keeps the resource-access boundary note below the directory", async () => {
+  it("keeps the directory free of redundant permission guidance", async () => {
     const html = await renderPage();
-    expect(html.indexOf("操作范围以当前权限为准；部门归属不等于资源访问授权。")).toBeGreaterThan(html.indexOf("</table>"));
+    expect(html).toContain("</table>");
+    expect(html).not.toContain("操作范围以当前权限为准");
     expect(html).not.toContain("IDENTITY &amp; ACCESS");
   });
 
@@ -140,7 +141,7 @@ describe("UserManagementPage", () => {
     expect(source).toContain("membership_type");
     expect(source).toContain("access_enabled");
     expect(source).toContain("SECONDARY");
-    expect(source).toContain("不会自动授予知识库访问权限");
+    expect(source).toContain("组织访问标记（不授予资源权限）");
     expect(source).not.toContain("SECONDARY 自动获得 KB 权限");
   });
 

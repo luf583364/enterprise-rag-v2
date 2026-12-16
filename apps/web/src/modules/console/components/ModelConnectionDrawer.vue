@@ -452,18 +452,17 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
             <label class="wide">获准接收方<AppSelect :model-value="value.input.destination_id" :options="availableDestinations.map(item => ({ value: item.destination_id, label: item.display_name }))" aria-label="获准接收方" @update:model-value="chooseDestination" /></label>
             <div v-if="!destination" class="notice wide" role="status"><p>{{ destinationHint }}</p><button type="button" class="text-button" :disabled="busy || saving" @click="emit('refresh-destinations')">重新读取地址</button></div>
             <label v-if="provider && provider.adapter_ids.length !== 1" class="wide">接入协议<AppSelect v-model="value.input.adapter_id" :options="provider.adapter_ids.map(id => ({ value: id, label: id }))" aria-label="接入协议" /></label>
-            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" maxlength="2048" type="url" placeholder="选择供应商后自动填写已登记地址"><small>使用与所选供应商、地区对应的 API Key；自定义服务需选择已登记地址。</small></label>
-            <label class="wide">连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称"><small>根据所选供应商自动填写，可改成便于区分的名称；留空时使用供应商名称。</small></label>
-            <label v-if="value.input.provider_key === 'custom'" class="wide">自定义服务图标（选填）<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="连接图标" :disabled="busy || saving" @change="uploadLogo"><small>仅用于区分自建服务，不影响模型调用。不上传则使用默认图标。PNG / JPEG / WebP，最大 256 KiB、1024 像素。</small></label>
+            <label class="wide">服务地址<input v-model="value.input.base_url" aria-label="服务地址" maxlength="2048" type="url" placeholder="选择供应商后自动填写已登记地址"></label>
+            <label class="wide">连接名称<input v-model="value.input.display_name" aria-label="连接名称" maxlength="80" placeholder="默认使用供应商名称"></label>
+            <label v-if="value.input.provider_key === 'custom'" class="wide">自定义服务图标（选填）<input type="file" accept="image/png,image/jpeg,image/webp" aria-label="连接图标" :disabled="busy || saving" @change="uploadLogo"><small>PNG / JPEG / WebP，最大 256 KiB、1024 像素。</small></label>
           </div>
         </section>
       </template>
       <template v-else-if="value.input.service_kind === 'model'">
         <section class="catalog" aria-label="模型目录" :aria-busy="busy">
           <div class="section-heading"><h3>模型目录 <small v-if="catalog">{{ catalog.entries.length }} 个候选模型</small></h3><ConsoleRefreshButton v-if="supportsCatalog" :disabled="busy || saving || !canDiscover" :loading="busy" label="重新获取" @refresh="refreshCatalog" /></div>
-          <p v-if="!supportsCatalog" class="muted">当前连接协议暂未接入账号模型查询，可从内置候选中选择或填写模型 ID。</p>
-          <p v-else class="muted">根据连接信息获取模型；选择需要的模型加入下方列表，目录列出不代表调用成功。</p>
-          <p v-if="catalog?.entries.some(item => item.documentation_unavailable)" class="notice">官方资料暂时无法核对。带日期的版本为上次核对记录。</p>
+          <p v-if="!supportsCatalog" class="muted">此协议不支持账号目录</p>
+          <p v-if="catalog?.entries.some(item => item.documentation_unavailable)" class="notice">官方版本信息未更新</p>
           <p v-if="catalog?.error_code" role="status" class="notice">获取失败（{{ catalog.error_code }}）。保留的旧目录仅供参考，可重试或手动填写。</p>
           <p v-if="catalog?.entries.some(item => item.account_listed && item.needs_review && (!item.model_kind || item.model_kind === 'chat'))" class="muted">部分型号缺少容量参数。选择后可在“编辑模型”中查看来源并补齐参数。</p>
           <input v-if="catalog?.entries.length" v-model="filter" aria-label="筛选模型" placeholder="搜索名称、模型 ID 或版本">
@@ -483,7 +482,7 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
             </button>
           </div>
         </section>
-        <label v-if="!connection">默认对话模型<AppSelect v-model="defaultModel" :options="defaultOptions" aria-label="本次默认对话模型" /><small>保存并启用时生效；专用任务的独立分配保持不变。</small></label>
+        <label v-if="!connection">默认对话模型<AppSelect v-model="defaultModel" :options="defaultOptions" aria-label="本次默认对话模型" /></label>
         <div class="section-heading"><h3>已选模型 <small>{{ selectedCount }} 个</small></h3><button type="button" class="add-model" @click="manualModel()"><Plus :size="16" />手动添加模型</button></div>
 
         <div class="selected-list">
@@ -499,7 +498,6 @@ function selectVisible() { for (const candidate of candidates.value) addModel(ca
           </article>
         </div>
       </template>
-      <p v-else class="notice">搜索服务使用独立凭据，保存后在主页面“搜索服务”中分配。</p>
     </form>
     <template #footer="{ close: requestClose }">
       <footer>

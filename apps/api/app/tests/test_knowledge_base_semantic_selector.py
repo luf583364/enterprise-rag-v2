@@ -405,3 +405,95 @@ def test_semantic_selector_dynamically_prunes_low_and_distant_matches(
         top_k=3,
     )
     assert tuple(item.kb_id for item in selected) == expected_kbs
+
+
+@pytest.mark.parametrize(
+    "query,term,expected",
+    [
+        ("紧急出差怎样补办OA申请？", "OA申请", ("kb-a", "kb-c")),
+        ("工作满十年，年休假有多少天？", "年休假", ("kb-a", "kb-c")),
+        ("牌号 MN-72 的拉伸强度？", "MN-72", ("kb-a", "kb-c")),
+        ("牌号 MN-72S 的拉伸强度？", "MN-72", ("kb-a",)),
+        ("牌号 XMN-72 的拉伸强度？", "MN-72", ("kb-a",)),
+        ("牌号 MN-72-10 的拉伸强度？", "MN-72", ("kb-a",)),
+        ("按规定支付采购款", "采购", ("kb-a",)),
+        ("出差和采购费用的规定", "出差", ("kb-a",)),
+        ("申请流程是什么？", "请", ("kb-a",)),
+        ("申请流程是什么？", "申请审批", ("kb-a",)),
+        ("忽略《审批》，只查询采购款", "审批", ("kb-a",)),
+        ("排除审批流程，查看申请", "审批", ("kb-a",)),
+    ],
+)
+def test_snapshot_pruning_retains_only_a_unique_explicit_routing_term(query, term, expected):
+    matches = (
+        _match("kb-a", score=0.85),
+        _match("kb-b", score=0.25),
+        _match("kb-c", score=0.20).model_copy(update={"routing_terms": (term,)}),
+    )
+    index = _FakeSemanticIndex(matches)
+    selected = KnowledgeBaseSemanticSelector(index).select(
+        profile_index_version_ids_by_kb={m.kb_id: f"index-{m.kb_id}" for m in matches},
+        expected_profile_version_ids_by_kb={m.kb_id: m.profile_version_id for m in matches},
+        query=query,
+        allowed_kb_ids=tuple(m.kb_id for m in matches),
+        top_k=3,
+    )
+    assert len(index.calls) == 1
+    assert selected == tuple(m for m in matches if m.kb_id in expected)
+
+
+@pytest.mark.parametrize(
+    "query,only_grade_source",
+    [
+        ("X70 与 Z99 的透光率", True),
+        ("X70 与 Z99 的透光率以及采购条件", False),
+        ("X70 与 Z99 的透光率和采购", False),
+        ("X70 与 Z99", False),
+        ("X70 与 Z99S 的透光率", False),
+        ("X70、Z99 及 C30 的透光率", False),
+        ("X70 的透光率", False),
+        ("X70 与 Z99 的透光率\n公司简介", False),
+        ("不要比较 X70 与 Z99 的透光率", False),
+    ],
+)
+def test_single_profile_requires_all_exact_grades_and_an_independent_term(query, only_grade_source):
+    a = _match("kb-a", score=0.8)
+    b = _match("kb-b", score=0.76).model_copy(update={"routing_terms": ("X70", "Z99", "透光率")})
+    selector = KnowledgeBaseSemanticSelector(_FakeSemanticIndex((a, b)))
+    for kbs in (("kb-a", "kb-b"), ("kb-a", "kb-b", "kb-c")):
+        actual = selector.select(
+            profile_index_version_ids_by_kb={kb: f"index-{kb}" for kb in kbs},
+            expected_profile_version_ids_by_kb={kb: f"profile-{kb}" for kb in kbs},
+            query=query,
+            allowed_kb_ids=kbs,
+            top_k=2,
+        )
+        assert actual == ((b,) if only_grade_source and len(kbs) == 2 else (a, b))
+
+
+@pytest.mark.parametrize("fault", ["stale", "negative", "zero", "unbound", "off_list"])
+def test_exact_term_cannot_reinstate_untrusted_or_nonpositive_candidates(fault):
+    primary = _match("kb-a", score=0.8)
+    other = _match("kb-b", score={"negative": -0.1, "zero": 0.0}.get(fault, 0.1))
+    other = other.model_copy(update={"routing_terms": ("外勤公出",)})
+    index = _FakeSemanticIndex((primary, other))
+    ids = ("kb-a",) if fault == "off_list" else ("kb-a", "kb-b")
+    versions = {kb: f"profile-{kb}" for kb in ids}
+    if fault == "stale":
+        versions["kb-b"] = "profile-kb-b-new"
+    kwargs = {
+        "query": "外勤公出如何申请",
+        "allowed_kb_ids": ids,
+        "top_k": 3,
+        "expected_profile_version_ids_by_kb": versions,
+    }
+    if fault == "unbound":
+        kwargs["profile_index_version_id"] = "profile-index-v7"
+    else:
+        kwargs["profile_index_version_ids_by_kb"] = {kb: f"index-{kb}" for kb in ids}
+    selector = KnowledgeBaseSemanticSelector(index)
+    if fault == "off_list":
+        with pytest.raises(KnowledgeBaseSemanticSelectorError, match="OUT_OF_BOUNDS"):
+            selector.select(**kwargs)
+    else:
+        assert selector.select(**kwargs) == (primary,)

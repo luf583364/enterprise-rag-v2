@@ -115,7 +115,7 @@ def project_goal_composite_answer_view(
     """Expose the sealed composite Delivery through the existing AnswerView boundary."""
 
     _, body, catalog, knowledge_entries = _compose(
-        projection, document_narrative=document_narrative
+        projection, document_narrative=document_narrative, canonical=False
     )
     business_evidence_ids = {
         citation.citation_id: evidence_id
@@ -192,10 +192,20 @@ def render_goal_composite_delivery_text(
     }:
         raise ValueError("GOAL_COMPOSITE_DELIVERY_VERSION_UNSUPPORTED")
     projection = type(projection).model_validate(projection.model_dump(mode="json"))
-    return _compose(projection, document_narrative=document_narrative)[1]
+    from app.application.delivery.knowledge_answer_blocks import knowledge_answer_text
+
+    _, body, catalog, entries = _compose(
+        projection, document_narrative=document_narrative, canonical=False
+    )
+    return knowledge_answer_text(body, entries, catalog)
 
 
-def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: bool = False):
+def _compose(
+    request: GoalCompositeDeliveryProjectionV1,
+    *,
+    document_narrative: bool = False,
+    canonical: bool = True,
+):
     route, grant, status = request.route_plan, request.grant, request.status
     route_hash = canonical_sha256(route)
     deadline = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
@@ -265,10 +275,12 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             or request.report_artifacts
         ):
             raise ValueError("GOAL_FACT_PARTIAL_KNOWLEDGE_ONLY")
-        from app.application.delivery.goal_delivery_projection import render_goal_delivery_text
+        from app.application.delivery.goal_delivery_projection import render_goal_claim_text
 
         text = (
-            render_goal_delivery_text(knowledge, document_narrative=document_narrative)
+            render_goal_claim_text(
+                knowledge, document_narrative=document_narrative, canonical=canonical
+            )
             if knowledge.outcome in {"ready", "partial", "insufficient"}
             else "\n\n".join(render_goal_delivery_entry(e, {}) for e in knowledge.entries)
         )

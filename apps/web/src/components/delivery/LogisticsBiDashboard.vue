@@ -166,13 +166,13 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
     <template v-if="results.length">
       <div class="logistics-status">
         <Info :size="16" aria-hidden="true" />
-        <p>{{ partial ? '本次结果含数据限制，请结合口径说明使用。' : '按实际出库月份汇总；点击图表或月份按钮查看当月数据。' }}</p>
+        <p v-if="partial">本次结果含数据限制，请结合口径说明使用。</p>
         <button type="button" @click="showSources">查看口径 <ArrowDown :size="14" aria-hidden="true" /></button>
       </div>
       <div class="logistics-analysis">
         <section class="logistics-trend" aria-label="物流月度趋势">
           <header class="logistics-section-head">
-            <div><h2>发运节奏</h2><p>点击图中月份切换观察 · 两项指标独立刻度</p></div>
+            <div><h2>发运节奏</h2><p>两项指标独立刻度</p></div>
             <div class="logistics-chart-key" aria-live="polite">
               <span><i aria-hidden="true" />观察 {{ selectedMonth || '—' }}</span>
               <span v-if="comparisonMonth"><i class="is-comparison" aria-hidden="true" />对照 {{ comparisonMonth }}</span>
@@ -192,7 +192,7 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
         <aside class="logistics-focus" aria-label="月份观察">
           <header>
             <div class="logistics-focus__heading"><span class="logistics-tag">月份对照</span><button type="button" :disabled="!comparisonMonth" aria-label="交换观察与对照月份" @click="swapMonths"><ArrowLeftRight :size="15" aria-hidden="true" />交换</button></div>
-            <h2 aria-live="polite">{{ selectedMonth || '暂无月份' }}</h2><p>当前观察月份 · 在下方选择月份</p>
+            <h2 aria-live="polite">{{ selectedMonth || '暂无月份' }}</h2>
           </header>
           <div class="logistics-compare-picker">
             <span>对照月份</span>
@@ -212,7 +212,7 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
               <span>{{ comparisonMonth === month ? '对照' : month.slice(0, 4) }}</span>{{ month.slice(5) }}月
             </button>
           </div>
-          <p class="logistics-focus__note">在本次查询期间内对照；缺失值为“—”，不代表零。</p>
+          <p class="logistics-focus__note">“—” 表示缺失值</p>
           <div class="logistics-focus__links">
             <button v-for="panel in panels" :key="panel.id" type="button" :disabled="!panel.table" @click="showDetails(panel.id)">查看{{ panel.label }}明细 <ArrowDown :size="14" aria-hidden="true" /></button>
           </div>
@@ -220,7 +220,7 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
       </div>
       <section ref="detailsElement" class="logistics-details" aria-label="物流月度明细">
         <header class="logistics-dashboard__heading">
-          <h2>月度明细</h2><span>双指标同屏对照 · 完整精度 · 可分别展开、复制</span>
+          <h2>月度明细</h2>
         </header>
         <div class="logistics-details__grid">
           <section v-for="panel in panels" :key="panel.id" class="logistics-detail" :data-metric="panel.id" :aria-label="`${panel.label}明细`" tabindex="-1">
@@ -236,11 +236,9 @@ function chartOption(chart: ChartBlockV2, index: number): EChartsCoreOption {
       <details ref="sourcesElement" class="logistics-sources" aria-label="数据范围与来源">
         <summary><Info :size="17" aria-hidden="true" /><strong>口径与数据说明</strong><span>{{ partial ? '含限制说明与引用来源' : '查看来源、数据截止与引用' }}</span><ChevronDown :size="17" aria-hidden="true" /></summary>
         <div class="logistics-sources__body">
-          <p class="logistics-dashboard__note">两项指标按同一所选期间分别查询；总量、月度值及限制均以各自返回结果为准。</p>
           <div v-for="panel in panels" :key="panel.id" class="logistics-source">
             <template v-if="panel.response && panel.notes">
               <h3>{{ panel.label }}</h3>
-              <p class="logistics-dashboard__note">来源：{{ panel.response.source_id }} · 数据截止：{{ panel.response.answer_view.data_as_of || '来源未提供' }}</p>
               <AnswerViewRenderer :view-model="panel.notes" compact-sources />
             </template>
           </div>

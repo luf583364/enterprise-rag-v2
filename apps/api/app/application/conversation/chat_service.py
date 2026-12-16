@@ -150,6 +150,7 @@ from app.application.analysis.goal_analysis_handoff import (
     build_goal_analysis_request_v5,
 )
 from app.application.analysis.goal_document_analysis import analyze_goal_documents
+from app.domain.query_routing.intent_taxonomy import bound_point_difference
 from app.application.delivery.goal_verified_section_delivery import (
     goal_verified_section_consumer,
     revalidate_goal_knowledge_scope,
@@ -1688,6 +1689,7 @@ async def _stream_multi_goal_handoff(
             )
             clarification = handoff.route.clarification
             if clarification is not None:
+                terminal_progress = "limited"
                 reason, message = "ROUTE_PLAN_CLARIFY", clarification.safe_question
             else:
                 stage = "evidence"
@@ -2123,6 +2125,7 @@ async def _stream_multi_goal_handoff(
                             and all(
                                 goal.goal_type == "knowledge.question_answer"
                                 and goal.output_intent != "document_catalog"
+                                and not bound_point_difference(goal)
                                 and not (
                                     getattr(
                                         get_settings().flags,
@@ -2429,6 +2432,7 @@ async def _stream_multi_goal_handoff(
                                             )
                                         )
                                         if clarification is not None:
+                                            terminal_progress = "limited"
                                             logger.info(
                                                 "subject clarification request_id=%s pending_id=%s goal_id=%s options=%s",
                                                 request_id,
@@ -2711,6 +2715,7 @@ async def _stream_multi_goal_handoff(
                             and all(
                                 g.goal_type == "knowledge.question_answer"
                                 and g.output_intent != "document_catalog"
+                                and not bound_point_difference(g)
                                 and not (
                                     getattr(
                                         get_settings().flags,
@@ -4439,7 +4444,7 @@ async def _stream_standard_chat_pipeline(
             sub_queries = await _decompose_if_multi(
                 question_decomposer, resolution.standalone_query
             )
-            async for event in _run_doc_answer(
+            document_events = _run_doc_answer(
                 resolution,
                 request,
                 answer_service=answer_service,
@@ -4460,9 +4465,11 @@ async def _stream_standard_chat_pipeline(
                 observe_context_assembly=observe_budget_assembly,
                 document_primary_consumer=run_document_primary,
                 delivery_view_consumer=delivery_view_consumer,
-            ):
-                query_log.observe(event)
-                yield event
+            )
+            async with aclosing(document_events):
+                async for event in document_events:
+                    query_log.observe(event)
+                    yield event
         elif answer_target == "record_lookup":
             if governed_record_lookup_primary is not None or governed_database_required:
                 if (

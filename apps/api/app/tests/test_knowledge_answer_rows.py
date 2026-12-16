@@ -163,3 +163,73 @@ def test_direct_provider_rows_are_reviewed_individually_in_one_verification_call
         "knowledge_answer",
         "knowledge_verify",
     ]
+
+
+def test_shared_grade_heading_cannot_supply_numeric_values_or_switch_grades():
+    source = "table_title: 样品\nheaders: 型号 / 强度(MPa)\nrow: 型号={}; 强度(MPa)={}"
+    data = [("A12X", "3"), ("B16Y", "4")]
+    value = knowledge_input(*(source.format(*pair) for pair in data), query="两个产品的强度？")
+    evidence = sorted(value.evidence.items, key=lambda item: item.candidate.content.text)
+    material = {
+        "evidence": [
+            {
+                "evidence_id": item.evidence_id,
+                "file_name": "样品2024(1).docx",
+                "text": item.candidate.content.text,
+            }
+            for item in evidence
+        ]
+    }
+    rows = [
+        {
+            "title": "样品目录：A12X 与 B16Y 典型强度",
+            "columns": ["型号", "强度(MPa)"],
+            "cells": list(pair),
+            "evidence_ids": [item.evidence_id],
+        }
+        for pair, item in zip(data, evidence, strict=True)
+    ]
+
+    def issues():
+        proposal = KnowledgeGoalDraft.model_validate(
+            {"requirement_id": "r", "answer": draft(*rows)}
+        )
+        return knowledge_candidate_number_issues(material, [proposal])
+
+    assert not issues()
+    completion = Completion(json.dumps(draft(*rows)))
+    candidates = KnowledgeQuestionAnswerStrategy(completion).propose(value)
+    assert len(candidates.claims) == 2
+    assert [x.text.splitlines()[0] for x in candidates.claims] == ["### 样品目录：典型强度"] * 2
+    assert [x.evidence_ids for x in candidates.claims] == [(x.evidence_id,) for x in evidence]
+
+    def verify(request):
+        claims = json.loads(request.prompt.split("\n", 1)[1])["CLAIMS"]
+        assert all(len(x["evidence_ids"]) == 1 for x in claims)
+        return json.dumps(
+            {
+                "decisions": [
+                    {
+                        "claim_id": x["claim_id"],
+                        "outcome": "supported",
+                        "relevance": "answers_question",
+                        "evidence_ids": x["evidence_ids"],
+                    }
+                    for x in claims
+                ]
+            }
+        )
+
+    completion.outputs.append(verify)
+    result = ClaimVerifierV2(
+        semantic_verifier=KnowledgeSemanticEntailmentVerifier(completion)
+    ).verify(value, candidates)
+    assert len(result.verified_claims) == 2
+    for claim, item in zip(result.verified_claims, evidence, strict=True):
+        assert [ref.evidence_id for ref in claim.evidence_refs] == [item.evidence_id]
+    for number in ("4", "12", "16", "3%"):
+        rows[0]["cells"][1] = number
+        assert issues()[0]["unsupported_numbers"] == [number]
+    for grade in ("B16Y", "C12X"):
+        rows[0]["cells"] = [grade, "3"]
+        assert issues()

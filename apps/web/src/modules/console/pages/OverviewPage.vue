@@ -121,11 +121,7 @@ function kbHealthTone(status: KbHealthStatus): "success" | "info" | "warning" | 
 <template>
   <div class="overview-page">
     <section class="overview-intro">
-      <ConsolePageHeader
-        crumb="工作台"
-        title="运行总览"
-        subtitle="查看平台请求、检索与问题处理的整体运行情况。"
-      >
+      <ConsolePageHeader title="运行总览">
         <template #actions>
           <StatusBadge tone="success">运行数据</StatusBadge>
           <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />

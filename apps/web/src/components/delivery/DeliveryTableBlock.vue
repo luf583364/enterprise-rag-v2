@@ -73,7 +73,7 @@ function displayCell(cell?: DataTableCellV1): string {
     </DynamicResultTable>
     <p v-if="!receiving && tableBlock.row_count > tableBlock.rows.length" class="table-note">
       当前展示 {{ tableBlock.rows.length }} /
-      {{ tableBlock.row_count }} 行，完整结果请通过受治理制品查看。
+      {{ tableBlock.row_count }} 行
     </p>
   </section>
 </template>

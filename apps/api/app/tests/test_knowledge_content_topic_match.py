@@ -6,6 +6,7 @@ import pytest
 
 from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.core.config import FeatureFlags
+from app.domain.agent_run.understanding import SubjectMentionV1
 from app.domain.evidence.goal_admission_context import GoalDocumentAdmissionContextV5
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
@@ -17,19 +18,21 @@ from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime
 from app.tests.test_authorized_knowledge_base_snapshot import NOW
 
 
-@pytest.mark.anyio
-async def test_literal_topic_proof_rechecks_original_excerpt_and_preserves_rollback(
-    tmp_path, monkeypatch
-):
+def _topic_runtime(tmp_path, monkeypatch, labels):
     from app.tests import test_multi_goal_route_entry_v1 as routing
     from app.tests import test_multi_goal_runtime_handoff as runtime_module
 
     def case():
         candidate, envelope, packet = _query_context(
-            (("介绍 governed", "knowledge.question_answer"),)
+            (("介绍 " + " 和 ".join(labels), "knowledge.question_answer"),)
         )
         goal = candidate.goal_candidates[0].model_copy(
-            update={"subject_mentions": ({"subject_id": "topic", "label": "governed"},)}
+            update={
+                "subject_mentions": tuple(
+                    SubjectMentionV1(subject_id=f"topic-{index}", label=label)
+                    for index, label in enumerate(labels)
+                )
+            }
         )
         candidate = type(candidate).model_validate(
             {**candidate.model_dump(mode="json"), "goal_candidates": [goal.model_dump(mode="json")]}
@@ -63,6 +66,44 @@ async def test_literal_topic_proof_rechecks_original_excerpt_and_preserves_rollb
         record for record in source.records if record.knowledge_base.kb_id in ids
     )
     runtime._knowledge_undated_content_v1 = True
+    return handoff, runtime
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("labels", [("reviewed",), ("reviewed", "governed")])
+async def test_content_match_preserves_current_reviewed_topic(tmp_path, monkeypatch, labels):
+    from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
+
+    handoff, runtime = _topic_runtime(tmp_path, monkeypatch, labels)
+
+    class Reader:
+        def active_topic_review_for(self, lineage):
+            return DocumentTopicReviewV1(
+                document_id=lineage.document_id,
+                revision_id=lineage.document_revision_id,
+                content_hash=lineage.content_hash,
+                topics=("reviewed",),
+                reviewed_by="reviewer",
+                reviewed_at=NOW,
+            ), "a" * 64
+
+    runtime._topic_review_reader = Reader()
+    runtime._knowledge_content_topic_match_v1 = True
+    runtime._subject_clarification_v1 = True
+    outcome = await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
+    context = outcome.admission_context
+    assert context.topic_proofs
+    expected = tuple(sorted(s.subject_id for s in handoff.route.goals[0].subjects))
+    assert len(expected) == len(labels)
+    assert all(item.observed_subject_refs == expected for item in context.items)
+    assert bool(getattr(context, "content_subject_matches", ())) == ("governed" in labels)
+
+
+@pytest.mark.anyio
+async def test_literal_topic_proof_rechecks_original_excerpt_and_preserves_rollback(
+    tmp_path, monkeypatch
+):
+    handoff, runtime = _topic_runtime(tmp_path, monkeypatch, ("governed",))
     disabled = await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
     assert all(item.observed_subject_refs == () for item in disabled.admission_context.items)
     runtime._goal_replay.clear()
@@ -147,9 +188,22 @@ def test_topic_rule_defaults_off(monkeypatch):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("condition", ["", "，按2026年的情况", "，按最新版本"])
+@pytest.mark.parametrize(
+    ("title", "question", "output", "condition"),
+    [
+        ("产品手册2024.pdf", "介绍公司", "answer", ""),
+        ("产品手册2024.pdf", "介绍公司", "answer", "，按2026年的情况"),
+        ("产品手册2024.pdf", "介绍公司", "answer", "，按最新版本"),
+        ("检验规范2024.png", "解释取样方式", "answer", ""),
+        ("流程图.JPG", "说明办理顺序", "answer", ""),
+        ("报销细则.jpeg", "介绍材料", "answer", "，按2026年的情况"),
+        ("材料性能对照.xlsx", "查询型号 SCF55 的线密度", "answer", ""),
+        ("材料性能对照.xlsx", "列出型号 SCF55 的所有规格", "list", ""),
+        ("工程概述.docx", "和《建设进度.docx》分别说明产线长度", "answer", ""),
+    ],
+)
 async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_conditions(
-    tmp_path, monkeypatch, condition
+    tmp_path, monkeypatch, title, question, output, condition
 ):
     from app.tests import test_multi_goal_route_entry_v1 as routing
     from app.tests import test_multi_goal_runtime_handoff as runtime_module
@@ -160,20 +214,24 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
     from app.tests.test_authorized_knowledge_base_snapshot import FakeSnapshotSource
     from app.tests.test_knowledge_revision_full_text import GOALS
 
-    title = "产品手册2024.pdf"
+    second = "建设进度.docx"
+    titles = (title, second) if second in question else (title,)
+    pairs = {("kb-a", "doc-a")}
+    if len(titles) == 2:
+        pairs.add(("kb-b", "doc-b"))
 
     def case():
         candidate, envelope, packet = _query_context(
             (
                 (
-                    f"仅根据《{title}》介绍公司{condition}，不使用其他文件",
+                    f"仅根据《{title}》{question}{condition}，不使用其他文件",
                     "knowledge.question_answer",
                 ),
             )
         )
-        candidate = _with_document_subjects(candidate, packet.effective_query, (title,))
+        candidate = _with_document_subjects(candidate, packet.effective_query, titles)
         goal = candidate.goal_candidates[0].model_copy(
-            update={"output_intent": "answer", "document_answer_purpose": "document_content"}
+            update={"output_intent": output, "document_answer_purpose": "document_content"}
         )
         envelope = envelope.model_copy(
             update={"requested_resources": RequestedResources(selection_mode="all_authorized")}
@@ -183,7 +241,7 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
     source = FakeSnapshotSource(
         (
             _record_with_documents("kb-a", (("doc-a", title, True),)),
-            _record_with_documents("kb-b", (("doc-b", "其他资料.pdf", True),)),
+            _record_with_documents("kb-b", (("doc-b", second, True),)),
         )
     )
     source.read_authorized_release_records = lambda ids: tuple(
@@ -200,16 +258,21 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
         return  # No current-version authority was fabricated from the filename.
     handoff, runtime, retrieval, _ = _handoff_runtime(tmp_path)
     assert handoff.envelope.requested_resources.selection_mode == "all_authorized"
-    assert handoff.grant.goal_grants[0].document_ids == ("doc-a",)
-    assert handoff.grant.goal_grants[0].knowledge_base_ids == ("kb-a",)
+    assert handoff.grant.goal_grants[0].document_ids == tuple(sorted(doc for _, doc in pairs))
+    assert handoff.grant.goal_grants[0].knowledge_base_ids == tuple(sorted(kb for kb, _ in pairs))
     runtime._knowledge_undated_content_v1 = True
     outcome = await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
-    assert [kb for kb, _ in retrieval.calls] == ["kb-a"]
+    assert sorted(kb for kb, _ in retrieval.calls) == sorted(kb for kb, _ in pairs)
     context = outcome.admission_context
-    assert all(item.exact_document_binding.document_id == "doc-a" for item in context.items)
+    assert {
+        (item.exact_document_binding.kb_id, item.exact_document_binding.document_id)
+        for item in context.items
+    } == pairs
     assert all(item.observed_subject_refs for item in context.items)
+    # The undated excerpt policy covers direct answers, not completeness of a list.
+    eligible = not condition and output == "answer"
     assert all(
-        (item.freshness.reason_code == "DOCUMENT_CONTENT_DATE_UNREVIEWED") == (not condition)
+        (item.freshness.reason_code == "DOCUMENT_CONTENT_DATE_UNREVIEWED") == eligible
         for item in context.items
     )
     assembler = EvidenceAssembler(default_normalizer_registry())
@@ -236,4 +299,4 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
         assessed_at=NOW + timedelta(seconds=2),
     )
     governance = assembler.assemble_goal_governance(processing, admission, context, handoff.route)
-    assert (governance.sufficiency == "sufficient") == (not condition)
+    assert (governance.sufficiency == "sufficient") == eligible

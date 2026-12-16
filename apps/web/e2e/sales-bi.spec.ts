@@ -331,7 +331,8 @@ test("sales BI month range queries once on confirmation and discards cancelled o
   });
   const errors: string[] = []; page.on("pageerror", error => errors.push(error.message));
   await page.goto("/sales-bi");
-  await expect(page.getByRole("status")).toContainText("点击“查询数据”");
+  await expect(page.getByRole("button", { name: "查询数据", exact: true })).toBeEnabled();
+  await expect(page.getByLabel("销售数据结果")).toHaveCount(0);
   expect(inputs).toEqual([]);
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   const result = page.getByLabel("销售数据结果");
@@ -421,7 +422,7 @@ test("empty and unready sales catalogs show explicit states without report reque
 test("a role label without analytics capability cannot request sales data", async ({ page }) => {
   await authenticate(page, ["report.read"]);
   const requests: string[] = []; page.on("request", request => { if (request.url().includes("/api/data/")) requests.push(request.url()); });
-  await page.goto("/sales-bi"); await expect(page).toHaveURL(/127\.0\.0\.1:5173\/$/); expect(requests).toEqual([]);
+  await page.goto("/sales-bi"); await expect(page).toHaveURL("/"); expect(requests).toEqual([]);
   await expect(page.getByRole("link", { name: "销售数据库", exact: true })).toHaveCount(0);
 });
 
@@ -438,7 +439,7 @@ test("sales BI renders verified metrics, trends and a table; changed filters cle
   await page.getByRole("button", { name: "查询数据", exact: true }).click();
   await expect(page.getByLabel("销售数据结果")).toContainText("9007199254740993.0100");
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByLabel("销售数据结果").locator(".limitation-summary")).toContainText("金额单位尚未确认。");
+  await expect(page.getByText("金额单位尚未确认。")).toBeVisible();
   await expect(page.getByLabel("数据范围")).toContainText("lf-2024-2025.synthetic-v1");
   expect(inputs[0]).toEqual({ schema_version: "sales-data-query.v1", rule_id: "sales_amount_total", rule_version: "1", definition_hash: "a".repeat(64), period_start: "2025-01-01", period_end_exclusive: "2026-01-01", granularity: "month" });
   await chooseRange(page, "2024-01", "2024-03");
@@ -548,7 +549,7 @@ test("sales BI single-month analysis separates the selected month, context and e
   await expect(page.getByLabel("近期趋势对比")).toContainText("2025-07 至 2025-12");
   await expect.poll(() => page.locator(".month-detail__trend canvas").count()).toBeGreaterThan(0);
   await expect(page.getByLabel("本月解读")).toContainText("原因结论：待明细核查");
-  await expect(page.getByLabel("原因核查与建议")).toContainText("尚未被当前数据证实");
+  await expect(page.getByLabel("原因核查与建议")).toContainText("以下为待核查项");
   const expandedTrend = page.locator(".month-detail__comparison");
   const trendToggle = expandedTrend.locator(":scope > summary");
   await expect(expandedTrend.locator("canvas")).toHaveCount(0);
@@ -647,6 +648,7 @@ for (const isRule of [false, true]) {
       await page.getByRole("combobox", { name, exact: true }).click();
       await page.getByRole("option", { name: option, exact: true }).click();
     }
+    await page.getByRole("button", { name: "设置权限", exact: true }).click();
     await choose(isRule ? "规则授权对象" : "授权对象", "财务部");
     await choose(isRule ? "操作原因" : "授权原因", "业务数据核对");
     await choose(isRule ? "规则授权有效期" : "授权有效期", "指定截止时间");
@@ -693,16 +695,25 @@ test("query catalog manages rule state and department and personal grants with r
   });
   await page.goto("/admin/query-catalog");
   await expect(page.getByRole("heading", { name: "数据查询规则与权限" })).toBeVisible();
+  await page.getByRole("button", { name: "停用规则", exact: true }).click();
   await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
   await page.getByRole("option", { name: "规则维护", exact: true }).click();
-  await page.getByRole("button", { name: "停用规则", exact: true }).click();
-  await expect(page.getByLabel("规则状态")).toContainText("已停用");
+  await page.getByRole("dialog").getByRole("button", { name: "停用规则", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText("已停用");
   expect(writes[0]).toMatchObject({ enabled: false, expected_revision: 4, definition_hash: "a".repeat(64), reason: "规则维护" });
+  await page.getByRole("button", { name: "设置权限", exact: true }).click();
+  await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
+  await page.getByRole("option", { name: "日常业务查询", exact: true }).click();
   await page.getByRole("combobox", { name: "规则授权对象", exact: true }).click(); await page.getByRole("option", { name: "销售部" }).click();
   await page.getByRole("button", { name: "保存规则授权", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("规则授权已保存"); expect(writes[1]).toMatchObject({ subject_type: "DEPARTMENT", subject_id: "dept-sales", expected_revision: -1, valid_until: null });
+  await expect(page.getByRole("status")).toContainText("授权已保存"); expect(writes[1]).toMatchObject({ subject_type: "DEPARTMENT", subject_id: "dept-sales", expected_revision: -1, valid_until: null });
+  await page.getByRole("button", { name: "授权记录", exact: true }).click();
   await page.getByRole("button", { name: "撤销规则授权", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("此条授权已撤销"); expect(writes[2]).toEqual({ status: "REVOKED", expected_revision: 1 });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "设置权限", exact: true }).click();
+  await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
+  await page.getByRole("option", { name: "日常业务查询", exact: true }).click();
   await page.getByRole("combobox", { name: "规则授权对象类型", exact: true }).click(); await page.getByRole("option", { name: "个人", exact: true }).click();
   await page.getByLabel("搜索人员", { exact: true }).fill("验证"); await page.getByRole("button", { name: "搜索人员", exact: true }).click();
   await page.getByRole("combobox", { name: "规则授权对象", exact: true }).click(); await page.getByRole("option", { name: "验证人员（synthetic-person）", exact: true }).click();
@@ -711,7 +722,7 @@ test("query catalog manages rule state and department and personal grants with r
   await expect(page.getByRole("option", { name: "长期有效", exact: true })).toHaveCount(0);
   await page.getByRole("option", { name: "自保存起 7 天", exact: true }).click();
   await page.getByRole("button", { name: "保存规则授权", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("规则授权已保存"); expect(writes[3]).toMatchObject({ subject_type: "USER", subject_id: "person-1", expected_revision: -1 }); expect(writes[3].valid_until).toBeTruthy();
+  await expect(page.getByRole("status")).toContainText("授权已保存"); expect(writes[3]).toMatchObject({ subject_type: "USER", subject_id: "person-1", expected_revision: -1 }); expect(writes[3].valid_until).toBeTruthy();
 });
 
 test("returning to a sales dashboard clears a remotely disabled rule without querying business data again", async ({ page }) => {
@@ -753,13 +764,14 @@ test("a new rule definition can be explicitly confirmed and the existing authori
     } });
   });
   await page.goto("/admin/query-catalog");
-  await expect(page.getByLabel("规则状态")).toContainText("来源就绪");
+  await expect(page.locator(".rule-summary")).toContainText("来源就绪");
+  await page.getByRole("button", { name: "启用规则", exact: true }).click();
   await page.getByRole("combobox", { name: "操作原因", exact: true }).click();
   await page.getByRole("option", { name: "其他原因", exact: true }).click();
   await page.getByLabel("补充原因").fill("已核对当前规则口径并确认启用");
   await page.getByRole("button", { name: "确认当前定义并启用", exact: true }).click();
   expect(confirmation).toMatchObject({ enabled: true, expected_revision: 4, definition_hash: "a".repeat(64) });
-  await page.getByRole("combobox", { name: "规则授权对象类型", exact: true }).click(); await page.getByRole("option", { name: "个人", exact: true }).click();
+  await page.getByRole("button", { name: "权限诊断", exact: true }).click();
   await page.getByLabel("搜索人员", { exact: true }).fill("验证"); await page.getByRole("button", { name: "搜索人员", exact: true }).click();
   await page.getByRole("combobox", { name: "规则授权对象", exact: true }).click(); await page.getByRole("option", { name: "验证人员（synthetic-person）", exact: true }).click();
   await page.getByRole("button", { name: "查看此人员有效权限", exact: true }).click();

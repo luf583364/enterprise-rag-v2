@@ -73,6 +73,7 @@ class DuplicateKnowledgeBase(ValueError):
 class InMemoryKnowledgeRegistry:
     def __init__(self) -> None:
         self._kbs: dict[str, KnowledgeBase] = {}
+        self._archived: dict[str, KnowledgeBase] = {}
 
     def create(
         self,
@@ -82,7 +83,7 @@ class InMemoryKnowledgeRegistry:
         owner_actor_id: str | None = None,
         owner_display_name: str | None = None,
     ) -> KnowledgeBase:
-        if kb_id in self._kbs:
+        if kb_id in self._kbs or kb_id in self._archived:
             raise DuplicateKnowledgeBase(kb_id)
         now = _now()
         kb = KnowledgeBase(
@@ -103,5 +104,23 @@ class InMemoryKnowledgeRegistry:
     def list(self) -> list[KnowledgeBase]:
         return list(self._kbs.values())
 
+    def archived(self) -> list[tuple[KnowledgeBase, bool]]:
+        return [(kb, False) for kb in self._archived.values()]
+
     def delete(self, kb_id: str) -> bool:
-        return self._kbs.pop(kb_id, None) is not None
+        kb = self._kbs.pop(kb_id, None)
+        if kb is None:
+            return False
+        kb.updated_at = _now()
+        kb.row_version += 1
+        self._archived[kb_id] = kb
+        return True
+
+    def restore(self, kb_id: str, version: int) -> bool:
+        kb = self._archived.get(kb_id)
+        if not kb or kb.row_version != version:
+            return False
+        kb.updated_at = _now()
+        kb.row_version += 1
+        self._kbs[kb_id] = self._archived.pop(kb_id)
+        return True

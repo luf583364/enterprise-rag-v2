@@ -147,6 +147,92 @@ def test_long_candidate_image_keeps_all_parts_on_one_source_page(tmp_path, empty
     )
 
 
+@pytest.mark.parametrize("denied", [False, True])
+def test_document_segments_share_context_and_stop_after_failed_pair(tmp_path, denied):
+    from contextvars import ContextVar
+    from threading import Event
+
+    path = tmp_path / "segments.png"
+    img = Image.new("RGB", (60, 400), "white")
+    for y in range(10, 400, 20):
+        img.paste((y // 2, 0, 0), (5, y, 50, y + 6))
+    img.save(path)
+    parts = list(module._long_image_parts(path.read_bytes(), *img.size))
+    assert len(parts) > 2
+    task = ContextVar("task")
+    task.set("candidate")
+    second = Event()
+    seen = []
+
+    class OrderedClient:
+        def request_json(self, policy, url, **kwargs):
+            assert task.get() == "candidate"
+            kwargs["authorize"]()
+            index = parts.index(kwargs["payload"]["file"])
+            seen.append(index)
+            if index == 0:
+                assert second.wait(3)
+            if index == 1:
+                second.set()
+                if denied:
+                    raise EgressPolicyDenied("egress_source_denied")
+            return {"md_results": str(index)}
+
+    source = engine(path).kwargs["source"].model_copy(update={"kind": "document"})
+    h = engine(path, client=OrderedClient(), source=source, retry_candidate_page=True)
+    if denied:
+        with pytest.raises(EgressPolicyDenied):
+            h.engine.recognize(str(path), content_type="image/png")
+        assert sorted(seen) == [0, 1]
+    else:
+        (page,) = h.engine.recognize(str(path), content_type="image/png").pages
+        assert page.text.splitlines() == list(map(str, range(len(parts))))
+        assert len(h.calls) == 2 * len(parts)
+
+
+@pytest.mark.parametrize("recovered", [True, False])
+def test_long_image_grid_retry_reauthorizes_tight_crop_once(tmp_path, recovered):
+    path = tmp_path / "table.png"
+    img = Image.new("RGBA", (80, 420), "white")
+    for y in range(20, 420, 40):
+        img.paste("black", (20, y, 60, y + 6))
+    img.putpixel((6, 10), (254, 255, 255, 255))
+    img.save(path)
+
+    class GridClient(FakeClient):
+        def request_json(self, policy, url, **kwargs):
+            self.responses = (
+                {"md_results": "ok"}
+                if self.calls and recovered
+                else {
+                    "layout_details": [
+                        [
+                            {
+                                "label": "table",
+                                "content": "<table><tr><td>A</td><td>B</td></tr><tr><td>1</td></tr></table>",
+                            }
+                        ]
+                    ]
+                }
+            )
+            return super().request_json(policy, url, **kwargs)
+
+    h = engine(path, client=GridClient(None), retry_candidate_page=True)
+    if recovered:
+        (page,) = h.engine.recognize(str(path), content_type="image/png").pages
+        assert page.text.splitlines() == ["ok"] * (len(h.client.calls) - 1)
+    else:
+        with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT"):
+            h.engine.recognize(str(path), content_type="image/png")
+        assert len(h.client.calls) == 2
+    first, retry = h.calls[:4:2]
+    assert first.source == retry.source and first.page_number == retry.page_number == 1
+    assert retry.image_hash == hashlib.sha256(retry.image).hexdigest() != first.image_hash
+    assert retry.width < first.width and h.calls[3] == retry
+    assert Image.open(BytesIO(retry.image)).getpixel((4, 4)) == (254, 255, 255, 255)
+    assert base64.b64decode(h.client.calls[1][1]["payload"]["file"].split(",")[1]) == retry.image
+
+
 def test_pdf_selected_page_numbers_and_table_parser_are_reused(tmp_path):
     path = tmp_path / "synthetic.pdf"
     with fitz.open() as document:

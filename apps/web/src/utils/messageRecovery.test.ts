@@ -26,6 +26,12 @@ describe("published outcome recovery guidance", () => {
   it("keeps permission denial ahead of source repair advice", () => {
     expect(messageRecovery("permission_denied", ["RECORD_ORDER_DATE_FIELD_MISSING"]).hint).toContain("不会自动获得授权");
   });
+  it.each(["MULTI_GOAL_EXECUTION_REFUSED", "AGENT_DELIVERY_REFUSED"])("keeps %s neutral unless a cause was published", code => {
+    expect(messageRecovery("failed", [code]).title).toBe("本次请求未能完成");
+    expect(messageRecovery("failed", [code, "GOAL_EXECUTION_PERMISSION_DENIED"]).title).toContain("业务权限不足");
+    expect(messageRecovery("failed", [code, "GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID"]).title).toContain("资料范围或版本");
+    expect(messageRecovery("failed", [code, "RETRIEVAL_TIMEOUT"]).title).toContain("超时");
+  });
   it.each(["egress_source_denied", "ATTACHMENT_SOURCE_EGRESS_DENIED", "KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED"])(
     "explains the scope of document egress for %s even under a generic denial", code => {
       const { title, hint } = messageRecovery("permission_denied", ["permission_denied", code]);

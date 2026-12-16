@@ -7,6 +7,15 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 describe("DynamicResultTable", () => {
+  it("aligns each full column, including missing values, mixed labels and cited numbers", async () => {
+    const html = await renderToString(h(DynamicResultTable, {
+      columns: ["标识", "比率", "数量", "备注"],
+      rows: [["A1", "23.4%", 12, null], ["42", "-3%", "—", "-"]],
+    }, { cellSuffix: ({ columnIndex }: { columnIndex: number }) => columnIndex === 1 ? h("sup", "[1]") : null }));
+    const aligned = [...html.matchAll(/<(?:th|td)\b([^>]*)>/g)].map(match => match[1].includes("is-numeric"));
+    expect(aligned).toEqual(Array(3).fill([false, true, true, false]).flat());
+    expect(html).toMatch(/23\.4%[^<]*<span[^>]*class="cell-suffix"[^>]*>.*?<sup\b[^>]*>\[1\]<\/sup>/);
+  });
   it("renders arbitrary columns, rows, empty values and long objects", async () => {
     const html = await renderToString(
       h(DynamicResultTable, {

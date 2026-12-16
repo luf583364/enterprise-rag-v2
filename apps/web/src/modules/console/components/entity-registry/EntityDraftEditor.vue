@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /* eslint-disable vue/html-closing-bracket-newline, vue/html-indent, vue/html-self-closing -- Prettier owns Vue template formatting. */
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { ChevronDown, Plus, ShieldCheck, Sparkles, Trash2, X } from "@lucide/vue";
+import { ChevronDown, Plus, ShieldCheck, Sparkles, Trash2 } from "@lucide/vue";
+import ConsoleDialog from "../ConsoleDialog.vue";
 
 import AppSelect from "@/components/ui/AppSelect.vue";
 import type { AppSelectOption } from "@/components/ui/select";
@@ -240,32 +241,11 @@ function submit(): void {
 </script>
 
 <template>
-  <div class="modal-backdrop" @click.self="emit('close')" @keydown.esc.stop="emit('close')">
-    <form
-      class="editor"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="entity-editor-title"
-      @submit.prevent="submit"
-    >
-      <header>
-        <div>
-          <p class="eyebrow">{{ isEditing ? "EDIT ENTITY DRAFT" : "QUICK ENTITY DRAFT" }}</p>
-          <h2 id="entity-editor-title">{{ isEditing ? "编辑实体草稿" : "快速新增实体" }}</h2>
-          <p class="intro">
-            {{
-              isEditing
-                ? "修改内容只进入草稿，发布后才会影响运行时。"
-                : "先填写类型和名称即可；系统会自动生成标识与主别名。"
-            }}
-          </p>
-        </div>
-        <button type="button" class="icon-button" aria-label="关闭编辑器" @click="emit('close')">
-          <X :size="18" />
-        </button>
-      </header>
-
-      <section class="quick-fields" aria-label="快速创建字段">
+  <ConsoleDialog
+:title="isEditing ? '编辑实体草稿' : '快速新增实体'" close-label="关闭编辑器"
+    size="wide" :busy="saving" @close="emit('close')">
+    <form id="entity-edit" class="editor" @submit.prevent="submit">
+<section class="quick-fields" aria-label="快速创建字段">
         <label>
           <span>实体类型</span>
           <input
@@ -309,7 +289,7 @@ function submit(): void {
         aria-controls="entity-advanced-settings"
         @click="advancedOpen = !advancedOpen"
       >
-        <span><strong>高级设置</strong><small>额外别名、来源绑定与发布启用</small></span>
+        <span><strong>高级设置</strong></span>
         <ChevronDown :size="17" :class="{ rotated: advancedOpen }" />
       </button>
 
@@ -327,14 +307,13 @@ function submit(): void {
           <header>
             <div>
               <h3 id="entity-bindings-title">逻辑来源绑定</h3>
-              <p>从已批准的逻辑字段中选择；只需手动填写该实体对应的匹配值。</p>
             </div>
             <button type="button" class="ghost" @click="addBinding">
               <Plus :size="15" />增加绑定
             </button>
           </header>
           <div v-if="!form.bindings.length" class="binding-empty">
-            暂无绑定。选择受控逻辑字段后，再填写该实体在该字段中的匹配值。
+            暂无绑定。
           </div>
           <div v-for="(binding, index) in form.bindings" :key="index" class="binding-row">
             <label>
@@ -398,80 +377,34 @@ function submit(): void {
       <aside class="governance-note">
         <ShieldCheck :size="17" />
         <span
-          >快速创建只保存草稿，不会自动发布。这里不会接收数据库地址、表名、物理列或
-          SQL；所有绑定仍需通过服务端来源与逻辑字段目录校验。</span
+          >仅保存草稿</span
         >
       </aside>
 
       <p v-if="error" class="dialog-error" role="alert">{{ error }}</p>
-
-      <footer>
-        <button type="button" class="ghost" @click="emit('close')">取消</button>
-        <button type="submit" class="primary" :disabled="!canSave">
+</form>
+    <template #footer>
+        <button type="button" class="ghost" :disabled="saving" @click="emit('close')">取消</button>
+        <button type="submit" form="entity-edit" class="primary" :disabled="!canSave">
           {{ saving ? "正在保存…" : isEditing ? "保存修改" : "保存快速草稿" }}
         </button>
-      </footer>
-    </form>
-  </div>
+    </template>
+  </ConsoleDialog>
 </template>
 
 <style scoped>
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 70;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: rgba(26, 28, 25, 0.42);
-  
-}
-.editor {
-  display: grid;
-  gap: 17px;
-  width: min(720px, 100%);
-  max-height: calc(100vh - 48px);
-  overflow: auto;
-  padding: 25px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
-  border-radius: 14px;
-  background: var(--console-card-bg);
-  box-shadow: 0 28px 80px rgba(23, 24, 22, 0.24);
-}
-.editor > header,
-.bindings > header,
-.editor footer {
+.editor { display: grid; gap: 17px; }
+.bindings > header {
   display: flex;
   align-items: start;
   justify-content: space-between;
   gap: 16px;
 }
-h2,
-h3,
-p {
-  margin: 0;
-}
-h2 {
-  margin-top: 3px;
-  color: var(--console-text-primary);
-  font-size: 22px;
-}
+h3, p { margin: 0; }
 h3 {
   color: var(--console-text-primary);
   font-size: var(--text-body);
 }
-.eyebrow {
-  color: var(--console-primary-ink);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-  letter-spacing: 0.12em;
-}
-.intro {
-  margin-top: 7px;
-  color: var(--console-text-muted);
-  font-size: var(--text-caption);
-}
-.icon-button,
 .remove {
   display: grid;
   flex: none;
@@ -665,11 +598,6 @@ textarea {
   background: var(--console-danger-soft);
   font-size: var(--text-caption);
 }
-.editor footer {
-  justify-content: flex-end;
-  padding-top: 2px;
-}
-.primary,
 .ghost {
   display: inline-flex;
   align-items: center;
@@ -679,14 +607,6 @@ textarea {
   padding: 0 14px;
   border-radius: 8px;
   font-weight: var(--weight-semibold);
-}
-.primary {
-  border: 0;
-  background: var(--console-primary);
-  color: var(--c-on-brand);
-}
-.primary:disabled {
-  opacity: 0.45;
 }
 .ghost {
   border: var(--border-width) solid var(--console-border);

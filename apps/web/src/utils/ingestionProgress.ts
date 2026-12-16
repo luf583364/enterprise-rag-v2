@@ -49,6 +49,7 @@ export function ingestionStatusLabel(value: string | null | undefined, enabled =
 export function ingestionStageLabel(value: string | null | undefined): string {
   const normalized = normalizeIngestionStatus(value);
   if (!normalized) return "待确认";
+  if (normalized === "current_release") return "已发布";
   if (normalized.includes("upload")) return "上传";
   if (normalized.includes("pars") || normalized.includes("extract")) return "解析";
   if (normalized.includes("chunk")) return "切片";

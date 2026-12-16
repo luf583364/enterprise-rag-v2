@@ -491,7 +491,11 @@ async def _chat(request, role, container, settings, principal, http_request):
             and not request.kb_id
         ):
             state = owned_sessions.turn_state(request.session_id)
-            reuse_key = attachment_reuse_key(query_envelope, container.chat_attachment_store)
+            reuse_key = attachment_reuse_key(
+                query_envelope,
+                container.chat_attachment_store,
+                sales_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
+            )
             retry_cached = (
                 owned_sessions.find_attachment_analysis(
                     request.session_id,

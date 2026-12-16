@@ -6,6 +6,7 @@ import type {
   AdminFile,
   AdminKb,
   AdminSummary,
+  ArchivedKb,
   AuditRecord,
   CollectionStat,
   FileChunksResponse,
@@ -87,8 +88,15 @@ export const adminApi = {
   listKbs: (apiKey: string) => getJson<AdminKb[]>("/api/admin/kb", apiKey),
   createKb: (apiKey: string, kb: { kb_id: string; name: string }) =>
     send<AdminKb>("/api/admin/kb", "POST", apiKey, kb),
-  deleteKb: (apiKey: string, kbId: string) =>
-    send<ActionResult>(`/api/admin/kb/${kbId}`, "DELETE", apiKey),
+  archiveKb: (apiKey: string, kbId: string) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kbId)}/archive`, "POST", apiKey),
+  archivedKbs: (apiKey: string) => getJson<ArchivedKb[]>("/api/admin/kb/archived", apiKey),
+  restoreKb: (apiKey: string, kb: ArchivedKb) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kb.kb_id)}/restore`, "POST", apiKey,
+      { row_version: kb.row_version }),
+  purgeKb: (apiKey: string, kb: ArchivedKb, confirmation: string) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kb.kb_id)}/purge`, "POST", apiKey,
+      { row_version: kb.row_version, confirm_kb_id: confirmation }),
   listFiles: (apiKey: string, kbId: string) =>
     getJson<AdminFile[]>(`/api/admin/kb/${kbId}/files`, apiKey),
   fileChunks: (apiKey: string, fileId: string, kbId?: string, candidateRevisionId?: string) => {

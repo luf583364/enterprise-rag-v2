@@ -43,6 +43,6 @@ describe("AppSelect", () => {
       expect(source).toContain(`event.key === "${key}"`);
     }
     expect(source).toContain('document.addEventListener("pointerdown", onDocumentPointerDown)');
-    expect(source).toContain('<Teleport to="body">');
+    expect(source).toContain(`<Teleport v-if="open" to="body" :disabled="!!trigger?.closest('dialog')">`);
   });
 });

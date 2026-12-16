@@ -106,6 +106,8 @@ test("builtin definition protection and membership access stay separate; custom 
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "分配成员", exact: true }).click();
   const assign = page.getByRole("dialog", { name: "分配角色", exact: true });
+  await assign.getByRole("button", { name: /生效时间/ }).click();
+  await page.getByRole("button", { name: "关闭日历" }).click();
   await assign.getByRole("combobox", { name: "选择人员" }).click();
   await page.getByRole("option", { name: "测试人员 · @person", exact: true }).click();
   await assign.getByRole("button", { name: "确认分配", exact: true }).click();
@@ -117,6 +119,12 @@ test("builtin definition protection and membership access stay separate; custom 
   await expect(page.getByRole("heading", { name: "权限能力目录", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "预览并保存", exact: true }).click();
   const preview = page.getByRole("dialog", { name: "确认变更权限能力", exact: true });
+  await expect(preview).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(1);
+  await preview.getByRole("button", { name: "取消", exact: true }).click();
+  await expect(page.getByRole("dialog", { name: "权限能力目录" })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("capabilities.png") });
+  await page.getByRole("button", { name: "预览并保存", exact: true }).click();
   await preview.getByRole("button", { name: "确认提交", exact: true }).click();
   await expect(preview).not.toBeVisible();
   expect(writes.at(-1)?.payload).toMatchObject({ expected_version: 1 });

@@ -437,7 +437,7 @@ def build_goal_document_admission_context(
                 enabled=True,
             )
         ):
-            matched = []
+            matched = set(observed)
             content = candidate.content
             headings = section_headings.get(
                 (candidate.node_id, content.file_id, content.table_id, content.row_id), ()
@@ -468,7 +468,7 @@ def build_goal_document_admission_context(
                             else None,
                         )
                     )
-                    matched.append(subject.subject_id)
+                    matched.add(subject.subject_id)
             observed = tuple(sorted(matched))
         items.append(
             GoalDocumentAdmissionItemV1(

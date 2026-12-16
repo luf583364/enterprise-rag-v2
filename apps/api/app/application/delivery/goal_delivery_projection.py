@@ -57,6 +57,8 @@ from app.domain.agent_run.answer_view_model import (
 from app.application.delivery.knowledge_answer_blocks import (
     claim_with_references,
     knowledge_answer_blocks,
+    knowledge_answer_text,
+    reading_preference,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.analytics.data_profile import LfPeriodCoverageV1
@@ -528,6 +530,16 @@ def render_goal_delivery_text(
     *,
     document_narrative: bool = False,
 ) -> str:
+    body = render_goal_claim_text(projection, document_narrative=document_narrative)
+    return knowledge_answer_text(body, projection.entries, projection.citation_catalog)
+
+
+def render_goal_claim_text(
+    projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2,
+    *,
+    document_narrative: bool = False,
+    canonical: bool = False,
+) -> str:
     """Present only Delivery-approved claims in Goal order, with stable citation numbers."""
     if type(projection) not in {
         GoalDeliveryProjectionV1,
@@ -545,6 +557,19 @@ def render_goal_delivery_text(
     if all(
         type(entry) is GoalDeliveryEntryV3 and entry.subject_results for entry in projection.entries
     ):
+        # Composite v2 signs its original representation. Adapt only the public reading copy.
+        if not canonical and _prefer_fact_sections(projection.entries):
+            prefix = (
+                "部分完成：已核实内容与资料缺口分别列出。\n\n"
+                if projection.outcome == "partial" and not _only_document_date_limited(projection)
+                else ""
+            )
+            return prefix + "\n\n".join(
+                _render_fact_sections(
+                    entry, citation_numbers, include_query=len(projection.entries) > 1
+                )
+                for entry in projection.entries
+            )
         if _single_subject_narrative(projection.entries):
             return _render_subject_narrative(projection.entries[0], citation_numbers)
         verified = sum(
@@ -850,6 +875,63 @@ def _single_subject_narrative(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
     )
 
 
+_SHORT_FACT_LENGTH = 120
+
+
+def _prefer_fact_sections(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
+    """A compact subject comparison fits in cells. Independent topics and nested blocks do not."""
+    return _single_subject_narrative(entries) or any(
+        reading_preference(entry.standalone_query) != "auto"
+        or any(len(s.verified_claim_ids) > 1 for s in entry.subject_results)
+        or any("\n" in c.text or len(c.text) > _SHORT_FACT_LENGTH for c in entry.claims)
+        for entry in entries
+    )
+
+
+def _render_fact_sections(
+    entry: GoalDeliveryEntryV3, numbers: dict[str, int], *, include_query: bool
+) -> str:
+    by_id = {c.claim_id: c for c in entry.claims}
+    preference = reading_preference(entry.standalone_query)
+    lines = []
+    if include_query:
+        query = " ".join(entry.standalone_query.splitlines())
+        lines.append(f"# {entry.ordinal}. {query}")
+
+    # A shared notice is safe only when all verified subjects have the same limitations.
+    notices = {
+        _subject_limitation(entry, s) for s in entry.subject_results if s.outcome == "verified"
+    }
+    common = next(iter(notices)) if len(notices) == 1 else None
+    date_first = DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes
+    if common and date_first:
+        lines.append("> " + common)
+    multiple = len(entry.subject_results) > 1
+    for subject in entry.subject_results:
+        if multiple:
+            lines.append("## " + " ".join(subject.display_label.splitlines()))
+        claims = [by_id[cid] for cid in subject.verified_claim_ids]
+        short = all(
+            "\n" not in c.text and len(c.text) <= _SHORT_FACT_LENGTH and c.text[0].isalnum()
+            for c in claims
+        )
+        rendered = [claim_with_references(c, numbers) for c in claims]
+        if not claims:
+            label = "" if multiple else subject.display_label + "："
+            lines.append(label + "暂无可核验答案。")
+        elif short and preference == "prose":
+            lines.append(" ".join(rendered))
+        elif short and (preference == "list" or len(claims) >= 3):
+            lines.append("\n".join("- " + text for text in rendered))
+        else:
+            lines.extend(rendered)
+        if not common or not claims:
+            lines.append("> " + _subject_limitation(entry, subject))
+    if common and not date_first:
+        lines.append("> " + common)
+    return "\n\n".join(lines)
+
+
 def _overview_gap_notice(codes: tuple[str, ...]) -> str:
     missing = [point.value for point in OverviewPoint if point.missing_code in codes]
     return "本次回答尚未核实" + "、".join(missing) + "。" if missing else ""
@@ -970,7 +1052,7 @@ def project_goal_delivery_answer_view(
         )
     else:
         blocks = knowledge_answer_blocks(
-            render_goal_delivery_text(projection, document_narrative=document_narrative),
+            render_goal_claim_text(projection, document_narrative=document_narrative),
             projection.entries,
             citations,
             projection.content_hash,

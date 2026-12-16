@@ -261,18 +261,23 @@ export const useSessionsStore = defineStore("sessions", () => {
     return true;
   }
 
-  function renameSession(sessionId: string, title: string): boolean {
+  async function renameSession(sessionId: string, title: string): Promise<boolean> {
     const session = sessions.value.find((item) => item.id === sessionId);
     const nextTitle = title.trim();
-    if (!session || !nextTitle) {
-      return false;
+    if (!session || !nextTitle) return false;
+    if (auth.isAuthenticated) {
+      const revision = auth.identityRevision;
+      if (!(await ensurePersistedSession(sessionId)) || revision !== auth.identityRevision) return false;
+      try {
+        const saved = await sessionsApi.rename(sessionId, { title: nextTitle }, auth.normalizedApiKey);
+        if (revision !== auth.identityRevision || saved.session_id !== sessionId || saved.title !== nextTitle) return false;
+      } catch {
+        return false;
+      }
     }
-    session.title = nextTitle;
-    if (auth.isAuthenticated && isPersistedSession(sessionId)) {
-      void sessionsApi
-        .rename(sessionId, { title: nextTitle }, auth.normalizedApiKey)
-        .catch(() => {});
-    }
+    const current = sessions.value.find(item => item.id === sessionId);
+    if (!current) return false;
+    current.title = nextTitle;
     return true;
   }
 

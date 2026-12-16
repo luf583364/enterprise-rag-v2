@@ -1051,7 +1051,7 @@ class SqliteKnowledgeBaseVersionStore:
     def get_active_release(self, kb_id: str) -> KnowledgeBaseRelease | None:
         with self._sessions() as session:
             kb = session.get(KnowledgeBaseRow, kb_id)
-            if kb is None:
+            if kb is None or kb.status != "active":
                 return None
             if kb.migration_state == "legacy" and kb.active_release_id is None:
                 return None

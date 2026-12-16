@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { ArrowUpRight, Globe2, Search, ShieldCheck } from "@lucide/vue";
+import { Search, ShieldCheck } from "@lucide/vue";
 import type { EChartsCoreOption } from "echarts/core";
 import type { ForeignTradeSnapshot, TradeBuyer, TradeCohort } from "@shared/foreignTrade";
 import { foreignTradeApi } from "@/api/foreignTrade";
@@ -113,7 +113,7 @@ onBeforeUnmount(() => {
 <template>
   <main class="trade-page" :aria-busy="loading">
     <header class="trade-header">
-      <div><p class="trade-eyebrow"><Globe2 :size="15" aria-hidden="true" /> 市场与客户观察</p><h1>外贸数据库</h1><p>从采购记录寻找客户线索，用原始证据判断跟进价值。</p></div>
+      <h1>外贸数据库</h1>
       <ConsoleRefreshButton :disabled="loading || !canRead" :loading="loading" label="刷新快照" @refresh="load" />
     </header>
     <p v-if="!canRead" class="trade-state" role="status">外贸数据目前仅向系统管理员开放。</p>
@@ -126,12 +126,12 @@ onBeforeUnmount(() => {
           <span>{{ item.label }}</span><strong>{{ number(item.records) }} <small>条</small></strong>
         </button>
       </section>
-      <div class="trade-context"><strong>{{ cohort.label }}</strong><p>{{ cohortId === 'raw_material_candidate' ? '先核查近期有原料候选记录的采购方，再确认真实商业角色和采购需求。' : cohortId === 'finished_product_candidate' ? '制品进口方可作下游需求线索，不能直接认定为 PP 原料采购客户。' : '此范围用于检查数据质量；完成复核后再用于客户跟进判断。' }}</p></div>
+      <div class="trade-context"><strong>{{ cohort.label }}</strong></div>
       <section class="trade-metrics" aria-label="当前范围指标">
-        <article><span>候选采购方</span><strong>{{ number(cohort.buyer_count) }}</strong><small>平台 ID 优先，名称匹配补充</small></article>
-        <article><span>跨月活跃采购方</span><strong>{{ number(cohort.repeat_buyers) }}</strong><small>至少两个自然月出现记录</small></article>
-        <article><span>来源记录数</span><strong>{{ number(cohort.records) }}</strong><small>保留主分单，不等于独立订单</small></article>
-        <article><span>缺少采购方身份</span><strong>{{ number(cohort.missing_buyer) }}</strong><small>这些记录不进入采购方名单</small></article>
+        <article><span>候选采购方</span><strong>{{ number(cohort.buyer_count) }}</strong></article>
+        <article><span>跨月活跃采购方</span><strong>{{ number(cohort.repeat_buyers) }}</strong></article>
+        <article><span>来源记录数</span><strong>{{ number(cohort.records) }}</strong></article>
+        <article><span>缺少采购方身份</span><strong>{{ number(cohort.missing_buyer) }}</strong></article>
       </section>
       <div class="trade-analysis">
         <section class="trade-panel">
@@ -140,11 +140,6 @@ onBeforeUnmount(() => {
           <p class="trade-note">首尾月可能不完整，未采集月份不补零。日期缺失 {{ number(cohort.missing_date) }} 条。</p>
           <details><summary>查看精确月度数据</summary><div class="trade-month-table"><table><thead><tr><th>月份</th><th>记录数 / 条</th></tr></thead><tbody><tr v-for="month in cohort.months" :key="month.month"><td>{{ month.month }}</td><td>{{ number(month.records) }}</td></tr></tbody></table></div></details>
         </section>
-        <aside class="trade-panel trade-guide">
-          <header><div><h2>从线索到可跟进客户</h2><p>先验证三件事</p></div><ArrowUpRight :size="21" aria-hidden="true" /></header>
-          <ol><li><strong>是不是目标产品</strong><p>核对描述、HS 和材料证据，优先排除混装或冲突记录。</p></li><li><strong>是不是实际采购方</strong><p>收货方可能是货代；平台 ID 或名称匹配不代表企业身份已核实。</p></li><li><strong>是否持续出现采购信号</strong><p>结合最近记录与活跃月份判断跟进时机，不把记录数当成采购吨数。</p></li></ol>
-          <p class="trade-note">本页不生成客户评分、采购金额或 PP 消耗量。</p>
-        </aside>
       </div>
       <section class="trade-panel trade-buyers">
         <header><div><h2>值得核查的采购方</h2><p>按最近记录日期、记录数排序 · 当前范围前 {{ cohort.displayed_buyers }} 个候选 · 搜索仅覆盖此列表</p></div><label class="trade-search field-shell"><Search :size="16" aria-hidden="true" /><input v-model="search" aria-label="搜索当前候选名单" placeholder="搜索当前名单中的企业" type="search" /></label></header>
@@ -165,7 +160,7 @@ onBeforeUnmount(() => {
           <div><strong>{{ item.date ?? '日期缺失' }}</strong><span>{{ item.product }} · HS {{ item.hs_code || '未提供' }}</span></div>
           <p>{{ item.description || '来源未提供商品描述' }}</p>
           <small>供应方：{{ item.supplier }} · 提单号：{{ item.bill || '未提供' }}</small>
-          <small>记录 ID：{{ item.record_id }} · 原始数组索引：{{ item.source_index }}（从 0 开始）</small>
+          <small>记录 ID：{{ item.record_id }} · 原始数组索引：{{ item.source_index }}</small>
         </article>
       </section>
       <details class="trade-panel trade-limitations"><summary>统计口径、来源与限制</summary><ul><li v-for="note in snapshot.limitations" :key="note">{{ note }}</li></ul><p>源文件：{{ snapshot.source_file }}</p><p>源文件 SHA256：<code>{{ snapshot.source_sha256 }}</code></p><p>规则版本：<code>{{ snapshot.rule_hash }}</code></p><p>快照版本：<code>{{ snapshot.snapshot_id }}</code></p></details>
@@ -192,14 +187,13 @@ button:focus-visible,summary:focus-visible { outline: 2px solid var(--c-brand); 
 .trade-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: var(--border-width) solid var(--c-border); padding-bottom: 22px; }
 .trade-metrics article { display: grid; gap: 8px; padding: 0 22px; border-left: var(--border-width) solid var(--c-border); }.trade-metrics article:first-child { padding-left: 0; border: 0; }
 .trade-metrics span,.trade-metrics small { font-size: 12px; color: var(--c-text-sub); }.trade-metrics strong { font-size: 30px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.trade-analysis { display: grid; grid-template-columns: minmax(0,1.8fr) minmax(280px,1fr); gap: 20px; }
+.trade-analysis { display: grid; grid-template-columns: minmax(0,1fr); gap: 20px; }
 .trade-panel { border: var(--border-width) solid var(--c-border); border-radius: 10px; background: var(--c-surface); padding: 20px 22px; min-width: 0; }
 .trade-tag { background: var(--c-surface-2); color: var(--c-text-sub); padding: 4px 8px; border-radius: 5px; white-space: nowrap; font-size: 12px; }
 .trade-note { font-size: 12px; color: var(--c-text-sub); line-height: 1.7; }
-.trade-guide ol { padding: 0 0 0 22px; margin: 24px 0 18px; }.trade-guide li { padding-left: 7px; margin-bottom: 19px; font-size: 13px; }.trade-guide li::marker { color: var(--c-brand-link); font-weight: 600; }.trade-guide li p { color: var(--c-text-sub); margin-top: 6px; line-height: 1.8; }
 .trade-search { display: flex; align-items: center; gap: 8px; padding: 8px 11px; color: var(--c-text-sub); }.trade-search input { width: 210px; }
 .trade-table-wrap { margin-top: 20px; overflow: auto; max-height: 560px; }table { border-collapse: collapse; width: 100%; font-size: 13px; text-align: left; }th { color: var(--c-text-sub); background: var(--c-surface-2); font-weight: 500; white-space: nowrap; position: sticky; top: 0; }td,th { padding: 13px 12px; border-bottom: var(--border-width) solid var(--c-border); }td { font-variant-numeric: tabular-nums; }td:first-child { min-width: 250px; max-width: 460px; overflow-wrap: anywhere; }td small { display: block; color: var(--c-text-sub); font-size: 11px; margin-top: 5px; }td button { border: 0; color: var(--c-brand-link); background: transparent; white-space: nowrap; padding: 6px; }.selected { background: var(--c-brand-soft); }
 .trade-evidence article { border-top: var(--border-width) solid var(--c-border); padding-top: 18px; margin-top: 18px; }.trade-evidence article div { display: flex; gap: 18px; font-size: 13px; }.trade-evidence article p { margin: 12px 0; line-height: 1.8; overflow-wrap: anywhere; font-size: 13px; }.trade-evidence small { display: block; color: var(--c-text-sub); margin-top: 6px; overflow-wrap: anywhere; }
 summary { cursor: pointer; font-size: 13px; color: var(--c-brand-link); padding: 10px 0; }.trade-limitations { color: var(--c-text-sub); font-size: 12px; line-height: 1.9; }.trade-limitations p { overflow-wrap: anywhere; }code { font-size: 11px; }.trade-month-table { max-height: 230px; overflow: auto; }.trade-state { background: var(--c-surface); padding: 28px; border: var(--border-width) solid var(--c-border); border-radius: 8px; color: var(--c-text-sub); }.trade-error { color: var(--c-danger); }
-@media(max-width:1100px) { .trade-analysis { grid-template-columns: 1fr; }.trade-guide ol { display: grid; grid-template-columns: repeat(3,1fr); gap: 24px; }.trade-panel>header { flex-wrap: wrap; } }
+@media(max-width:1100px) { .trade-analysis { grid-template-columns: 1fr; }.trade-panel>header { flex-wrap: wrap; } }
 </style>

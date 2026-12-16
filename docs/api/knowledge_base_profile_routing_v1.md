@@ -24,6 +24,14 @@ SemanticIndex 没有 publish 方法，不能建立第二条发布路径。历史
 
 factory 在构造时核对该绑定，在实际 Embedding 外发与持久化前继续核对空 head/row version、批准画像 hash、ready 内容 manifest、活跃 document/revision/hash、当前账号/登录状态、`knowledge.release.manage` 及联网时的 `network.external_model.use`、逐原件版本/目标/Embedding 用途许可。任何变化拒绝；后续文档索引、Release 校验和乐观锁激活流程不变。未传内部绑定的直接 build-profile-index 请求仍要求已有 active Release，不为任意草稿开放首发捷径。无需新增开关、API/SSE 或数据库迁移，复用现有发布流水线控制。
 
+### 单库已批准画像更新（2026-12-16）
+
+活动库普通重建仍要求原画像。仅当管理员在 `POST /api/admin/knowledge-base-operations/profile-indexes/build` 的 v2 请求中显式传入可选对象 `profile_update` 时，允许唯一一个 member 指定该库另一份人工批准的不可变 ProfileVersion。请求仍须包含 `model_access_snapshot_id` 与 `network_mode`。沿用原功能开关、会话、管理能力、冻结模型、构建预算和审计。
+
+对象必含 `expected_active_release_id`、`expected_row_version`、`expected_content_version_id`、`expected_content_manifest_hash`。服务端只从活动发布读取内容，四项用于比对，漂移时拒绝构建。禁止混用首次发布绑定、多库、草稿或不带受控模型工厂的旧构建器。实际发送及写入前重新核对活动发布完整清单哈希、行版本、目标画像哈希、现行文档修订、授权与逐原件外发许可。资料删除或授权变化仍阻断发布。
+
+构建索引不会切换活动发布。只更新画像时，调用方在 `releases/build` 中沿用原内容、文档索引和表格事实索引，绑定新画像和新画像索引，经验证后按原活动指针、行版本执行 `activate`。失败时保留原发布。已激活后的回退使用原 `rollback` 流程重新验证上一发布。停用更新时不传 `profile_update`，无需数据库迁移。
+
 ## 安全画像文档
 
 Schema：`knowledge-base-profile-routing-document.v1`
@@ -87,6 +95,10 @@ class KnowledgeBaseProfileSemanticIndex(Protocol):
 4. `top_k` 只能是 1–3；返回数量不会超过允许集合中的可用 member 数。
 5. 排序按 cosine similarity 降序，再按 `kb_id`、`profile_version_id` 做确定性 tie-break。
 6. 返回的 `KnowledgeBaseProfileMatch` 只包含安全画像字段和 `similarity_score`；必须满足 `result.kb_ids <= allowed_kb_ids`。
+
+### 自动选库的多牌号范围收窄（2026-12-16）
+
+在未显式选择资源时，若精确快照候选覆盖完整授权候选集合，单次提问出现至少两个不同牌号，只有一个正分候选的人工批准词同时精确覆盖全部牌号与独立主题词，且没有其他库批准词命中，选择器可仅保留该库。语义索引及其排序规则不变。候选未覆盖全部可选库、多行目标、显式跨库、排除条件和型号边界不符时不用该规则。旧有的语义筛选和唯一批准词保留机制继续适用。该选择不会给文档增加主题证明或阅读权限。
 
 ## 稳定失败语义
 

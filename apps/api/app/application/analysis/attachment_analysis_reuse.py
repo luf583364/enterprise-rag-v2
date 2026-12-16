@@ -22,7 +22,12 @@ from app.schemas.events import (
 )
 
 
-def attachment_reuse_key(envelope: QueryEnvelope, attachments: ChatAttachmentStore) -> str:
+def attachment_reuse_key(
+    envelope: QueryEnvelope,
+    attachments: ChatAttachmentStore,
+    *,
+    sales_specialist_enabled: bool = False,
+) -> str:
     """Recheck ownership/existence and bind the current parser/source manifest."""
     versions = []
     for ref in sorted(envelope.requested_resources.attachment_refs):
@@ -35,6 +40,7 @@ def attachment_reuse_key(envelope: QueryEnvelope, attachments: ChatAttachmentSto
     return canonical_sha256(
         {
             "template": ATTACHMENT_TEMPLATE_VERSION,
+            "sales_specialist_enabled": sales_specialist_enabled,
             "output_policy": ATTACHMENT_OUTPUT_POLICY_VERSION,
             "output_policy_revision": ATTACHMENT_OUTPUT_POLICY_REVISION,
             "request_coverage": ATTACHMENT_REQUEST_COVERAGE_VERSION,

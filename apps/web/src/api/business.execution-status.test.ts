@@ -6,7 +6,12 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("execution rejection status", () => {
   it.each([
-    { reason: "MULTI_GOAL_EXECUTION_REFUSED", disposition: "reject", stage: "execution", error: false, expected: "permission_denied" },
+    { reason: "MULTI_GOAL_EXECUTION_REFUSED", disposition: "reject", stage: "execution", error: false, expected: "failed" },
+    { reason: "MULTI_GOAL_EXECUTION_REFUSED", disposition: "reject", stage: "execution", error: true, expected: "failed" },
+    { reason: "MULTI_GOAL_EXECUTION_REFUSED", goalCode: "GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID", disposition: "reject", stage: "execution", error: true, expected: "failed" },
+    { reason: "MULTI_GOAL_EXECUTION_REFUSED", goalCode: "GOAL_EXECUTION_PERMISSION_DENIED", disposition: "reject", stage: "execution", error: true, expected: "permission_denied" },
+    { reason: "GOAL_EXECUTION_PERMISSION_DENIED", disposition: "reject", stage: "execution", error: false, expected: "permission_denied" },
+    { reason: "ROUTE_PLAN_REJECT", disposition: "reject", stage: "authorization", error: false, expected: "permission_denied" },
     { reason: "MULTI_GOAL_EXECUTION_FAILED", disposition: "reject", stage: "execution", error: false, expected: "failed" },
     { reason: "MULTI_GOAL_EXECUTION_FAILED", disposition: "reject", stage: "execution", error: true, expected: "failed" },
     { reason: "ROUTE_PLAN_REJECT", disposition: "reject", stage: "execution", error: false, expected: "failed" },
@@ -14,9 +19,9 @@ describe("execution rejection status", () => {
     { reason: "MULTI_GOAL_EXECUTION_REFUSED", disposition: "reject", stage: "routing", error: false, expected: "failed" },
     { reason: "CANCELLED_BY_USER", disposition: "reject", stage: "execution", error: false, expected: "success" },
     { reason: "CANCELLED_BY_USER", disposition: "reject", stage: "execution", error: true, expected: "failed" },
-  ] as const)("$reason / $disposition / $stage / error=$error becomes $expected", async ({
-    reason, disposition, stage, error, expected,
-  }) => {
+  ] as const)("$reason / $disposition / $stage / $goalCode / error=$error becomes $expected", async test => {
+    const { reason, disposition, stage, error, expected } = test;
+    const goalCode = "goalCode" in test ? test.goalCode : null;
     const route: RouteEvent = {
       type: "route", route: "clarify", reason, terminal_stage: stage,
       flags: {
@@ -28,8 +33,16 @@ describe("execution rejection status", () => {
       { type: "start", request_id: "execution-status", session_id: "s1", timestamp: "2026-11-17T00:00:00Z" },
       ...(disposition === "reject" && reason !== "CANCELLED_BY_USER" ? [{
         type: "task_progress", progress: {
-          schema_version: "execution-task-progress.v2", request_id: "execution-status", agent_run_id: null,
-          sequence: 1, plan_revision: 0, phase: "execution", status: "failed", nodes: [],
+          schema_version: "execution-task-progress.v2", request_id: "execution-status", agent_run_id: "run1",
+          sequence: 1, plan_revision: 1, phase: "execution", status: goalCode ? "refused" : "failed", nodes: [],
+          supervisor_state: goalCode ? {
+            schema_version: "supervisor-task-state-projection.v1", request_id: "execution-status", agent_run_id: "run1",
+            attempt: 1, plan_revision: 1, plan_hash: "a".repeat(64), content_hash: "b".repeat(64),
+            evidence_status: "pending", analysis_status: "pending", delivery_status: "refused",
+            goals: [{ schema_version: "supervisor-goal-state-projection.v1", ordinal: 1, goal_id: "g1",
+              requirement_id: "r1", goal_type: "knowledge.question_answer", depends_on_goal_ids: [],
+              status: "refused", reason_code: goalCode }],
+          } : null,
         },
       } satisfies ChatEvent] : []),
       route,

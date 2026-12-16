@@ -417,11 +417,13 @@ def test_enabled_query_understanding_brain_fails_closed_without_provider():
 
 def test_document_availability_preserves_flag_off_legacy_state():
     container = object.__new__(Container)
+    container.kb_registry = {"kb-a": object()}
     container.file_store = SimpleNamespace(is_enabled=lambda _kb, _document: True)
     container.knowledge_base_release_pipeline_enabled = False
     container.knowledge_base_change_store = None
 
     assert container.document_available("kb-a", "doc-a") is True
+    assert container.document_available("removed", "doc-a") is False
 
 
 @pytest.mark.parametrize(

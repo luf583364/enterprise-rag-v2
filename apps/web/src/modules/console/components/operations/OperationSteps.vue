@@ -79,7 +79,6 @@ function outcome(row: RecordedStep): string {
   </details>
   <details v-else :key="requestId" class="operation-steps" @toggle="load">
     <summary>中间步骤记录</summary>
-    <p>按实际执行顺序查看操作状态和产物指纹；操作完成不等于整层业务成功。</p>
     <button type="button" :disabled="loading" @click="load()">{{ loading ? "正在读取…" : "刷新步骤" }}</button>
     <p v-if="message" role="alert">{{ message }}</p>
     <p v-else-if="loaded && !rows.length">此请求没有保留可读的步骤记录。</p>

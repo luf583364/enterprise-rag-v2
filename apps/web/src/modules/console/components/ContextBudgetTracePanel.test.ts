@@ -23,6 +23,6 @@ describe("ContextBudgetTracePanel", () => {
     expect(source).toContain("context_rollout_reason_codes");
     expect(source).toContain("context_memory_drop_reason_codes");
     expect(source).toContain("context_evidence_drop_reason_codes");
-    expect(source).toContain("不展示原始上下文");
+    expect(source).not.toContain("不展示原始上下文");
   });
 });

@@ -240,6 +240,63 @@ def _case(response=None, *, query=QUERY, enabled=True, full=True, targeted=False
     return routing, model, store, resolver, envelope, packet
 
 
+@pytest.mark.parametrize("capability,enabled", [(True, True), (False, True), (False, False)])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "把表中订单和正式系统逐笔核对。",
+        "将销售系统中的订单与我上传的明细按金额比对。",
+        "请按订单号把附件和系统里的记录对账，列出金额不同的订单。",
+        "逐笔识别并分别核对附件订单和正式系统的金额。",
+    ],
+)
+def test_single_attachment_cannot_cover_system_order_reconciliation(query, capability, enabled):
+    routing, model, store, _, envelope, packet = _case(query=query, enabled=enabled)
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=capability)
+    assert result.status == "reject" and result.handling_action == "unsupported"
+    assert result.reason_codes == ("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",)
+    assert not model.calls and not store.calls and result.grant is None
+
+
+@pytest.mark.parametrize("capability", [False, True])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "核对附件订单号和正式系统订单号这两列。",
+        "核对附件的订单金额列和系统金额列，列出差额。",
+        "只核对附件订单，不查询正式系统。",
+        "不用拿附件和正式系统核对订单，只汇总文件。",
+        "核对从正式系统导出的附件中订单金额和数量。",
+        "核对附件和正式系统导出的订单表。",
+        "请别把附件订单与正式系统比对，只核对文件。",
+        "分析上传的考勤截图。",
+    ],
+)
+def test_single_attachment_local_requests_keep_native_route(query, capability):
+    routing, _, store, _, envelope, packet = _case(query=query)
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=capability)
+    assert result.status == "proceed" and store.calls
+    assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+
+
+def test_order_reconciliation_explanation_stays_a_conversation():
+    query = "只解释如何核对附件订单与正式系统，暂时不要查询。"
+    routing, model, store, _, envelope, packet = _case(query=query)
+    result = routing.route(packet=packet, envelope=envelope)
+    assert "REQUIREMENT_EXPLANATION_ONLY" in result.reason_codes
+    assert not model.calls and not store.calls
+
+
+def test_verified_attachment_child_uses_existing_scoped_route():
+    query = "核对附件订单与正式系统。"
+    routing, model, store, _, envelope, packet = _case(query=query)
+    result = routing.route(
+        packet=packet, envelope=envelope, attachment_capability=True, verified_attachment_child=True
+    )
+    assert result.status == "proceed" and store.calls and not model.calls
+    assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+
+
 def test_valid_singleton_issues_native_grant_plan_and_original_bounded_execution_request():
     routing, model, store, resolver, envelope, packet = _case()
     planning = RoutePlanService(

@@ -199,6 +199,43 @@ def test_multi_goal_semantic_routing_narrows_four_kbs_using_knowledge_goal_query
     assert index.calls[0]["top_k"] == 3
 
 
+def test_semantic_selection_records_paired_aggregate_spans(tmp_path) -> None:
+    from app.domain.observability.sink import observation_scope
+
+    plans, envelope, packet, _ = _build_service(tmp_path, matches=(_match("kb-c", 0.88),))
+    spans = []
+    sink = SimpleNamespace(required=True, record_span=spans.append)
+    with observation_scope(sink, "request", "release"):
+        assert plans.plan(envelope=envelope, packet=packet).status == "planned"
+    name = "routing.knowledge_base_semantic_selection"
+    (started,) = (s for s in spans if s.attributes.get("stage_name") == name)
+    (finished,) = (s for s in spans if s.name == name)
+    assert started.span_id == finished.span_id
+    assert finished.attributes == {"eligible_count": 4, "top_k": 3, "selected_count": 1}
+    (eligibility,) = (s for s in spans if s.name == "routing.knowledge_base_eligibility")
+    assert eligibility.attributes["deleted_document_exclusions"] == 0
+
+
+def test_approved_term_survives_multi_goal_pruning_without_widening_scope(tmp_path) -> None:
+    plans, envelope, packet, index = _build_service(
+        tmp_path,
+        matches=(
+            _match("kb-c", 0.88).model_copy(update={"routing_terms": ("出差",)}),
+            _match("kb-a", 0.25).model_copy(update={"routing_terms": ("销售额",)}),
+            _match("kb-b", 0.20),
+        ),
+    )
+    planned = plans.plan(envelope=envelope, packet=packet)
+    assert planned.status == "planned" and planned.multi_goal_handoff is not None
+    grant = planned.multi_goal_handoff.grant
+    assert grant.knowledge_base_ids == ("kb-b", "kb-c")
+    assert {"src_kb-b", "src_kb-c"} <= set(grant.authorized_source_ids)
+    assert not {"src_kb-a", "src_kb-d"} & set(grant.authorized_source_ids)
+    kb_goal = next(g for g in grant.goal_grants if g.goal_type == "knowledge.question_answer")
+    assert kb_goal.knowledge_base_ids == grant.knowledge_base_ids
+    assert len(index.calls) == 1 and "销售额" not in index.calls[0]["query"]
+
+
 def test_multi_goal_semantic_routing_degrades_gracefully_when_index_unavailable(tmp_path) -> None:
     plans, envelope, packet, _index = _build_service(
         tmp_path,

@@ -72,7 +72,7 @@ function listLabel(values: string[]): string {
 
     <div v-else class="context-panel__empty">
       <Layers3 :size="21" aria-hidden="true" />
-      <p>提交业务问题后，这里会显示后端返回的分析计划与执行范围。</p>
+      <p>暂无分析计划</p>
     </div>
 
     <footer :class="{ 'context-panel__source--snapshot': context?.source_profile === 'validation_snapshot' }">
@@ -81,7 +81,7 @@ function listLabel(values: string[]): string {
         当前连接 LF_CESHI 真实测试表快照；非 Oracle 实时直连。
       </p>
       <p v-else-if="context">当前分析连接 Smoke 验证集，生产销售分析数据源尚未启用。</p>
-      <p v-else>尚未执行分析；提交问题后将显示本次实际使用的数据来源与限制。</p>
+      <p v-else>尚未执行分析</p>
     </footer>
   </aside>
 </template>

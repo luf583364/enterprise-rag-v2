@@ -4,6 +4,8 @@ import math
 import re
 from collections import Counter
 
+from app.domain.retrieval.vector_store_port import ScoredRecord
+
 _HAN_RUN = re.compile(r"[\u3400-\u9fff]+")
 _WORDS = re.compile(r"[a-z0-9]+(?:[-./][a-z0-9]+)*", re.I)
 # Remove request framing only from lexical scoring; never rewrite the execution query.
@@ -14,6 +16,64 @@ _REQUEST_PREFIX = re.compile(
 
 def lexical_query_text(query: str) -> str:
     return _REQUEST_PREFIX.sub("", query.strip()) or query.strip()
+
+
+_COMPARISON = re.compile(
+    r"(?:请)?(?P<verb>对比|比较)?《(?P<first>[^《》]+)》[和与及、]《(?P<second>[^《》]+)》"
+    r"(?:中|里)?的?[，,]?(?P<separate>分别)?(?:说|提到|记载|给出|标注)?"
+    r"(?P<topic>[\u3400-\u9fff]{4,40}?)(?:的)?(?:有多(?P<adjective>[\u3400-\u9fff])|(?P<dimension>[\u3400-\u9fff])度)?"
+    r"(?:分别)?(?:为多少|是多少|多少|是什么)?"
+)
+_EXCLUSION = re.compile(
+    r"除|忽略|不|仅|只|无需|拒绝|舍弃|跳过|别用|放弃|勿|作废|无效|禁用|去掉|删掉|前者|后者"
+)
+_DOCUMENT_SUFFIX = re.compile(r"\.(?:docx?|xlsx?|pdf|pptx?|csv|txt|md)$", re.I)
+
+
+def limit_recall_candidates(
+    scored: list[ScoredRecord], query: str, top_k: int
+) -> list[ScoredRecord]:
+    """Keep one topical passage per explicitly compared source without changing scores."""
+    ranked = sorted((hit for hit in scored if hit.score > 0), key=lambda hit: -hit.score)
+    if top_k < 2 or query.count("《") != 2 or _EXCLUSION.search(query):
+        return ranked[:top_k]
+    match = _COMPARISON.fullmatch(re.split(r"[？?。]", query.strip(), maxsplit=1)[0])
+    if not match or not (match["verb"] or match["separate"]) or match["first"] == match["second"]:
+        return ranked[:top_k]
+    titles = (match["first"], match["second"])
+    qualifier = match["adjective"] or match["dimension"] or ""
+    # Zero-score rows must participate in title and revision ambiguity checks.
+    sources = {}
+    preferred = {}
+    for hit in scored:
+        meta = hit.record.metadata
+        title = _DOCUMENT_SUFFIX.sub("", str(meta.get("file_name", "")))
+        if title not in titles:
+            continue
+        identity = (meta.get("kb_id"), meta.get("file_id"), meta.get("revision_id"))
+        if (
+            not identity[0]
+            or not identity[1]
+            or meta.get("enabled") is not True
+            or sources.setdefault(title, identity) != identity
+        ):
+            return ranked[:top_k]
+        if hit.score <= 0 or (title in preferred and hit.score <= preferred[title].score):
+            continue
+        if any(
+            match["topic"] in clause
+            and qualifier in clause
+            and (not qualifier or re.search(r"\d", clause))
+            for clause in re.split(r"[，,。！？；\n]", hit.record.text)
+        ):
+            preferred[title] = hit
+    if len(preferred) != 2:
+        return ranked[:top_k]
+    left, right = sources.values()
+    if left[0] != right[0] or left[1] == right[1]:
+        return ranked[:top_k]
+    pair = sorted(preferred.values(), key=lambda hit: -hit.score)
+    return [*pair, *(hit for hit in ranked[:top_k] if hit not in pair)][:top_k]
 
 
 def _terms(text: str) -> list[str]:

@@ -36,6 +36,7 @@ from app.domain.agent_run.analysis_candidates import (
 )
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.claims import ClaimScopeV2
+from app.domain.db.slots import extract_brand_identifiers
 from app.domain.generation.answer_presentation import CHAT_PRESENTATION_GUIDANCE
 from app.domain.agent_run.evidence import GovernedEvidenceBundle, GovernedEvidenceItem
 from app.domain.agent_run.execution_result import ArtifactRef, Freshness, TemporalScope
@@ -82,8 +83,9 @@ _TABLE_ENTAILMENT = (
     "its cited evidence must support the entire row and its heading. "
 )
 _NUMBER = re.compile(r"(?<![\d.])\d+(?:,\d{3})*(?:\.\d+)?(?:%|％)?")
-_SECTION_QUALIFIER_HEADERS = frozenset(
-    normalize_header(header).casefold() for header in (*PRODUCT_MODEL_ALIASES, *SPEC_GROUP_ALIASES)
+_MODEL_HEADERS = frozenset(normalize_header(header).casefold() for header in PRODUCT_MODEL_ALIASES)
+_SECTION_QUALIFIER_HEADERS = _MODEL_HEADERS.union(
+    normalize_header(header).casefold() for header in SPEC_GROUP_ALIASES
 )
 
 
@@ -994,12 +996,15 @@ class KnowledgeQuestionAnswerStrategy:
                 raise _Failure("KNOWLEDGE_SEMANTIC_CLAIM_BUDGET_EXCEEDED")
             claims = []
             used_documents: set[tuple[str, str, str, str | None, str | None]] = set()
-            for draft in answer.claims:
+            for draft, claim_text in _claim_texts(
+                answer.claims, {eid: item.candidate.content.text for eid, item in by_id.items()}
+            ):
                 if not set(draft.evidence_ids) <= set(by_id):
                     raise _Failure("KNOWLEDGE_SEMANTIC_EVIDENCE_OUT_OF_SCOPE")
-                cited_ids = _close_table_citations(draft.evidence_ids, by_id, sections)
+                cited_ids = _close_table_citations(
+                    draft.evidence_ids, by_id, sections, row_claim=bool(_single_row(claim_text))
+                )
                 selected = tuple(by_id[item_id] for item_id in cited_ids)
-                claim_text = draft.text.strip()
                 if analysis_input.document_task and not _document_quotes_supported(
                     claim_text, selected
                 ):
@@ -2184,7 +2189,7 @@ def _require_spreadsheet_section_scope(
         raise _Failure("KNOWLEDGE_SPREADSHEET_SECTION_SCOPE_MISSING")
 
 
-def _close_table_citations(cited_ids, by_id, sections=None) -> tuple[str, ...]:
+def _close_table_citations(cited_ids, by_id, sections=None, *, row_claim=False) -> tuple[str, ...]:
     """Close only already-admitted same-table context, never infer table identity."""
     if sections is None:
         sections = _spreadsheet_sections(by_id)
@@ -2196,6 +2201,7 @@ def _close_table_citations(cited_ids, by_id, sections=None) -> tuple[str, ...]:
         for item_id in cited_ids
         if (identity := _table_identity(by_id[item_id].candidate.content)) is not None
         and identity not in section_tables
+        and not (row_claim and parse_evidence_table_row(by_id[item_id]))
     }
     closed.update(
         item_id
@@ -2237,8 +2243,79 @@ def _unsupported_claim_numbers(text: str, selected: tuple[_KnowledgeEvidenceView
     )
 
 
+def _single_row(text: str) -> tuple[tuple[str, str], ...]:
+    lines = text.splitlines()
+    if lines and lines[0].startswith("### "):
+        lines.pop(0)
+    if len(lines) != 3 or not all(line.startswith("|") and line.endswith("|") for line in lines):
+        return ()
+    headers, separator, cells = ([s.strip() for s in line[1:-1].split("|")] for line in lines)
+    if not (2 <= len(headers) == len(separator) == len(cells)) or not all(
+        re.fullmatch(r":?-{3,}:?", s) for s in separator
+    ):
+        return ()
+    return tuple(zip(headers, cells, strict=True))
+
+
+def _model_cell(text: str) -> str | None:
+    for header, value in _single_row(text):
+        if (
+            normalize_header(header).casefold() in _MODEL_HEADERS
+            and value.isascii()
+            and value.upper() in extract_brand_identifiers(value)
+        ):
+            return value
+    return None
+
+
+def _source_models(body: str) -> set[str]:
+    return {
+        value
+        for line in body.splitlines()
+        if line.startswith("row: ")
+        for header, _, value in (part.partition("=") for part in line[5:].split("; "))
+        if value and normalize_header(header).casefold() in _MODEL_HEADERS
+    }
+
+
+def _claim_texts(claims, evidence_text):
+    """Remove a repeated list of row keys, never a condition, unit or value."""
+
+    def group(claim):
+        return claim.subject_id, claim.dimension_id, claim.text.rsplit("\n", 1)[0]
+
+    groups = {}
+    for claim in claims:
+        if (
+            claim.text.startswith("### ")
+            and (model := _model_cell(claim.text))
+            and any(
+                model in _source_models(evidence_text.get(eid, "")) for eid in claim.evidence_ids
+            )
+        ):
+            groups.setdefault(group(claim), []).append(model)
+    for claim in claims:
+        text = claim.text.strip()
+        models = groups.get(group(claim), ())
+        if len(set(models)) >= 2:
+            heading, body = text.split("\n", 1)
+            keys = r"\s*(?:与|和|及|、|,|，|/|&|and)\s*".join(map(re.escape, models))
+            heading = re.sub(r"(^### |[：: ])" + keys + r"(?:\s+|$)", r"\1", heading, count=1)
+            text = heading + "\n" + body if heading.strip() != "###" else body
+        yield claim, text
+
+
 def _unsupported_cited_numbers(text: str, sources: tuple[tuple[str | None, str], ...]):
     # Quoted, exact source titles are metadata; all other numbers still require cited body text.
+    if model := _model_cell(text):
+        # A selector's digits cannot establish a measurement, even on the same row.
+        source_models = set().union(*(_source_models(body) for _, body in sources))
+        if source_models:
+            if model not in source_models:
+                return _numbers(model)
+            key = re.compile(r"(?<![A-Za-z0-9])" + re.escape(model) + r"(?![A-Za-z0-9])")
+            text = key.sub(" ", text)
+            sources = tuple((name, key.sub(" ", body)) for name, body in sources)
     for name, _ in sources:
         if name:
             for left, right in (("《", "》"), ('"', '"'), ("`", "`")):
@@ -2246,7 +2323,7 @@ def _unsupported_cited_numbers(text: str, sources: tuple[tuple[str | None, str],
             # A complete filename is also identifiable without quotes; a bare numeric title is not.
             stem, dot, extension = name.rpartition(".")
             if stem and dot and extension.isascii() and extension.isalpha():
-                text = text.replace(name, "")
+                text = text.replace(name, "").replace(f"《{stem}》", "")
     supported = set().union(*(_numbers(body) for _, body in sources))
     return _numbers(text) - supported
 
@@ -2254,12 +2331,13 @@ def _unsupported_cited_numbers(text: str, sources: tuple[tuple[str | None, str],
 def knowledge_candidate_number_issues(material, proposals):
     """Early Analysis feedback for the same numeric gate; success is not verification."""
     evidence = {item["evidence_id"]: item for item in material["evidence"]}
+    evidence_text = {eid: item["text"] for eid, item in evidence.items()}
     issues = []
     for proposal in proposals:
-        for index, claim in enumerate(proposal.answer.claims):
+        for index, (claim, text) in enumerate(_claim_texts(proposal.answer.claims, evidence_text)):
             selected = [evidence[eid] for eid in claim.evidence_ids]
             missing = _unsupported_cited_numbers(
-                claim.text, tuple((item["file_name"], item["text"]) for item in selected)
+                text, tuple((item["file_name"], item["text"]) for item in selected)
             )
             if missing:
                 issues.append(

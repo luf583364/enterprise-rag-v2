@@ -12,10 +12,12 @@ import json
 import time
 import warnings
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import BytesIO
-from itertools import groupby
+from itertools import groupby, islice
 from pathlib import Path
 
 from app.domain.ingestion.parsers.advanced import OcrPage, OcrResult
@@ -90,6 +92,31 @@ def _long_image_parts(image: bytes, width: int, height: int):
             buffer = BytesIO()
             original.crop((0, top, width, bottom)).save(buffer, format="PNG")
             yield _data_uri(buffer.getvalue(), mime_type="image/png")
+
+
+def _trim_white_margin(image: bytes) -> str | None:
+    """Keep every nonwhite pixel and a small border for the layout retry."""
+    from PIL import Image, ImageChops
+
+    with Image.open(BytesIO(image)) as part:
+        rgba = part.convert("RGBA")
+        diff = ImageChops.difference(rgba, Image.new("RGBA", part.size, "white"))
+        bounds = diff.getbbox(alpha_only=False)
+        if not bounds:
+            return None
+        left, top, right, bottom = bounds
+        pad = max(4, min(part.size) // 100)
+        box = (
+            max(0, left - pad),
+            max(0, top - pad),
+            min(part.width, right + pad),
+            min(part.height, bottom + pad),
+        )
+        if box == (0, 0, *part.size):
+            return None
+        buffer = BytesIO()
+        part.crop(box).save(buffer, format="PNG")
+        return _data_uri(buffer.getvalue(), mime_type="image/png")
 
 
 def glm_ocr_payload(model_id: str, data_uri: str) -> dict:
@@ -234,7 +261,7 @@ class PublishedGlmOcrEngine:
         remaining()
         result: list[OcrPage] = []
 
-        def recognize_part(page_number, data_uri, details):
+        def send_part(page_number, data_uri, details):
             payload = glm_ocr_payload(self._model.model_id, data_uri)
             media_type, image, width, height = details
             image_input = OcrImageInput(
@@ -256,19 +283,22 @@ class PublishedGlmOcrEngine:
                 self._authorize(image_input)
                 remaining()
 
+            return send_glm_ocr_image(
+                self._client,
+                self._destination,
+                self._url,
+                payload,
+                secret=self._secret,
+                authorize=authorize,
+                timeout=remaining(),
+                page_number=page_number,
+            )
+
+        def recognize_part(page_number, data_uri, details, *, segment=False):
             attempts = 2 if self._retry_candidate_page else 1
             for attempt in range(attempts):
                 try:
-                    recognized = send_glm_ocr_image(
-                        self._client,
-                        self._destination,
-                        self._url,
-                        payload,
-                        secret=self._secret,
-                        authorize=authorize,
-                        timeout=remaining(),
-                        page_number=page_number,
-                    )
+                    recognized = send_part(page_number, data_uri, details)
                 except ProviderRequestFailed as exc:
                     if attempt + 1 == attempts or exc.http_status not in {
                         408,
@@ -283,6 +313,8 @@ class PublishedGlmOcrEngine:
                 except NeedsOcrError:
                     if attempt + 1 == attempts:
                         raise
+                    if segment and (cropped := _trim_white_margin(details[1])):
+                        data_uri, details = cropped, _image_details(cropped)
                     continue
                 if (
                     any(page.text.strip() or page.tables for page in recognized)
@@ -290,6 +322,28 @@ class PublishedGlmOcrEngine:
                 ):
                     remaining()
                     return recognized
+
+        def read_segments(parts, number):
+            def read(part):
+                remaining()
+                pages_read = recognize_part(number, part, _image_details(part), segment=True)
+                if (
+                    len(pages_read) != 1
+                    or pages_read[0].page != number
+                    or not (pages_read[0].text.strip() or pages_read[0].tables)
+                ):
+                    raise NeedsOcrError("NEEDS_OCR: 长图分段识别未完成", pages={number})
+                return pages_read[0]
+
+            if self._source.kind != "document":
+                return list(map(read, parts))
+            # One shared deadline. Drain each pair in source order before admitting more.
+            pieces = []
+            with ThreadPoolExecutor(max_workers=2) as pool:
+                while pair := list(islice(parts, 2)):
+                    jobs = [pool.submit(copy_context().run, read, part) for part in pair]
+                    pieces.extend(job.result() for job in jobs)
+            return pieces
 
         for page_number, data_uri in _provider_inputs(file, content_type=content_type, pages=pages):
             details = _image_details(data_uri)
@@ -299,18 +353,7 @@ class PublishedGlmOcrEngine:
                     raise EgressPolicyDenied("source_version_changed")
                 if height > width * 4:
                     parts = _long_image_parts(image, width, height)
-                    pieces = []
-                    for part in parts:
-                        pages_read = recognize_part(page_number, part, _image_details(part))
-                        if (
-                            len(pages_read) != 1
-                            or pages_read[0].page != page_number
-                            or not (pages_read[0].text.strip() or pages_read[0].tables)
-                        ):
-                            raise NeedsOcrError(
-                                "NEEDS_OCR: 长图分段识别未完成", pages={page_number}
-                            )
-                        pieces.extend(pages_read)
+                    pieces = read_segments(parts, page_number)
                     if pieces:
                         result.append(
                             OcrPage(

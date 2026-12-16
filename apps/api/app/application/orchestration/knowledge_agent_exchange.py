@@ -20,6 +20,8 @@ from app.domain.agent_run.knowledge_evidence_gap import (
     RetainedEvidenceAssessmentV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.intent_taxonomy import bound_point_difference
+from app.application.analysis.document_lookup import document_lookup
 
 
 class KnowledgeEvidenceReady(Exception):
@@ -353,6 +355,7 @@ class KnowledgeAgentExchange:
             KnowledgeAgentFinalizationV1,
         )
         from app.domain.agent_run.goal_supplement_analysis import GoalDeliveryRequestV7
+        from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
 
         delivery_request = GoalDeliveryRequestV7.model_validate(delivery_request)
         delivery = TypeAdapter(
@@ -398,7 +401,10 @@ class KnowledgeAgentExchange:
             analysis_request_hash=request.content_hash,
             delivery_request_hash=delivery_request.content_hash,
             delivery_projection=delivery,
-            knowledge_scopes=tuple(self.supplement["knowledge_scopes"]),
+            knowledge_scopes=tuple(
+                GoalKnowledgeScopeV1.model_validate(item)
+                for item in self.supplement["knowledge_scopes"]
+            ),
         )
         payload["finalization"] = finalization.model_dump(mode="json")
         snapshot = {**payload, "content_hash": canonical_sha256(payload)}
@@ -449,9 +455,14 @@ class KnowledgeAgentExchange:
         self.coverage = []
         self.evidence_gaps = []
         entries = request.ready_entries if hasattr(request, "ready_entries") else request.entries
+        if fact_partial and self.proposals is None and document_lookup(request):
+            self.analysis_request = request
+            return request
         tasks = []
         for entry in entries:
-            if entry.goal.goal_type != "knowledge.question_answer":
+            if entry.goal.goal_type != "knowledge.question_answer" or bound_point_difference(
+                entry.goal
+            ):
                 continue
             subjects = entry.goal.subjects if fact_partial else ()
             for subject in subjects or (None,):

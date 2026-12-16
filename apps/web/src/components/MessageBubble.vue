@@ -21,7 +21,7 @@ import type { ChatMessage } from "@/stores/chat";
 import type { SourceCitation as CitationItem } from "@/utils/citationSources";
 import { copyPlainText } from "@/utils/copyPlainText";
 import { formatElapsedTime, formatMessageTimestamp } from "@/utils/dateTime";
-import { accessRecovery, CLIENT_STREAM_STOPPED, messageRecovery } from "@/utils/messageRecovery";
+import { accessRecovery, CLIENT_STREAM_STOPPED, messageRecovery, refusedGoalCodes } from "@/utils/messageRecovery";
 import { isRouteFailure } from "@/utils/chatHistory";
 import { useStreamingText } from "@/composables/useStreamingText";
 import { parseInlineMarkdown, parseSafeMarkdown } from "@/utils/safeMarkdown";
@@ -220,7 +220,8 @@ const reasonCodes = computed(() => {
   const message = props.message;
   const route = message.traceSnapshot?.route;
   const reasons = route?.flags.reason_codes;
-  return [message.transportError, message.errorCode, message.business?.diagnostics.error_code, route?.reason,
+  return [message.transportError, ...refusedGoalCodes(message.supervisorState ?? message.executionProgress?.supervisor_state),
+    message.errorCode, message.business?.diagnostics.error_code, route?.reason,
     ...(Array.isArray(reasons) ? reasons : []), ...(message.answerView?.reason_codes ?? [])]
     .filter((code): code is string => typeof code === "string");
 });

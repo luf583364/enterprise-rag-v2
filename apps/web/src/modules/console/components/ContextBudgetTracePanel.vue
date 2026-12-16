@@ -41,7 +41,6 @@ const rows = computed(() => [
     <div class="heading">
       <div>
         <h3 id="context-budget-title">上下文预算与切换</h3>
-        <p>安全计数与 reason code，不展示原始上下文</p>
       </div>
       <span class="path">{{ record.context_selected_assembly || "legacy" }}</span>
     </div>

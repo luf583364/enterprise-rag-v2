@@ -8,7 +8,7 @@ describe("ProfileCenterPage department authority", () => {
   it("renders the canonical primary department as read-only", () => {
     expect(source).toContain("user.primary_department");
     expect(source).toContain("未分配");
-    expect(source).toContain("部门由管理员维护");
+    expect(source).not.toContain("部门由管理员维护");
     expect(source).not.toContain('v-model="profileForm.department"');
   });
 

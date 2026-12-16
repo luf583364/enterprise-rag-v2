@@ -365,6 +365,7 @@ def test_readmission_still_rejects_changed_evidence_dependencies(tmp_path, monke
         "semantic_rejection",
         "repeated_semantic_rejection",
         "semantic_resume",
+        "invalid_arguments",
     ],
 )
 async def test_real_agent_graph_owns_candidate_and_reuses_native_results(
@@ -419,6 +420,10 @@ async def test_real_agent_graph_owns_candidate_and_reuses_native_results(
         snapshot = store.read(run)["knowledge_material"]
         if rejected_tool == "resume":
             yield None, RuntimeError("synthetic interrupted model request")
+        elif rejected_tool == "invalid_arguments":
+            from app.tests.test_bounded_chat_agent import syntax_failure
+
+            yield "submit_knowledge_answer", syntax_failure("submit_knowledge_answer")
         elif rejected_tool == "unsupported_number":
             yield (
                 "submit_knowledge_answer",
@@ -517,6 +522,12 @@ async def test_real_agent_graph_owns_candidate_and_reuses_native_results(
     assert retrieval.attempts == 1 and completion.operations == ["knowledge_verify"] * (
         2 if semantic else 1
     )
+    if rejected_tool == "invalid_arguments":
+        messages = adapter.inputs[-1]["messages"]
+        assert any(
+            "malformed-call" in str(m.get("content")) for m in messages if m["role"] == "assistant"
+        )
+        assert not any(m.get("tool_call_id") == "malformed-call" for m in messages)
     if semantic:
         assert "claim_index" in str(adapter.inputs[2]["messages"])
         assert "通信设备" in str(adapter.inputs[2]["messages"])

@@ -301,6 +301,53 @@ class _Records:
         return self.records
 
 
+def test_draft_covers_table_models_without_changing_scope_or_approving_terms():
+    content = _content("选型资料.docx")
+    item = content.manifest[0]
+    template, _ = _Evidence(content).records_for_document("kb-a", item.document_id)
+    texts = [
+        "型号 AB100",
+        "AB100、XY500、XY600",
+        "型号 XY500",
+        "说明文字",
+        "型号 XY600",
+        "型号 ZX300",
+        "型号 JK400",
+    ]
+    records = [
+        VectorRecord(
+            id=f"r{i}",
+            text=text,
+            metadata=template.metadata | {"chunk_type": "prose" if i in (1, 3) else "table_text"},
+        )
+        for i, text in enumerate(texts)
+    ]
+    stale = VectorRecord(
+        id="old",
+        text="ZX300 JK400 AB100 XY500 XY600",
+        metadata=template.metadata | {"revision_id": "stale"},
+    )
+    generator = _Generator(
+        {"name": "业务资料", "description": "设备选型说明", "confidence": "high"}
+    )
+    result = KnowledgeBaseProfileSuggester(
+        evidence_reader=_Records([*records, stale]),
+        generator=generator,
+    ).suggest(kb_id="kb-a", kb_name="设备", content_version=content)
+    assert "AB100、XY500、XY600" in generator.prompt
+    assert "JK400" in generator.prompt
+    assert {e.record_id for e in generator.sources.documents[0].excerpts} == {"r1", "r5", "r6"}
+    assert result.routing_terms == ()
+
+    records[1] = VectorRecord(id="r1", text="说明", metadata=template.metadata)
+    limited = KnowledgeBaseProfileSuggester(
+        evidence_reader=_Records(records),
+        generator=generator,
+    ).suggest(kb_id="kb-a", kb_name="设备", content_version=content)
+    assert limited.confidence != "high"
+    assert any("型号" in warning and "XY500" not in warning for warning in limited.warnings)
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

@@ -12,8 +12,37 @@ import re
 from types import MappingProxyType
 
 NAMED_FILE_REFERENCE_RE = re.compile(
-    r"《(?P<name>[^《》\r\n]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md))》", re.IGNORECASE
+    r"《(?P<name>[^《》\r\n]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md|png|jpe?g))》", re.IGNORECASE
 )
+
+
+def document_point_difference(query: str) -> str | None:
+    """A single percentage-point lookup across two named sources, not a synthesis."""
+    match = re.fullmatch(
+        r"(?:请)?(?:比较|对比|对照)?[^《》，,。；;！？\n]{0,40}《[^《》\n]+》"
+        r"(?:与|和|及|、)《[^《》\n]+》[，,：:]?"
+        r"(?:后者|第二份)(?:的)?(?P<metric>[A-Za-z0-9\u4e00-\u9fff]{1,30}(?:率|占比|比例))"
+        r"(?:比|较)(?:前者|第一份)(?:高|低|相差|增加|减少|上升|下降)(?:了)?多少(?:个)?百分点[？?。]?",
+        re.sub(r"[ \t]+", "", query.strip()),
+    )
+    if not match or re.search(
+        r"全文|综合|总结|不要|不必|无需|最新|现行|目前|当前|预测|分别", query
+    ):
+        return None
+    return match["metric"]
+
+
+def bound_point_difference(goal) -> str | None:
+    if (
+        goal.goal_type == "knowledge.question_answer"
+        and goal.output_intent == "answer"
+        and goal.document_answer_purpose == "document_content"
+        and len(goal.subjects) == 2
+        and not goal.depends_on_goal_ids
+        and all(NAMED_FILE_REFERENCE_RE.fullmatch(f"《{s.display_label}》") for s in goal.subjects)
+    ):
+        return document_point_difference(goal.standalone_query)
+    return None
 
 
 class IntentFamily(StrEnum):

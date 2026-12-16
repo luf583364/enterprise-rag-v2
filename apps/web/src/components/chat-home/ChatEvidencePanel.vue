@@ -8,7 +8,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { RouteTerminalStage } from "@/types/events";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
-import { accessRecovery } from "@/utils/messageRecovery";
+import { accessRecovery, refusedGoalCodes } from "@/utils/messageRecovery";
 import {
   citationPreview,
   citationWebUrl,
@@ -304,6 +304,7 @@ const badCaseHint = computed(() => {
     const traceCode = props.trace.error !== content && props.trace.error.includes(":")
       ? props.trace.error.split(":", 1)[0] : "";
     const access = accessRecovery(props.latestAssistant?.business?.status, [
+      ...refusedGoalCodes(props.latestAssistant?.supervisorState ?? props.latestAssistant?.executionProgress?.supervisor_state),
       props.latestAssistant?.errorCode ?? "", props.latestAssistant?.business?.diagnostics.error_code ?? "", traceCode,
     ]);
     if (access) return access.hint;
@@ -382,7 +383,6 @@ function sourceMeta(item: CitationItem): string {
       <div class="kb-context">
         <div class="kb-copy">
           <strong>{{ bound ? knowledgeName : "未绑定知识库" }}</strong>
-          <span>{{ bound ? "可用于文档问答与业务查询" : "请选择知识库后开始查询" }}</span>
         </div>
         <span class="connect-state" :class="{ active: bound }">
           <span class="connect-dot" aria-hidden="true" />
@@ -548,7 +548,7 @@ function sourceMeta(item: CitationItem): string {
           </div>
         </article>
       </div>
-      <p v-else class="empty-state">暂无引用来源，答案生成后会在这里展示。</p>
+      <p v-else class="empty-state">暂无引用来源</p>
     </section>
   </aside>
 </template>

@@ -8,6 +8,7 @@ import SessionRail from "./SessionRail.vue";
 describe("SessionRail", () => {
   it("opts into grouped history while keeping the existing ungrouped caller behavior", async () => {
     const props = { sessions: [{ id: "history", title: "Existing conversation", type: "dialogue" as const, createdAt: new Date().toISOString() }],
+      renameSession: async () => true,
       activeSessionId: "history", actionsLocked: false, navigationLocked: false, unreadSessionIds: [], title: "对话", description: "" };
     const grouped = await renderToString(createSSRApp(SessionRail, { ...props, groupByDate: true }));
     const existing = await renderToString(createSSRApp(SessionRail, props));

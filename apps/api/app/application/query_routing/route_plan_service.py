@@ -68,7 +68,7 @@ from app.application.query_routing.route_clarification_service import (
     _require_goal_scope_ceiling,
 )
 from app.domain.agent_run.models import ContextPacket
-from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.domain.agent_run.resolver import ResolvedGoalsV1, derived_subject_label
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.analysis_directive import (
     AnalysisDirective,
@@ -1814,7 +1814,9 @@ class RoutePlanService:
                     subjects=tuple(
                         GoalSubjectRefV1(
                             subject_id=subject.subject_id,
-                            display_label=subject.label,
+                            display_label=derived_subject_label(
+                                grant, goal_id, item, subject, packet.effective_query
+                            ),
                         )
                         for subject in item.subject_mentions
                     ),

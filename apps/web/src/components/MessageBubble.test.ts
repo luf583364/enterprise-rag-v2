@@ -8,6 +8,29 @@ import MessageBubble from "./MessageBubble.vue";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
 
+it.each(["live", "history"])("uses a published document refusal on the %s message", async surface => {
+  const html = await renderToString(h(MessageBubble, { message: {
+    id: "binding", role: "assistant", status: "error", citations: [], content: "本次请求未形成可交付回答。",
+    errorCode: "AGENT_DELIVERY_REFUSED",
+    supervisorState: {
+      schema_version: "supervisor-task-state-projection.v1", request_id: "binding", agent_run_id: "agent",
+      attempt: 1, plan_revision: 1, plan_hash: "a".repeat(64), content_hash: "b".repeat(64),
+      evidence_status: "pending", analysis_status: "pending", delivery_status: "refused",
+      goals: [{ schema_version: "supervisor-goal-state-projection.v1", ordinal: 1, goal_id: "g1",
+        requirement_id: "r1", goal_type: "knowledge.question_answer", depends_on_goal_ids: [],
+        status: "refused", reason_code: "GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID" }],
+    },
+    ...(surface === "live" ? { traceSnapshot: {
+      requestId: "binding", workspaceTraceId: "", sessionId: "s", startedAt: null, context: null,
+      retrieval: null, warnings: [], error: "", latencyMs: null,
+      route: { type: "route" as const, route: "clarify" as const, reason: "MULTI_GOAL_EXECUTION_REFUSED", flags: {} },
+    } } : {}),
+  } }));
+  expect(html).toContain("资料范围或版本");
+  expect(html).not.toContain("权限不足");
+  expect(html).not.toContain("GOAL_KNOWLEDGE");
+});
+
 it.each([
   ["streaming", true, true, false],
   ["streaming", undefined, true, false],

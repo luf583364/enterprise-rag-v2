@@ -37,7 +37,7 @@ async function signOut(): Promise<void> { await auth.logout(); await router.repl
     <div class="password-theme"><ThemePicker /></div>
     <form class="password-card" @submit.prevent="submit">
       <span class="symbol"><ShieldCheck :size="22" /></span>
-      <div><p class="eyebrow">ACCOUNT SECURITY</p><h1>首次登录，请修改密码</h1></div>
+      <div><h1>首次登录，请修改密码</h1></div>
       <p class="intro">当前密码由管理员临时设置。新密码至少 10 位，修改成功后需重新登录。</p>
       <label><span>当前密码</span><div class="field-shell"><KeyRound :size="16" /><input v-model="currentPassword" type="password" autocomplete="current-password"></div></label>
       <label><span>新密码</span><div class="field-shell"><KeyRound :size="16" /><input v-model="newPassword" type="password" autocomplete="new-password"></div></label>

@@ -8,6 +8,16 @@ const source = readFileSync(
 );
 
 describe("KnowledgeBaseAccessControl", () => {
+  it("keeps scope settings and status changes out of the current grants list", () => {
+    const [summary, settings] = source.split('ref="settingsDialog"');
+    expect(summary).toContain('v-for="grant in activeGrants"');
+    expect(summary).not.toContain('v-model="ownerDepartmentId"');
+    expect(summary).not.toContain('@click="toggleGrant(grant)"');
+    expect(settings).toContain('v-model="ownerDepartmentId"');
+    expect(settings).toContain('v-for="grant in currentGrants"');
+    expect(settings).toContain('@click="toggleGrant(grant)"');
+  });
+
   it("loads canonical departments and the authoritative access-control record", () => {
     expect(source).toContain("knowledgeBaseGovernanceApi.getAccessControl(props.kbId)");
     expect(source).toContain("identityApi.listDepartments()");
@@ -55,14 +65,30 @@ describe("KnowledgeBaseAccessControl", () => {
   });
 
   it("keeps V2 controls shadow-only and capability-gated", () => {
-    expect(source).toContain("RESOURCE AUTHORIZATION V2 · SHADOW / PRE-CUTOVER");
+    expect(source).toContain("个人例外仅用于 V2，不改变 V1 查询权限");
     expect(source).toContain("authorization.grant.read");
     expect(source).toContain("authorization.grant.manage");
     expect(source).toContain("knowledgeBaseGovernanceApi.upsertUserGrant");
     expect(source).toContain("knowledgeBaseGovernanceApi.getUserAuthorizationComparison");
     expect(source).toContain("knowledgeBaseGovernanceApi.previewResourceAuthorization");
-    expect(source).toContain("不会调用聊天、ScopeGrant 或改变当前 V1 正常查询授权");
     expect(source).not.toContain("/api/chat");
     expect(source).not.toContain("ScopeGrantService");
+  });
+
+  it("keeps personal exceptions out of the scope form and requires an expiry for preview and save", () => {
+    expect(source.split("</form>")[1]).toContain('v-model="directUserId"');
+    expect(source).not.toContain("AppDatePicker");
+    expect(source).toContain('aria-label="有效期单位"');
+    expect(source.match(/valid_until: validUntil/g)).toHaveLength(2);
+    expect(source).toContain(`v-else-if="grant.subject_type !== 'USER' && grant.status === 'ACTIVE'">永久`);
+  });
+
+  it("updates only the returned grant after saving the dialog so pending scope edits survive", () => {
+    const save = source.split("async function createShadowUserGrant")[1].split("async function loadShadowDiagnostic")[0];
+    expect(save).toContain("grant.grant_id === saved.grant_id");
+    expect(save).toContain("exceptionDialog.value?.close()");
+    expect(save).not.toContain("loadAccessControl()");
+    expect(source).toContain('@close="resetException"');
+    expect(source).toContain("if (request === diagnosticRequest) diagnostic.value = result");
   });
 });

@@ -81,21 +81,19 @@ async function submitLogin(): Promise<void> {
     </header>
     <div class="login-shell">
       <section class="brand-panel" aria-label="产品介绍">
-        <p class="eyebrow">ENTERPRISE INTELLIGENCE WORKSPACE</p>
         <h1>让经营数据与企业知识，<br>在同一个工作台<em>协同。</em></h1>
-        <p class="lead">面向制造业的知识检索、经营分析与可信问答。每次访问均关联到真实账号，便于后续权限治理和审计追溯。</p>
         <div class="capabilities">
-          <article><BarChart3 :size="24" aria-hidden="true" /><strong>经营分析</strong><span>确定性查数与可视化</span></article>
-          <article><BookOpen :size="24" aria-hidden="true" /><strong>知识检索</strong><span>产品资料与证据引用</span></article>
-          <article><ShieldCheck :size="24" aria-hidden="true" /><strong>受控访问</strong><span>人员、角色与会话管理</span></article>
+          <article><BarChart3 :size="24" aria-hidden="true" /><strong>经营分析</strong></article>
+          <article><BookOpen :size="24" aria-hidden="true" /><strong>知识检索</strong></article>
+          <article><ShieldCheck :size="24" aria-hidden="true" /><strong>受控访问</strong></article>
         </div>
       </section>
 
       <aside class="auth-card" aria-label="账号登录">
         <header>
-          <div><p class="eyebrow">ACCOUNT ACCESS</p><h2>登录工作台</h2></div>
+          <div><h2>登录工作台</h2></div>
         </header>
-        <p class="hint">{{ demoUser ? "公开只读演示 · 已填入访客账号，直接进入即可体验合成数据。" : "请输入管理员分配的账号和密码。" }}</p>
+        <p v-if="demoUser" class="hint">公开只读演示 · 合成数据</p>
         <form :aria-busy="auth.loading" @submit.prevent="submitLogin">
           <label>
             <span>账号</span>

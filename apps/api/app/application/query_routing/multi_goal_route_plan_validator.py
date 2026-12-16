@@ -22,6 +22,7 @@ from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.resolver import (
     ResolvedGoalV1,
     ResolvedGoalsV1,
+    derived_subject_label,
     validate_requirement_spans,
     validate_requirement_span_coverage,
 )
@@ -946,7 +947,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                             item.label,
                         )
                         if final_authorization is not None
-                        else item.label,
+                        else derived_subject_label(
+                            grant, goal.goal_id, source, item, packet.effective_query
+                        ),
                         None,
                     )
                     for item in source.subject_mentions

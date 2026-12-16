@@ -60,7 +60,7 @@ class SqliteKnowledgeBaseGovernanceStore:
     def get_knowledge_base(self, kb_id: str) -> KnowledgeBase | None:
         with self._sessions() as session:
             row = session.get(KnowledgeBaseRow, kb_id)
-            return _to_kb(row) if row is not None else None
+            return _to_kb(row) if row is not None and row.status == "active" else None
 
     def update_governance(
         self,
@@ -80,7 +80,7 @@ class SqliteKnowledgeBaseGovernanceStore:
         _required_actor(actor_id)
         with self._sessions() as session:
             row = session.get(KnowledgeBaseRow, kb_id)
-            if row is None:
+            if row is None or row.status != "active":
                 raise KnowledgeBaseNotFoundError()
             if owner_id is not None and session.get(DepartmentRow, owner_id) is None:
                 raise KnowledgeBaseGrantSubjectError()
@@ -88,6 +88,7 @@ class SqliteKnowledgeBaseGovernanceStore:
                 update(KnowledgeBaseRow)
                 .where(
                     KnowledgeBaseRow.kb_id == kb_id,
+                    KnowledgeBaseRow.status == "active",
                     KnowledgeBaseRow.governance_revision == expected_revision,
                 )
                 .values(
@@ -299,7 +300,8 @@ class SqliteKnowledgeBaseGovernanceStore:
         self, session: Session, resource_id: str, resource_type: ResourceType
     ) -> None:
         if resource_type is ResourceType.KNOWLEDGE_BASE:
-            if session.get(KnowledgeBaseRow, resource_id) is None:
+            kb = session.get(KnowledgeBaseRow, resource_id)
+            if kb is None or kb.status != "active":
                 raise KnowledgeBaseNotFoundError()
         elif resource_type is ResourceType.DATABASE_SOURCE:
             if resource_id not in self._database_source_ids:

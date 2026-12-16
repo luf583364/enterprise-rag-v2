@@ -171,6 +171,7 @@ _FIXED_OFFSET_TIMEZONES: dict[str, tzinfo] = {
 _COMPOSITE_INTENT_RE = re.compile(
     r"(?:并且|同时|以及|并(?=(?:解释|说明|分析|总结|生成|查询|检索|对比)))"
 )
+_ORDER_COMPARISON_RE = re.compile(r"核对|对账|比对|对照|对比")
 _DOCUMENT_REFERENCE_RE = re.compile(
     r"[《【「“\"<]|\.[a-z][a-z0-9]{0,7}(?![a-z0-9])|全文|原文|通读|研读|阅读"
     r"|(?:这|那|该|此|上[述一]|前述|所选)(?:份|篇|本|书|文档|文件|资料|报告|制度|标准|合同)"
@@ -467,10 +468,11 @@ class GoalRoutingService:
             )
 
         if packet.query_plan.action == "clarify" and not packet.query_plan.router_required:
+            missing = "entity" if packet.query_plan.rule_hit == "ambiguous_pronoun" else "objective"
             return GoalRoutingResult(
                 status="clarify",
                 handling_action="clarify",
-                missing_requirements=("objective",),
+                missing_requirements=(missing,),
                 reason_codes=("CLARIFY_QUERY_PLAN",),
             )
 
@@ -1270,7 +1272,7 @@ class GoalRoutingService:
             if not selected_kbs:
                 attributes.update(selected_count=0)
                 return grant
-            attributes.update(selected_count=len(selected_kbs), selected_kb_ids=list(selected_kbs))
+            attributes.update(selected_count=len(selected_kbs))
         knowledge_sources = registry.enabled_sources("knowledge")
         excluded_sources = {
             source.source_id
@@ -1323,6 +1325,10 @@ class GoalRoutingService:
                 attributes.update(
                     runnable_count=len(eligible.knowledge_base_ids),
                     excluded_count=len(eligible.exclusions),
+                    deleted_document_exclusions=sum(
+                        item.reason_code == "RELEASE_CONTAINS_DELETED_DOCUMENTS"
+                        for item in eligible.exclusions
+                    ),
                 )
             if (
                 eligible.scope_grant_id != grant.grant_id
@@ -2275,6 +2281,18 @@ class GoalRoutingService:
                 multiple_sources=len(envelope.requested_resources.attachment_refs) > 1,
             )
             raw = envelope.query_input.raw_query
+            # A complete text span cannot prove a single source covers both sides.
+            # Check only the user's request, before either native or V2 selection.
+            if (
+                not verified_attachment_child
+                and len(envelope.requested_resources.attachment_refs) == 1
+                and _requests_system_order_reconciliation(raw)
+            ):
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unsupported",
+                    reason_codes=("MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE",),
+                )
             if (
                 self._multi_goal_route_entry_enabled
                 and not verified_attachment_child
@@ -2973,6 +2991,27 @@ def _taxonomy_candidate(
             )
         )
     return candidate.model_copy(update={"goal_candidates": tuple(goals)})
+
+
+def _requests_system_order_reconciliation(query: str) -> bool:
+    """Only explicit comparisons of two order sources in the same clause."""
+    for clause in re.split(r"[，,。；;！？!?\n]", query):
+        if "订单" not in clause or not _ORDER_COMPARISON_RE.search(clause):
+            continue
+        if re.search(
+            r"(?:不(?:要|必|用)?|无需|禁止|(?:^|请|先)别|勿)(?:再|去|拿|把|将|与|和|跟|查|访问|读取|调用|对|比|核)"
+            r"|两列|(?:订单号|金额|系统)列|系统[里中内]?(?:导出|下载)|如何|怎么",
+            clause,
+        ):
+            continue
+        attachment = re.search(r"附件|上传|表中|表里", clause)
+        system = re.search(r"(?:正式|业务|销售|订单)系统|系统[里中内]", clause)
+        if attachment and system:
+            first, second = sorted((attachment, system), key=lambda match: match.start())
+            between = clause[first.end() : second.start()]
+            if re.search(r"[与和跟]", between) or _ORDER_COMPARISON_RE.search(between):
+                return True
+    return False
 
 
 def _has_unresolved_composite_intent(query: str) -> bool:

@@ -18,11 +18,7 @@ const icons = [Sparkles, BarChart3, LineChart, LineChart, LineChart, BarChart3];
 <template>
   <section class="empty-state" aria-labelledby="analytics-empty-title">
     <div class="empty-state__mark"><Sparkles :size="26" /></div>
-    <p class="empty-state__eyebrow">DESCRIPTIVE ANALYTICS</p>
     <h2 id="analytics-empty-title">从一个业务问题开始</h2>
-    <p class="empty-state__intro">
-      查询当前受治理数据源中的已发生事实。金额、趋势、排名和占比均由后端确定性计算。
-    </p>
     <div class="empty-state__questions" aria-label="推荐问题">
       <button
         v-for="(question, index) in RECOMMENDED_QUESTIONS"

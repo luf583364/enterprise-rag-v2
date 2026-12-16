@@ -199,6 +199,19 @@ def test_table_citation_closure_refuses_instead_of_exceeding_reference_budget():
         _close_table_citations(("evidence-0",), items)
 
 
+def test_independently_supported_rows_do_not_cite_neighbouring_values():
+    items = _table_items([("doc-1", "table-1", "v1", True)] * 2)
+    for i, (code, strength) in enumerate((("A12X", "3"), ("B16X", "4"))):
+        candidate = items[f"evidence-{i}"].candidate
+        candidate.content = candidate.content.model_copy(
+            update={
+                "text": f"table_title: Data\nheaders: Model / Strength\nrow: Model={code}; Strength={strength}"
+            }
+        )
+    assert _close_table_citations(("evidence-0",), items, row_claim=True) == ("evidence-0",)
+    assert _close_table_citations(("evidence-0",), items) == ("evidence-0", "evidence-1")
+
+
 def test_spreadsheet_section_citations_keep_the_data_row_and_its_own_heading():
     items = _table_items([("doc-1", "materials", "v1", True)] * 4)
     prefix = "table_title: Materials\nheaders: Type / Spec / Strength / Modulus\nrow: "

@@ -173,7 +173,6 @@ const hasVisibleContent = computed(
       <button v-if="summary && citationsFor(block.citation_ids).length" type="button" class="inline-evidence" @click="emit('openSource', citationsFor(block.citation_ids)[0])">查看依据</button>
     </template>
     <template v-else-if="summary">
-      <p v-if="!documentMode" class="eyebrow">结构化分析</p>
       <h2 :id="`${block.block_id}-title`"><component :is="summaryPresentation.icon" v-if="reportMode" :size="19" aria-hidden="true" />{{ summary.headline || block.label || "摘要" }}</h2>
       <div class="summary-copy" :class="{ 'is-conclusion-copy': isConclusion }">
         <SafeMarkdownContent v-if="reportMode || revealText || documentMode && hasRichBlock(summary.body)" :content="summaryText" :streaming="streaming || isRevealing" :allow-tables="false" />
@@ -185,7 +184,6 @@ const hasVisibleContent = computed(
     <template v-else-if="findings">
       <header v-if="!continuation">
         <div>
-          <p v-if="!documentMode" class="eyebrow">分析要点</p>
           <h2 :id="`${block.block_id}-title`">{{ actionGroup ? "行动建议" : block.label || "已验证结论" }}</h2>
         </div>
         <span v-if="!documentMode">{{ displayFindings.length }} 项</span>

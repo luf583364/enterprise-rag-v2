@@ -33,15 +33,19 @@ from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.models import AuditRecord
 from app.infrastructure.storage.file_store import RevisionBlobNotFound
+from app.infrastructure.persistence.sqlite_knowledge_base_purge import PurgeBlocked
 from app.schemas.admin import (
     ActionResult,
     AdminChunk,
     AdminFile,
     AdminKb,
     AdminSummary,
+    ArchiveAction,
+    ArchivedKb,
     CollectionStat,
     CreateKbRequest,
     FileChunksResponse,
+    PurgeKbRequest,
 )
 
 router = APIRouter(
@@ -135,32 +139,95 @@ def create_kb(
     return _admin_kb(container, kb)
 
 
-@router.delete("/kb/{kb_id}", response_model=ActionResult)
-def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> ActionResult:
-    _reject_unsafe_release_operation(container)
-    if container.kb_registry.get(kb_id) is None:
-        raise HTTPException(status_code=404, detail="kb not found")
-    jobs = [job for job in container.jobs.values() if job.kb_id == kb_id]
-    vector_deleted = 0
-    facts_deleted = 0
-    raw_deleted = 0
-    for job in jobs:
-        vector_deleted += _delete_file_vectors(container, job)
-        facts_deleted += container.table_fact_repo.delete_by_file(job.file_id)
-        raw_deleted += int(container.file_store.delete(job.kb_id, job.file_id))
-        container.file_quality_stats.pop(job.file_id, None)
-        container.jobs.pop(job.job_id, None)
-    raw_deleted += container.file_store.delete_kb(kb_id)
-    container.kb_registry.delete(kb_id)
-    return ActionResult(
-        detail=f"deleted kb {kb_id}",
-        fields={
-            "jobs_deleted": str(len(jobs)),
-            "vectors_deleted": str(vector_deleted),
-            "facts_deleted": str(facts_deleted),
-            "raw_files_deleted": str(raw_deleted),
-        },
+@router.get("/kb/archived", response_model=list[ArchivedKb])
+def archived_kbs(container: Container = Depends(get_container)) -> list[ArchivedKb]:
+    return [
+        ArchivedKb(
+            kb_id=kb.kb_id,
+            name=kb.name,
+            archived_at=kb.updated_at,
+            row_version=kb.row_version,
+            purging=purging,
+        )
+        for kb, purging in container.kb_registry.archived()
+    ]
+
+
+@router.post("/kb/{kb_id}/restore", response_model=ActionResult)
+def restore_kb(
+    kb_id: str,
+    req: ArchiveAction,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    if not container.kb_registry.restore(kb_id, req.row_version):
+        raise HTTPException(status_code=409, detail="归档状态已变化，请刷新后重试。")
+    _record_admin_audit(
+        container,
+        AuditRecord(
+            request_id=uuid.uuid4().hex,
+            actor_id=principal.user_id,
+            db_slot="knowledge_base",
+            query_id=kb_id,
+            query_type="admin_kb_restore",
+            outcome="ok",
+            reason="admin_restore",
+            row_count=1,
+            latency_ms=0,
+            release_id=container.release_id,
+        ),
     )
+    return ActionResult(detail="knowledge base restored", fields={"kb_id": kb_id})
+
+
+@router.post("/kb/{kb_id}/purge", response_model=ActionResult)
+def purge_kb(
+    kb_id: str,
+    req: PurgeKbRequest,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    if kb_id != req.confirm_kb_id:
+        raise HTTPException(status_code=409, detail="输入的知识库 ID 不匹配。")
+    if container.knowledge_base_purge is None:
+        raise HTTPException(status_code=409, detail="彻底删除需要持久化存储和审计记录。")
+    try:
+        container.knowledge_base_purge.run(kb_id, req.row_version, principal.user_id)
+    except PurgeBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=503, detail="清理未完成，请检查存储和版本记录后重试。"
+        ) from exc
+    return ActionResult(detail="knowledge base purged", fields={"kb_id": kb_id})
+
+
+@router.post("/kb/{kb_id}/archive", response_model=ActionResult)
+@router.delete("/kb/{kb_id}", response_model=ActionResult)
+def delete_kb(
+    kb_id: str,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    """Retire the registry entry without mutating any file or release artifact."""
+    if not container.kb_registry.delete(kb_id):
+        raise HTTPException(status_code=404, detail="kb not found")
+    _record_admin_audit(
+        container,
+        AuditRecord(
+            request_id=str(uuid.uuid4()),
+            actor_id=principal.user_id,
+            db_slot="knowledge_base",
+            query_id=kb_id,
+            query_type="admin_kb_archive",
+            row_count=1,
+            outcome="ok",
+            reason="admin_archive",
+            latency_ms=0,
+            release_id=container.release_id,
+        ),
+    )
+    return ActionResult(detail="knowledge base archived", fields={"kb_id": kb_id})
 
 
 # ---- Files (lifecycle) ---------------------------------------------------
@@ -376,14 +443,14 @@ def summary(container: Container = Depends(get_container)) -> AdminSummary:
     kb_ids = {kb.kb_id for kb in container.kb_registry.list()}
     return AdminSummary(
         kb_count=len(kb_ids),
-        file_count=len(container.jobs),
+        file_count=sum(job.kb_id in kb_ids for job in container.jobs.values()),
         collection_count=len(container.vector_store.collections()),
     )
 
 
 def _job_by_file(container: Container, file_id: str) -> IngestionJob:
     for job in container.jobs.values():
-        if job.file_id == file_id:
+        if job.file_id == file_id and container.kb_registry.get(job.kb_id) is not None:
             return job
     raise HTTPException(status_code=404, detail="file not found")
 
@@ -1109,6 +1176,10 @@ def _record_vector_clear_audit(container: Container, deleted: int, collection: s
         latency_ms=0,
         release_id=container.release_id,
     )
+    _record_admin_audit(container, record)
+
+
+def _record_admin_audit(container: Container, record: AuditRecord) -> None:
     outbox = getattr(container, "outbox", None)
     if outbox is not None:
         try:

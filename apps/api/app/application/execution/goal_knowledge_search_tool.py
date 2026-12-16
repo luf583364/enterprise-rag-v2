@@ -56,6 +56,49 @@ from app.domain.query_routing.scope_registry_provider import (
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1, KnowledgeSkillSourceV1
 
 
+_KNOWLEDGE_DENIALS = (
+    KnowledgeBaseRealtimeAccessDenied,
+    KnowledgeBaseSnapshotError,
+    SnapshotEvidenceMismatch,
+    KnowledgeBaseEvidenceMembershipDenied,
+)
+
+
+def _knowledge_denial(error: Exception, request_id: str, node_id: str) -> ExecutionScopeViolation:
+    # Nested failures can contain provider payloads. Only log a typed, allowlisted cause.
+    while isinstance(error, ExceptionGroup):
+        error = error.exceptions[0]
+    if isinstance(
+        error, (KnowledgeBaseRealtimeAccessDenied, KnowledgeBaseEvidenceMembershipDenied)
+    ):
+        reason = error.code
+    elif isinstance(error, KnowledgeBaseSnapshotError) and error.code in {
+        "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED",
+        "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CONFLICT",
+        "KNOWLEDGE_BASE_DOCUMENT_SCOPE_VIOLATION",
+        "KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE",
+        "KNOWLEDGE_BASE_SNAPSHOT_ARTIFACT_MISMATCH",
+    }:
+        reason = error.code
+    else:
+        reason = (
+            "snapshot_error"
+            if isinstance(error, KnowledgeBaseSnapshotError)
+            else (
+                "lineage_mismatch"
+                if isinstance(error, SnapshotEvidenceMismatch)
+                else "scope_violation"
+            )
+        )
+    logging.getLogger(__name__).warning(
+        "knowledge execution denied request_id=%s node_id=%s reason=%s",
+        request_id,
+        node_id,
+        reason,
+    )
+    return ExecutionScopeViolation("GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID")
+
+
 class CatalogTopicReviewReader(Protocol):
     def active_topic_review_for_identity(
         self,
@@ -211,13 +254,8 @@ class GoalKnowledgeSearchTool:
             raise ExecutionScopeViolation("GOAL_MEMBERSHIP_RECEIPT_MISMATCH")
         try:
             await self._tool.revalidate_retained_excerpts(scope, payload)
-        except (
-            KnowledgeBaseRealtimeAccessDenied,
-            KnowledgeBaseSnapshotError,
-            SnapshotEvidenceMismatch,
-            KnowledgeBaseEvidenceMembershipDenied,
-        ) as exc:
-            raise ExecutionScopeViolation("GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID") from exc
+        except _KNOWLEDGE_DENIALS as exc:
+            raise _knowledge_denial(exc, result.request_id, result.node_id) from exc
         self._membership_checks[result.node_id] = (receipt.lineages_hash, receipt.verified_at)
         logging.getLogger(__name__).info(
             "knowledge receipt readmitted request_id=%s node_id=%s result_hash=%s checked_at=%s",
@@ -573,27 +611,12 @@ class GoalKnowledgeSearchTool:
                 release_id=scope.grant.release_id,
                 **options,
             )
-        except (
-            KnowledgeBaseRealtimeAccessDenied,
-            KnowledgeBaseSnapshotError,
-            SnapshotEvidenceMismatch,
-            KnowledgeBaseEvidenceMembershipDenied,
-        ) as exc:
-            raise ExecutionScopeViolation("GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID") from exc
+        except _KNOWLEDGE_DENIALS as exc:
+            raise _knowledge_denial(exc, scope.grant.request_id, invocation.node_id) from exc
         except ExceptionGroup as exc:
-            if (
-                exc.subgroup(
-                    (
-                        ExecutionScopeViolation,
-                        KnowledgeBaseRealtimeAccessDenied,
-                        KnowledgeBaseSnapshotError,
-                        SnapshotEvidenceMismatch,
-                        KnowledgeBaseEvidenceMembershipDenied,
-                    )
-                )
-                is not None
-            ):
-                raise ExecutionScopeViolation("GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID") from exc
+            denied = exc.subgroup((ExecutionScopeViolation, *_KNOWLEDGE_DENIALS))
+            if denied is not None:
+                raise _knowledge_denial(denied, scope.grant.request_id, invocation.node_id) from exc
             raise
         if record_goal:
             from app.domain.retrieval.record_query import filter_record_rows, RecordQueryUnavailable

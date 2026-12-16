@@ -1024,6 +1024,29 @@ async def test_formal_handoff_uses_real_adapter_and_exact_document_scopes(tmp_pa
 
 
 @pytest.mark.anyio
+@pytest.mark.parametrize("nested", [False, True])
+async def test_knowledge_denial_retains_safe_operator_reason(tmp_path, monkeypatch, caplog, nested):
+    from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+
+    handoff, runtime, _, tool = _handoff_runtime(tmp_path)
+    reason = "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+
+    async def refused(**kwargs):
+        if nested:
+            raise ExceptionGroup(
+                "hidden", [ValueError("private payload"), KnowledgeBaseSnapshotError(reason)]
+            )
+        raise KnowledgeBaseSnapshotError("private payload")
+
+    monkeypatch.setattr(tool._tool, "retrieve_scoped", refused)
+    with pytest.raises(ExecutionScopeViolation):
+        await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
+    assert f"request_id={handoff.grant.request_id}" in caplog.text
+    assert "reason=" + (reason if nested else "snapshot_error") in caplog.text
+    assert "private payload" not in caplog.text
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("case", ["disabled", "tamper", "revoked", "leak"])
 async def test_formal_handoff_fails_closed_without_legacy_fallback(tmp_path, case):
     handoff, runtime, retrieval, _ = _handoff_runtime(

@@ -1,4 +1,5 @@
 import type { BusinessExecutionStatus } from "@shared/business";
+import type { SupervisorTaskStateProjectionV1 } from "@shared/events";
 
 export const CLIENT_STREAM_STOPPED = "client_stream_stopped";
 
@@ -19,15 +20,25 @@ const accessReasons = new Map([
   ["source_not_readable", {
     title: "当前无法读取所选资料", hint: "请确认来源仍可访问，并请资料负责人核对当前账号的读取权限。",
   }],
+  ["GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID", {
+    title: "未能核实资料范围或版本", hint: "请确认所选文档仍可访问，并请管理员核对知识库发布版本和本次检索范围。",
+  }],
 ]);
+
+export function refusedGoalCodes(state?: SupervisorTaskStateProjectionV1 | null): string[] {
+  return state?.goals.flatMap(goal => goal.status === "refused" && goal.reason_code ? [goal.reason_code] : []) ?? [];
+}
+
+export function isPermissionDenial(code: unknown): boolean {
+  return code === "permission_denied" || code === "GOAL_EXECUTION_PERMISSION_DENIED" || code === "governed_database_access_denied";
+}
 
 export function accessRecovery(status: BusinessExecutionStatus | undefined, codes: readonly string[]) {
   for (const code of codes) {
     const reason = accessReasons.get(code);
     if (reason) return reason;
   }
-  if (status === "permission_denied" || codes.some(code =>
-    ["permission_denied", "GOAL_EXECUTION_PERMISSION_DENIED", "governed_database_access_denied"].includes(code))) {
+  if (status === "permission_denied" || codes.some(isPermissionDenial)) {
     return { title: "当前账号业务权限不足", hint: "请联系管理员核对本次业务操作所需的权限。重新发送不会自动获得授权。" };
   }
 }
@@ -105,6 +116,9 @@ export function messageRecovery(status: BusinessExecutionStatus | undefined, cod
   if (access) return access;
   for (const code of codes) {
     if (Object.prototype.hasOwnProperty.call(reasons, code)) return reasons[code];
+  }
+  if (codes.includes("MULTI_GOAL_EXECUTION_REFUSED") || codes.includes("AGENT_DELIVERY_REFUSED")) {
+    return { title: "本次请求未能完成", hint: "请在处理详情中查看未完成的任务。若原因不明，请将请求编号提供给管理员。" };
   }
   switch (status) {
     case "no_data":

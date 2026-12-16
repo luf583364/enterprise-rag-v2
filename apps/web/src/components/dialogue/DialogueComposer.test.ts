@@ -94,7 +94,7 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toMatch(/<details class="method-recipients"[^>]*><summary[^>]*>查看接收方<\/summary>/);
     expect(html).not.toContain("将发送至");
     expect(html).toContain("联网搜索尚未开放");
-    expect(html).toContain("模型由管理员配置，按任务自动选择。");
+    expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain("Enter</kbd>");
   });
@@ -111,7 +111,7 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain('aria-label="回答模型"');
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("Model B");
-    expect(html).toContain("已选择的回答模型从下一次发送开始生效。");
+    expect(html).not.toContain("已选择的回答模型从下一次发送开始生效。");
     expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
   });
   it("keeps a single model visible and hides administration from ordinary users", async () => {

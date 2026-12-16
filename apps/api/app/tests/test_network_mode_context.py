@@ -243,6 +243,32 @@ def test_availability_discloses_auxiliary_recipients_and_uses_physical_model_pro
     assert len(h.probe.calls) == calls
 
 
+def test_source_binding_change_requires_fresh_session_preference(configured):
+    h = configured
+    before = _availability(h)
+    h.runtime = h.runtime.model_copy(update={"source_binding_version": "sources-4"})
+    after = _availability(h)
+    assert before.methods == after.methods
+    assert before.availability_revision != after.availability_revision
+    with pytest.raises(NetworkPolicyError, match="network_availability_changed"):
+        h.network.create_session(
+            NetworkPreferenceV1(
+                contract_version="network-policy.v1",
+                answer_method="cloud",
+                expected_availability_revision=before.availability_revision,
+            ),
+            h.actor,
+            h.auth.session_id,
+            h.runtime,
+            session_type="qa",
+            title="Stale source binding",
+            request_id="stale-source",
+            trace_id="stale-source",
+        )
+    assert SqliteSessionMessageStore(h.sessions).list_sessions(actor_id=h.actor.actor_id) == []
+    assert _create(h).source_binding_version == "sources-4"
+
+
 def test_bound_availability_revision_can_create_another_controlled_session(configured):
     h = configured
     _create(h)

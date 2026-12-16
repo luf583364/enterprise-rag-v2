@@ -31,6 +31,7 @@ _SALES_HEADERS = {
     "客户所属销售区域": "customer_sales_region",
     "人民币销售额（元）": "sales_amount_cny",
 }
+_TOTAL_LABEL = re.compile(r"(?:合计|小计|总计|汇总|(?:grand\s*|sub\s*)?total)[:：]?", re.I)
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,14 @@ def _sales_rows(items):
             raise SalesCoverageGap("销售额缺失或格式有误，无法核对人民币合计。")
         region = row.get("customer_sales_region", "")
         customer = row.get("customer_id", "")
+        # A subtotal has a distinct key, so ordinary duplicate-key checks miss it.
+        group = row["order_id"] if orders else region
+        if _TOTAL_LABEL.fullmatch(group.strip()) or (
+            not orders and "customer_sales_region" in headers and not region.strip()
+        ):
+            raise SalesCoverageGap(
+                "发现合计行或缺少分组标识，无法排除重复计数。请仅提供同一粒度的记录。"
+            )
         if any(value and not re.fullmatch(r"[\w .-]{1,64}", value) for value in (region, customer)):
             raise SalesCoverageGap("区域或客户标识格式不明确，无法安全列示分项。")
         key = row["order_id"] if orders else (month, region)
@@ -121,6 +130,34 @@ def _totals(rows, dimension):
     for row in rows:
         totals[getattr(row, dimension)] += row.amount
     return totals
+
+
+def _customer_impact(current, before, delta):
+    if any(not row.customer.strip() for row in (*before, *current)):
+        raise SalesCoverageGap("缺少两期客户明细，无法比较客户变化额。")
+    now, then = (_totals(period, "customer") for period in (current, before))
+    if now.keys() != then.keys():
+        raise SalesCoverageGap("两期客户范围不一致，缺行不能按零元处理，无法确定影响最大的客户。")
+    changes = {name: amount - then[name] for name, amount in now.items()}
+    if not any(changes.values()):
+        return ["两期各客户的销售额均持平。"]
+
+    def leaders(amounts):
+        peak = max(map(abs, amounts.values()))
+        return sorted(name for name, value in amounts.items() if abs(value) == peak)
+
+    def describe(label, names):
+        detail = "，".join(f"{name}{_change(changes[name])}" for name in names)
+        tie = "并列" if len(names) > 1 else ""
+        return f"{label}{tie}最大的是{detail}。"
+
+    largest = leaders(changes)
+    lines = [describe("销售额变化绝对值", largest)]
+    if delta:
+        contributors = leaders({k: v for k, v in changes.items() if v * delta > 0})
+        if contributors != largest:
+            lines.append(describe("与整体变化方向相同、贡献额", contributors))
+    return lines
 
 
 def _findings(question, items):
@@ -156,7 +193,7 @@ def _findings(question, items):
     findings = [
         f"{scope} {month:%Y-%m} 记录的销售额为 {_money(total)}，{base:%Y-%m} 为 {_money(prior)}，{label}{_change(delta)}{rate}。"
     ]
-    if not question.year_basis and periods[year_ago]:
+    if not question.customer_impact and not question.year_basis and periods[year_ago]:
         findings.append(
             f"相较 {year_ago:%Y-%m}，同范围销售额{_change(total - sum(r.amount for r in periods[year_ago]))}。"
         )
@@ -165,6 +202,13 @@ def _findings(question, items):
             return [*findings, f"所选口径未出现{label}下滑，调查到此结束。"], False
         if question.direction == "increase" and delta <= 0:
             return [*findings, f"所选口径未出现{label}增长，调查到此结束。"], False
+        if question.customer_impact:
+            try:
+                findings.extend(_customer_impact(current, before, delta))
+            except SalesCoverageGap as exc:
+                return [*findings, str(exc)], True
+            findings.append("附件只能核算客户贡献，无法据此判断采购动因。")
+            return findings, False
         if not delta:
             return [*findings, "两期销售额持平，调查到此结束。"], False
     if any(not r.region for r in (*before, *current)):

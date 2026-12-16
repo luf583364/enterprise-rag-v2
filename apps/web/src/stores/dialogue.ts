@@ -1430,7 +1430,9 @@ function emptyCompletionText(trace: TraceState): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
-  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result);
+  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionProgress = executionProgressFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionStatus = supervisor.supervisorState?.delivery_status ?? executionProgress?.status;
   const officeRun = dto.structured_result?.office_skill_run;
   return {
     id: dto.message_id,
@@ -1439,13 +1441,13 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status, answerView?.status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status, executionStatus),
     errorCode: dto.delivery_status === "failed" ? dto.error_code ?? undefined : undefined,
     transportError: restoredChatTransportError(dto.delivery_status, dto.error_code),
     citations: dto.citations ?? [],
     answerView,
     shipmentFollowup: dto.structured_result?.version === "message-structured-result.v2" ? dto.structured_result.shipment_followup : null,
-    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    executionProgress,
     supervisorPlan: supervisor.supervisorPlan,
     supervisorState: supervisor.supervisorState,
     agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,

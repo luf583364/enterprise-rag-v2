@@ -17,7 +17,7 @@ from sqlalchemy.pool import StaticPool
 
 SessionFactory = sessionmaker[Session]
 
-_REQUIRED_ALEMBIC_REVISION = "20261209_0062"
+_REQUIRED_ALEMBIC_REVISION = "20261216_0064"
 
 
 class Base(DeclarativeBase):
@@ -69,7 +69,8 @@ def init_db(engine: Engine) -> None:
     flags = get_settings().flags
     notification_enabled = flags.notification_center_v1
     accepted_revisions = {_REQUIRED_ALEMBIC_REVISION}
-    optional_tables = set()
+    optional_tables = {"knowledge_base_purges"}
+    accepted_revisions.add("20261209_0062")
     if not flags.period_data_snapshots_v1:
         optional_tables.add("period_data_snapshots")
         accepted_revisions.add("20261107_0061")

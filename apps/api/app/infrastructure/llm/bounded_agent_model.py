@@ -311,7 +311,7 @@ class BoundedAgentModel(BaseChatModel):
                     raise InvalidToolArgumentsError(
                         ToolArgumentSyntaxDiagnosticV1(
                             name=invalid["name"],
-                            id=invalid["id"],
+                            id=calls[0]["id"],
                             arguments=invalid["args"],
                             error="Syntax-only repair changed content and was discarded without execution. "
                             "Generate a fresh valid proposal from the original task and authorized sources.",
@@ -391,7 +391,8 @@ class BoundedAgentModel(BaseChatModel):
                 )
             invalid_tool_arguments = True
             # This is content describing a failed attempt, not tool execution.
-            # Standard conversion keeps content and drops these internal fields.
+            # Preserve the provider ID in the diagnostic only. LangChain synthesizes
+            # an orphan ToolMessage for every invalid proposal with a call ID.
             content = canonical_tool_json(
                 {
                     "status": "invalid_tool_arguments",
@@ -410,7 +411,7 @@ class BoundedAgentModel(BaseChatModel):
                             invalid_tool_calls=[
                                 {
                                     "name": diagnostic.name,
-                                    "id": diagnostic.id,
+                                    "id": None,
                                     "args": diagnostic.arguments,
                                     "error": diagnostic.error,
                                     "type": "invalid_tool_call",

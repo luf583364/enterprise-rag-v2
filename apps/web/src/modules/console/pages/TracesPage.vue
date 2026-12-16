@@ -331,7 +331,7 @@ function formatTime(value: string): string {
 
 <template>
   <div class="traces-page">
-    <ConsolePageHeader crumb="运行与质量" title="请求诊断" subtitle="查看请求结果，定位异常原因。">
+    <ConsolePageHeader title="请求诊断">
       <template #actions><ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" /></template>
     </ConsolePageHeader>
     <section class="filters panel" aria-label="请求筛选">
@@ -387,7 +387,7 @@ function formatTime(value: string): string {
           </section>
           <section v-else-if="activeView === 'execution'" class="execution-panel" aria-label="执行过程">
             <p v-if="snapshotState === 'loading'" class="snapshot-state" role="status">正在加载五层运行快照...</p>
-            <div v-if="snapshotState === 'ready' && operationSnapshot"><h3>执行记录</h3><p class="execution-hint">按已保存的记录展示，不补推缺失阶段。</p><OperationStageRail :key="selectedRecord.request_id" :stages="operationSnapshot.stages" /></div>
+            <div v-if="snapshotState === 'ready' && operationSnapshot"><h3>执行记录</h3><OperationStageRail :key="selectedRecord.request_id" :stages="operationSnapshot.stages" /></div>
             <div v-else-if="snapshotState === 'permission-denied'" class="snapshot-state permission" role="status"><strong>运行快照权限不足</strong><p>{{ snapshotMessage }}</p></div>
             <div v-else-if="snapshotState === 'legacy'" class="legacy-chain" role="status"><h3>历史请求日志</h3><p>{{ snapshotMessage }} 仅保留请求日志，不估算缺失阶段的状态或耗时。</p><p v-if="selectedRecord.record_source !== 'session_history'">已记录请求总耗时：{{ formatElapsedTime(selectedRecord.latency_ms) }}</p></div>
           </section>
@@ -399,13 +399,13 @@ function formatTime(value: string): string {
         </div>
         <footer class="technical-footer">
           <details :key="selectedRecord.request_id" class="technical-details" :open="technicalOpen" @toggle="technicalOpen = ($event.target as HTMLDetailsElement).open">
-            <summary>技术详情 <span>原因码、请求编号与审计记录</span></summary>
+            <summary>技术详情 </summary>
             <div class="technical-body">
               <OperationSnapshotPanel v-if="snapshotState === 'ready' && operationSnapshot" :snapshot="operationSnapshot" />
               <OperationSteps :request-id="selectedRecord.request_id" />
               <dl class="summary"><div><dt>请求编号</dt><dd class="mono">{{ selectedRecord.request_id }}</dd></div><div><dt>请求路由</dt><dd>{{ selectedRecord.route }}</dd></div><div><dt>查询类型</dt><dd>{{ selectedRecord.query_type }}</dd></div><div><dt>检索记录</dt><dd>{{ retrievalSummary(selectedRecord) }}</dd></div><div v-if="operationSnapshot"><dt>快照版本</dt><dd>{{ operationSnapshot.schemaVersion }}</dd></div></dl>
               <div v-if="failure" class="failure-codes"><code v-for="code in failure.codes" :key="code">{{ code }}</code></div>
-              <details class="record-check"><summary>执行记录检查</summary><p>检查结果反映记录完整性，不作为所有请求必须经过五层的成功标准。</p><ExecutionComparisonPanel v-if="reviewState === 'ready' && operationReview" :review="operationReview" /><p v-else>{{ reviewMessage || '正在读取执行记录检查…' }}</p></details>
+              <details class="record-check"><summary>执行记录检查</summary><ExecutionComparisonPanel v-if="reviewState === 'ready' && operationReview" :review="operationReview" /><p v-else>{{ reviewMessage || '正在读取执行记录检查…' }}</p></details>
               <dl v-if="selectedRecord" class="summary">
                 <div><dt>提问账号</dt><dd>{{ actorLabel(selectedRecord) }}</dd></div>
                 <div><dt>账号 ID</dt><dd>{{ selectedRecord.actor_id || "未记录" }}</dd></div>
@@ -431,7 +431,6 @@ function formatTime(value: string): string {
                             <code :title="code">{{ code }}</code>
                           </li>
                         </ul>
-                        <small>再次点击 +N 收起</small>
                       </div>
                     </details>
                   </dd>

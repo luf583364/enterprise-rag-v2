@@ -311,6 +311,20 @@ def test_report_goal_declares_only_the_governed_report_scope_blocker() -> None:
     assert report_goal.blocking_slot_types == ("report_scope",)
 
 
+def test_unbound_company_reference_asks_for_entity_before_issuing_a_grant():
+    from app.domain.context.agent import ConversationQueryAgent
+
+    query = "那它什么时候成立的？"
+    plan = ConversationQueryAgent().plan(query, [], [])
+    model = _Model(AssertionError("unexpected model call"))
+    result = _service(model).route(
+        packet=_packet(query).model_copy(update={"query_plan": plan}),
+        envelope=_envelope(query),
+    )
+    assert result.status == "clarify" and result.missing_requirements == ("entity",)
+    assert result.grant is None and not model.calls
+
+
 def test_model_report_candidates_cannot_materialize_governed_report_scope() -> None:
     query = "别只给数字，麻烦把二零二零年的销售情况理一理，再整理成报告"
     model = _Model(_composite_response())

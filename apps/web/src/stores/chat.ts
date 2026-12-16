@@ -638,9 +638,9 @@ function newMessageId(prefix: MessageRole): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
-  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result);
-  const executionStatus = dto.structured_result?.supervisor_state?.delivery_status
-    ?? dto.structured_result?.execution_progress?.status;
+  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionProgress = executionProgressFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionStatus = supervisor.supervisorState?.delivery_status ?? executionProgress?.status;
   return {
     id: dto.message_id,
     persistedMessageId: dto.message_id,
@@ -653,7 +653,7 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     transportError: restoredChatTransportError(dto.delivery_status, dto.error_code),
     citations: dto.citations ?? [],
     answerView,
-    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    executionProgress,
     supervisorPlan: supervisor.supervisorPlan,
     supervisorState: supervisor.supervisorState,
     agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,

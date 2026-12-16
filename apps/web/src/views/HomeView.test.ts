@@ -242,7 +242,7 @@ describe("HomeView approved content layout", () => {
     expect(page.recentKbs.value).toEqual([]);
     expect(page.accessibleKnowledgeError.value).toBe("授权目录不可用");
     expect(page.accessibleKnowledgeLoading.value).toBe(false);
-    expect(source).toContain("不会回退到全量知识库或示例数据");
+    expect(source).toContain("!accessibleKnowledgeError && accessibleKnowledgeUnavailableCount");
     expect(source).toContain("sessions.hydrationError");
     expect(source).toContain('aria-live="polite"');
   });

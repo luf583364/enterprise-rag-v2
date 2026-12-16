@@ -18,7 +18,8 @@ describe("SessionAttachmentDrawer", () => {
   });
 
   it("keeps file actions labelled and confirmation-gated", () => {
-    expect(source).toContain("window.confirm");
+    expect(source).toContain("await ask(");
+    expect(source).toContain('if (confirmed) emit("remove", item)');
     expect(source).toContain("aria-label");
     expect(source).toContain("查看");
     expect(source).toContain("下载");
@@ -28,8 +29,8 @@ describe("SessionAttachmentDrawer", () => {
   });
 
   it("describes the current-session boundary and lifecycle", () => {
-    expect(source).toContain("仅显示当前账号在本会话上传的文件");
+    expect(source).toContain("会话附件");
     expect(source).toContain("随会话保留");
-    expect(source).toContain("图片、PDF、Word 或 Excel 文件");
+    expect(source).toContain("本会话还没有附件");
   });
 });

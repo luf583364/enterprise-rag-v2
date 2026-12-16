@@ -157,11 +157,7 @@ function changeReviewPage(nextPage: number): void {
 
 <template>
   <div class="authorization-operations-page">
-    <ConsolePageHeader
-      crumb="系统治理"
-      title="权限诊断"
-      subtitle="审查访问风险，解释用户为什么能够或不能访问资源。"
-    >
+    <ConsolePageHeader title="权限诊断">
       <template #actions>
         <span class="readonly-note"><ConsoleIcon name="shield-check" :size="15" />只读诊断</span>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
@@ -181,7 +177,6 @@ function changeReviewPage(nextPage: number): void {
     <template v-else>
       <details class="readiness panel" :open="readiness?.status === 'NOT_READY'">
         <summary><span>切换就绪状态</span><StatusBadge :tone="readiness?.status === 'READY' ? 'success' : 'warning'">{{ readiness?.status === "READY" ? "可评估切换" : "尚不可切换强制模式" }}</StatusBadge><span class="runtime-mode">当前为{{ displayProtocolValue(readiness?.runtime_mode) }}</span></summary>
-        <p>就绪状态由后端评估，不代表已完成切换。此页面不会创建授权、修改组织关系或切换运行模式。</p>
         <div class="blockers">
           <strong>阻断项</strong>
           <ul v-if="readiness?.blocker_codes.length">
@@ -199,9 +194,7 @@ function changeReviewPage(nextPage: number): void {
       <section v-show="activeView === 'explain'" class="workbench" aria-label="访问诊断">
         <form class="panel explain-form" @submit.prevent="submitExplain">
           <header>
-            <span class="eyebrow">有效访问解释</span>
             <h2>查询访问权限</h2>
-            <p>指定用户和资源，查看后端的实际授权决策。</p>
           </header>
           <label>用户标识<input v-model="userId" autocomplete="off" placeholder="例如：admin 的用户标识"></label>
           <label>资源类型<AppSelect v-model="resourceType" :options="resourceTypeOptions" aria-label="诊断资源类型" /></label>
@@ -215,10 +208,9 @@ function changeReviewPage(nextPage: number): void {
 
         <section class="panel explain-result" aria-live="polite">
           <header>
-            <span class="eyebrow">决策层级</span>
             <h2>决策解释</h2>
           </header>
-          <div v-if="explainState === 'idle'" class="diagnosis-empty"><ConsoleIcon name="scan-search" :size="30" /><strong>等待一次访问诊断</strong><p>填写用户和资源标识后，这里会显示访问结论、判定原因和授权来源。</p><span>支持知识库、数据库来源和数据查询规则</span></div>
+          <div v-if="explainState === 'idle'" class="diagnosis-empty"><ConsoleIcon name="scan-search" :size="30" /><strong>等待一次访问诊断</strong></div>
           <p v-else-if="explainState === 'loading'" class="empty-copy">正在读取正式授权解释…</p>
           <p v-else-if="explainState === 'error' || explainState === 'permission-denied'" class="empty-copy">本次诊断未取得有效结果，请检查输入或权限后重试。</p>
           <template v-else-if="explain">
@@ -249,14 +241,14 @@ function changeReviewPage(nextPage: number): void {
 
       <section v-show="activeView === 'review'" class="review-view" aria-label="风险审查">
         <section class="metric-grid" aria-label="访问审查发现汇总">
-          <div class="severity-stat"><span class="severity-icon blocker"><ConsoleIcon name="shield" :size="20" /></span><div><span>阻断项</span><strong>{{ review?.summary.BLOCKER ?? 0 }}</strong><small>影响切换评估</small></div></div>
-          <div class="severity-stat"><span class="severity-icon high"><ConsoleIcon name="bug" :size="20" /></span><div><span>高风险</span><strong>{{ review?.summary.HIGH ?? 0 }}</strong><small>需要人工复核</small></div></div>
-          <div class="severity-stat"><span class="severity-icon warning"><ConsoleIcon name="bell" :size="20" /></span><div><span>警告</span><strong>{{ review?.summary.WARNING ?? 0 }}</strong><small>关注治理问题</small></div></div>
-          <div class="severity-stat"><span class="severity-icon info"><ConsoleIcon name="file" :size="20" /></span><div><span>信息</span><strong>{{ review?.summary.INFO ?? 0 }}</strong><small>保留诊断记录</small></div></div>
+          <div class="severity-stat"><span class="severity-icon blocker"><ConsoleIcon name="shield" :size="20" /></span><div><span>阻断项</span><strong>{{ review?.summary.BLOCKER ?? 0 }}</strong></div></div>
+          <div class="severity-stat"><span class="severity-icon high"><ConsoleIcon name="bug" :size="20" /></span><div><span>高风险</span><strong>{{ review?.summary.HIGH ?? 0 }}</strong></div></div>
+          <div class="severity-stat"><span class="severity-icon warning"><ConsoleIcon name="bell" :size="20" /></span><div><span>警告</span><strong>{{ review?.summary.WARNING ?? 0 }}</strong></div></div>
+          <div class="severity-stat"><span class="severity-icon info"><ConsoleIcon name="file" :size="20" /></span><div><span>信息</span><strong>{{ review?.summary.INFO ?? 0 }}</strong></div></div>
         </section>
         <section class="panel review-panel">
           <header class="review-header">
-            <div><span class="eyebrow">访问审查</span><h2>风险与治理发现</h2><p>选择问题查看影响范围与处理建议；上方数量对应当前已应用的筛选。</p></div>
+            <div><h2>风险与治理发现</h2></div>
             <small>评估版本 {{ review?.evaluated_revision ?? "—" }}</small>
           </header>
           <form class="filters" @submit.prevent="loadPage">
@@ -287,7 +279,6 @@ function changeReviewPage(nextPage: number): void {
               </div>
             </nav>
             <aside class="finding-detail" aria-label="问题详情" aria-live="polite">
-              <span class="eyebrow">问题详情</span>
               <div v-if="selectedFinding" class="detail-badges"><StatusBadge :tone="severityTone(selectedFinding.severity)">{{ displayProtocolValue(selectedFinding.severity) }}</StatusBadge><StatusBadge tone="neutral">{{ displayProtocolValue(selectedFinding.category) }}</StatusBadge></div>
               <h3>{{ selectedFinding ? findingTitle(selectedFinding.code) : "选择问题" }}</h3><p>{{ selectedSummary }}</p>
               <template v-if="selectedFinding">

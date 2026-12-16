@@ -22,6 +22,7 @@ from app.application.model_access.model_profile_source_scope import (
     ProfileSourceExcerptV1,
     model_profile_source_scope,
 )
+from app.domain.db.slots import extract_brand_identifiers
 from app.domain.generation.generator import Generator
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
@@ -291,6 +292,7 @@ class KnowledgeBaseProfileSuggester:
         evidence_documents: list[str] = []
         prompt_documents: list[dict[str, object]] = []
         missing_evidence: list[str] = []
+        incomplete_tables = 0
         source_documents: list[ProfileSourceDocumentV1] = []
         for item in selected:
             records = self._evidence_reader.records_for_document(kb_id, item.document_id)
@@ -305,7 +307,8 @@ class KnowledgeBaseProfileSuggester:
                 and not any(record.text.strip() for record in matching)
             ):
                 raise EgressPolicyDenied("source_lineage_unresolved")
-            chosen = _representative_excerpts(matching)
+            chosen, incomplete = _profile_excerpts(matching)
+            incomplete_tables += int(incomplete)
             excerpts = [text for _record, text in chosen]
             source_documents.append(
                 ProfileSourceDocumentV1(
@@ -330,6 +333,10 @@ class KnowledgeBaseProfileSuggester:
             )
 
         service_warnings: list[str] = []
+        if incomplete_tables:
+            service_warnings.append(
+                f"有 {incomplete_tables} 份资料的抽样片段未覆盖全部识别到的表格型号，请核对目录和路由关键词。"
+            )
         if len(selected) < len(manifest):
             service_warnings.append(
                 f"候选文件较多，本次抽样分析 {len(selected)}/{len(manifest)} 个文件，请重点核查未抽样文件。"
@@ -387,7 +394,7 @@ class KnowledgeBaseProfileSuggester:
                 f"检测到 {len(outliers)} 个疑似偏离主主题的文件；发布前请确认是否拆分知识库。"
             )
         confidence = model.confidence
-        if outliers and confidence == "high":
+        if (outliers or incomplete_tables) and confidence == "high":
             confidence = "medium"
         if len(selected) < len(manifest):
             confidence = {"high": "medium", "medium": "low", "low": "low"}[confidence]
@@ -436,6 +443,10 @@ def _matches_manifest(
     )
 
 
+def _excerpt_text(record: VectorRecord) -> str:
+    return re.sub(r"\s+", " ", record.text).strip()[:_MAX_EXCERPT_CHARS]
+
+
 def _representative_excerpts(records: Sequence[VectorRecord]) -> list[tuple[VectorRecord, str]]:
     usable = [record for record in records if record.text.strip()]
     if not usable:
@@ -444,10 +455,43 @@ def _representative_excerpts(records: Sequence[VectorRecord]) -> list[tuple[Vect
     excerpts: list[tuple[VectorRecord, str]] = []
     for position in positions:
         record = usable[position]
-        text = re.sub(r"\s+", " ", record.text).strip()[:_MAX_EXCERPT_CHARS]
+        text = _excerpt_text(record)
         if text and text not in {value for _, value in excerpts}:
             excerpts.append((record, text))
     return excerpts
+
+
+def _profile_excerpts(
+    records: Sequence[VectorRecord],
+) -> tuple[list[tuple[VectorRecord, str]], bool]:
+    """Improve draft sampling locally. Only the selected, hashed excerpts enter the prompt."""
+    chosen = _representative_excerpts(records)
+    table_models = {
+        code
+        for record in records
+        if record.metadata.get("chunk_type") == "table_text"
+        for code in extract_brand_identifiers(_excerpt_text(record))
+    }
+    if not table_models:
+        return chosen, False
+    # Replace a sample only if the set of covered table codes strictly grows.
+    candidates = [
+        (record, codes)
+        for record in records
+        if (codes := table_models.intersection(extract_brand_identifiers(_excerpt_text(record))))
+    ]
+    covered = [table_models.intersection(extract_brand_identifiers(text)) for _, text in chosen]
+    for i, current in enumerate(covered):
+        others = set().union(*covered[:i], *covered[i + 1 :])
+        required = current - others
+        best = len(required)
+        for record, codes in candidates:
+            gain = len(codes - others)
+            if gain > best and required <= codes:
+                best = gain
+                covered[i] = codes
+                chosen[i] = (record, _excerpt_text(record))
+    return chosen, bool(table_models.difference(*covered))
 
 
 def _profile_prompt(*, kb_name: str, documents: list[dict[str, object]]) -> str:

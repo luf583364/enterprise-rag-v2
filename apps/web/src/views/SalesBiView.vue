@@ -262,8 +262,7 @@ onBeforeUnmount(() => {
   <main class="sales-bi" :class="{ 'sales-bi--logistics': logistics }" aria-labelledby="sales-bi-title">
     <header class="sales-bi__header">
       <div>
-        <p class="eyebrow">知识与数据 / {{ domainLabel }}数据库</p><h1 id="sales-bi-title">{{ logistics ? '物流运营总览' : '销售分析' }}</h1>
-        <p>{{ showPeriod ? (logistics ? '按实际出库日查看发货票数和配送量。' : '按订单日期查看销售规模与牌号分布。') : (logistics ? '按实际出库月份查看发货票数与配送量（吨）。' : '查看销售规模、阶段变化与值得关注的月份。') }}</p>
+        <h1 id="sales-bi-title">{{ logistics ? '物流运营总览' : '销售分析' }}</h1>
       </div>
       <ConsoleRefreshButton :disabled="!canRead || loading" :loading="loading" label="刷新规则列表" @refresh="loadRules" />
     </header>
@@ -294,7 +293,6 @@ onBeforeUnmount(() => {
     <p v-else-if="!rules.length" class="sales-bi__state" role="status">暂无获准的{{ domainLabel }}查询规则，请联系管理员检查来源和规则授权。</p>
     <p v-else-if="!selected" class="sales-bi__state" role="status">{{ domainLabel }}规则暂未就绪或未启用，请联系管理员核对来源和规则状态。</p>
     <p v-else-if="!validPeriod" class="sales-bi__state is-error" role="alert">请选择 2024 年至 2025 年内的有效月份范围，开始月份不能晚于结束月份。</p>
-    <p v-else-if="!result" class="sales-bi__state" role="status">请选择查询条件，点击“{{ logistics ? '查询总览' : '查询数据' }}”后显示结果。</p>
     <SalesPublicationControl v-if="!logistics && !showPeriod && canRead && auth.hasCapability('system.platform.manage') && selected?.rule_id === 'sales_amount_total' && selected.can_execute"
       :key="periodKey" @updated="clearResult(); queryData()" />
     <LogisticsBiDashboard
@@ -308,7 +306,6 @@ onBeforeUnmount(() => {
       <span>来源版本：{{ selected.source_version || '来源未提供' }} · 来源数据截止：{{ selected.data_as_of || '来源未提供' }}</span>
       <span v-if="result">数据截止：{{ result.answer_view.data_as_of || '来源未提供' }} · 请求编号：{{ result.request_id }}</span>
       <span v-if="comparisonResult">趋势对比范围：{{ comparisonStart }} 至 {{ endMonth }} · 对比请求编号：{{ comparisonResult.request_id }}</span>
-      <p>展示口径、单位与限制以服务返回的已验证结果为准。</p>
     </details>
     <section v-if="result && !logistics" class="sales-bi__data" :aria-busy="checkingAccess" :aria-label="`${domainLabel}数据结果`">
       <SalesBiMonthlyDetail v-if="hasMonthlySummary && startMonth === endMonth"

@@ -12,6 +12,7 @@ from collections.abc import Callable
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from itertools import zip_longest
 import time
 from typing import Any, Mapping
 
@@ -195,6 +196,7 @@ class RetrievalService:
                     reranked,
                     text_of=lambda item: item.text,
                 )
+            reranked = _cover_bound_documents(reranked, ((kb_id, effective_metadata_filter),))
             selected = self._with_table_start_context(
                 reranked,
                 pinned_artifacts=pinned_artifacts,
@@ -279,6 +281,7 @@ class RetrievalService:
                 reranked,
                 text_of=lambda item: item.text,
             )
+        reranked = _cover_bound_documents(reranked, ((kb_id, effective_metadata_filter),))
         coverage_started = time.monotonic()
         selected = self._selector.for_context(reranked, budget)
         identifier_rows_completed = False
@@ -536,6 +539,9 @@ class RetrievalService:
                 text_of=lambda item: item.text,
             )
 
+        reranked = _cover_bound_documents(
+            reranked, ((raw.kb_id, raw.metadata_filter) for raw in raw_results)
+        )
         coverage_started = time.monotonic()
         selected = self._selector.for_context(reranked, budget)
         identifier_rows_completed = False
@@ -794,6 +800,50 @@ class RetrievalService:
         pinned_artifacts: ResolvedKnowledgeBaseRetrievalArtifacts | None,
         request_context: RetrievalRequestContext | None = None,
     ) -> EvidencePack:
+        if metadata_filter and "file_id_in" in metadata_filter:
+            # Partition one KB's recall budget. Keep scalar filters on all backend reads.
+            filters = dict(metadata_filter)
+            documents = filters.pop("file_id_in")
+            share, extra = divmod(top_k, len(documents))
+            if not share:
+                raise KnowledgeBaseSnapshotError(
+                    "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+                )
+            context = request_context or self.prepare_request_context(query)
+            packs = []
+            for index, document_id in enumerate(documents):
+                part = self._plan(
+                    query,
+                    kb_id,
+                    company=company,
+                    top_k=share + (index < extra),
+                    metadata_filter=filters | {"file_id": document_id},
+                    pinned_artifacts=pinned_artifacts,
+                    request_context=context,
+                )
+                if (
+                    part.partial_result
+                    or part.failed_resource_ids
+                    or packs
+                    and part.index_version != packs[0].index_version
+                ):
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_VIOLATION")
+                packs.append(part)
+            items = [
+                item
+                for group in zip_longest(*(part.items for part in packs))
+                for item in group
+                if item is not None
+            ][:top_k]
+            return packs[0].model_copy(
+                update={
+                    "items": items,
+                    "vector_hits": len(items),
+                    "dense_latency_ms": sum(p.dense_latency_ms for p in packs),
+                    "lexical_latency_ms": sum(p.lexical_latency_ms for p in packs),
+                    "hybrid_latency_ms": sum(p.hybrid_latency_ms for p in packs),
+                }
+            )
         pinned_kwargs: dict[str, object] = {}
         if pinned_artifacts is not None:
             pinned_kwargs = {
@@ -1010,8 +1060,23 @@ def _prioritize_subject_evidence(
     return anchors + [item for item in items if id(item) not in anchored]
 
 
+def _cover_bound_documents(items, filters):
+    """Reserve each explicitly bound document's best ranked hit before context truncation."""
+    pending = {(kb, doc) for kb, where in filters for doc in (where or {}).get("file_id_in", ())}
+    if not pending:
+        return items
+    first, rest = [], []
+    for item in items:
+        key = (item.kb_id, item.file_id)
+        (first if key in pending else rest).append(item)
+        pending.discard(key)
+    return first + rest
+
+
 def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):
     """Enforce exact document scope before dense/lexical recall or reranker input."""
+    if metadata_filter and "file_id_in" in metadata_filter:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CONFLICT")
     selected = tuple(b for b in bindings if b.kb_id == kb_id)
     if not selected:
         if grant is not None and grant.document_ids:
@@ -1028,12 +1093,20 @@ def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):
         raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE")
     if not documents:
         return metadata_filter
-    if len(documents) != 1:
-        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
     result = dict(metadata_filter or {})
-    if result.get("file_id", documents[0]) != documents[0]:
+    if "file_id" in result and result["file_id"] not in documents:
         raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CONFLICT")
-    result["file_id"] = documents[0]
+    if "file_id" not in result:
+        if len(documents) == 1:
+            result["file_id"] = documents[0]
+        elif len(documents) <= 16 and all(
+            isinstance(doc, str) and doc.strip() for doc in documents
+        ):
+            result["file_id_in"] = documents
+        else:
+            raise KnowledgeBaseSnapshotError(
+                "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+            )
     return result
 
 

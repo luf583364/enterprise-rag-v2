@@ -37,6 +37,14 @@ from app.domain.query_routing.query_envelope import DeliveryPreference
 _EXPLICIT_FULLTEXT_FILENAME = re.compile(
     r"《([^《》\r\n]{1,250}\.(?:pdf|docx|txt|md))》", re.IGNORECASE
 )
+QUOTED_DOCUMENT_TITLE = re.compile(r"《([^《》\r\n]+)》")
+FILENAME_SUFFIX_HINT = re.compile(
+    r"(?:文件名|文档名)以\s*(?P<suffix>[0-9]{6,8})\s*(?:结尾|收尾)(?:的)?\s*(?=《[^《》\r\n]+》)"
+)
+SERIES_TITLE_PAIR = re.compile(
+    r"^(?:请)?(?:比较|对比|对照)\s*(?P<series>[^《》\s，,。；;]{1,64}?)"
+    r"《[^《》\r\n]+》\s*(?:和|与|及|、)\s*《[^《》\r\n]+》"
+)
 
 
 _MAX_UNDERSTANDING_RESPONSE_CHARS = 65_536
@@ -707,11 +715,24 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
                             "text_sha256": verified_hash(span)
                         }
         if goal.goal_type == "knowledge.question_answer" and goal.output_intent in {
+            "answer",
+            "list",
             "summary",
             "comparison",
         }:
-            local = effective_query[goal.requirement_span.start : goal.requirement_span.end]
-            filenames = list(_EXPLICIT_FULLTEXT_FILENAME.finditer(local))
+            from app.domain.query_routing.intent_taxonomy import document_point_difference
+
+            filenames = []
+            if goal.output_intent in {"summary", "comparison"}:
+                filenames = list(_EXPLICIT_FULLTEXT_FILENAME.finditer(question))
+            if goal.document_answer_purpose == "document_content":
+                titles = list(QUOTED_DOCUMENT_TITLE.finditer(question))
+                if (len(titles) == 1 and FILENAME_SUFFIX_HINT.search(question)) or (
+                    len(titles) == 2 and SERIES_TITLE_PAIR.match(question)
+                ):
+                    filenames = titles
+                if len(filenames) == 2 and document_point_difference(question) is not None:
+                    target["output_intent"] = "answer"
             if filenames:
                 mentions = {}
                 for match in filenames:

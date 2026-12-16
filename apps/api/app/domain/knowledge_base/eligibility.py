@@ -10,6 +10,16 @@ from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
 
 MAX_RETRIEVAL_TARGETS = 10
 
+
+def includes_deleted_documents(
+    tombstoned_manifest_documents: tuple[str, ...], *, document_ids: tuple[str, ...] = ()
+) -> bool:
+    """An empty document scope means the entire enabled release manifest."""
+    return bool(tombstoned_manifest_documents) and (
+        not document_ids or not set(tombstoned_manifest_documents).isdisjoint(document_ids)
+    )
+
+
 KnowledgeBaseEligibilityExclusionReason = Literal[
     "NOT_FOUND",
     "DELETED",

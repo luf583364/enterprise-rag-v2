@@ -51,6 +51,15 @@ _SUBJECT_QUESTION_RE = re.compile(
 )
 _RELATIVE_SUBJECT_RE = re.compile(r"(?:母公司|子公司|分公司|总部|它|它们|这家公司|那家公司)")
 _SUBJECT_JOIN_RE = re.compile(r"[、，,；;]|和|与|以及|分别|比较")
+_COMPANY_TOPIC_RE = re.compile(
+    r"^(?:请问|请介绍一下|介绍一下|介绍)?(?P<company>[一-龥A-Za-z0-9（）()· -]{2,76}?(?:公司|集团))"
+    r"(?:是做什么的|主要做什么|的主营业务是什么|的基本情况|的业务范围是什么)?[。！？? ]*$"
+)
+_COMPANY_REFERENCE_RE = re.compile(
+    r"^(?:请问[，, ]*)?(?:那么|那)?(?:它(?!们)|(?:这家|那家|该|此)(?:公司|企业))"
+    r"(?P<question>(?=[^，,。；;！？?]{0,40}(?:成立|创立|设立|注册|总部|主营业务|经营范围))"
+    r"[^，,。；;！？?]{1,64}[。！？?]?)$"
+)
 _RETRY_RE = re.compile(
     r"^(?:请)?(?:"
     r"(?P<retry_action>"
@@ -326,6 +335,29 @@ def resolve_context(query: str, history: list[ChatTurn]) -> ContextResolution:
             inherited_context=None,
         )
 
+    # Only the user's last single-company topic can bind this reference. An
+    # answer may name a parent or a supplier as well as the company in focus.
+    reference = _COMPANY_REFERENCE_RE.fullmatch(query)
+    if reference and not last_substantive_user_turn:
+        return ContextResolution(
+            dialogue_act="clarify",
+            standalone_query=query,
+            must_retrieve=False,
+            must_cite=False,
+            inherited_context=None,
+        )
+    if reference and last_substantive_user_turn:
+        company = _single_company_topic(last_substantive_user_turn)
+        if company:
+            return ContextResolution(
+                dialogue_act="follow_up",
+                standalone_query=company + reference.group("question"),
+                entities={"company": company},
+                must_retrieve=True,
+                must_cite=True,
+                inherited_context={"previous_query": last_substantive_user_turn},
+            )
+
     # "X呢" entity-substitution only when X is a real subject/company. A
     # subjectless fragment like "分别有哪些牌号呢" must NOT be spliced in as an
     # entity (it produced a garbled standalone_query); let it fall through to the
@@ -486,7 +518,24 @@ def _retry_payload(match: re.Match[str]) -> str:
     return payload
 
 
+def _single_company_topic(query: str) -> str | None:
+    topic = _COMPANY_TOPIC_RE.fullmatch(query)
+    if not topic:
+        return None
+    company = topic.group("company")
+    if (
+        _SUBJECT_JOIN_RE.search(company)
+        or _RELATIVE_SUBJECT_RE.search(company)
+        or has_explicit_referent(company)
+        or re.search(r"公司|集团|查询|对比|介绍|只看|根据", company[:-2])
+    ):
+        return None
+    return company
+
+
 def _previous_subject(previous_query: str) -> str | None:
+    if company := _single_company_topic(previous_query):
+        return company
     intro = _INTRO_TOPIC_RE.match(previous_query)
     question = _SUBJECT_QUESTION_RE.match(previous_query)
     predicate = _ENTITY_PREFIX_RE.match(previous_query)
@@ -511,7 +560,11 @@ def _previous_subject(previous_query: str) -> str | None:
 
 def _substitute_entity(previous_query: str, new_entity: str) -> str | None:
     subject = _previous_subject(previous_query)
-    if subject is None or _RELATIVE_SUBJECT_RE.fullmatch(new_entity):
+    if (
+        subject is None
+        or has_explicit_referent(new_entity)
+        or _RELATIVE_SUBJECT_RE.fullmatch(new_entity)
+    ):
         return None
     return previous_query.replace(subject, new_entity, 1)
 

@@ -33,6 +33,7 @@ from app.domain.agent_run.resolver import (
     ResolvedGoalsV1,
     ResolvedUnderstanding,
     SourceBindingReference,
+    requires_source_name_confirmation,
     resolve_goal_document_identities,
     resolve_goal_document_reply,
     resolve_goal_document_subjects,
@@ -130,7 +131,8 @@ def needs_goal_document_binding(
         goal.goal_type in _EXPLICIT_FILE_SCOPE_GOALS for goal in resolved.candidate.goal_candidates
     )
     return bool(
-        any(
+        requires_source_name_confirmation(resolved)
+        or any(
             goal.goal_type == "knowledge.question_answer"
             and (
                 full_text_enabled
@@ -155,7 +157,7 @@ def needs_goal_document_subject_binding(
     resolved: ResolvedGoalsV1, *, full_text_enabled: bool
 ) -> bool:
     """Full-document synthesis binds documents as subjects, including a single file."""
-    return any(
+    return requires_source_name_confirmation(resolved) or any(
         goal.goal_type == "knowledge.question_answer"
         and (
             len(goal.subject_mentions) > 1
@@ -2146,6 +2148,7 @@ class AuthorizedScopeService:
                             packet.effective_query,
                             capture.document_identities,
                             document_available=document_available,
+                            allow_title_aliases=derive_documents,
                         )
                         unresolved = tuple(
                             goal.candidate_id
@@ -2252,6 +2255,7 @@ class AuthorizedScopeService:
                             packet.effective_query,
                             capture.document_identities,
                             document_available=document_available,
+                            allow_title_aliases=derive_documents,
                         )
                     unresolved = tuple(
                         item.candidate_id for item in subject_matches if item.missing_requirements

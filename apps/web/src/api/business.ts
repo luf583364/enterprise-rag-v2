@@ -1,6 +1,7 @@
 import { AnalyticsApiError, type AnalyticsRequestOptions } from "@/api/analytics";
 import { AGENT_SCOPE_CHANGED, ChatApiError, streamChat } from "@/api/chat";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
+import { isPermissionDenial, refusedGoalCodes } from "@/utils/messageRecovery";
 import { SseContractError } from "@/utils/sseParser";
 import type {
   ChatEvent,
@@ -35,7 +36,6 @@ const SESSION_MEMORY_INGRESS_CODES = new Set([
   "session_turn_conflict",
   "server_memory_request_invalid",
 ]);
-const MULTI_GOAL_EXECUTION_REFUSED_REASON = "MULTI_GOAL_EXECUTION_REFUSED" as const;
 const RETRIEVAL_PROGRESS_PREFIX = "正在检索知识库并整理回答";
 const ORDER_ID_RE = /\b(?:SM\d{10,}|RD\d{8,16})\b/i;
 
@@ -225,9 +225,12 @@ async function runChatTurn(
     const capability = terminalRoute?.route === "clarify" ? "clarify"
       : chatCapability(request.message, table, warnings, terminalRoute?.route === "db" || hasBusinessRows);
     const routeRejected = isRouteFailure(terminalRoute);
-    const executionPermissionRefusal = routeRejected
-      && terminalRoute?.terminal_stage === "execution"
-      && terminalRoute.reason === MULTI_GOAL_EXECUTION_REFUSED_REASON;
+    // A rejected execution can also reflect document scope or release validation.
+    const routeCodes = terminalRoute?.flags.reason_codes;
+    const executionPermissionRefusal = terminalRoute?.terminal_stage === "execution"
+      && (isPermissionDenial(terminalRoute.reason) || isPermissionDenial(terminalError?.code)
+        || (Array.isArray(routeCodes) && routeCodes.some(isPermissionDenial))
+        || refusedGoalCodes(finalProgress?.supervisor_state).some(isPermissionDenial));
     const responseStatus = routeRejected && (
       terminalRoute?.terminal_stage === "authorization" || executionPermissionRefusal
     )

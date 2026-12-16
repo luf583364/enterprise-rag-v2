@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
       <span>{{ display || placeholder || (weekOnly ? '请选择统计周' : monthOnly ? '请选择月份' : withTime ? '请选择日期与时间' : '请选择日期') }}</span>
       <ChevronDown :size="14" aria-hidden="true" />
     </button>
-    <Teleport to="body">
+    <Teleport to="body" :disabled="!!trigger?.closest('dialog')">
       <div
         :id="uid" ref="panel" class="date-picker__panel" popover="auto" role="dialog"
         :class="{ 'is-month-only': monthOnly, 'is-week-only': weekOnly }"
@@ -309,8 +309,10 @@ onBeforeUnmount(() => {
             <p v-if="!yearValid" class="date-picker__error" role="alert">请输入 1–9999 之间的年份。</p>
           </template>
           <div v-else-if="weekOnly" class="date-picker__week-options" role="group" aria-label="统计周（周一至周日）">
-            <button v-for="week in monthWeeks" :key="week.start" type="button"
-              :data-week="week.start" :aria-pressed="selected === week.start" @click="pick(week.inMonth)">
+            <button
+              v-for="week in monthWeeks" :key="week.start" type="button"
+              :data-week="week.start" :aria-pressed="selected === week.start" @click="pick(week.inMonth)"
+            >
               {{ week.start }} 至 {{ week.end }}
               <Check :size="16" aria-hidden="true" />
             </button>
