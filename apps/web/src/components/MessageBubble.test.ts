@@ -5,6 +5,7 @@ import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createPinia } from "pinia";
 import MessageBubble from "./MessageBubble.vue";
+import type { ChatMessage } from "@/stores/chat";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
 
@@ -155,6 +156,19 @@ it.each(["failed", "refused", "cancelled"] as const)("stops the running presenta
   expect(html).not.toContain('class="thinking-orb"');
   expect(html).not.toContain('class="message__failure-help"');
   expect(html).not.toContain("查看处理详情");
+});
+
+it("collapses only generic recovery advice when the report already shows an error", async () => {
+  const message: ChatMessage = { id: "failure", role: "assistant", status: "error", content: "请求未完成", citations: [] };
+  const render = (errorCode?: string) => renderToString(h(MessageBubble, { reportMode: true, message: { ...message, errorCode } }));
+  const generic = await render();
+  expect(generic).toContain('<details class="message__failure-help"');
+  expect(generic).toContain("查看处理详情");
+  expect(generic).not.toContain('class="message__processing"');
+  const specific = await render("RECORD_ORDER_DATE_FIELD_MISSING");
+  expect(specific).toContain("资料缺少订单/销售日期");
+  expect(specific).toContain('role="alert"');
+  expect(specific).not.toContain('<details class="message__failure-help"');
 });
 
 it("puts the processing details link immediately after the explanation once the response ends", async () => {

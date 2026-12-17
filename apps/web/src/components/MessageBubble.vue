@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, onBeforeUnmount, ref, watch } from "vue";
 import { Check, Copy } from "@lucide/vue";
-import brandSealUrl from "@/assets/dhe-brand-seal-sidebar.png";
 
 import AnswerFooter from "@/components/AnswerFooter.vue";
 import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
+import { activityRequestId } from "./dialogue/dialogueActivity";
 import AssistantAvatar from "@/components/AssistantAvatar.vue";
 import UserAvatar from "@/components/UserAvatar.vue";
 import ThinkingOrb from "@/components/ThinkingOrb.vue";
@@ -90,11 +90,7 @@ let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 const awaitingClarification = computed(() => props.message.traceSnapshot?.route?.route === "clarify"
   && !isRouteFailure(props.message.traceSnapshot?.route));
-const activityRequest = computed(() => {
-  const m = props.message;
-  const ids = [m.requestId, m.executionProgress?.request_id, m.supervisorState?.request_id, m.traceSnapshot?.requestId].filter(Boolean);
-  return ids.length && ids.every(id => id === ids[0]) ? ids[0] : undefined;
-});
+const activityRequest = computed(() => activityRequestId(props.message));
 const retrieval = computed(() => activityRequest.value && props.message.traceSnapshot?.requestId === activityRequest.value
   ? props.message.traceSnapshot.retrieval : null);
 const hasProgress = computed(() => Boolean(props.message.executionProgress || props.message.supervisorPlan || props.message.supervisorState || retrieval.value));
@@ -173,7 +169,8 @@ const canCopy = computed(
   () => hasRenderableContent.value && props.message.status !== "streaming" && !isRevealing.value,
 );
 const messageTimestamp = computed(() =>
-  props.message.createdAt
+  props.message.createdAt && !(props.reportMode && props.message.role === "assistant" &&
+    (props.message.status === "streaming" || isRevealing.value))
     ? formatMessageTimestamp(props.message.createdAt)
     : "",
 );
@@ -204,8 +201,12 @@ const transportInterrupted = computed(() => ["stream_timeout", "stream_incomplet
   props.message.transportError ?? props.message.business?.diagnostics.error_code ?? ""));
 const deliveryFailureLabel = computed(() => props.message.answerView?.status === "refused" ? "已拒绝"
   : props.message.answerView?.status === "failed" ? "交付失败" : null);
+const writing = computed(() => props.reportMode && !hasProgress.value && !props.message.deliveryDraft &&
+  !props.message.verifiedSections?.length && hasRenderableContent.value &&
+  (isRevealing.value || isProcessing.value));
 const processingLabel = computed(() => {
   if (locallyStopped.value) return "输出已停止";
+  if (writing.value) return isProcessing.value ? "正在回答" : "正在显示回答";
   if (props.message.answerView) return answerStatusLabel(props.message.answerView.status, props.message.answerView.reason_codes);
   if (props.message.status === "error") return transportInterrupted.value ? "结果待确认" : deliveryFailureLabel.value ?? "回答未完成";
   if (awaitingClarification.value) return "等待补充条件";
@@ -214,7 +215,7 @@ const processingLabel = computed(() => {
   return props.message.status === "complete" ? "回答已完成" : "状态待确认";
 });
 const completedSuccessfully = computed(() => props.message.status === "complete"
-  && !locallyStopped.value && !awaitingClarification.value
+  && !writing.value && !locallyStopped.value && !awaitingClarification.value
   && (!props.message.answerView || props.message.answerView.status === "ready"));
 const reasonCodes = computed(() => {
   const message = props.message;
@@ -242,6 +243,17 @@ const recovery = computed(() => {
     hint: `已接收的结果已保留。${message.answerView.status === "ready" ? "回答已完成；刷新会话可确认任务最终状态。" : "当前为部分交付，请注意正文中的限制。"}`,
   };
   return messageRecovery(status, reasonCodes.value);
+});
+const compactRecovery = computed(() => props.reportMode && hasRenderableContent.value &&
+  !rendersAnswerView.value && !props.message.deliveryDraft && recovery.value && "generic" in recovery.value);
+const showProcessing = computed(() => {
+  if (props.message.role !== "assistant" || props.message.officeSkillRun || hasProgress.value) return false;
+  if (!props.reportMode) return Boolean(processingDuration.value);
+  if (completedSuccessfully.value && props.message.traceSnapshot?.route?.route === "chat"
+    && !props.message.answerView && !props.message.citations.length) return false;
+  if (recovery.value && !props.message.answerView) return false;
+  // Verified sections already announce their own waiting and typing states.
+  return !props.message.verifiedSections?.length || !(isProcessing.value || sectionsRevealing.value);
 });
 onBeforeUnmount(() => {
   if (copyResetTimer) clearTimeout(copyResetTimer);
@@ -274,25 +286,35 @@ async function copyMessage(): Promise<void> {
     :class="[`message--${message.role}`, { 'message--business': usesBusinessRenderer }]"
   >
     <header v-if="message.role === 'assistant'" class="message__meta">
-      <img v-if="reportMode" :src="brandSealUrl" alt="" width="20" height="20" />
-      <span>DHE 助手</span>
-      <time v-if="reportMode && messageTimestamp" :datetime="message.createdAt">{{ messageTimestamp }}</time>
-      <span v-if="!message.executionProgress && message.status === 'error' && !recovery" :class="locallyStopped ? 'message__stopped-label' : 'message__error-label'">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
-      <span v-else-if="!message.executionProgress && isProcessing">正在生成</span>
+      <span :class="{ 'sr-only': reportMode }">DHE 助手</span>
+      <span v-if="!message.executionProgress && message.status === 'error' && !recovery"
+        :class="[locallyStopped ? 'message__stopped-label' : 'message__error-label', { 'sr-only': reportMode && locallyStopped }]">{{ locallyStopped ? '已停止' : deliveryFailureLabel ?? '处理失败' }}</span>
+      <span v-else-if="!reportMode && !message.executionProgress && isProcessing">正在生成</span>
     </header>
     <MessageAttachments v-if="message.role === 'user' && sessionId && message.attachmentRefs?.length"
       :session-id="sessionId" :refs="message.attachmentRefs" :items="attachments ?? []" />
 
-    <button v-if="message.role === 'assistant' && !message.officeSkillRun && (reportMode || processingDuration) && !hasProgress"
-      type="button" class="message__processing" @click="emit('openProcessing', message)">
-        <ThinkingOrb v-if="isProcessing" :state="thinkingOrbState" :size="20" />
-        <Check v-else-if="reportMode && completedSuccessfully" :size="15" aria-hidden="true" />
-      <span>{{ reportMode ? processingLabel : '查看处理过程' }}</span><span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
+    <button
+      v-if="showProcessing"
+      type="button"
+      class="message__processing"
+      :data-writing="writing || undefined"
+      :data-settled="reportMode && message.status !== 'streaming' || undefined"
+      :title="reportMode ? [processingLabel, processingDuration?.label, messageTimestamp].filter(Boolean).join(' · ') : undefined"
+      @click="emit('openProcessing', message)"
+    >
+      <ThinkingOrb v-if="isProcessing" :state="writing ? 'composing' : thinkingOrbState" :size="20" />
+      <Check v-else-if="reportMode && completedSuccessfully" :size="15" aria-hidden="true" />
+      <span v-if="reportMode && completedSuccessfully" class="sr-only">{{ processingLabel }}</span>
+      <span>{{ reportMode ? (completedSuccessfully || locallyStopped ? '处理详情' : processingLabel) : '查看处理过程' }}</span>
+      <span v-if="processingDuration" class="message__duration" :title="processingDuration.title">{{ processingDuration.label }}</span>
     </button>
 
     <ExecutionTaskProgress
       v-if="message.role === 'assistant' && hasProgress"
-      compact
+      :data-settled="reportMode && message.status !== 'streaming' || undefined"
+      :compact="reportMode"
+      @open-record="emit('openProcessing', message)"
       :progress="message.executionProgress"
       :supervisor-plan="message.supervisorPlan"
       :supervisor-state="message.supervisorState"
@@ -386,7 +408,13 @@ async function copyMessage(): Promise<void> {
           <p>{{ userAccessIssue?.hint ?? (message.status === 'error' && !transportInterrupted ? '你可以继续提问，也可以重新发送这条问题。' : '请刷新会话查看结果，避免重复发送。') }}</p>
         </div>
       </div>
-      <div v-if="recovery" class="message__failure-help" :role="message.status === 'error' ? 'alert' : 'status'">
+      <details v-if="recovery && compactRecovery" class="message__failure-help" @toggle="emit('readingInteraction')">
+        <summary>{{ recovery.title }}</summary>
+        <p>{{ recovery.hint }}
+          <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>
+        </p>
+      </details>
+      <div v-else-if="recovery" class="message__failure-help" :role="message.status === 'error' ? 'alert' : 'status'">
         <strong>{{ recovery.title }}</strong>
         <p>{{ recovery.hint }}
           <button type="button" @click="emit('openProcessing', message)">查看处理详情</button>

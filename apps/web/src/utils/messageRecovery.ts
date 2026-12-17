@@ -130,6 +130,6 @@ export function messageRecovery(status: BusinessExecutionStatus | undefined, cod
     case "source_unavailable":
       return { title: "数据源暂时无法访问", hint: "请确认数据服务恢复后再发送，已显示的部分内容不能视为完整结果。" };
     default:
-      return { title: "这次回答没有完成", hint: "你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。" };
+      return { generic: true, title: "这次回答没有完成", hint: "你可以检查条件后重新发送。若仍无法完成，请打开处理详情，将请求编号提供给管理员。" };
   }
 }

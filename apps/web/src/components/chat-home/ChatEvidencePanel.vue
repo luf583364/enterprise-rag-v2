@@ -270,12 +270,9 @@ const layerSteps = computed(() => {
     },
   ];
 });
-const runningSeconds = computed(() => {
-  if (!panelIsStreaming.value || !props.trace.startedAt) {
-    return "";
-  }
-  return formatElapsedTime(Math.max(0, now.value - props.trace.startedAt));
-});
+const runningMs = computed(() => panelIsStreaming.value && props.trace.startedAt
+  ? Math.max(0, now.value - props.trace.startedAt) : null);
+const runningSeconds = computed(() => runningMs.value === null ? "" : formatElapsedTime(runningMs.value));
 const finalLatency = computed(() =>
   props.trace.latencyMs !== null ? formatElapsedTime(props.trace.latencyMs) : "",
 );
@@ -375,6 +372,10 @@ function sourceMeta(item: CitationItem): string {
 
 <template>
   <aside class="evidence-panel" aria-label="知识库与检索上下文">
+    <section v-if="$slots.execution && !selectedCitationId" class="evidence-card">
+      <header class="panel-head"><h2>完整执行记录</h2></header>
+      <slot name="execution" :elapsed-ms="runningMs ?? trace.latencyMs" />
+    </section>
     <section v-if="!compact" class="evidence-card context-card">
       <header class="panel-head">
         <h2>知识库上下文</h2>
@@ -414,7 +415,7 @@ function sourceMeta(item: CitationItem): string {
           <span class="status-pill" :class="`status-pill--${processStatus.tone}`">{{
             processStatus.label
           }}</span>
-          <span v-if="runningSeconds" class="latency active">思考 {{ runningSeconds }}</span>
+          <span v-if="runningSeconds" class="latency active">已用时 {{ runningSeconds }}</span>
           <span v-else-if="finalLatency" class="latency">{{ finalLatency }}</span>
         </span>
       </header>

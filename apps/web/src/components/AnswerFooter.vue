@@ -39,7 +39,12 @@ const citations = computed(() => {
   return [...primary, ...props.message.citations.filter(item => !known.has(item.citation_id))];
 });
 const sourceProps = computed(() => props.message.answerView ? citationPresentation(props.message.answerView) : {});
-const sourceCount = computed(() => groupCitationSources(citations.value).length);
+const sources = computed(() => groupCitationSources(citations.value));
+function openReportSources() {
+  const only = citations.value.length === 1 && citations.value[0];
+  if (only) emit("openSource", only);
+  else emit("processing");
+}
 const concepts = computed(() => ready.value ? props.relatedConcepts ?? [] : []);
 const canCopy = computed(() => ready.value && Boolean(props.message.content.trim() || props.message.answerView?.blocks.length
   || props.message.deliveryDraft?.blocks.some(block => block.body.trim() || block.metrics.length || block.rows.length || block.periods.length || block.whole)));
@@ -176,7 +181,17 @@ function selectAction(id: string): void {
 <template>
   <footer v-if="ready" class="answer-footer" aria-label="回答来源与操作">
     <div v-if="citations.length || concepts.length" ref="left" class="answer-footer__left">
-      <button v-if="reportMode && citations.length" class="report-source-trigger" type="button" @click="emit('processing')"><BookOpen :size="14" aria-hidden="true" />查看 {{ sourceCount }} 项依据</button>
+      <button
+        v-if="reportMode && citations.length"
+        class="report-source-trigger"
+        type="button"
+        :aria-label="sources.length === 1 ? `查看 1 项依据，${sources[0]?.title}` : `查看 ${sources.length} 项依据`"
+        @click="openReportSources"
+      >
+        <BookOpen :size="14" aria-hidden="true" />
+        <span v-if="sources.length === 1" :title="sources[0]?.title">{{ sources[0]?.title }}</span>
+        <span v-else>查看 {{ sources.length }} 项依据</span>
+      </button>
       <span v-else-if="citations.length" class="answer-footer__source-label">来源</span>
       <CitationBadges
         v-if="citations.length && !reportMode" :citations="citations" v-bind="sourceProps" :limit="limit"

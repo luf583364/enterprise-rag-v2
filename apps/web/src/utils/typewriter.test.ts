@@ -10,6 +10,22 @@ describe("createTypewriter", () => {
     vi.useRealTimers();
   });
 
+  it("paces short replies and catches up on bursts without splitting emoji", async () => {
+    const chunks: string[] = [];
+    const writer = createTypewriter(chunk => chunks.push(chunk), { adaptive: true, charsPerTick: 8, intervalMs: 32 });
+    writer.push("好🙂");
+    vi.advanceTimersByTime(64);
+    expect(chunks).toEqual(["好", "🙂"]);
+    writer.push("文".repeat(400));
+    const drained = writer.drain();
+    vi.advanceTimersByTime(32);
+    expect(chunks[2]).toHaveLength(8);
+    vi.advanceTimersByTime(5000);
+    await drained;
+    expect(chunks.at(-1)).toBe("文");
+    expect(chunks.join("")).toBe("好🙂" + "文".repeat(400));
+  });
+
   it("reveals pushed text gradually, in order, without dropping characters", () => {
     const revealed: string[] = [];
     const typewriter = createTypewriter((text) => revealed.push(text), {

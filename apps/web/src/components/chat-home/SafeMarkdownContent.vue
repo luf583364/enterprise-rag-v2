@@ -24,7 +24,7 @@ const SafeDiagram = defineAsyncComponent(() => import("./SafeDiagram.vue"));
 </script>
 
 <template>
-  <div ref="root" class="safe-markdown" :class="{ 'topic-prose': topicLayout }">
+  <div ref="root" class="safe-markdown" :class="{ 'topic-prose': topicLayout, 'is-streaming': streaming }">
     <template v-for="(block, index) in blocks" :key="`${block.type}-${index}`">
       <SafeMath v-if="block.type === 'math'" :text="block.text" :source="block.source" display />
       <SafeDiagram v-else-if="block.type === 'diagram'" :source="block.text" />

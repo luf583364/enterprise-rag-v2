@@ -24,6 +24,16 @@ function view(ids: string[][]): AnswerViewModel {
 const message: ChatMessage = { id: "answer", role: "assistant", content: "已核对。[1]", status: "complete", citations };
 
 describe("unified answer Footer", () => {
+  it("names only the selected source in the compact report footer", async () => {
+    const html = await renderToString(h(MessageBubble, {
+      reportMode: true, message: { ...message, answerView: view([["a"]]) },
+    }));
+    expect(html).toContain('aria-label="查看 1 项依据，资料甲.pdf"');
+    expect(html).not.toContain("资料乙.docx");
+    expect(html).toContain("处理详情");
+    expect(html).not.toContain("message-row__avatar");
+  });
+
   it("keeps the independently verified shipment citations alongside the attachment view", async () => {
     const html = await renderToString(h(AnswerFooter, { message: {
       ...message, answerView: view([["a"]]), shipmentFollowup: "物流查询结果",

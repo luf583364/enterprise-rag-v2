@@ -2,6 +2,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 
 import MessageBubble from "@/components/MessageBubble.vue";
+import { createChatScrollMotion } from "./dialogue/chatScrollMotion";
+import { activityAuditScope } from "./dialogue/dialogueActivity";
 import { useAuthStore } from "@/stores/auth";
 import type { ChatMessage } from "@/stores/chat";
 import type { ChatAttachmentItem } from "@/types/chatAttachments";
@@ -36,8 +38,7 @@ const emit = defineEmits<{
 
 const scrollRef = ref<HTMLElement | null>(null);
 const auth = useAuthStore();
-const auditScope = computed(() => auth.hasCapability("system.audit.read")
-  ? `${auth.identityRevision}/${auth.accessContext?.authorization_revision}` : undefined);
+const auditScope = computed(() => activityAuditScope(auth));
 const activeAssistantId = ref<string | null>(null);
 watch(
   () => [props.submitting, props.messages[props.messages.length - 1]?.id, props.messages[props.messages.length - 1]?.status] as const,
@@ -50,7 +51,18 @@ watch(
   { immediate: true },
 );
 const bottomAnchorRef = ref<HTMLElement | null>(null);
-const shouldStickToBottom = ref(true);
+const listRef = ref<HTMLElement | null>(null);
+const motion = createChatScrollMotion();
+let resize: ResizeObserver | undefined;
+let layoutFrame = 0;
+let pinnedQuestion = "";
+const desktop = () => props.reportMode && typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches;
+const motionPreference = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
+const reduced = () => motionPreference?.matches;
+function onMotionPreferenceChange() {
+  motion.stop();
+  if (resize) scheduleLayout();
+}
 const readerPaused = ref(false);
 const showScrollBottomButton = ref(false);
 const navigatorRef = ref<HTMLElement | null>(null);
@@ -83,20 +95,57 @@ const navigatorMessages = computed(() => navigatorEntries.value.flatMap(entry =>
 const showConversationNavigator = computed(() => props.showConversationNavigator && navigatorEntries.value.length > 0);
 
 onMounted(() => {
+  if (props.reportMode && scrollRef.value && listRef.value && typeof ResizeObserver !== "undefined") {
+    resize = new ResizeObserver(scheduleLayout);
+    resize.observe(scrollRef.value);
+    resize.observe(listRef.value);
+  }
   void scrollToBottomIfNeeded(true);
+  motionPreference?.addEventListener?.("change", onMotionPreferenceChange);
   document.addEventListener("selectionchange", onSelectionChange);
 });
 onBeforeUnmount(() => {
+  resize?.disconnect();
+  motionPreference?.removeEventListener?.("change", onMotionPreferenceChange);
+  motion.stop();
+  if (layoutFrame) cancelAnimationFrame(layoutFrame);
   messageElements.clear();
   document.removeEventListener("selectionchange", onSelectionChange);
 });
 
 function pauseFollowing(): void {
+  motion.stop();
   readerPaused.value = true;
-  shouldStickToBottom.value = false;
   const el = scrollRef.value;
   if (el) lastScrollTop = el.scrollTop;
   showScrollBottomButton.value = Boolean(el && el.scrollHeight - el.clientHeight - el.scrollTop >= BOTTOM_THRESHOLD);
+}
+function onWheel(event: WheelEvent): void {
+  const el = scrollRef.value;
+  if (!el || !event.deltaY || event.defaultPrevented || event.ctrlKey || event.metaKey ||
+      event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+  // Leave nested previews, editors, dashboards and tables in control of their input.
+  for (const node of event.composedPath()) {
+    if (node === el) break;
+    if (!(node instanceof HTMLElement)) continue;
+    if (node.matches("textarea, input, select, [contenteditable=true], canvas") ||
+        (node.scrollHeight > node.clientHeight && /auto|scroll/.test(getComputedStyle(node).overflowY))) return;
+  }
+  if (!desktop() || reduced() || !event.cancelable || (event.deltaMode === 0 && Math.abs(event.deltaY) < 4)) {
+    motion.stop();
+    if (event.deltaY < 0) pauseFollowing();
+    return;
+  }
+  if (el.scrollHeight <= el.clientHeight) return;
+  event.preventDefault();
+  if (event.deltaY > 0 && el.scrollHeight - el.clientHeight - el.scrollTop < 1) {
+    motion.stop();
+    if (!props.readingPaused && !window.getSelection()?.toString()) readerPaused.value = false;
+    return;
+  }
+  readerPaused.value = true;
+  const step = event.deltaMode === 1 ? 18 : event.deltaMode === 2 ? el.clientHeight : 1;
+  motion.scrollBy(el, event.deltaY * step);
 }
 function onSelectionChange(): void {
   const selection = window.getSelection();
@@ -113,18 +162,25 @@ function updateScrollState(): void {
   const distance = el.scrollHeight - el.clientHeight - el.scrollTop;
   const movedDown = el.scrollTop > lastScrollTop;
   // A shrinking layout clamps scrollTop at the new bottom without reader input.
-  if (el.scrollTop < lastScrollTop && distance > 1) readerPaused.value = true;
+  if (el.scrollTop < lastScrollTop && distance > 1 && !motion.following) readerPaused.value = true;
   lastScrollTop = el.scrollTop;
   const selection = window.getSelection();
   const selecting = Boolean(selection?.toString() && selection.anchorNode && el.contains(selection.anchorNode));
   if (movedDown && distance < 4 && !selecting && !props.readingPaused) readerPaused.value = false;
-  shouldStickToBottom.value = !readerPaused.value && distance < BOTTOM_THRESHOLD;
-  showScrollBottomButton.value = distance >= BOTTOM_THRESHOLD;
+  showScrollBottomButton.value = readerPaused.value && distance >= (desktop() ? 12 : BOTTOM_THRESHOLD);
+  if (!showConversationNavigator.value) return;
   const readingLine = el.getBoundingClientRect().top + el.clientHeight * 0.28;
   let current = navigatorEntries.value[0]?.id ?? "";
-  for (const entry of navigatorMessages.value) {
+  const entries = navigatorMessages.value;
+  let low = 0, high = entries.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    const entry = entries[middle]!;
     const target = messageElements.get(entry.id);
-    if (target && target.getBoundingClientRect().top <= readingLine) current = entry.id;
+    if (target && target.getBoundingClientRect().top <= readingLine) {
+      current = entry.id;
+      low = middle + 1;
+    } else high = middle;
   }
   activeMessageId.value = current;
 }
@@ -189,24 +245,63 @@ watch(
 watch(
   () => props.sessionId,
   async () => {
+    motion.stop();
+    pinnedQuestion = "";
+    if (bottomAnchorRef.value) bottomAnchorRef.value.style.height = "";
     readerPaused.value = false;
     previousMessageCount = props.messages.length;
     await scrollToBottomIfNeeded(true);
   },
 );
 
-watch(
-  () =>
-    props.messages
-      .map((message) => {
-        const citationLength = Array.isArray(message.citations) ? message.citations.length : 0;
-        return `${message.id}:${message.status}:${message.content.length}:${citationLength}:${message.table?.rows.length ?? 0}:${message.answerView?.content_hash ?? ''}:${message.deliveryDraft?.sequence ?? 0}:${message.verifiedSections?.length ?? 0}:${message.executionProgress?.sequence ?? 0}`;
-      })
-      .join("|"),
-  async () => {
-    await scrollToBottomIfNeeded();
-  },
-);
+// Only a live submission reserves space. Restored conversations open at the end.
+watch(() => {
+  if (!props.reportMode || !props.submitting) return "";
+  const tail = props.messages.at(-1);
+  const question = tail?.role === "user" ? tail : props.messages.at(-2);
+  return question?.role === "user" ? question.id : "";
+}, id => {
+  if (id) {
+    // Only a fresh question may start a new follow after reading a previous turn.
+    if (id !== pinnedQuestion && desktop() && !props.readingPaused && !props.focusMessageId) {
+      motion.stop();
+      readerPaused.value = false;
+      showScrollBottomButton.value = false;
+    }
+    pinnedQuestion = id;
+    if (resize) scheduleLayout();
+  }
+}, { immediate: true });
+
+watch(() => {
+  const tail = props.messages.at(-1);
+  return [tail?.id, tail?.status, tail?.content.length, tail?.citations?.length, tail?.table?.rows.length,
+    tail?.answerView?.content_hash, tail?.deliveryDraft?.sequence, tail?.verifiedSections?.length,
+    tail?.executionProgress?.sequence];
+}, () => { if (!resize) void scrollToBottomIfNeeded(); });
+
+function scheduleLayout() {
+  if (layoutFrame) return;
+  layoutFrame = requestAnimationFrame(() => {
+    layoutFrame = 0;
+    const el = scrollRef.value;
+    const anchor = bottomAnchorRef.value;
+    if (!el || !anchor) return;
+    const question = desktop() && messageElements.get(pinnedQuestion);
+    const room = question
+      ? el.clientHeight - 28 - (anchor.getBoundingClientRect().top - question.getBoundingClientRect().top)
+      : 0;
+    const height = Math.max(1, Math.round(room)) + "px";
+    if (anchor.style.height !== height) anchor.style.height = height;
+    if (readerPaused.value || props.readingPaused) {
+      updateScrollState();
+    } else if (desktop() && !reduced() && pinnedQuestion) {
+      if (motion.following || el.scrollHeight - el.clientHeight - el.scrollTop > 1) motion.follow(el);
+    } else if (el.scrollHeight - el.clientHeight - el.scrollTop > 1) {
+      scrollToBottom("auto");
+    }
+  });
+}
 
 async function scrollToBottomIfNeeded(force = false): Promise<void> {
   await nextTick();
@@ -214,7 +309,11 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
     updateScrollState();
     return;
   }
-  if (!force && !shouldStickToBottom.value) {
+  if (resize) {
+    scheduleLayout();
+    return;
+  }
+  if (props.readingPaused || (!force && readerPaused.value)) {
     updateScrollState();
     return;
   }
@@ -224,7 +323,7 @@ async function scrollToBottomIfNeeded(force = false): Promise<void> {
 }
 
 let focusedNotification = "";
-watch(() => [props.sessionId, props.focusMessageId, props.messages.map(m => m.persistedMessageId || m.id).join(",")], async () => {
+watch(() => [props.sessionId, props.focusMessageId, props.focusMessageId && props.messages.map(m => m.persistedMessageId || m.id).join(",")], async () => {
   if (!props.focusMessageId) { focusedNotification = ""; return; }
   const target = `${props.sessionId}:${props.focusMessageId}`;
   if (focusedNotification === target) return;
@@ -237,14 +336,17 @@ watch(() => [props.sessionId, props.focusMessageId, props.messages.map(m => m.pe
 }, { immediate: true, flush: "post" });
 
 function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
+  motion.stop();
   readerPaused.value = false;
   const scrollContainer = scrollRef.value;
-  if (scrollContainer) {
+  if (scrollContainer && behavior === "smooth" && desktop() && !reduced()) {
+    motion.follow(scrollContainer);
+  } else if (scrollContainer) {
+    if (reduced()) behavior = "auto";
     scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });
   } else {
     bottomAnchorRef.value?.scrollIntoView({ behavior, block: "end" });
   }
-  shouldStickToBottom.value = true;
   showScrollBottomButton.value = false;
 }
 </script>
@@ -274,15 +376,16 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
       </div>
     </nav>
     <div ref="scrollRef" class="chat-scroll" tabindex="0" aria-label="对话内容"
-      @scroll="updateScrollState" @wheel.passive="$event.deltaY < 0 && pauseFollowing()"
+      @scroll.passive="updateScrollState" @wheel="onWheel"
       @keydown="onReadingKey"
       @pointerdown="$event.target === $event.currentTarget && pauseFollowing()">
-    <div class="message-list">
+    <div ref="listRef" class="message-list">
       <div
         v-for="message in messages"
         :key="message.id"
         :ref="(element) => setMessageElement(message.id, element as Element | null)"
         class="message-anchor"
+        :class="{ 'question-anchor': message.role === 'user' }"
       >
         <MessageBubble
           :message="message"
@@ -293,7 +396,7 @@ function scrollToBottom(behavior: ScrollBehavior = "smooth"): void {
           :related-concepts="relatedConcepts?.[message.id]"
           :active="message.id === activeAssistantId"
           :report-mode="reportMode"
-          @text-revealed="scrollToBottomIfNeeded()"
+          @text-revealed="!resize && scrollToBottomIfNeeded()"
           @reading-interaction="pauseFollowing()"
           :submitting="submitting"
           @open-citation-source="emit('openCitationSource', $event)"

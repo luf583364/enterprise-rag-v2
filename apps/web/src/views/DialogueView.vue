@@ -8,6 +8,8 @@ import "@/styles/floatingDrawer.css";
 import "@/styles/agentConversation.css";
 
 import ChatContainer from "@/components/ChatContainer.vue";
+import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
+import { activityAuditScope, activityRequestId } from "@/components/dialogue/dialogueActivity";
 import SessionRail from "@/components/SessionRail.vue";
 import brandSeal from "@/assets/dhe-brand-seal-sidebar.png";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
@@ -238,6 +240,8 @@ const evidenceTrace = computed<TraceState>(() => {
   return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
 });
 const selectedKnowledgeName = "已授权企业知识";
+const recordRequest = computed(() => evidenceAssistant.value && activityRequestId(evidenceAssistant.value));
+const recordAuditScope = computed(() => activityAuditScope(auth));
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
@@ -1183,7 +1187,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
             :attachments="sessionAttachments"
             :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
             report-mode
-            :reading-paused="evidenceDrawerOpen"
+            :reading-paused="evidenceDrawerOpen || attachmentDrawerOpen"
             show-conversation-navigator
             @business-prompt="draft = $event; composerRef?.focus()"
             @reanalyze-attachment="reanalyzeAttachment"
@@ -1301,7 +1305,30 @@ watch(() => [route.query.notification_session, route.query.notification_message,
         :is-streaming="evidenceIsStreaming"
         :selected-citation-id="selectedCitationId"
         :highlight-citation-id="previewCitationId"
-      />
+      >
+        <template
+          v-if="evidenceDrawerOpen && evidenceAssistant && (evidenceAssistant.executionProgress ||
+            evidenceAssistant.supervisorState || evidenceAssistant.supervisorPlan || evidenceAssistant.traceSnapshot?.retrieval)"
+          #execution="{ elapsedMs }"
+        >
+          <ExecutionTaskProgress
+            :key="evidenceAssistant.id"
+            record-only
+            :progress="evidenceAssistant.executionProgress"
+            :supervisor-plan="evidenceAssistant.supervisorPlan"
+            :supervisor-state="evidenceAssistant.supervisorState"
+            :result-status="evidenceAssistant.answerView?.status"
+            :result-reasons="evidenceAssistant.answerView?.reason_codes"
+            :session-id="dialogue.sessionId"
+            :request-id="recordRequest || undefined"
+            :audit-scope="recordAuditScope"
+            :retrieval="recordRequest ? evidenceAssistant.traceSnapshot?.retrieval : null"
+            :streaming="evidenceIsStreaming"
+            :fallback-elapsed-ms="recordRequest && recordRequest === evidenceTrace.requestId ? elapsedMs : null"
+            :interrupted="!evidenceIsStreaming && evidenceAssistant.executionProgress?.status === 'running'"
+          />
+        </template>
+      </ChatEvidencePanel>
       </div>
     </aside>
     </Teleport>
@@ -1345,7 +1372,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
   .workspace-rail-resizer { display: none; }
 }
 .dialogue-page {
-  --chat-content-width: 900px;
+  --chat-content-width: 760px;
   --chat-start-width: var(--chat-content-width);
   position: relative;
   display: grid;
@@ -1409,7 +1436,6 @@ watch(() => [route.query.notification_session, route.query.notification_message,
   background: transparent;
 }
 
-.dialogue-main.is-welcome { --chat-start-width: 800px; }
 .dialogue-page :deep(.rail-head strong) { white-space: nowrap; font-size: var(--text-body); }
 
 .history-sync-notice {
