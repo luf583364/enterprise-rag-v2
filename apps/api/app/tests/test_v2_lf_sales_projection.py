@@ -323,3 +323,61 @@ def test_relative_time_uses_request_year_instead_of_source_cutoff(model_year, pr
     if projects:
         assert result.resolved.time_range.start == date(2025, 1, 1)
         assert result.resolved.time_range.end == date(2025, 12, 31)
+
+
+@pytest.mark.parametrize(
+    "suffix,expected",
+    [
+        ("", ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")),
+        ("，包含实际应付", ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")),
+    ],
+)
+def test_h4_fixed_monthly_report_preserves_query_and_metrics(suffix, expected):
+    from app.application.data_services.lf_analytics_request import select_lf_metric_request
+    from app.application.query_routing.goal_routing_service import _fixed_sales_monthly_candidate
+
+    query = "生成2025年6月销售月报" + suffix
+
+    goals = _fixed_sales_monthly_candidate(query).goal_candidates
+    *metrics, report = goals
+    assert report.goal_type == "delivery.report_request" and len(metrics) == 3
+    assert all(goal.standalone_query == query for goal in metrics)
+    selections = [select_lf_metric_request(goal.slot_candidates[0].value) for goal in metrics]
+    assert tuple(item.metric_id if item else None for item in selections) == expected
+
+
+@pytest.mark.parametrize(
+    "wording,projects", [("销售额", True), ("营收", False), ("卖了多少钱", False)]
+)
+def test_h5_model_objective_alone_cannot_bind_sales_metric(wording, projects):
+    from app.application.data_services.lf_analytics_request import select_lf_analytics_request
+
+    query = f"2025年6月{wording}？"
+    payload = _candidate(query)
+    payload["goal_candidates"][0]["objective"] = "计算销售额 sales_amount_total"
+    candidate = UnderstandingCandidateV2.model_validate(payload)
+    projected = _single_lf_sales_v2_candidate(
+        candidate, query, reference_date=NOW.date(), require_complete_slots=True
+    )
+    assert (projected is not None) is projects
+    selection = select_lf_analytics_request(candidate.goal_candidates[0].standalone_query)
+    assert (selection.metric_id if selection else None) == (
+        "sales_amount_total" if projects else None
+    )
+
+
+@pytest.mark.parametrize("governed", [False, True])
+def test_h4_actual_report_entry_with_explicit_metric(governed):
+    from app.application.data_services.lf_analytics_request import select_lf_fixed_sales_monthly_report
+
+    query = "生成2025年6月销售月报，包含实际应付"
+    result = _service(
+        _Model(RuntimeError("isolated report fallback")),
+        governed_standard_reports_v1_enabled=governed,
+    ).route(packet=_packet(query), envelope=_envelope(query))
+    assert result.status == "proceed", result.reason_codes
+    *metrics, delivery = result.goals
+    assert delivery.goal_type == "delivery.report_request"
+    assert len(metrics) == 3 and all(goal.standalone_query == query for goal in metrics)
+    selection = select_lf_fixed_sales_monthly_report(query)
+    assert selection.metric_ids == ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")

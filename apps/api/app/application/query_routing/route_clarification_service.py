@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import secrets
+from app.domain.query_routing.analysis_proposal import proposal_question
 from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -13,7 +14,9 @@ from typing import Literal, Protocol, TypeVar, cast
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.domain.agent_run.models import ContextPacket
+from app.domain.context.query_plan import ATTACHMENT_SELECTION, ATTACHMENT_MONTH_RECALCULATION, CROSS_SESSION_ATTACHMENT
 from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.domain.analytics.time_model import TimeRange
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
@@ -103,9 +106,18 @@ _CLARIFICATION_PRIORITY = (
     "time_scope",
     "time_range",
     "comparison_basis",
+    "threshold",
     "report_scope",
 )
 _SAFE_QUESTIONS = {
+    ATTACHMENT_SELECTION: "请在当前会话上传或选择附件，并连同原问题一起发送。本次未查询其他来源。",
+    "attachment_order_scope": (
+        "这份附件要统计期间内的全部订单，还是只统计符合某些条件的订单？"
+        "请保留附件，重新发送完整问题。若统计全部，请将“全部订单”单独写一行，再写月份、销售额和需要的比较。"
+        "若只统计一部分，请在问题中写清筛选条件。"
+    ),
+    ATTACHMENT_MONTH_RECALCULATION: "请明确本次新附件要重算的年月、指标和金额单位。",
+    CROSS_SESSION_ATTACHMENT: "无法读取其他会话的临时附件。请在当前会话重新上传需要核对的文件。",
     "version_basis": "当前资料缺少可核验的版本依据，请补充明确版本及其有效性依据；不会按上传时间推断最新版本。",
     "objective": "请明确这次希望完成的任务。",
     "semantic_understanding": "请明确这次希望完成的任务。",
@@ -118,9 +130,18 @@ _SAFE_QUESTIONS = {
     "time_scope": "请补充需要分析的时间范围。",
     "time_range": "请补充需要分析的时间范围。",
     "comparison_basis": "请补充需要采用的比较基准。",
+    "threshold": "目标值是多少？请注明单位，并说明刚好等于目标时是否算达标。",
     "report_scope": "请明确报告需要覆盖的范围。",
 }
 _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
+def analytics_metric_question(time_scope: TimeRange | None, baseline: TimeRange | None = None) -> str:
+    question = "请确认要分析的具体业务指标。"
+    if time_scope is None:
+        return question
+    if baseline:
+        return (f"已记下主期 {time_scope.start} 至 {time_scope.end}，"
+                f"基期 {baseline.start} 至 {baseline.end}。{question}")
+    return f"已记下时间范围 {time_scope.start} 至 {time_scope.end}。{question}"
 _DocumentStateT = TypeVar("_DocumentStateT", bound=PendingRouteStateV3)
 
 
@@ -208,18 +229,59 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
     return next(item for item in state.goal_states if item.status == "needs_clarification")
 
 
-def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None) -> str:
+def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None,
+                       resolved: ResolvedGoalsV1 | None = None) -> str:
+    if resolved and resolved.review_followup:
+        return {
+            "explain": "先不查询。确认月份和指标后，按订单日期逐月汇总有效订单的人民币销售额，再比较各月差额和变化率。基数为零时不计算变化率。销售额不能说明利润或销量。要继续请说清年月和指标，也可以取消。",
+            "unsupported_metric": "已撤回金额条件。当前没有可核准的销售吨数口径，不能用实际出库量替代。未查询数据。请明确其他已获授权的指标，或取消。",
+            "year": "请提供完整的起止年月和指标，避免把月份套入错误的年份。尚未查询。",
+            "explicit": "请明确要查询的起止年月和已获授权的指标。尚未查询。",
+        }[resolved.review_followup]
+    if state.metric_choice_hash:
+        if not resolved or not resolved.metric_choice or state.metric_choice_hash != canonical_sha256(resolved.metric_choice):
+            raise ValueError("LF_METRIC_CHOICE_MISMATCH")
+        return resolved.metric_choice.question
+    if state.proposal_binding_hash and resolved is not None:
+        proposal = resolved.analysis_proposal
+        if not proposal or proposal.binding_hash != state.proposal_binding_hash or len(state.goal_states) != 1:
+            raise ValueError("LF_ANALYTICS_PROPOSAL_MISMATCH")
+        return proposal_question(proposal)
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
     prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
+    if target.analysis_version and "year" in target.missing_requirements and focus.requirement in {
+        "year", "time_scope", "time_range"
+    }:
+        return f"{prefix}请确认所指期间是哪一年。"
     if focus.requirement == "objective" and target.goal_type in {
         "business.descriptive_analysis", "business.comparison"
     }:
-        return f"{prefix}请确认本次要分析的指标及目标；不会替你选择指标或推定业务口径。"
+        goal = next((local for local in resolved.goal_resolutions
+                     if local.candidate_id == target.candidate_id), None) if resolved else None
+        if resolved and target.analysis_version and goal and not goal.metric_id:
+            original = next(g for g in resolved.candidate.goal_candidates if g.candidate_id == target.candidate_id)
+            if any(c.kind == "metric" and c.value_candidate in {"sales_order_count", "shipment_count"}
+                   for c in original.per_goal_constraints):
+                return prefix + "请确认要统计哪种单据。"
+        return prefix + analytics_metric_question(
+            goal.time_scope if goal else None, goal.comparison_period if goal else None
+        )
     if focus.requirement in {"time_scope", "time_range"}:
         date_basis = (
             "将按订单/销售日期筛选。" if target.goal_type == "business.order.lookup" else ""
         )
+        if resolved and target.analysis_version:
+            from app.domain.analytics.time_model import analysis_year_label, contains_unscoped_month
+
+            original = next(g for g in resolved.candidate.goal_candidates
+                            if g.candidate_id == target.candidate_id)
+            period_text = original.standalone_query
+            year = analysis_year_label(period_text)
+            if year and "comparison_basis" not in target.missing_requirements:
+                return f"{prefix}请确认{year}需要统计哪一个月或哪几个月。"
+            if contains_unscoped_month(period_text) or (time_reply and contains_unscoped_month(time_reply)):
+                return f"{prefix}请确认所指月份的年份，或提供完整的起止年月。"
         if time_reply is not None:
             from app.domain.analytics.time_model import incomplete_month_expression
 
@@ -242,8 +304,13 @@ def document_subject_question_v5(state: PendingRouteStateV5) -> str:
         if item.subject_id == state.clarification_target_subject_id
         and item.goal_id == state.clarification_target_goal_id
     )
-    ordinal = next(item.ordinal for item in state.goal_states if item.goal_id == target.goal_id)
-    return f"请补充第 {ordinal} 项中第 {target.subject_ordinal} 份文档的完整名称。"
+    document = "要阅读的文件"
+    if sum(item.goal_id == target.goal_id for item in state.document_subject_states) > 1:
+        document = f"第 {target.subject_ordinal} 份文件"
+    if len(state.goal_states) > 1:
+        ordinal = next(item.ordinal for item in state.goal_states if item.goal_id == target.goal_id)
+        document = f"第 {ordinal} 项中{document}"
+    return f"我还没能确认{document}。请从知识库复制它的完整文件名，保留原有后缀（如 .pdf）。"
 
 
 class IssuedPendingRouteState(BaseModel):
@@ -747,6 +814,8 @@ class RouteClarificationService:
             authorization_revision=envelope.actor_context.authorization_revision,
             authorization_grant_hash=grant.grant_hash,
             goal_states=goal_states,
+            metric_choice_hash=canonical_sha256(resolved.metric_choice) if resolved.metric_choice else None,
+            proposal_binding_hash=resolved.analysis_proposal.binding_hash if resolved.analysis_proposal else None,
             unmapped_requirements=_unmapped_requirement_refs(resolved),
         )
         if capture_original_context:
@@ -2361,6 +2430,7 @@ class RouteClarificationService:
                     "query_envelope_hash": canonical_sha256(envelope),
                     "authorization_grant_hash": grant.grant_hash,
                     "goal_states": current,
+                    "proposal_binding_hash": None,
                 }
             ).model_dump(mode="json")
         )
@@ -2728,6 +2798,7 @@ def _resolved_goal_states(
             goal_id=goal_ids[candidate.candidate_id],
             requirement_id=requirement_ids[candidate.candidate_id],
             candidate_id=candidate.candidate_id,
+            analysis_version=local.analysis_version,
             requirement_text_sha256=candidate.requirement_span.text_sha256,
             goal_type=candidate.goal_type,
             ordinal=candidate.ordinal,

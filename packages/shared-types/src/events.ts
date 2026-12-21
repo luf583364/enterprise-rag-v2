@@ -75,6 +75,8 @@ export interface ContextEvent {
   inherits_previous_turn: boolean;
 }
 export interface RouteClarification {
+  metric_choice_ref?: string;
+  proposal_ref?: string;
   pending_route_state_id: string;
   resume_token: string;
   attempt: number;

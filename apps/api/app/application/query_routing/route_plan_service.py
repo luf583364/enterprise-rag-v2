@@ -4,6 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+from app.domain.analytics.time_model import contains_unscoped_month
+from app.domain.query_routing.lf_metric_intent import has_unbound_position
+from app.domain.query_routing.metric_choice import MetricSelectionV1, metric_choice_ref
+from app.domain.query_routing.analysis_proposal import display_ref, verified_display
 from app.domain.agent_run.understanding import MultiGoalUnderstandingError
 from app.domain.observability.sink import observe_stage
 import logging
@@ -12,7 +16,7 @@ from datetime import datetime
 from typing import Literal
 from uuid import uuid4
 from dataclasses import replace
-from app.domain.context.query_plan import QueryPlan, SubjectReplySelectionUnavailable
+from app.domain.context.query_plan import ATTACHMENT_SELECTION, QueryPlan, SubjectReplySelectionUnavailable
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -53,6 +57,7 @@ from app.application.query_routing.multi_goal_route_handoff import (
 )
 from app.domain.agent_run.goal_continuation import GoalContinuationReferenceReader
 from app.application.query_routing.route_clarification_service import (
+    analytics_metric_question,
     IssuedPendingRouteState,
     MultiGoalClarificationTransition,
     RouteClarificationService,
@@ -67,7 +72,7 @@ from app.application.query_routing.route_clarification_service import (
     _require_goal_scope_ceiling,
 )
 from app.domain.agent_run.models import ContextPacket
-from app.domain.agent_run.resolver import ResolvedGoalsV1
+from app.domain.agent_run.resolver import ResolvedGoalsV1, derived_subject_label
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
 from app.domain.query_routing.analysis_directive import (
     AnalysisDirective,
@@ -103,10 +108,13 @@ from app.domain.query_routing.query_envelope import (
     has_historical_analysis_ref,
     RequestedResources,
 )
+from app.domain.query_routing.analysis_binding import AnalysisBindingV1
 from app.domain.query_routing.route_plan import (
     ClarificationRequest,
     EvidenceRequirement,
     GoalSpecV2,
+    RoutePlanV6,
+    ROUTE_PLAN_V6_SCHEMA_VERSION,
     GoalSubjectRefV1,
     PolicySummary,
     QueryResolution,
@@ -441,11 +449,41 @@ class RoutePlanService:
                                 now=now,
                             )
                             target = slot_clarification_target(slot_state)
+                            review = (
+                                self._multi_goal_execution_enabled and target.analysis_version is not None
+                                and target.goal_type in {"business.descriptive_analysis", "business.comparison"}
+                                and len(slot_state.goal_states) == 1
+                                and getattr(self._goal_routing, "review_enabled", False)
+                            )
+                            missing = target.missing_requirements
+                            displayed = None
+                            choice = None
+                            if slot_state.metric_choice_hash:
+                                if not review or continuation.displayed_proposal:
+                                    raise PendingRouteStateUnavailable("metric choice unavailable")
+                                source = self._clarification.slot_context_for_resume(slot_state, now=now)
+                                choice = self._metric_choice(slot_state, source, envelope)
+                            elif continuation.displayed_metric_choice:
+                                raise PendingRouteStateUnavailable("unexpected metric choice")
+                            if slot_state.proposal_binding_hash:
+                                source = self._clarification.slot_context_for_resume(slot_state, now=now)
+                                original = source.original.query_envelope
+                                if (original.workspace_preference != envelope.workspace_preference
+                                        or original.query_input.timezone != envelope.query_input.timezone):
+                                    raise PendingRouteStateUnavailable("proposal context changed")
+                                if review:
+                                    displayed = verified_display(slot_state, source, envelope,
+                                                                 continuation.displayed_proposal)
+                            if review:
+                                missing += ("analysis_clarification",)
+                            if displayed:
+                                missing += ("displayed_sales_proposal",)
                             decision = self._goal_routing.interpret_pending_reply(
                                 envelope.query_input.raw_query,
                                 goal_types=(target.goal_type,),
-                                missing=target.missing_requirements,
+                                missing=missing,
                                 target_ordinal=target.ordinal,
+                                **({"choice_labels": choice.labels} if choice else {}),
                             )
                         except MultiGoalUnderstandingError:
                             return RoutePlanningResult(
@@ -456,24 +494,74 @@ class RoutePlanService:
                             action=decision.action,
                             slot_type=decision.slot_type or "none",
                         ):
+                            if choice and decision.action not in {"cancel", "new_question"}:
+                                selection = None
+                                raw = envelope.query_input.raw_query
+                                if decision.action == "select_metric":
+                                    selection = MetricSelectionV1(
+                                        position=decision.position_span.text(raw) if decision.position_span else None,
+                                        name=decision.value_span.text(raw) if decision.value_span else None,
+                                    )
+                                if (self._choice_displayed(slot_state, choice, continuation)
+                                        and choice.resolve(raw, selection)):
+                                    return self._advance_goal_slots(
+                                        envelope=envelope, continuation=continuation, now=self._clock(),
+                                        review_action="select_metric", analysis_edit=selection,
+                                    )
+                                # Reissue the same question without refreshing its lifetime or order.
+                                self._metric_choice(slot_state, source, envelope)
+                                return self._repeat_goal_question(
+                                    slot_state, continuation, choice.question
+                                )
+                            if decision.action == "select_metric":
+                                raise PendingRouteStateUnavailable("no pending metric choice")
+                            if (target.analysis_version and not slot_state.proposal_binding_hash
+                                    and decision.action in {"supplement", "correct"}
+                                    and ("objective" in missing or decision.slot_type == "metric")
+                                    and has_unbound_position(envelope.query_input.raw_query)):
+                                return self._repeat_goal_question(
+                                    slot_state, continuation, "没有可核对的选项顺序，请直接说明要查的指标名称。"
+                                )
+                            review_action = None
+                            if decision.presentation and not displayed:
+                                raise PendingRouteStateUnavailable("analysis display edit unavailable")
+                            if decision.threshold_answer or decision.month_subset:
+                                if not review or slot_state.proposal_binding_hash:
+                                    raise PendingRouteStateUnavailable("analysis supplement unavailable")
+                                review_action = "condition_edit"
+                            elif decision.action == "drop_comparison":
+                                if not review or displayed or set(target.missing_requirements) != {"comparison_basis"}:
+                                    raise PendingRouteStateUnavailable("comparison withdrawal unavailable")
+                                review_action = decision.action
+                            elif decision.action == "accept_proposal":
+                                if not review and not slot_state.proposal_binding_hash:
+                                    raise PendingRouteStateUnavailable("no active proposal")
+                                review_action = "accept_proposal" if displayed else "explicit"
+                            elif decision.action in {"explain", "unsupported_metric"}:
+                                if not review:
+                                    raise PendingRouteStateUnavailable("analysis clarification disabled")
+                                review_action = decision.action
+                            elif displayed and (
+                                decision.action == "correct" and decision.slot_type == "time_scope"
+                                or decision.action == "supplement"
+                                and decision.metric_id_candidate in (None, displayed.metric_id)
+                                and contains_unscoped_month(envelope.query_input.raw_query)
+                            ):
+                                review_action = "period_edit"
+                            elif (slot_state.proposal_binding_hash and not displayed
+                                  and decision.action not in {"cancel", "new_question"}):
+                                review_action = "explicit"
+                            if review_action:
+                                return self._advance_goal_slots(
+                                    envelope=envelope, continuation=continuation, now=self._clock(),
+                                    review_action=review_action, displayed=displayed,
+                                    analysis_edit=decision if review_action == "condition_edit" else None,
+                                )
                             if decision.action == "uncertain":
-                                return RoutePlanningResult(
-                                    status="clarify",
-                                    clarification=ClarificationRequest(
-                                        clarification_id=_stable_id(
-                                            "clarification",
-                                            slot_state.pending_state_id,
-                                            str(slot_state.attempt),
-                                        ),
-                                        pending_route_state_ref=slot_state.pending_state_id,
-                                        missing_requirements=slot_state.missing_requirements,
-                                        safe_question="请明确是在补充当前条件、更正条件、取消任务，还是提出一个新问题。"
-                                        + goal_slot_question(slot_state),
-                                        attempt=slot_state.attempt,
-                                        max_attempts=slot_state.max_attempts,
-                                        expires_at=slot_state.expires_at,
-                                        resume_token=continuation.resume_token,
-                                    ),
+                                return self._repeat_goal_question(
+                                    slot_state, continuation,
+                                    "请明确是在补充当前条件、更正条件、取消任务，还是提出一个新问题。"
+                                    + goal_slot_question(slot_state),
                                 )
                             if decision.action in {"new_question", "cancel"}:
                                 self._clarification.terminate_goals(slot_state, now=now)
@@ -527,8 +615,12 @@ class RoutePlanService:
                                     continuation=continuation,
                                     now=now,
                                     reply_text=decision.verified_text(
-                                        envelope.query_input.raw_query
+                                        envelope.query_input.raw_query, expected_ordinal=target.ordinal
                                     ),
+                                    metric_id_candidate=decision.metric_id_candidate,
+                                    metric_span=decision.value_span,
+                                    presentation=decision.presentation,
+                                    displayed=displayed if decision.metric_id_candidate else None,
                                     correction_slot=decision.slot_type
                                     if decision.action == "correct"
                                     else None,
@@ -1164,6 +1256,10 @@ class RoutePlanService:
             try:
                 plans: list[RoutePlanV3] = []
 
+                if (self._multi_goal_execution_enabled
+                        and getattr(self._goal_routing, "review_enabled", False)):
+                    routed = self._goal_routing.propose_review(routed, grant, envelope)
+
                 def validate_initial(transition: MultiGoalClarificationTransition) -> None:
                     plans.append(
                         self.compose_v3(
@@ -1256,6 +1352,47 @@ class RoutePlanService:
             multi_goal_handoff=handoff,
         )
 
+    def _metric_choice(self, state, source, envelope):
+        original = source.original.query_envelope
+        resolved = source.current.resolved_goals
+        choice = resolved.metric_choice
+        if (not choice or source.original != source.current or state.expires_at <= self._clock()
+                or state.metric_choice_hash != canonical_sha256(choice)
+                or choice.goal_id != state.goal_states[0].goal_id
+                or original.workspace_preference != envelope.workspace_preference
+                or original.query_input.timezone != envelope.query_input.timezone
+                or envelope.requested_resources.selection_mode != "auto"):
+            raise PendingRouteStateUnavailable("metric choice context changed")
+        try:
+            self._goal_routing.check_metric_choice_access(choice, resolved.goal_resolutions[0], envelope)
+        except ValueError as exc:
+            raise PendingRouteStateUnavailable("metric choice unavailable") from exc
+        if state.expires_at <= self._clock():
+            raise PendingRouteStateUnavailable("metric choice expired")
+        return choice
+
+    @staticmethod
+    def _choice_displayed(state, choice, continuation):
+        receipt = continuation.displayed_metric_choice
+        return bool(receipt and receipt.ref == metric_choice_ref(state) and receipt.question == choice.question)
+
+    @staticmethod
+    def _repeat_goal_question(state, continuation, text):
+        return RoutePlanningResult(
+            status="clarify",
+            clarification=ClarificationRequest(
+                clarification_id=_stable_id("clarification", state.pending_state_id, str(state.attempt)),
+                pending_route_state_ref=state.pending_state_id,
+                missing_requirements=state.missing_requirements,
+                safe_question=text,
+                metric_choice_ref=metric_choice_ref(state),
+                attempt=state.attempt,
+                max_attempts=state.max_attempts,
+                expires_at=state.expires_at,
+                resume_token=continuation.resume_token,
+            ),
+        )
+
     def _advance_goal_slots(
         self,
         *,
@@ -1264,6 +1401,12 @@ class RoutePlanService:
         now: datetime,
         reply_text: str | None = None,
         correction_slot: str | None = None,
+        metric_id_candidate: str | None = None,
+        metric_span=None,
+        presentation=None,
+        review_action=None,
+        displayed=None,
+        analysis_edit=None,
     ) -> RoutePlanningResult:
         try:
             _, registry = self._goal_routing.continuation_authorization(envelope)
@@ -1278,11 +1421,23 @@ class RoutePlanService:
             checkpoint_ref = self._checkpoint_reference(state, now=now)
             target = slot_clarification_target(state)
             focus = clarification_focus(target.missing_requirements)
+            if state.metric_choice_hash or review_action == "select_metric":
+                choice = self._metric_choice(state, source, envelope)
+                if review_action != "select_metric" or not self._choice_displayed(state, choice, continuation):
+                    raise ValueError("LF_METRIC_CHOICE_MISMATCH")
+            if displayed and displayed != verified_display(state, source, envelope, continuation.displayed_proposal):
+                raise ValueError("LF_ANALYTICS_PROPOSAL_MISMATCH")
             routed, packet = self._goal_routing.resolve_slot_reply(
                 source=source.current,
                 candidate_id=target.candidate_id,
                 requirement=correction_slot or focus.requirement,
                 envelope=envelope,
+                **({"review_action": review_action, "displayed": displayed}
+                   if review_action or displayed else {}),
+                **({"metric_id_candidate": metric_id_candidate, "metric_span": metric_span}
+                   if metric_id_candidate is not None else {}),
+                **({"presentation": presentation} if presentation else {}),
+                **({"analysis_edit": analysis_edit} if analysis_edit else {}),
                 **(
                     {"reply_text": reply_text, "correction": correction_slot is not None}
                     if reply_text is not None
@@ -1322,7 +1477,7 @@ class RoutePlanService:
                 goal_registry=registry,
                 authorization=routed.authorization,
                 grant_id=f"grant:{uuid4().hex}",
-                now=now,
+                now=self._clock() if review_action else now,
                 trusted_source=source,
                 validate_transition=validate_transition,
                 snapshot_service=self._knowledge_snapshot_service,
@@ -1550,9 +1705,11 @@ class RoutePlanService:
             previous_pending_state=previous_pending_state,
             transition=transition,
         )
-        return MultiGoalRoutePlanValidator(
+        validator = MultiGoalRoutePlanValidator(
             goal_registry, record_range_lookup_enabled=self.record_range_lookup_enabled
-        ).validate_v3(
+        )
+        validate = validator.validate_v6 if type(plan) is RoutePlanV6 else validator.validate_v3
+        return validate(
             plan,
             grant=grant,
             envelope=envelope,
@@ -1688,38 +1845,37 @@ class RoutePlanService:
                     and item.goal_type == "business.order.lookup"
                 )
             )
+            requirement_id = pending_goal.requirement_id if pending_goal is not None else item.candidate_id
+            analysis = AnalysisBindingV1.from_resolved(local, goal_id=goal_id, requirement_id=requirement_id)
             goals.append(
                 GoalSpecV2(
+                    **({"analysis_binding": analysis} if analysis else {}),
+                    analysis_answer=local.threshold_reply or item.analysis_answer,
                     goal_id=goal_id,
                     ordinal=item.ordinal,
                     domain=definition.domain,
                     goal_type=item.goal_type,
                     objective=item.objective,
                     standalone_query=item.standalone_query,
-                    requirement_id=(
-                        pending_goal.requirement_id
-                        if pending_goal is not None
-                        else item.candidate_id
-                    ),
+                    requirement_id=requirement_id,
                     requirement_span_ref=item.requirement_span.model_dump(),
                     subjects=tuple(
                         GoalSubjectRefV1(
                             subject_id=subject.subject_id,
-                            display_label=subject.label,
+                            display_label=derived_subject_label(
+                                grant, goal_id, item, subject, packet.effective_query
+                            ),
                         )
                         for subject in item.subject_mentions
                     ),
                     output_intent=item.output_intent,
                     document_answer_purpose=item.document_answer_purpose,
+                    overview_points=item.overview_points,
                     entity_refs=entity_refs,
                     resolved_slot_refs=local.resolved_slot_refs,
                     constraint_refs=goal_constraint_refs(
                         local,
-                        requirement_id=(
-                            pending_goal.requirement_id
-                            if pending_goal is not None
-                            else item.candidate_id
-                        ),
+                        requirement_id=requirement_id,
                     ),
                     evidence_requirements=requirements,
                     depends_on_goal_ids=tuple(
@@ -1729,7 +1885,9 @@ class RoutePlanService:
                     confidence=item.confidence,
                 )
             )
-        plan = RoutePlanV3(
+        plan_type = RoutePlanV6 if any(g.analysis_version for g in resolved.goal_resolutions) else RoutePlanV3
+        plan = plan_type(
+            **({"schema_version": ROUTE_PLAN_V6_SCHEMA_VERSION} if plan_type is RoutePlanV6 else {}),
             route_plan_id=(
                 state_for_identity.route_plan_id
                 if state_for_identity is not None
@@ -1781,8 +1939,11 @@ class RoutePlanService:
                     ),
                     pending_route_state_ref=pending_state.pending_state_id,
                     missing_requirements=pending_state.missing_requirements,
+                    metric_choice_ref=metric_choice_ref(pending_state),
+                    proposal_ref=display_ref(pending_state),
                     safe_question=goal_slot_question(
                         pending_state,
+                        resolved=resolved,
                         time_reply=envelope.query_input.raw_query
                         if self.record_range_lookup_enabled
                         else None,
@@ -2046,7 +2207,7 @@ class RoutePlanService:
                 pending_route_state_ref=issued.state.pending_state_id,
                 missing_requirements=declared_missing_requirements,
                 safe_question=(
-                    "请确认要分析的指标，例如销售额或销售订单数；我会保留已经给出的时间和其他条件。"
+                    analytics_metric_question(routed.resolved.time_range if routed.resolved else None)
                     if focus.requirement == "objective"
                     and issued.state.unresolved_goal_types
                     and set(issued.state.unresolved_goal_types)
@@ -2165,6 +2326,13 @@ class RoutePlanService:
                     reason="ROUTE_PLANNED",
                     status="ok",
                 ),
+            )
+        # No executable plan or scope may accompany a request to select a
+        # missing source. Send the validated question through the chat terminal.
+        if pending and pending.missing_requirements == (ATTACHMENT_SELECTION,):
+            return RoutePlanningResult(
+                status="clarify", clarification=validated.clarification,
+                pending_state=pending, reason_codes=validated.policy_summary.authorization_reason_codes,
             )
         return RoutePlanningResult(
             status="planned",

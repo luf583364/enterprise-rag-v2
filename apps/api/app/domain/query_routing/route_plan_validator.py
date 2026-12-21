@@ -15,6 +15,7 @@ from app.domain.query_routing.scope_grant import (
 from app.domain.query_routing.route_plan import (
     ROUTE_PLAN_V2_SCHEMA_VERSION,
     ROUTE_PLAN_V3_SCHEMA_VERSION,
+    ROUTE_PLAN_V6_SCHEMA_VERSION,
     GoalSpec,
     RoutePlan,
     RoutePlanV2,
@@ -79,11 +80,11 @@ class RoutePlanValidator:
         )
         scope = raw_payload.get("scope")
         scope_ref = scope.get("authorized_scope_grant_ref") if isinstance(scope, dict) else None
-        if raw_payload.get("schema_version") == ROUTE_PLAN_V3_SCHEMA_VERSION:
+        if raw_payload.get("schema_version") in {ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION}:
             raise RoutePlanValidationError(
                 "ROUTE_PLAN_VERSION_UNSUPPORTED",
                 path="schema_version",
-                detail="v3 requires explicit source-backed validation",
+                detail="v3/v6 requires explicit source-backed validation",
             )
         if isinstance(grant, AuthorizedScopeGrantV3) or (
             isinstance(scope_ref, dict)

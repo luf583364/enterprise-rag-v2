@@ -7,13 +7,102 @@ tools, physical sources, authorization decisions, or execution parameters.
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
+from datetime import UTC, datetime
 from enum import StrEnum
 import re
 from types import MappingProxyType
+from typing import Literal, NamedTuple
 
 NAMED_FILE_REFERENCE_RE = re.compile(
-    r"《(?P<name>[^《》\r\n]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md))》", re.IGNORECASE
+    r"《(?P<name>[^《》\r\n]+\.(?:pdf|docx?|xlsx?|pptx?|txt|md|png|jpe?g))》", re.IGNORECASE
 )
+
+
+def document_point_difference(query: str) -> str | None:
+    """A single percentage-point lookup across two named sources, not a synthesis."""
+    match = re.fullmatch(
+        r"(?:请)?(?:比较|对比|对照)?[^《》，,。；;！？\n]{0,40}《[^《》\n]+》"
+        r"(?:与|和|及|、)《[^《》\n]+》[，,：:]?"
+        r"(?:后者|第二份)(?:的)?(?P<metric>[A-Za-z0-9\u4e00-\u9fff]{1,30}(?:率|占比|比例))"
+        r"(?:比|较)(?:前者|第一份)(?:高|低|相差|增加|减少|上升|下降)(?:了)?多少(?:个)?百分点[？?。]?",
+        re.sub(r"[ \t]+", "", query.strip()),
+    )
+    if not match or re.search(r"全文|综合|总结|不要|不必|无需|最新|现行|目前|当前|预测|分别", query):
+        return None
+    return match["metric"]
+
+
+def historical_market_lookup(
+    query: str, *, reference_year: int | None = None,
+) -> tuple[str, int, int, tuple[str, str]] | None:
+    """Read the reported change for two markets in one completed annual report."""
+    match = re.fullmatch(
+        r"(?P<quoted>《)?(?P<title>(?P<year>(?:19|20)[0-9]{2})年[一-龥]{2,48}市场报告)(?(quoted)》)"
+        r"(?:中|里)[，,]?(?P<first>[一-龥]{2,20}?)(?:和|与|、)(?P<second>[一-龥]{2,20}?)"
+        r"(?:两个|这两个|两项)市场(?:相较于?|相比于?|较)(?P<base>(?:19|20)[0-9]{2})年"
+        r"分别(?:怎样变化|如何变化|有何变化|变化如何)[？?。]?",
+        query.strip(),
+    )
+    if not match:
+        return None
+    year, base = int(match["year"]), int(match["base"])
+    if year >= (reference_year if reference_year is not None else datetime.now(UTC).year) or base != year - 1:
+        return None
+    markets = (match["first"], match["second"])
+    if markets[0] == markets[1] or any(re.search(r"和|与|及|市场|报告", name) for name in markets):
+        return None
+    if any(re.search(
+        r"最新|现在|当前|目前|近期|最近|截至|截止|今年|去年|前年|明年|本年|上年|未来|"
+        r"预测|预计|预估|趋势|展望|计划|目标|有效|现行|统计|同期|同比|环比|季度|半年|"
+        r"月|日|周|以来|之前|之后|累计|除外|仅限|不含|不要|忽略|剔除|限定|仅看|另查",
+        value,
+    ) for value in (match["title"], *markets)):
+        return None
+    return match["title"], year, base, markets
+
+
+class DocumentFieldRequest(NamedTuple):
+    kind: Literal["fields", "measurement"]
+    fields: str
+
+
+def document_field_request(query: str) -> DocumentFieldRequest | None:
+    """Recognize two explicit sources and a bounded, separate field request."""
+    match = re.fullmatch(
+        r"(?:请)?(?:对照|对比|比较|根据|按|查阅)?《(?P<first>[^《》\r\n]+)》"
+        r"(?:与|和|及|、)《(?P<second>[^《》\r\n]+)》[，,：:]?"
+        r"(?:请)?(?:分别|各自)(?:给出|列出|说明|说|记载|提到|写明|标注)?"
+        r"(?P<fields>[^《》\r\n，,。；;！？?]{0,80}?"
+        r"(?:多长|多高|多宽|多重|多久|多少|何时|哪年|哪里|长度|高度|宽度|重量|数量|"
+        r"产能|金额|型号|时间|日期|年份|地点|地址)(?:及关系|和关系|与关系)?(?:是多少)?)"
+        r"(?P<measurement>[？?。；;，,](?:能否|是否可以|能不能)(?:直接)?(?:认定|确定|确认)"
+        r"(?:其中)?(?:一个|任一)(?:数值?|数据)为(?:最终)?实测值)?[？?。]?",
+        re.sub(r"[ \t]+", "", query.strip()),
+    )
+    if not match or match["first"].casefold() == match["second"].casefold():
+        return None
+    if re.search(
+        r"全文|全篇|全部|完整|所有|总结|概括|综合|分析|对比|比较|异同|差[异值距额]|"
+        r"相差|计算|合计|推算|预测|最新|现行|目前|当前|实际|有效|不要|不必|无需|忽略|"
+        r"增加|减少|高出|低于|多少倍|相同|不同|变化|增幅|对照|版本|相比|相较|比.+[高低多少]|最终|实测",
+        match["fields"],
+    ):
+        return None
+    return DocumentFieldRequest("measurement" if match["measurement"] else "fields", match["fields"])
+
+
+def document_field_lookup(query: str) -> Literal["fields", "measurement"] | None:
+    request = document_field_request(query)
+    return request.kind if request else None
+
+
+def bound_point_difference(goal) -> str | None:
+    if (goal.goal_type == "knowledge.question_answer" and goal.output_intent == "answer"
+            and goal.document_answer_purpose == "document_content"
+            and len(goal.subjects) == 2 and not goal.depends_on_goal_ids
+            and all(NAMED_FILE_REFERENCE_RE.fullmatch(f"《{s.display_label}》") for s in goal.subjects)):
+        return document_point_difference(goal.standalone_query)
+    return None
 
 
 class IntentFamily(StrEnum):

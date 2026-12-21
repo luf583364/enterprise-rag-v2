@@ -19,7 +19,9 @@ from app.domain.query_routing.analysis_directive import (
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.knowledge_inventory import document_inventory_facets
-from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3
+from app.domain.query_routing.route_plan import (
+    ROUTE_PLAN_V6_SCHEMA_VERSION, GoalSpecV2, RoutePlan, RoutePlanV3, RoutePlanV6,
+)
 from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveDecisionV2,
     AnalysisDirectiveV2,
@@ -32,6 +34,7 @@ from app.domain.analytics.metric_registry import lf_governed_metric_by_id
 from app.application.data_services.lf_analytics_request import (
     LfAnalyticsRequestRejected,
     select_lf_analytics_request,
+    select_lf_metric_request,
     LfAnalyticsRequestSelection,
 )
 
@@ -64,6 +67,17 @@ class AnalysisDirectiveBuildResult:
 class AnalysisDirectiveBuildResultV2:
     decision: AnalysisDirectiveDecisionV2
     directive: AnalysisDirectiveV2 | None
+
+
+def select_bound_metric_request(goal: GoalSpecV2) -> LfAnalyticsRequestSelection:
+    binding = goal.analysis_binding
+    if binding is None:
+        raise LfAnalyticsRequestRejected("LF_ANALYTICS_BINDING_MISSING")
+    return select_lf_metric_request(
+        binding.metric_id,
+        trend=goal.output_intent in {"summary", "comparison", "report"},
+        comparison_requested=binding.comparison_period is not None,
+    )
 
 
 class AnalysisDirectiveService:
@@ -376,6 +390,77 @@ class AnalysisDirectiveService:
         )
         validate_analysis_directive_v2_sidecar(plan, decision, directive)
         return AnalysisDirectiveBuildResultV2(decision=decision, directive=directive)
+
+    def build_for_goal_v2(
+        self,
+        route: RoutePlanV3,
+        *,
+        goal,
+        selection: LfAnalyticsRequestSelection,
+        time_scope: str,
+        compose_chat: bool = False,
+    ) -> AnalysisDirectiveV2:
+        """Build one governed AnalysisDirectiveV2 for a single multi-goal analytics Goal."""
+        binding = goal.analysis_binding
+        if type(route) is RoutePlanV6:
+            if route.schema_version != ROUTE_PLAN_V6_SCHEMA_VERSION:
+                raise LfAnalyticsRequestRejected("LF_ANALYTICS_VERSION_MISMATCH")
+            if not binding or goal not in route.goals:
+                raise LfAnalyticsRequestRejected("LF_ANALYTICS_BINDING_MISSING")
+            binding.verify_goal(goal)
+            expected = select_bound_metric_request(goal)
+            if selection != expected or time_scope not in {
+                period.directive_scope for period in (binding.primary_period, binding.comparison_period) if period
+            }:
+                raise LfAnalyticsRequestRejected("LF_ANALYTICS_BINDING_MISMATCH")
+        elif binding is not None:
+            raise LfAnalyticsRequestRejected("LF_ANALYTICS_VERSION_MISMATCH")
+
+        return AnalysisDirectiveV2(
+            directive_id=f"directive:v2:{canonical_sha256({'route': route.route_plan_id, 'goal': goal.goal_id, 'metric': selection.metric_id, 'time': time_scope})[:24]}",
+            analysis_kind="descriptive_analysis",
+            resolved_query=goal.standalone_query,
+            goal_refs=(goal.goal_id,),
+            subject_refs=(selection.subject_ref,),
+            metric_refs=(
+                MetricRefV2(
+                    metric_id=selection.metric_id,
+                    definition_version=lf_governed_metric_by_id(
+                        selection.metric_id
+                    ).definition_version,
+                ),
+            ),
+            dimension_refs=(
+                DimensionRefV2(
+                    dimension_id=selection.dimension_id,
+                    definition_version="v1",
+                ),
+            ),
+            time_scope=time_scope,
+            time_role_ref=TimeRoleRefV2(
+                time_role_id=selection.time_role_id,
+                definition_version="v1",
+            ),
+            filter_policy_refs=(
+                StatusPolicyRefV1(
+                    status_policy_id=selection.status_policy_id,
+                    definition_version="v1",
+                ),
+            ),
+            semantic_registry_version="sales-logistics-semantics.v1",
+            period_comparison=(
+                "calendar_halves"
+                if compose_chat and binding is None
+                and calendar_half_comparison_year(goal.standalone_query) is not None
+                else None
+            ),
+            requested_output_shapes=(
+                lf_chat_output_shapes(goal.standalone_query)
+                if compose_chat and binding is None
+                else selection.requested_output_shapes
+            ),
+            reason_codes=("ANALYSIS_DIRECTIVE_V2_LF_METRIC_READY",),
+        )
 
     def _terminal(
         self,

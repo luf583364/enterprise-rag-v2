@@ -602,7 +602,14 @@ function validateRouteTerminalStage(event: Extract<ChatEvent, { type: "route" }>
 function validateRouteClarification(event: Extract<ChatEvent, { type: "route" }>): void {
   const clarification = event.clarification;
   if (clarification === null || clarification === undefined) return;
+  const { proposal_ref: proposal, metric_choice_ref: choiceRef } = clarification;
+  const ref = choiceRef !== undefined ? choiceRef : proposal;
   if (
+    (choiceRef !== undefined && proposal !== undefined) ||
+    (ref !== undefined && (
+      event.route !== "clarify" || clarification.subject_choice != null ||
+      typeof ref !== "string" || !/^[0-9a-f]{64}$/.test(ref)
+    )) ||
     typeof clarification.pending_route_state_id !== "string" ||
     !clarification.pending_route_state_id ||
     typeof clarification.resume_token !== "string" ||

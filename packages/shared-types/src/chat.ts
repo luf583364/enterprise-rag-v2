@@ -118,6 +118,8 @@ export interface ChatTurn {
 }
 
 export interface ClarificationResume {
+  displayed_metric_choice?: { ref: string; question: string };
+  displayed_proposal?: { ref: string; question: string };
   pending_route_state_id: string;
   resume_token: string;
   selected_option_id?: string | null;

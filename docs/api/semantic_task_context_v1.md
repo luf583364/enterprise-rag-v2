@@ -41,6 +41,16 @@ list/summary/comparison 等输出意图不变；零工具下游守卫、业务�
 遗漏首尾内容以内部 `ORDINARY_REPLY_SOURCE_SPAN_INCOMPLETE` 进入同一修正预算，持续不合法仍拒绝；
 不自动补写范围、不删除标点，不放宽下游严格准入。企业和复合需求继续使用原覆盖规则。
 
+### 可选的自然月答复要求
+
+受既有分析澄清开关控制。[RoutePlan v6](route_plan_v6.md) 的单指标汇总候选可提交 `analysis_answer`。计算 `operation` 取 `total | monthly_mean | threshold`，展示 `presentation` 取 `standard | brief | monthly_only`。仅明细限 total。阈值操作须带 `operator`（ge、gt、le、lt）和 `threshold`（原文唯一数字及单位，允许千、万、亿倍率），其他操作不得携带阈值。比较目标、经营回顾建议和其他来源禁用此对象。
+
+已展示的唯一建议允许用 correct、metric 槽和原指标片段指明新指标，同时从本轮完整原话核对月份。缺少年份时只复用可信范围内的唯一解释，未展示或有其他条件不能靠建议补齐。补充同比或环比基准以当前待办主月为锚点，不再按续答时钟选择整年。
+
+模型优先提交目录 ID。若首次提议的指标值逐字等于已核验的原文片段，且该片段本身是登记名称，服务端依同一目录解析后只绑定正式 ID。月份比较只在日历解析视图中遮去已确认的指标名称，目标原文和约束证据保留。补年份可用已核验的年份片段限定当前唯一缺年周期，保留同句其它内容，遇到相互冲突的日期不得只取其中一段。
+
+固定数值门槛使用单期间分析。若模型还提交了比较关系，只有在其原文范围覆盖该数字、候选中的唯一数值与单位也和已核验门槛一致时，才视为同一个条件。独立的基期要求、相对日期与其他比较仍须单独核对。
+
 ## pending-reply-decision.v1
 
 | 字段 | 约束 |
@@ -97,3 +107,36 @@ cancel取消整个当前请求，关闭pending并生成既有取消需求的非�
 知识问答原文包含 `《完整文件名.pdf/docx/xlsx/pptx/txt/md》`（含旧 Office 扩展名）时，候选 subjects 必须保留完整文件名及精确原文 span；仅提取主题或文件名片段时，以 `NAMED_DOCUMENT_IDENTITY_REQUIRED` 进入既有一次候选修正，仍不合格则拒绝。不增加候选预算、文件访问授权或新的版本选择能力。
 
 经原文 span/hash 验证的上述文件名内年份/编号属于来源身份，可从 answer/summary/comparison 的版本条件文本中屏蔽；文件名之外的“最新”、年份条件及无法定位的模型版本约束仍保留版本门禁。不据文件名称声称标准现行有效。固定已发布来源的真实问题仍未完成成功问答验收，详见 [本轮状态表](../reports/2026-10-25-recording-status.md)。
+
+
+## 2026-12-18 逐目标分析绑定
+
+首轮支持 metric 约束，续答支持带原文区间的 metric_id_candidate。明确更正可指定 metric 槽，普通补充仍由服务端定位缺项。模型不得输出执行绑定。详见 [RoutePlan v6](route_plan_v6.md)。
+
+
+### H8 建议动作
+
+`recent_business_review` 是可选意图标记。启用时单目标分析续答允许 `explain` 和 `unsupported_metric`，仅有已核验展示回执时提示模型可选 `accept_proposal`。三种动作只填目标序号，不带槽、候选 ID 或区间。模型不能提交建议、展示证明或授权。参见 [H8 续答合同](route_plan_v6.md#h8-经营回顾建议与续答)。
+
+同一开关下，单目标仅缺比较基期时，`PendingReplyDecisionV1.action=drop_comparison` 表示明确撤回比较、保留已核准的主月和指标，只填目标序号，不带槽值。取消整个任务仍用 cancel，独立换题仍用 new_question。唯一已展示方案的 correct + metric 可附加 `presentation=monthly_only`，不改变计算操作。
+
+已完成的单目标分析允许在任务候选上标记 `analysis_followup`，取值为 replace_month、previous_month、next_month、prior_year_comparison 或 replace_threshold。前三项仅限单月，第四项重新查询上轮完整期间及上年同期。最后一项仅限刚完成的达标判断，必须同时提交本轮完整的 threshold 条件。候选不提交历史绑定。程序核对当轮原文、服务端条件及新授权。无此标记走原路径。详见[月度续答](route_plan_v6.md#单目标月度续答)。
+
+单项达标判断缺目标值时保留任务和已知槽，`analysis_answer` 的 operation 为 threshold，operator 和 threshold 同时为空。单目标待补条件的 `PendingReplyDecisionV1` 仅在 supplement 时允许以下两种互斥的可选提议。
+
+- `threshold_answer` 提交当轮完整阈值和比较关系。只有目标值待补的任务可接受，原展示要求保持不变。
+- `month_subset` 提交 position（first、last 或 middle）和 count（保留月数），value_span 指向本轮年份。服务端验证原始两端、唯一年份和保留月数，从原连续月份范围内确定前段、后段或对称中段。不对奇数个剩余月份擅自偏移中点。
+
+两者都不携带历史金额、工具参数或授权。缺少来源、撤权、开关关闭或条件冲突时不得执行。这些内部提议不进入公开事件。
+
+当通用上下文处理没有改写提供器且仅因存在指代而回退时，上一轮有效的达标条件和本轮同单位的唯一数值允许原始请求进入现有语义判断。该入口只接受单项 replace_threshold，其他候选保持澄清。已调用改写模型但失败、明确的指代歧义、资料不可用及显式历史回看均不走此入口。
+
+仅有上一轮合格条件时才提示模型使用这些操作。普通单期改月中，缺省展示或 standard 不覆盖原先明确的 brief 或 monthly_only。比较候选误带 `analysis_answer` 时，沿用原有一次纠错机会，提示字段位置和冲突原因，第二次仍无效就停止。
+
+## 单目标指标选择
+
+依据[有序指标选择决策](../decisions/2026-12-21-supervisor-metric-choice.md)，只在分析澄清开关开启、单个描述性分析目标且用户明确提出择一时，允许在 `requirements[]` 给出可选 `metric_alternatives`。内容是按用户原序的指标原文区间，非空时至少两个，最多 16 个。每项为从零开始、右端不含的 `start` 和 `end`，不得重叠。目录、实际原文、授权、单一来源与同一自然月会进一步限制可展示数量。不能同时提供指标约束、筛选、比较、跨月、报告、经营建议或其他目标。无选择时省略。
+
+存在有效清单时，原续答调用只获得按序排列的安全标签、本轮输入和必要协议。可返回 `select_metric`、`uncertain`、`cancel` 或 `new_question`。选择时 `target_ordinal` 为原目标序号，`position_span` 为当前原话中的选项序号区间，`value_span` 为名称区间。至少一个，原话两者都有时均须提供。禁止附加 `metric_id_candidate`、其他槽、阈值或呈现编辑。服务端核实位置、名称、凭据和授权。其余动作不携带选择区间。
+
+普通待补指标缺少可核对的清单时，序号不能作为指标依据。模型未响应或输出不合法时按现有语义失败处理，不追加调用或从历史推断执行参数。

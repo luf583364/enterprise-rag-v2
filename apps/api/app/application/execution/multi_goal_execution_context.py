@@ -26,7 +26,7 @@ from app.domain.agent_run.goal_membership import GoalMembershipReceiptV1
 from app.domain.agent_run.knowledge_revision_full_text import GoalRevisionReadReceiptV1
 from app.domain.agent_run.planning import ToolName
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
@@ -121,6 +121,7 @@ class GoalToolExecutionContext:
         try:
             GoalExecutionPlanCompilationV1.model_validate(self.compilation.model_dump(mode="json"))
             route_type = (
+                RoutePlanV6 if type(self.route) is RoutePlanV6 else
                 RoutePlanV5
                 if type(self.route) is RoutePlanV5
                 else RoutePlanV4
@@ -134,7 +135,7 @@ class GoalToolExecutionContext:
         resolution = self.compilation.resolution
         if (
             self.compilation.plan is None
-            or self.route.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5"}
+            or self.route.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5", "route-plan.v6"}
             or canonical_sha256(self.route) != resolution.route_plan_hash
             or self.route.route_plan_id != resolution.route_plan_id
             or self.route.revision != resolution.route_plan_revision

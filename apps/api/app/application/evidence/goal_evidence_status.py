@@ -12,6 +12,7 @@ from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.db.catalog import LF_ANALYTICS_EXECUTION_FAILURE_CODES, LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
 from app.domain.evidence.goal_admission import GoalDocumentAdmissionResultV1
 from app.domain.evidence.goal_admission_context import (
     GoalDocumentAdmissionContextV1,
@@ -41,7 +42,7 @@ from app.domain.evidence.goal_governance import (
     govern_goal_documents,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.skill_runtime.knowledge_scope import GoalKnowledgeScopeV1
@@ -79,7 +80,7 @@ def build_goal_evidence_status_batch(
     selection_context: SelectionCoverageContextV1 | None = None,
 ) -> GoalEvidenceStatusBatchV1 | GoalEvidenceStatusBatchV2:
     """Never turn tool success into fact readiness without governed Evidence."""
-    if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5}:
+    if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5, RoutePlanV6}:
         raise EvidenceIngressError("GOAL_STATUS_ROUTE_VERSION_UNSUPPORTED")
     route = type(route).model_validate(route.model_dump(mode="json"))
     compilation = GoalExecutionPlanCompilationV1.model_validate(compilation.model_dump(mode="json"))
@@ -339,6 +340,10 @@ def build_goal_evidence_status_batch(
                 execution_disposition=decision.disposition,
                 outcome=outcome,
                 reason_code=reason,
+                period_coverage=(
+                    result.period_coverage if result is not None and outcome == "failed"
+                    and reason == LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE else None
+                ),
                 result_hash=result.content_hash if result is not None else None,
                 evidence_ids=tuple(item.evidence_id for item in cited),
                 citation_ids=tuple(item.citation.citation_id for item in cited),
@@ -511,6 +516,8 @@ def _status_for_goal(goal, disposition, result, governance, cited):
     if result.status == "denied":
         return "failed", result.error_code or "GOAL_EXECUTION_PERMISSION_DENIED"
     if result.status in {"failed", "timeout", "cancelled"}:
+        if result.capability_id == "descriptive_analytics" and result.error_code in LF_ANALYTICS_EXECUTION_FAILURE_CODES:
+            return "failed", result.error_code
         if result.status == "failed" and result.error_code in {
             "PRODUCT_SELECTION_REQUIRED", "PRODUCT_BINDING_MISSING", "PRODUCT_BINDING_AMBIGUOUS",
             "PRODUCT_BINDING_NOT_ENABLED", "RELATION_KEY_MISSING", "RELATION_KEY_LIMIT",

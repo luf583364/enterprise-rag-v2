@@ -84,6 +84,10 @@ let copyResetTimer: ReturnType<typeof setTimeout> | null = null;
 
 const awaitingClarification = computed(() => props.message.traceSnapshot?.route?.route === "clarify"
   && !isRouteFailure(props.message.traceSnapshot?.route));
+const clarificationDisplayRef = computed(() => {
+  const question = props.message.traceSnapshot?.route?.clarification;
+  return question?.metric_choice_ref ?? question?.proposal_ref;
+});
 const activityRequest = computed(() => {
   const m = props.message;
   const ids = [m.requestId, m.executionProgress?.request_id, m.supervisorState?.request_id, m.traceSnapshot?.requestId].filter(Boolean);
@@ -303,8 +307,15 @@ async function copyMessage(): Promise<void> {
     <p v-if="message.officeSkillRun && sessionId === message.officeSkillRun.session_id">
       历史办公任务 · 此功能已停用
     </p>
+      <p
+        v-if="message.role === 'assistant' && awaitingClarification && clarificationDisplayRef && message.status === 'complete' && hasRenderableContent"
+        :data-proposal-ref="clarificationDisplayRef"
+        :data-proposal-message="message.id"
+      >
+        {{ message.content }}
+      </p>
     <AnswerViewRenderer
-      v-if="rendersAnswerView && message.answerView && (!message.deliveryDraft || useFinalReading)"
+      v-else-if="rendersAnswerView && message.answerView && (!message.deliveryDraft || useFinalReading)"
       ref="answerRenderer"
       :view-model="message.answerView"
       :artifact-interrupted="message.status === 'error' || (reportMode && message.status !== 'complete')"

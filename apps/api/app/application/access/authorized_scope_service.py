@@ -33,11 +33,11 @@ from app.domain.agent_run.resolver import (
     ResolvedGoalsV1,
     ResolvedUnderstanding,
     SourceBindingReference,
+    requires_source_name_confirmation,
     resolve_goal_document_identities,
     resolve_goal_document_reply,
     resolve_goal_document_subjects,
     resolve_goal_document_subjects_partial,
-    validate_requirement_spans,
 )
 from app.domain.agent_run.understanding import MultiGoalUnderstandingError
 from app.domain.context.temporary_attachment_scope import (
@@ -128,7 +128,8 @@ def needs_goal_document_binding(
         goal.goal_type in _EXPLICIT_FILE_SCOPE_GOALS for goal in resolved.candidate.goal_candidates
     )
     return bool(
-        any(
+        requires_source_name_confirmation(resolved)
+        or any(
             goal.goal_type == "knowledge.question_answer"
             and (
                 full_text_enabled
@@ -153,7 +154,7 @@ def needs_goal_document_subject_binding(
     resolved: ResolvedGoalsV1, *, full_text_enabled: bool
 ) -> bool:
     """Full-document synthesis binds documents as subjects, including a single file."""
-    return any(
+    return requires_source_name_confirmation(resolved) or any(
         goal.goal_type == "knowledge.question_answer"
         and (
             len(goal.subject_mentions) > 1
@@ -621,6 +622,10 @@ class AuthorizedScopeService:
             [QueryEnvelope, AuthorizedScopeGrant, datetime], AuthorizedScopeGrant
         ]
         | None = None,
+        knowledge_scope_narrower: Callable[
+            [QueryEnvelope, AuthorizedScopeGrant, tuple[str, ...]], AuthorizedScopeGrant
+        ]
+        | None = None,
         ttl_seconds: int = 300,
     ) -> None:
         if ttl_seconds <= 0:
@@ -642,6 +647,7 @@ class AuthorizedScopeService:
         self._lf_detail_rule_access = lf_detail_rule_access
         self._product_linkage_enabled = product_linkage_enabled
         self._upper_grant_decorator = upper_grant_decorator
+        self._knowledge_scope_narrower = knowledge_scope_narrower
 
     @property
     def document_full_text_goal_enabled(self) -> bool:
@@ -1621,7 +1627,7 @@ class AuthorizedScopeService:
         ):
             raise MultiGoalAuthorizationUnavailable("REQUEST_CONTEXT_MISMATCH")
         try:
-            validate_requirement_spans(resolved.candidate, packet.effective_query)
+            resolved.validate_sources(packet.effective_query)
         except MultiGoalUnderstandingError as exc:
             raise MultiGoalAuthorizationUnavailable(str(exc)) from exc
         goals = resolved.candidate.goal_candidates
@@ -1779,6 +1785,26 @@ class AuthorizedScopeService:
             decorated = self._upper_grant_decorator(envelope, upper, issued_at)
             _require_narrowed_upper_grant(upper, decorated)
             upper = decorated
+        if (
+            self._knowledge_scope_narrower is not None
+            and not needs_document_binding
+            and upper.scope_outcome == "full"
+            and len(upper.knowledge_base_ids) > 1
+            and not (
+                envelope.requested_resources.knowledge_base_ids
+                or envelope.requested_resources.document_ids
+                or envelope.requested_resources.attachment_refs
+            )
+        ):
+            knowledge_queries = tuple(
+                goal.standalone_query.strip()
+                for goal in goals
+                if goal.goal_type == "knowledge.question_answer" and goal.standalone_query.strip()
+            )
+            if knowledge_queries:
+                narrowed = self._knowledge_scope_narrower(envelope, upper, knowledge_queries)
+                _require_narrowed_upper_grant(upper, narrowed)
+                upper = narrowed
         identity = {
             "schema_version": "authorized-scope-grant.v3",
             "grant_version": "authorized-scope-grant.v3",
@@ -2092,6 +2118,7 @@ class AuthorizedScopeService:
                             packet.effective_query,
                             capture.document_identities,
                             document_available=document_available,
+                            allow_title_aliases=derive_documents,
                         )
                         unresolved = tuple(
                             goal.candidate_id
@@ -2198,6 +2225,7 @@ class AuthorizedScopeService:
                             packet.effective_query,
                             capture.document_identities,
                             document_available=document_available,
+                            allow_title_aliases=derive_documents,
                         )
                     unresolved = tuple(
                         item.candidate_id for item in subject_matches if item.missing_requirements

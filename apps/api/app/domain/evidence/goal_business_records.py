@@ -6,9 +6,14 @@ from typing import Literal
 from pydantic import Field, model_validator, model_serializer
 from app.domain.entity_registry.relations import ResultRelationProofV1, verify_relation_result
 
-from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
+from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
+    BusinessRecordsPayload,
+    OrderRangeRecordsPayloadV1,
+)
 from app.domain.evidence.citation_mapper import (
     CitationProjection,
+    canonical_citations_from_aggregate_metrics,
     canonical_citations_from_business_records,
 )
 from app.domain.query_routing.hashing import canonical_sha256
@@ -26,7 +31,7 @@ class GoalBusinessEvidenceEntryV1(ContractModel):
     db_slot: ContractId
     catalog_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     outcome: Literal["ready", "empty"]
-    payload: BusinessRecordsPayload | None = None
+    payload: BusinessRecordsPayload | AggregateMetricsPayload | None = None
     evidence_ids: tuple[ContractId, ...] = ()
     citations: tuple[CitationProjection, ...] = ()
     limitation_codes: tuple[ContractId, ...] = ()
@@ -43,7 +48,31 @@ class GoalBusinessEvidenceEntryV1(ContractModel):
     def _closed(self):
         if (self.outcome == "ready") != (self.payload is not None):
             raise ValueError("business Evidence outcome mismatch")
-        if self.payload is not None:
+        if isinstance(self.payload, AggregateMetricsPayload):
+            expected_ids = tuple(
+                "analytics-evidence:"
+                + canonical_sha256(
+                    {
+                        "goal": self.goal_id,
+                        "result": self.result_hash,
+                        "metric": metric.model_dump(mode="json"),
+                    }
+                )[:32]
+                for metric in self.payload.metrics
+            )
+            expected_citations = tuple(
+                canonical_citations_from_aggregate_metrics(
+                    self.payload,
+                    citation_namespace="goal:" + canonical_sha256(self.goal_id)[:16],
+                )
+            )
+            if (
+                not self.payload.metrics
+                or self.evidence_ids != expected_ids
+                or self.citations != expected_citations
+            ):
+                raise ValueError("business Evidence record correspondence mismatch")
+        elif self.payload is not None:
             expected_ids = tuple(
                 "order-evidence:"
                 + canonical_sha256(

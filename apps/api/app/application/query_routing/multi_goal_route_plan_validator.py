@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+from app.domain.query_routing.metric_choice import metric_choice_ref
+from app.domain.query_routing.analysis_binding import AnalysisPeriodV1
+from app.domain.query_routing.analysis_proposal import display_ref
 from collections.abc import Mapping
 from typing import Any
 
@@ -22,7 +25,7 @@ from app.domain.agent_run.policy import GOAL_CAPABILITY_REQUIREMENTS
 from app.domain.agent_run.resolver import (
     ResolvedGoalV1,
     ResolvedGoalsV1,
-    validate_requirement_spans,
+    derived_subject_label,
     validate_requirement_span_coverage,
 )
 from app.domain.agent_run.understanding import MultiGoalUnderstandingError, RequirementSpanV1
@@ -43,7 +46,8 @@ from app.domain.query_routing.pending_state import (
     hash_resume_token,
 )
 from app.domain.query_routing.query_envelope import QueryEnvelope
-from app.domain.query_routing.route_plan import GoalConstraintRefV1, RoutePlanV3
+from app.domain.query_routing.route_plan import GoalConstraintRefV1, RoutePlanV3, RoutePlanV6
+from app.domain.query_routing.analysis_binding import AnalysisBindingV1, ANALYSIS_GOALS
 from app.domain.query_routing.route_plan_validator import (
     RoutePlanValidationError,
     RoutePlanValidator,
@@ -115,6 +119,7 @@ def goal_constraint_refs(
         "time_scope": "time",
         "business_identifier": "business_identifier",
         "comparison_basis": "comparison_basis",
+        "metric": "metric",
     }
     return tuple(
         GoalConstraintRefV1(
@@ -269,6 +274,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             raise ValueError("v4 continuation requires validate_v4")
         return self._validate_multi(candidate, **proof)
 
+    def validate_v6(self, candidate: RoutePlanV6, **proof: Any) -> RoutePlanV6:
+        return self._validate_multi(candidate, typed_analysis=True, **proof)
+
     def validate_v4(
         self,
         candidate: RoutePlanV4,
@@ -406,6 +414,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         transition: MultiGoalClarificationTransition | None = None,
         continuation_source: OriginalGoalRoutingContextV1 | None = None,
         final_authorization: GoalDocumentSubjectFinalAuthorizationV1 | None = None,
+        typed_analysis: bool = False,
     ) -> RoutePlanV3:
         """Internal-only route proof; it does not permit v3 Execution binding."""
 
@@ -429,7 +438,12 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         if forbidden is not None:
             path, field = forbidden
             raise RoutePlanValidationError("FORBIDDEN_EXECUTION_FIELD", path=path, detail=field)
+        if typed_analysis != any(item.analysis_version for item in resolved.goal_resolutions):
+            raise ValueError("LF_ANALYTICS_VERSION_MISMATCH")
+        if typed_analysis and (continuation_source is not None or final_authorization is not None):
+            raise ValueError("LF_ANALYTICS_SOURCE_INVALID")
         plan_type = (
+            RoutePlanV6 if typed_analysis else
             RoutePlanV5
             if final_authorization is not None
             else RoutePlanV4
@@ -657,9 +671,18 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or clarification.attempt != pending_state.attempt
                 or clarification.max_attempts != pending_state.max_attempts
                 or clarification.expires_at != pending_state.expires_at
+                or clarification.metric_choice_ref != metric_choice_ref(pending_state)
+                or pending_state.metric_choice_hash != (
+                    canonical_sha256(resolved.metric_choice) if resolved.metric_choice else None
+                )
+                or clarification.proposal_ref != display_ref(pending_state)
+                or pending_state.proposal_binding_hash != (
+                    resolved.analysis_proposal.binding_hash if resolved.analysis_proposal else None
+                )
                 or clarification.safe_question
                 != goal_slot_question(
                     pending_state,
+                    resolved=resolved,
                     time_reply=envelope.query_input.raw_query
                     if self._record_range_lookup_enabled
                     else None,
@@ -676,7 +699,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             )
         resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
         try:
-            validate_requirement_spans(resolved.candidate, packet.effective_query)
+            resolved.validate_sources(packet.effective_query)
         except MultiGoalUnderstandingError as exc:
             raise RoutePlanValidationError(
                 "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
@@ -878,8 +901,49 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                     if pending_by_goal and pending_by_goal[dependency].status != "ready"
                 )
             )
+            if typed_analysis:
+                if (goal.goal_type in ANALYSIS_GOALS) != bool(local.analysis_version):
+                    raise ValueError("LF_ANALYTICS_BINDING_SCOPE_INVALID")
+                reply_refs = [ref for ref in local.resolved_slot_refs if ref.startswith("slot:threshold:")]
+                if local.threshold_reply or reply_refs:
+                    answer = local.threshold_reply
+                    if (not answer or reply_refs != [answer.threshold_ref] or not source.analysis_answer
+                            or not source.analysis_answer.needs_threshold or len(plan.goals) != 1
+                            or not previous_pending_state or transition is None or pending_state
+                            or previous_pending_state.missing_requirements != ("threshold",)
+                            or answer.presentation != source.analysis_answer.presentation):
+                        raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
+                    answer.verify_threshold_edit(envelope.query_input.raw_query, local.metric_id)
+                expected = AnalysisBindingV1.from_resolved(
+                    local, goal_id=goal.goal_id, requirement_id=goal.requirement_id
+                )
+                choice = resolved.metric_choice
+                prior_hash = previous_pending_state.metric_choice_hash if previous_pending_state else None
+                if choice or source.metric_alternatives or prior_hash or resolved.metric_selection:
+                    if (not choice or len(plan.goals) != 1 or choice.goal_id != goal.goal_id
+                            or choice.labels != source.metric_alternatives or not local.time_scope
+                            or choice.period != AnalysisPeriodV1.from_range(local.time_scope)
+                            or local.comparison_period or local.confirmed_proposal_hash or resolved.analysis_proposal):
+                        raise ValueError("LF_METRIC_CHOICE_MISMATCH")
+                    if pending_state:
+                        if previous_pending_state or resolved.metric_selection or local.metric_id:
+                            raise ValueError("LF_METRIC_CHOICE_MISMATCH")
+                    elif (not transition or not local.metric_id or prior_hash != canonical_sha256(choice)
+                          or choice.resolve(envelope.query_input.raw_query, resolved.metric_selection) != local.metric_id):
+                        raise ValueError("LF_METRIC_CHOICE_MISMATCH")
+                if local.confirmed_proposal_hash and (
+                    previous_pending_state is None or previous_pending_state.proposal_binding_hash != local.confirmed_proposal_hash
+                    or len(plan.goals) != 1 or pending_state is not None or transition is None
+                ):
+                    raise ValueError("LF_ANALYTICS_PROPOSAL_MISMATCH")
+                if goal.analysis_binding != expected or (
+                    goal.goal_type in ANALYSIS_GOALS and expected is None
+                    and (pending_goal is None or pending_goal.status == "ready")
+                ):
+                    raise ValueError("LF_ANALYTICS_BINDING_MISMATCH")
             if pending_goal is not None and (
-                pending_goal.candidate_id != source.candidate_id
+                pending_goal.analysis_version != local.analysis_version
+                or pending_goal.candidate_id != source.candidate_id
                 or pending_goal.goal_type != source.goal_type
                 or pending_goal.ordinal != source.ordinal
                 or pending_goal.requirement_text_sha256 != source.requirement_span.text_sha256
@@ -908,6 +972,8 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or goal.confidence != source.confidence
                 or goal.output_intent != source.output_intent
                 or goal.document_answer_purpose != source.document_answer_purpose
+                or goal.overview_points != source.overview_points
+                or goal.analysis_answer != (local.threshold_reply or source.analysis_answer)
                 or source.confidence < 0.6
                 or goal.requirement_span_ref.start != span.start
                 or goal.requirement_span_ref.end != span.end
@@ -938,7 +1004,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                             item.label,
                         )
                         if final_authorization is not None
-                        else item.label,
+                        else derived_subject_label(
+                            grant, goal.goal_id, source, item, packet.effective_query
+                        ),
                         None,
                     )
                     for item in source.subject_mentions

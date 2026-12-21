@@ -11,6 +11,7 @@ from app.infrastructure.llm.model_runtime_scope import published_model_scope
 def test_published_understanding_passes_a_bounded_output_request():
     settings = SimpleNamespace(flags=SimpleNamespace(
         network_modes_v1=True, record_range_lookup_v1=False, lf_order_shipment_detail_v1=False,
+        attachment_order_calculation_v1=False, supervisor_analysis_clarification_v1=False,
     ))
     requests = []
 

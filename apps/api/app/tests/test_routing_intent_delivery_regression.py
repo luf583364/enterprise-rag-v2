@@ -32,6 +32,7 @@ def compile_handoff(service, handoff, available):
     return compiler.compile(route=handoff.route, grant=handoff.grant, envelope=handoff.envelope,
         packet=handoff.packet, resolved=handoff.resolved, goal_ids=handoff.goal_ids,
         document_decision=handoff.document_decision, pending_state=handoff.pending_state,
+        previous_pending_state=handoff.previous_pending_state, transition=handoff.transition,
         max_calls=4, max_elapsed_ms=20000)
 
 
@@ -111,7 +112,81 @@ def test_metric_clarification_can_resume_without_losing_time():
     assert first.status == "clarify", first
     final = _reply(service, envelope, packet, first, request_id="metric-reply", text="销售额")
     assert final.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",), final
-    assert len(model.calls) == 2  # one candidate, one bounded pending-reply decision
+    assert len(model.calls) == 1  # A bare registered metric completes the server-selected objective.
+
+
+@pytest.mark.parametrize(("period", "metric", "start", "end", "model_calls"), [
+    ("2019年", "销售额", "2019-01-01", "2019-12-31", 1),
+    ("2025年第二季度", "看销售订单数", "2025-04-01", "2025-06-30", 2),
+])
+def test_projected_sales_question_keeps_conditions_on_a_raw_metric_reply(period, metric, start, end, model_calls):
+    from app.domain.context.tool import ConversationContextTool
+    from app.domain.query_routing.pending_state import PendingRouteResume
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import SqliteGoalContinuationStore
+    from app.tests.test_multi_goal_original_context_store import _Secrets
+
+    query = f"{period}的销售数据是多少啊？"
+    service, model, _, sessions, envelope, packet = runtime(
+        query, tasks=[proposal(query, "business.descriptive_analysis", output="summary")],
+        replies=[decision()],
+    )
+    service._goal_routing.attach_data_query_rule_guard(
+        lambda *_: None, enable_single_lf_projection=True, goal_analytics_available=True,
+    )
+    service._multi_goal_execution_enabled = True
+    service._goal_continuation_references = SqliteGoalContinuationStore(sessions, _Secrets(), enabled=True)
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify" and first.clarification.missing_requirements == ("objective",)
+    assert start in first.clarification.safe_question and end in first.clarification.safe_question
+    resume = PendingRouteResume(pending_route_state_id=first.clarification.pending_route_state_ref,
+                                resume_token=first.clarification.resume_token)
+    request_id = "metric-supplement"
+    current = envelope.model_copy(update={
+        "request_context": envelope.request_context.model_copy(update={"request_id": request_id, "trace_id": request_id}),
+        "query_input": envelope.query_input.model_copy(update={"raw_query": metric}),
+    })
+    plan = service.prepare_subject_reply(envelope=current, continuation=resume, query_rewriter=None)
+    followup = ConversationContextTool().build_packet(
+        envelope=packet.envelope.model_copy(update={"request_id": request_id, "raw_query": metric}),
+        full_history=[], query_plan=plan,
+    )
+    assert followup.effective_query == metric
+    final = service.plan(envelope=current, packet=followup, continuation=resume)
+    handoff = final.multi_goal_handoff
+    assert handoff and handoff.route.disposition == "proceed", final
+    goal, = handoff.route.goals
+    assert goal.standalone_query == query
+    assert goal.analysis_binding.metric_id == ("sales_amount_total" if metric == "销售额" else "sales_order_count")
+    assert goal.analysis_binding.primary_period.directive_scope == f"{start}/{end}"
+    local, = handoff.resolved.goal_resolutions
+    assert (local.time_scope.start.isoformat(), local.time_scope.end.isoformat()) == (start, end)
+    assert handoff.route.lineage.resumes_pending_state_id == first.clarification.pending_route_state_ref
+    assert len(model.calls) == model_calls
+
+
+@pytest.mark.parametrize("topic", ["介绍一下东华能源的碳纤维产业", "概述青栖集团的储能业务"])
+def test_new_named_topic_retires_metric_clarification_without_reply_model(topic):
+    query = "2019年的销售数据是多少？"
+    service, model, store, _, envelope, packet = runtime(query, tasks=[
+        proposal(query, "business.descriptive_analysis", output="summary"),
+        proposal(topic, "knowledge.question_answer", output="answer"),
+    ])
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify"
+    result = _reply(service, envelope, packet, first, request_id="new-topic", text=topic)
+    assert result.reason_codes == ("MULTI_GOAL_EXECUTION_NOT_ENABLED",) or result.status == "planned", result
+    assert store.find_open(actor_id=envelope.actor_context.actor_id,
+                           session_id=envelope.conversation_context.conversation_session_id,
+                           now=service._clock()) is None
+    assert len(model.calls) == 2 and query not in model.calls[-1]
+
+
+@pytest.mark.parametrize("query", ["介绍一下", "介绍一下它的产业", "说明这家公司的销售数据",
+                                  "介绍一下要补的条件", "说明指标", "2019年整年", "销售额"])
+def test_short_or_context_dependent_requests_are_not_topic_switches(query):
+    from app.domain.context.resolver import introduces_named_topic
+
+    assert not introduces_named_topic(query)
 
 
 def test_report_format_cannot_be_injected_without_a_request_source():

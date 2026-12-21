@@ -14,7 +14,7 @@ from __future__ import annotations
 from collections import OrderedDict
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime, timedelta
 import re
 from threading import Lock
 from types import MappingProxyType
@@ -31,6 +31,7 @@ from app.application.data_services.analytics_source_binding_registry import (
 )
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.analytics.data_profile import (
+    LfPeriodCoverageV1,
     LF_ACCEPTANCE_PROFILE_FAMILY,
     SingleSourceDataProfileV1,
 )
@@ -46,7 +47,10 @@ from app.domain.analytics.source_binding import (
 )
 from app.domain.db.catalog import (
     LF_ACCEPTANCE_QUERY_IDS,
+    LF_ANALYTICS_GOAL_TYPES,
+    LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE,
     LF_LOGISTICS_SOURCE_ID,
+    LF_RUNTIME_FAILURE_CODES,
     LF_SALES_SOURCE_ID,
 )
 from app.domain.query_routing.hashing import canonical_sha256
@@ -66,20 +70,21 @@ SELECT owner, table_name, column_name, data_type,
 class LfRuntimeClosureError(RuntimeError):
     """Payload-free stable failure at the LF pre-Execution control boundary."""
 
-    _SAFE_CODES = frozenset(
-        {
-            "LF_RUNTIME_ARTIFACT_INVALID",
-            "LF_RUNTIME_QUERY_NOT_APPROVED",
-            "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH",
-            "LF_RUNTIME_SCHEMA_PREFLIGHT_FAILED",
-            "LF_RUNTIME_SCOPE_INVALID",
-            "LF_RUNTIME_POLICY_SCOPE_INVALID",
-        }
-    )
-
     def __init__(self, code: str) -> None:
-        self.code = code if code in self._SAFE_CODES else "LF_RUNTIME_ARTIFACT_INVALID"
+        self.code = code if code in LF_RUNTIME_FAILURE_CODES else "LF_RUNTIME_ARTIFACT_INVALID"
         super().__init__(self.code)
+
+
+class LfAnalyticsPeriodOutsideCoverageError(LfRuntimeClosureError):
+    def __init__(self, start: date, end_exclusive: date, first_month: date, last_month: date):
+        super().__init__(LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE)
+        last_day = end_exclusive - timedelta(days=1)
+        self.period_coverage = LfPeriodCoverageV1(
+            requested_first_month=start.replace(day=1),
+            requested_last_month=last_day.replace(day=1),
+            covered_first_month=first_month,
+            covered_last_month=last_month,
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -306,6 +311,7 @@ class ResolvedLfRuntimeClosure:
     schema_fingerprint: str
     row_policy_refs: tuple[VersionedArtifactRefV1, ...]
     field_policy_refs: tuple[VersionedArtifactRefV1, ...]
+    provider_data_version: str | None = None
 
     def __post_init__(self) -> None:
         policy = _policy_for_query(self.query_id)
@@ -393,6 +399,9 @@ class ExactLfRuntimeClosureProvider:
         source_binding_registry: FileSystemAnalyticsSourceBindingRegistry,
         data_quality_gate_registry: FileSystemAnalyticsDataQualityGateRegistry,
         schema_preflight: LfOracleSchemaFingerprintPreflight,
+        published_sales_fingerprint: str | None = None,
+        sales_data_version: str | None = None,
+        current_sales_version: Callable[[], str | None] | None = None,
     ) -> None:
         if type(profile_registry) is not FileSystemAnalyticsDataProfileRegistry:
             raise TypeError("LF runtime requires the filesystem DataProfile registry")
@@ -404,6 +413,9 @@ class ExactLfRuntimeClosureProvider:
         self._bindings = source_binding_registry
         self._gates = data_quality_gate_registry
         self._preflight = schema_preflight
+        self._sales_fingerprint = published_sales_fingerprint
+        self._sales_data_version = sales_data_version
+        self._current_sales_version = current_sales_version
 
     def resolve(
         self,
@@ -412,6 +424,7 @@ class ExactLfRuntimeClosureProvider:
         scope_grant: AuthorizedScopeGrant,
         request_id: str,
         now: datetime,
+        period_bounds: tuple[tuple[date, date], ...] = (),
     ) -> ResolvedLfRuntimeClosure:
         policy = _policy_for_query(query_id)
         row_policy_refs, field_policy_refs = _require_scope(
@@ -420,11 +433,40 @@ class ExactLfRuntimeClosureProvider:
             policy=policy,
             now=now,
         )
+        provider_backed = self._sales_fingerprint is not None and policy.source_id == LF_SALES_SOURCE_ID
+        if provider_backed and scope_grant.authorized_entity_ids:
+            raise LfRuntimeClosureError("SALES_PROVIDER_SCOPE_UNSUPPORTED")
         profile, binding, gate = self._load_published_artifacts(policy)
-        fingerprint = self._preflight.verify(
-            request_id=request_id,
-            source_id=policy.source_id,
-        )
+        if period_bounds:
+            time_role = "sales_order_period" if policy.source_id == LF_SALES_SOURCE_ID else "shipment_leave_out_period"
+            coverage = next((r for r in profile.date_ranges if r.time_role_id == time_role), None)
+            if coverage is None or not coverage.non_null_row_count:
+                raise LfRuntimeClosureError("LF_RUNTIME_ARTIFACT_INVALID")
+            first_month = coverage.range_start.date().replace(day=1)
+            last_month = coverage.range_end.date().replace(day=1)
+            for start, end in period_bounds:
+                if start >= end:
+                    raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID")
+                if start.replace(day=1) < first_month or (end - timedelta(days=1)).replace(day=1) > last_month:
+                    raise LfAnalyticsPeriodOutsideCoverageError(start, end, first_month, last_month)
+        data_version = self._sales_data_version if policy.source_id == LF_SALES_SOURCE_ID else None
+        if provider_backed:
+            from app.domain.analytics.sales_provider import QUERY_ID
+            if query_id != QUERY_ID:
+                raise LfRuntimeClosureError("SALES_PROVIDER_SCOPE_UNSUPPORTED")
+            if not self._sales_fingerprint:
+                raise LfRuntimeClosureError("SALES_PROVIDER_SERVICE_UNAVAILABLE")
+            if self._current_sales_version:
+                from app.domain.analytics.sales_provider import SalesProviderError
+                try:
+                    data_version = self._current_sales_version()
+                except SalesProviderError as exc:
+                    raise LfRuntimeClosureError(exc.code) from None
+            if not data_version:
+                raise LfRuntimeClosureError("SALES_PROVIDER_SNAPSHOT_NOT_READY")
+            fingerprint = self._sales_fingerprint
+        else:
+            fingerprint = self._preflight.verify(request_id=request_id, source_id=policy.source_id)
         return ResolvedLfRuntimeClosure(
             query_id=query_id,
             source_id=policy.source_id,
@@ -434,6 +476,7 @@ class ExactLfRuntimeClosureProvider:
             schema_fingerprint=fingerprint,
             row_policy_refs=row_policy_refs,
             field_policy_refs=field_policy_refs,
+            provider_data_version=data_version,
         )
 
     def published_profile(self, query_id: str) -> SingleSourceDataProfileV1:
@@ -519,24 +562,26 @@ def _require_scope(
             grant.model_dump(mode="json", round_trip=True)
         )
     except Exception as exc:
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID") from exc
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID") from exc
     if now.tzinfo is None or now.utcoffset() is None:
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID")
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID")
+    if not request_id.strip() or resolved.request_id != request_id:
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_REQUEST_MISMATCH")
+    if not resolved.issued_at <= now < min(resolved.expires_at, resolved.authorization_revalidate_at or resolved.expires_at):
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_EXPIRED")
     if (
-        not request_id.strip()
-        or resolved.request_id != request_id
-        or resolved.scope_outcome == "denied"
+        resolved.scope_outcome == "denied"
         or resolved.workspace not in {"business", "hybrid"}
-        or not resolved.issued_at <= now < resolved.expires_at
-        or resolved.authorized_source_ids != (policy.source_id,)
-        or resolved.data_profile_version != policy.profile_version
-        or resolved.source_binding_version != policy.binding_version
-        or "business.descriptive_analysis" not in resolved.authorized_goal_types
+        or LF_ANALYTICS_GOAL_TYPES.isdisjoint(resolved.authorized_goal_types)
         or "descriptive_analytics" not in resolved.authorized_capability_ids
-        or not resolved.row_policy_refs
-        or not resolved.field_policy_refs
     ):
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID")
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CAPABILITY_DENIED")
+    if resolved.authorized_source_ids != (policy.source_id,):
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_SOURCE_MISMATCH")
+    if resolved.data_profile_version != policy.profile_version:
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_PROFILE_VERSION_MISMATCH")
+    if resolved.source_binding_version != policy.binding_version:
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_BINDING_VERSION_MISMATCH")
     return resolve_lf_policy_refs(grant=resolved, source_id=policy.source_id)
 
 
@@ -556,9 +601,9 @@ def resolve_lf_policy_refs(
             grant.model_dump(mode="json", round_trip=True)
         )
     except Exception as exc:
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID") from exc
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_CONTRACT_INVALID") from exc
     if source_id not in _LF_RUNTIME_POLICIES or resolved.authorized_source_ids != (source_id,):
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID")
+        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_SOURCE_MISMATCH")
     row_refs = _refs_for_grant_ids(
         resolved.row_policy_refs,
         descriptors=_LF_ROW_POLICY_DESCRIPTORS,
@@ -608,7 +653,8 @@ def _refs_for_grant_ids(
     descriptors: Mapping[str, _LfLogicalPolicyDescriptor],
 ) -> tuple[VersionedArtifactRefV1, ...]:
     if not policy_ids or any(policy_id not in descriptors for policy_id in policy_ids):
-        raise LfRuntimeClosureError("LF_RUNTIME_SCOPE_INVALID")
+        kind = "ROW" if descriptors is _LF_ROW_POLICY_DESCRIPTORS else "FIELD"
+        raise LfRuntimeClosureError(f"LF_RUNTIME_SCOPE_{kind}_POLICY_INVALID")
     return tuple(descriptors[policy_id].to_ref() for policy_id in policy_ids)
 
 

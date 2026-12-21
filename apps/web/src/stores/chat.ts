@@ -360,6 +360,11 @@ export const useChatStore = defineStore("chat", () => {
           pendingClarificationsBySession.value[targetSessionId] = {
             pending_route_state_id: event.clarification.pending_route_state_id,
             resume_token: event.clarification.resume_token,
+            ...(event.clarification.proposal_ref || event.clarification.metric_choice_ref ? {
+              metric_choice_ref: event.clarification.metric_choice_ref,
+              proposal_ref: event.clarification.proposal_ref,
+              messageId: activeAssistantId ?? undefined,
+            } : {}),
             expires_at: event.clarification.expires_at,
           };
         } else if (!isRetryableClarificationFailure(event)) {

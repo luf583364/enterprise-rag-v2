@@ -44,6 +44,7 @@ from app.domain.agent_run.budget import (
 )
 from app.domain.agent_run.execution_loop import ExecutionLoopBudgetPortV1
 from app.domain.agent_run.execution_plan import ExecutionNode, ExecutionPlan
+from app.domain.analytics.data_profile import LfPeriodCoverageV1
 from app.domain.agent_run.goal_execution_result import (
     GoalExecutionBatchV1,
     GoalResultRefV1,
@@ -1132,6 +1133,7 @@ class PlanExecutor:
                     self._clock,
                 )
             safe_code = getattr(exc, "code", "TOOL_EXECUTION_FAILED")
+            from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
             if (
                 self._goal_feedback_enabled
                 and isinstance(context, GoalToolExecutionContext)
@@ -1140,6 +1142,7 @@ class PlanExecutor:
                 safe_code = exc.code
             elif not isinstance(safe_code, str) or not (
                 safe_code.startswith("GOVERNED_") or safe_code in NEWS_FAILURE_CODES
+                or (node.tool_name == "descriptive_analytics" and safe_code in PROVIDER_ERROR_MESSAGES)
             ):
                 safe_code = "TOOL_EXECUTION_FAILED"
             origin_module, origin_function, origin_line = _safe_exception_origin(exc)
@@ -1730,6 +1733,7 @@ class _GoalExecutionMode:
             source_versions=accepted.source_versions,
             error_code=accepted.error_code,
             limitation_codes=accepted.limitation_codes,
+            period_coverage=accepted.period_coverage,
         )
 
     def validate_result(
@@ -1808,6 +1812,7 @@ class _GoalExecutionMode:
         source_versions: dict[str, str] | None = None,
         error_code: str | None = None,
         limitation_codes: tuple[str, ...] = (),
+        period_coverage: LfPeriodCoverageV1 | None = None,
     ) -> GoalToolResultV1:
         scope = self.context.scope_for(node.node_id)
         now = _aware(self.clock())
@@ -1828,6 +1833,7 @@ class _GoalExecutionMode:
             source_versions=source_versions or {},
             error_code=error_code,
             limitation_codes=limitation_codes,
+            period_coverage=period_coverage,
             started_at=now,
             completed_at=now,
             duration_ms=0,

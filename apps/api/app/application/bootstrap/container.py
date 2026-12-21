@@ -208,6 +208,12 @@ def validate_query_routing_runtime_dependencies(
             raise RuntimeError(
                 "pending task recovery requires SQLite and owned query/route/pending services"
             )
+    if flags.supervisor_analysis_clarification_v1:
+        required = ("semantic_task_context_v1", "multi_goal_execution_v1",
+                    "sales_logistics_analytics_v1", "data_query_rule_access_v1", "compact_date_range_v1")
+        missing = [name for name in required if not getattr(flags, name)]
+        if missing:
+            raise RuntimeError("analysis clarification missing dependencies: " + ",".join(missing))
     if flags.semantic_task_context_v1:
         required = {
             "goal_routing_v1": flags.goal_routing_v1,
@@ -1401,6 +1407,7 @@ class Container:
         understanding_contract = "v2" if settings.flags.multi_goal_route_entry_v1 else "v1"
         self.semantic_understander = (
             LlmSemanticUnderstander(self.generator, contract_version=understanding_contract,
+                                    analysis_clarification_enabled=settings.flags.supervisor_analysis_clarification_v1,
                                     lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1)
             if self.generator is not None
             else None
@@ -1441,6 +1448,7 @@ class Container:
             ),
             record_range_lookup_enabled=settings.flags.record_range_lookup_v1,
             semantic_task_context_enabled=settings.flags.semantic_task_context_v1,
+            analysis_clarification_enabled=settings.flags.supervisor_analysis_clarification_v1,
             registered_record_query_types=frozenset(
                 item.query_type for item in self.query_catalog.all()
             ),
@@ -1920,6 +1928,7 @@ class Container:
             database_query_slots = BoundedSemaphore(4)
         self.goal_database_query_access_factory = None
         self.knowledge_revision_full_text_reader = None
+        self.goal_descriptive_analytics_tool = None
         goal_tools = ()
         if settings.flags.multi_goal_execution_v1:
             from app.application.execution.goal_knowledge_search_tool import (
@@ -2023,6 +2032,19 @@ class Container:
                         revision_reader=self.knowledge_revision_full_text_reader,
                     ),
                 )
+        if settings.flags.multi_goal_execution_v1 and settings.flags.sales_logistics_analytics_v1 and self.governed_analytics_tool is not None and self.governed_analytics_closure is not None:
+            from app.application.execution.goal_descriptive_analytics_tool import (
+                GoalDescriptiveAnalyticsTool,
+            )
+
+            self.goal_descriptive_analytics_tool = GoalDescriptiveAnalyticsTool(
+                self.governed_analytics_tool,
+                closure_provider=self.governed_analytics_closure,
+                compact_date_range_enabled=settings.flags.compact_date_range_v1,
+                relative_time_enabled=settings.flags.relative_time_v1,
+                compose_chat=settings.flags.analysis_delivery_composition_v1,
+            )
+            goal_tools += (self.goal_descriptive_analytics_tool,)
         if settings.flags.lf_order_shipment_detail_v1:
             from app.application.execution.lf_order_detail_execution import LfDetailGoalTool
             from app.domain.db.lf_order_detail import enabled_detail_rules

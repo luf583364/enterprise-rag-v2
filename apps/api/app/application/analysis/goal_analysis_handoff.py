@@ -28,7 +28,7 @@ from app.domain.evidence.goal_evidence_view import (
     GoalDocumentEvidenceViewV3,
 )
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.agent_run.goal_revision_analysis_request import (
@@ -310,7 +310,7 @@ def _build_goal_analysis_request_v3(
     view_type,
     record_time_scopes: Mapping[str, TimeRange | None] | None = None,
 ):
-    if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5}:
+    if type(route) not in {RoutePlanV3, RoutePlanV4, RoutePlanV5, RoutePlanV6}:
         raise ValueError("GOAL_ANALYSIS_ROUTE_VERSION_UNSUPPORTED")
     route = type(route).model_validate(route.model_dump(mode="json"))
     grant = AuthorizedScopeGrantV3.model_validate(grant.model_dump(mode="json"))

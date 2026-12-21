@@ -240,6 +240,7 @@ def compile_governed_lf_analytics_execution_v2(
         parameter_schemas=parameter_schemas,
         parameter_bindings=parameter_bindings,
         data_profile=closure.data_profile,
+        provider_data_version=closure.provider_data_version,
         source_binding=closure.source_binding,
         data_quality_gate=closure.data_quality_gate,
         row_policy_refs=row_policy_refs,

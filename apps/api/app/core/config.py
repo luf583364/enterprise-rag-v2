@@ -295,6 +295,7 @@ class FeatureFlags(BaseSettings):
     governed_order_range_lookup_v1: bool = False
     # QR-only semantic catalog/compact proposals and stateful reply actions; no new data access.
     semantic_task_context_v1: bool = False
+    supervisor_analysis_clarification_v1: bool = False
     # Recover only the current login's existing pending state; never execute a task.
     pending_task_recovery_v1: bool = False
     # QR-09 actor/session-bound, expiring and bounded clarification state.

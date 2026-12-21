@@ -282,3 +282,27 @@ def test_directive_reexports_the_shared_refs_without_parallel_contracts() -> Non
 
     with pytest.raises(ValidationError):
         _directive(metric_refs=(directive.dimension_refs[0],))
+
+
+@pytest.mark.parametrize("provide_selection", [False, True])
+def test_h7_directive_reselects_from_effective_query_only_without_selection(
+    monkeypatch, provide_selection
+):
+    from unittest.mock import Mock
+
+    from app.application.data_services.lf_analytics_request import select_lf_metric_request
+    from app.application.query_routing import analysis_directive_service as service
+    from app.tests.test_analysis_directive_v1 import _monthly_sales_route_plan
+
+    plan = _monthly_sales_route_plan()
+    selector = Mock(wraps=service.select_lf_analytics_request)
+    monkeypatch.setattr(service, "select_lf_analytics_request", selector)
+    selection = select_lf_metric_request("sales_amount_total") if provide_selection else None
+    result = service.AnalysisDirectiveService().build_v2(plan, selection=selection)
+    assert result.decision.outcome == "ready"
+    if provide_selection:
+        selector.assert_not_called()
+    else:
+        selector.assert_called_once_with(plan.query_resolution.effective_query)
+    (metric,) = result.directive.metric_refs
+    assert metric.metric_id == ("sales_amount_total" if provide_selection else "sales_order_count")

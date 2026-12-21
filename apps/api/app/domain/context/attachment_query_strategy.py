@@ -9,6 +9,46 @@ from typing import Literal
 
 AttachmentQueryStrategy = Literal["full_text", "targeted"]
 
+
+_ATTACHMENT_ONLY = re.compile(
+    r"(?:仅限|仅|只)(?:根据|依据|基于|参考|使用|读取|看|用|按|从|以)"
+    r"(?:本次|当前|这次|这份|所选|已选|我)?(?:新?上传)?的?附件(?!上传|管理|功能)"
+)
+
+
+def requires_attachment_only(query: str) -> bool:
+    """Recognize an explicit source restriction, not any mention of a file."""
+    compact = "".join(query.split())
+    return any(
+        not re.search(r"(?:不(?:要|能|可|用|是)?|别|无需|禁止|并非)$", compact[:match.start()])
+        for match in _ATTACHMENT_ONLY.finditer(compact)
+    )
+
+
+def replacement_month_query(period: str, metric: str, unit: str) -> str:
+    return f"只按本次新上传的附件，重新计算{period}的{metric}是多少{unit}？"
+
+
+def attachment_execution_query(packet, envelope) -> str:
+    """Only the verified, history-free replacement may change the attachment question."""
+    from app.domain.context.query_plan import ATTACHMENT_MONTH_RECALCULATION
+
+    raw = envelope.query_input.raw_query
+    plan = packet.query_plan
+    if (
+        plan.rule_hit == ATTACHMENT_MONTH_RECALCULATION
+        and plan.action == "rewrite"
+        and plan.relation_type == "recent_context_followup"
+        and plan.history_scope == "none"
+        and plan.raw_query == raw
+        and plan.effective_query == packet.effective_query
+        and len(envelope.requested_resources.attachment_refs) == 1
+        and not (packet.selected_turns or packet.recent_window or packet.memory_summary)
+    ):
+        return packet.effective_query
+    return raw
+
+
 _FULL_TEXT_RE = re.compile(
     "(?:全文|整份|完整|总体|概览|概括|总结|审查|风险|核心发现|行动建议|比较|对比|贡献|汇总|合计|前提|"
     "whole\\s+(?:document|workbook|file)|summari[sz]e|review|risks?)",
@@ -82,6 +122,9 @@ def select_attachment_query_strategy(query: str) -> AttachmentQueryStrategyDecis
 
 
 __all__ = [
+    "attachment_execution_query",
+    "requires_attachment_only",
+    "replacement_month_query",
     "AttachmentQueryStrategy",
     "AttachmentQueryStrategyDecision",
     "select_attachment_query_strategy",

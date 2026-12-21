@@ -8,6 +8,7 @@ from uuid import uuid4
 from pydantic import BaseModel, ConfigDict, Field
 
 from app.domain.context.query_plan import QueryPlan
+from app.domain.query_routing.analysis_binding import AnalysisAnchorV1
 from app.schemas.chat import ChatTurn
 
 CONTEXT_PACKET_SCHEMA_VERSION = "context-packet.v1"
@@ -34,6 +35,7 @@ class ContextPacket(BaseModel):
 
     schema_version: Literal["context-packet.v1"] = CONTEXT_PACKET_SCHEMA_VERSION
     context_packet_id: str = Field(default_factory=lambda: str(uuid4()))
+    analysis_anchor: AnalysisAnchorV1 | None = Field(default=None, exclude_if=lambda v: v is None)
     envelope: AgentRunEnvelope
     effective_query: str
     query_plan: QueryPlan

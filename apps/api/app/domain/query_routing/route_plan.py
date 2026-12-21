@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator, model_serializer
 
+from app.domain.query_routing.analysis_binding import ANALYSIS_GOALS, AnalysisAnswerV1, AnalysisBindingV1
 from app.domain.query_routing.query_envelope import (
     AnalysisOutputArtifactRefV2,
     ContractId,
@@ -19,6 +20,9 @@ from app.domain.query_routing.query_envelope import (
     NonEmptyStr,
     RequestedResources,
 )
+from app.domain.query_routing.knowledge_overview import OverviewPoints, is_subject_overview
+from app.domain.query_routing.report_work_intent import AttachmentSalesQuestion
+from app.domain.query_routing.attachment_order_question import AttachmentOrderQuestion, attachment_order_question
 from app.domain.query_routing.goal_registry import (
     DocumentAnswerPurpose,
     EvidenceKind,
@@ -29,6 +33,7 @@ from app.domain.query_routing.goal_registry import (
 ROUTE_PLAN_SCHEMA_VERSION = "route-plan.v1"
 ROUTE_PLAN_V2_SCHEMA_VERSION = "route-plan.v2"
 ROUTE_PLAN_V3_SCHEMA_VERSION = "route-plan.v3"
+ROUTE_PLAN_V6_SCHEMA_VERSION = "route-plan.v6"
 AUTHORIZED_SCOPE_GRANT_V2_SCHEMA_VERSION = "authorized-scope-grant.v2"
 AUTHORIZED_SCOPE_GRANT_V3_SCHEMA_VERSION = "authorized-scope-grant.v3"
 REPORT_REQUEST_GOAL_TYPE = "delivery.report_request"
@@ -68,6 +73,8 @@ class EvidenceRequirement(ContractModel):
 
 
 class GoalSpec(ContractModel):
+    attachment_order_question: AttachmentOrderQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
+    attachment_sales_question: AttachmentSalesQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
     goal_id: ContractId
     ordinal: int = Field(ge=1)
     domain: GoalDomain
@@ -83,6 +90,23 @@ class GoalSpec(ContractModel):
     depends_on_goal_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=32)
     confidence: float = Field(ge=0.0, le=1.0)
     reason_codes: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
+
+    @model_validator(mode="after")
+    def _sales_question_is_attachment_scoped(self):
+        question = self.attachment_order_question
+        if question and (
+            self.attachment_sales_question is not None
+            or self.goal_type != "knowledge.attachment_full_text_analysis"
+            or question != attachment_order_question(
+                self.standalone_query, replacement=question.replacement, proposal=question.proposal,
+                framing_review_sha256=question.framing_review_sha256,
+                scope_partition=question.scope_partition,
+            )
+        ):
+            raise ValueError("ATTACHMENT_ORDER_INTENT_MISMATCH")
+        if self.attachment_sales_question and self.goal_type != "knowledge.attachment_full_text_analysis":
+            raise ValueError("ATTACHMENT_SALES_GOAL_MISMATCH")
+        return self
 
 
 class ScopeIntent(ContractModel):
@@ -198,6 +222,8 @@ class SubjectChoiceViewV1(ContractModel):
 
 
 class ClarificationRequest(ContractModel):
+    metric_choice_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    proposal_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
     clarification_id: ContractId
     pending_route_state_ref: ContractId
     missing_requirements: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
@@ -218,6 +244,8 @@ class ClarificationRequest(ContractModel):
 
     @model_validator(mode="after")
     def _attempt_is_bounded(self) -> "ClarificationRequest":
+        if self.metric_choice_ref and (self.proposal_ref or self.subject_choice):
+            raise ValueError("conflicting clarification references")
         if self.attempt > self.max_attempts:
             raise ValueError("clarification attempt cannot exceed max_attempts")
         return self
@@ -374,12 +402,27 @@ class GoalSubjectRefV1(ContractModel):
 
 
 class GoalConstraintRefV1(ContractModel):
-    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis"]
+    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis", "metric"]
     resolved_ref: ContractId
     origin_requirement_id: ContractId
 
 
 class GoalSpecV2(GoalSpec):
+    analysis_answer: AnalysisAnswerV1 | None = Field(default=None, exclude_if=lambda v: v is None)
+    analysis_binding: AnalysisBindingV1 | None = Field(default=None, exclude_if=lambda v: v is None)
+
+    @property
+    def threshold_reply_ref(self) -> str | None:
+        return next((ref for ref in self.resolved_slot_refs if ref.startswith("slot:threshold:")), None)
+
+    @field_validator("analysis_binding", mode="before")
+    @classmethod
+    def _reject_explicit_null(cls, value):
+        if value is None:
+            raise ValueError("LF_ANALYTICS_BINDING_MISSING")
+        return value
+
+    overview_points: OverviewPoints = ()
     document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_id: ContractId
     requirement_span_ref: RequirementSpanRefV1
@@ -393,7 +436,19 @@ class GoalSpecV2(GoalSpec):
         values = handler(self)
         if self.document_answer_purpose is None:
             values.pop("document_answer_purpose", None)
+        if not self.overview_points:
+            values.pop("overview_points", None)
         return values
+
+    @model_validator(mode="after")
+    def _overview_scope(self):
+        if self.overview_points and (
+            self.goal_type != "knowledge.question_answer" or self.output_intent not in {"answer", "summary"}
+            or len(set(self.overview_points)) != len(self.overview_points)
+            or not is_subject_overview(self.standalone_query, tuple(s.display_label for s in self.subjects))
+        ):
+            raise ValueError("KNOWLEDGE_OVERVIEW_SCOPE_MISMATCH")
+        return self
 
 
 class UnmappedRequirementRefV1(ContractModel):
@@ -421,6 +476,13 @@ class RoutePlanV3(RoutePlan):
 
     @model_validator(mode="after")
     def _complete_requirement_ordinals(self) -> "RoutePlanV3":
+        if self.schema_version != ROUTE_PLAN_V6_SCHEMA_VERSION and any(
+            goal.analysis_binding is not None or goal.analysis_answer is not None
+            or any(ref.kind == "metric" for ref in goal.constraint_refs)
+            or any(ref.startswith("slot:metric:") for ref in goal.resolved_slot_refs)
+            for goal in self.goals
+        ):
+            raise ValueError("legacy plan cannot carry analysis bindings")
         requirements = [*self.goals, *self.unmapped_requirements]
         if not requirements or len(requirements) > 32:
             raise ValueError("v3 requires 1-32 requirement instances")
@@ -433,4 +495,36 @@ class RoutePlanV3(RoutePlan):
             goal.blocked_by_requirement_ids for goal in self.goals
         ):
             raise ValueError("proceed cannot contain a blocked goal")
+        return self
+
+
+class RoutePlanV6(RoutePlanV3):
+    """Ordinary multi-goal routes with mandatory typed LF execution inputs."""
+
+    schema_version: Literal[ROUTE_PLAN_V6_SCHEMA_VERSION]
+
+    @model_validator(mode="after")
+    def _analysis_scope(self):
+        if not any(goal.goal_type in ANALYSIS_GOALS for goal in self.goals):
+            raise ValueError("LF_ANALYTICS_GOAL_REQUIRED")
+        for goal in self.goals:
+            if goal.analysis_answer:
+                binding = goal.analysis_binding
+                if goal.goal_type != "business.descriptive_analysis" or (
+                    binding and (binding.origin != "explicit" or binding.comparison_period)
+                ):
+                    raise ValueError("LF_ANSWER_SCOPE_INVALID")
+                if binding and goal.analysis_answer.operation == "threshold":
+                    goal.analysis_answer.limit(goal.standalone_query, binding.metric_id,
+                                               reply_ref=goal.threshold_reply_ref)
+            if goal.goal_type not in ANALYSIS_GOALS:
+                if (
+                    goal.analysis_binding or any(r.kind == "metric" for r in goal.constraint_refs)
+                    or any(ref.startswith("slot:metric:") for ref in goal.resolved_slot_refs)
+                ):
+                    raise ValueError("LF_ANALYTICS_BINDING_SCOPE_INVALID")
+            elif goal.analysis_binding is not None:
+                goal.analysis_binding.verify_goal(goal)
+            elif self.disposition == "proceed":
+                raise ValueError("LF_ANALYTICS_BINDING_MISSING")
         return self

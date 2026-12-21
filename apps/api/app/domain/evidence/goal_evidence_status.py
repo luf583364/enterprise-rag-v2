@@ -8,12 +8,13 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.agent_run.goal_selection import SelectionCoverageContextV1
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.analytics.data_profile import LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE, OptionalLfPeriodCoverage
 from app.domain.evidence.goal_supplement_evidence import (
     GoalKnowledgeSupplementAttemptRefV1,
 )
 
 
-class GoalEvidenceStatusV1(ContractModel):
+class GoalEvidenceStatusV1(OptionalLfPeriodCoverage):
     ordinal: int = Field(ge=1, le=32)
     requirement_id: ContractId
     goal_id: ContractId | None = None
@@ -43,6 +44,11 @@ class GoalEvidenceStatusV1(ContractModel):
 
     @model_validator(mode="after")
     def _closed(self):
+        if self.period_coverage is not None and (
+            self.execution_disposition != "scheduled" or self.outcome != "failed"
+            or self.reason_code != LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
+        ):
+            raise ValueError("period coverage requires a scheduled analytics coverage refusal")
         if (self.goal_id is None) != (self.execution_disposition == "unmapped"):
             raise ValueError("unmapped Evidence status requires no Goal")
         if self.outcome == "ready":

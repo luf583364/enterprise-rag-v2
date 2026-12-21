@@ -1225,3 +1225,84 @@ def test_retry_after_model_failure_uses_same_pending_and_finishes_original_task(
         "2024-07-31",
     )
     assert len(model.calls) == 3
+
+
+def test_h5_metric_is_a_supported_slot_and_goal_constraint():
+    from pydantic import ValidationError
+
+    from app.domain.agent_run.understanding import SlotCandidate
+    from app.domain.query_routing.route_plan import GoalConstraintRefV1
+
+    for model, field, payload in (
+        (SlotCandidate, "slot_type", {"value": "sales_amount_total"}),
+        (PendingReplyDecisionV1, "slot_type", decision()),
+        (
+            GoalConstraintRefV1,
+            "kind",
+            {"resolved_ref": "slot:metric:abc", "origin_requirement_id": "req-1"},
+        ),
+    ):
+        assert getattr(model.model_validate({**payload, field: "metric"}), field) == "metric"
+        with pytest.raises(ValidationError) as rejected:
+            model.model_validate({**payload, field: "unregistered"})
+        assert [(err["loc"], err["type"]) for err in rejected.value.errors()] == [
+            ((field,), "literal_error")
+        ]
+
+
+@pytest.mark.parametrize("reply,reply_calls", [("销售额", 0), ("只看销售额", 1)])
+def test_h6_d05_metric_reply_counts_decision_and_replanning_separately(reply, reply_calls):
+    from app.domain.context.tool import ConversationContextTool
+    from app.domain.query_routing.pending_state import PendingRouteResume
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+        SqliteGoalContinuationStore,
+    )
+    from app.tests.test_multi_goal_original_context_store import _Secrets
+
+    query = "2026 年 10 月到 11 月经营情况如何"
+    service, model, _, sessions, envelope, packet = runtime(
+        query,
+        tasks=[proposal(query, "business.descriptive_analysis", output="summary")],
+        replies=[decision()],
+    )
+    service._goal_routing._compact_date_range_enabled = True
+    service._goal_routing.attach_data_query_rule_guard(
+        lambda *_: None,
+        enable_single_lf_projection=True,
+        goal_analytics_available=True,
+    )
+    service._multi_goal_execution_enabled = True
+    service._goal_continuation_references = SqliteGoalContinuationStore(
+        sessions, _Secrets(), enabled=True
+    )
+    first = service.plan(packet=packet, envelope=envelope)
+    assert first.status == "clarify", first.reason_codes
+    assert first.clarification.missing_requirements == ("objective",)
+    assert len(model.calls) == 1
+    resume = PendingRouteResume(
+        pending_route_state_id=first.clarification.pending_route_state_ref,
+        resume_token=first.clarification.resume_token,
+    )
+    request_id = "d05-reply"
+    current = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(
+                update={"request_id": request_id, "trace_id": request_id}
+            ),
+            "query_input": envelope.query_input.model_copy(update={"raw_query": reply}),
+        }
+    )
+    plan = service.prepare_subject_reply(envelope=current, continuation=resume, query_rewriter=None)
+    followup = ConversationContextTool().build_packet(
+        envelope=packet.envelope.model_copy(update={"request_id": request_id, "raw_query": reply}),
+        full_history=[],
+        query_plan=plan,
+    )
+    result = service.plan(envelope=current, packet=followup, continuation=resume)
+    assert len(model.calls[1:]) == reply_calls
+    assert all("pending-reply-decision.v1" in prompt for prompt in model.calls[1:])
+    assert result.multi_goal_handoff and result.multi_goal_handoff.route.disposition == "proceed", (
+        result.reason_codes
+    )
+    (local,) = result.multi_goal_handoff.resolved.goal_resolutions
+    assert (local.time_scope.start, local.time_scope.end) == (date(2026, 10, 1), date(2026, 11, 30))

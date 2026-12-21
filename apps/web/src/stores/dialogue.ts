@@ -1207,6 +1207,8 @@ export const useDialogueStore = defineStore("dialogue", () => {
           pendingClarificationsBySession.value[run.sessionId] = {
             pending_route_state_id: event.clarification.pending_route_state_id,
             resume_token: event.clarification.resume_token,
+            metric_choice_ref: event.clarification.metric_choice_ref,
+            proposal_ref: event.clarification.proposal_ref,
             expires_at: event.clarification.expires_at,
             subject_choice: event.clarification.subject_choice,
             messageId: run.assistantId ?? undefined,

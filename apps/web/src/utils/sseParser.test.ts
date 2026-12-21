@@ -147,6 +147,17 @@ describe("SseParser", () => {
       return parser.feed(`event: route\ndata: ${JSON.stringify(value)}\n\n`);
     };
     expect(feed(event)).toEqual([event]);
+    const menu = { ...event.clarification, subject_choice: undefined, metric_choice_ref: "b".repeat(64) };
+    expect(feed({ ...event, clarification: menu })[0]).toMatchObject({ clarification: { metric_choice_ref: menu.metric_choice_ref } });
+    for (const extra of [{ proposal_ref: "c".repeat(64) }, { subject_choice: choice }, { metric_choice_ref: null }, { metric_choice_ref: "bad" }]) {
+      expect(() => feed({ ...event, clarification: { ...menu, ...extra } })).toThrow(SseContractError);
+    }
+    expect(() => feed({ ...event, route: "execute", clarification: menu })).toThrow(SseContractError);
+    const proposed = { ...event, clarification: { ...event.clarification, subject_choice: undefined, proposal_ref: "a".repeat(64) } };
+    expect(feed(proposed)[0]).toMatchObject({ clarification: { proposal_ref: "a".repeat(64) } });
+    for (const extra of [{ subject_choice: choice }, { proposal_ref: "bad" }, { proposal_ref: ["a".repeat(64)] }]) {
+      expect(() => feed({ ...event, clarification: { ...proposed.clarification, ...extra } })).toThrow(SseContractError);
+    }
     for (const invalid of [ { ...choice, options: [choice.options[0], choice.options[0]] },
       { ...choice, options: [choice.options[0]] }, { ...choice, all_option_id: "one" } ]) {
       expect(() => feed({ ...event, clarification: { ...event.clarification, subject_choice: invalid } })).toThrow(SseContractError);

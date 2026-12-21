@@ -7,6 +7,9 @@ event sequence and maps internal results to public DTOs.
 
 from __future__ import annotations
 
+from app.application.conversation.server_memory_service import AnalysisTurn
+from app.domain.query_routing.analysis_binding import AnalysisAnchorV1
+
 from app.application.analysis.goal_analysis_handoff import build_goal_analysis_request_v7
 from app.application.analysis.goal_supplement_handoff import (
     build_goal_supplement_analysis_request,
@@ -136,6 +139,9 @@ from app.application.delivery.goal_verified_section_delivery import (
     revalidate_goal_knowledge_scope,
 )
 from app.application.delivery.goal_delivery_projection import (
+    GOAL_FAILURE_MESSAGES,
+    lf_period_coverage_message,
+    LF_ANALYTICS_FAILURE_MESSAGES,
     build_goal_delivery_request,
     build_goal_delivery_request_v2,
     build_goal_delivery_request_v3,
@@ -436,6 +442,7 @@ async def run_chat_stream(
     emit_retrieval_progress: bool | None = None,
     business_service: BusinessService | None = None,
     shadow_history: list[Any] | None = None,
+    analysis_turn: AnalysisTurn | None = None,
     memory_config_override: Mapping[str, Any] | None = None,
     replay_capture_service: ReplayCaptureService | None = None,
     replay_capture_context: ReplayCaptureContext | None = None,
@@ -612,6 +619,7 @@ async def run_chat_stream(
     restored_knowledge_plan, shared_packet, memory_comparison = (
         await _build_shared_context_packet(
             request=request,
+            analysis_turn=analysis_turn,
             request_id=request_id,
             release_id=release_id,
             query_envelope=query_envelope,
@@ -735,9 +743,14 @@ async def run_chat_stream(
             ):
                 yield event
             return
-        if route_planning is not None and route_planning.multi_goal_handoff is not None:
-            async for event in _stream_multi_goal_handoff(
+        if (
+            route_planning is not None
+            and route_planning.multi_goal_handoff is not None
+            and route_planning.status != "clarify"
+        ):
+            handoff_events = _stream_multi_goal_handoff(
                 route_planning=route_planning,
+                analysis_turn=analysis_turn,
                 request=request,
                 request_id=request_id,
                 request_started=request_started,
@@ -775,8 +788,10 @@ async def run_chat_stream(
                 delivery_view_consumer=delivery_view_consumer,
                 sink=sink,
                 badcase_store=badcase_store,
-            ):
-                yield event
+            )
+            async with aclosing(handoff_events):
+                async for event in handoff_events:
+                    yield event
             return
         if route_planning is not None and route_planning.status == "clarify":
             clarification = route_planning.clarification
@@ -1224,6 +1239,7 @@ async def run_chat_stream(
 
 async def _build_shared_context_packet(
     *,
+    analysis_turn: AnalysisTurn | None = None,
     request: ChatRequest,
     request_id: str,
     release_id: str | None,
@@ -1281,6 +1297,8 @@ async def _build_shared_context_packet(
                     envelope=envelope, full_history=request.history, query_plan=query_plan_override
                 )
             )
+            if analysis_turn and not request.clarification_resume:
+                shared_packet = analysis_turn.attach(shared_packet)
         except Exception:
             _record_lineage(
                 lineage,
@@ -1456,6 +1474,7 @@ async def _emit_multi_goal_projection_events(
 
 async def _stream_multi_goal_handoff(
     *,
+    analysis_turn: AnalysisTurn | None = None,
     route_planning: RoutePlanningResult,
     request: ChatRequest,
     request_id: str,
@@ -1506,6 +1525,7 @@ async def _stream_multi_goal_handoff(
     goal_progress = None
     terminal_progress = "failed"
     terminal_authorization = "full"
+    execution_reason_codes: tuple[str, ...] = ()
     try:
         if goal_orchestration_runtime is not None:
             invoked = True
@@ -1588,9 +1608,12 @@ async def _stream_multi_goal_handoff(
                     business = (
                         finish_business_delivery()
                         if any(
-                            (result.capability_id in {"business_lookup", "business_order_range_lookup"}
-                             and goal_database_query_access_factory is not None
-                             or result.capability_id in PROTECTED_DETAIL_RULES and lf_detail_execution is not None)
+                            (
+                                result.capability_id in {"business_lookup", "business_order_range_lookup"}
+                                and goal_database_query_access_factory is not None
+                                or result.capability_id == "descriptive_analytics"
+                                or result.capability_id in PROTECTED_DETAIL_RULES and lf_detail_execution is not None
+                            )
                             and result.status in {"ok", "empty"}
                             for result in outcome.batch.results
                         )
@@ -1801,6 +1824,14 @@ async def _stream_multi_goal_handoff(
                             )
                         )
                         message = _goal_terminal_status_message(status)
+                        execution_reason_codes = tuple(dict.fromkeys(
+                            entry.reason_code for entry in status.entries
+                            if entry.outcome == "failed" and entry.reason_code in GOAL_FAILURE_MESSAGES
+                        ))
+                        if len(execution_reason_codes) == 1 and all(
+                            entry.reason_code == execution_reason_codes[0] for entry in status.entries
+                        ):
+                            stage, reason = "execution", execution_reason_codes[0]
                         if outcome.admission_context is None and any(
                             result.status in {"ok", "empty"}
                             and (
@@ -1809,6 +1840,7 @@ async def _stream_multi_goal_handoff(
                                 or result.capability_id
                                 in {"business_lookup", "business_order_range_lookup"}
                                 and goal_database_query_access_factory is not None
+                                or result.capability_id == "descriptive_analytics"
                                 or result.capability_id in PROTECTED_DETAIL_RULES and lf_detail_execution is not None
                             )
                             for result in outcome.batch.results
@@ -2773,6 +2805,8 @@ async def _stream_multi_goal_handoff(
             invoked=invoked,
             retrieved=retrieved,
         ):
+            if analysis_turn and query_envelope and isinstance(event, DoneEvent):
+                analysis_turn.completed = AnalysisAnchorV1.capture(query_envelope, handoff, projection.outcome)
             yield event
         return
     if goal_progress is not None and goal_progress.snapshot.status == "running":
@@ -2790,6 +2824,7 @@ async def _stream_multi_goal_handoff(
         release_id=release_id,
         terminal_stage=stage,
         authorization_outcome=terminal_authorization,
+        additional_reason_codes=execution_reason_codes,
         workspace_trace_id=str(request.routing_trace_id)
         if request.routing_trace_id
         else None,
@@ -3421,6 +3456,8 @@ async def _stream_governed_business_primary(
                     "governed LF analytics primary failed",
                     extra={"request_id": request_id},
                 )
+                from app.application.data_services.lf_runtime_closure import LfAnalyticsPeriodOutsideCoverageError
+
                 reason = getattr(exc, "code", "GOVERNED_LF_ANALYTICS_PRIMARY_FAILED")
                 if isinstance(exc, ValidationError):
                     reason = "GOVERNED_ANALYTICS_CONTRACT_INVALID"
@@ -3430,11 +3467,15 @@ async def _stream_governed_business_primary(
                     started=request_started,
                     disposition="reject",
                     message=(
-                        "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
+                        lf_period_coverage_message(exc.period_coverage)
+                        if isinstance(exc, LfAnalyticsPeriodOutsideCoverageError)
+                        else "当前销售数据不覆盖所选统计期间，本次未生成报表。请调整统计期间，或补齐该期间的数据后重试。"
                         if reason == "STANDARD_REPORT_PRIMARY_WINDOW_OUTSIDE_SOURCE_COVERAGE"
                         else "业务分析请求或数据未通过接口一致性校验，本次未生成结果。请联系管理员核对接口版本和授权绑定。"
                         if reason == "GOVERNED_ANALYTICS_CONTRACT_INVALID"
-                        else "受治理销售物流分析暂时无法完成，且不会回退到旧数据源。"
+                        else LF_ANALYTICS_FAILURE_MESSAGES.get(
+                            reason, "受治理销售物流分析暂时无法完成，且不会回退到旧数据源"
+                        ) + "。"
                     ),
                     reason=str(reason),
                     sink=sink,
@@ -5108,7 +5149,10 @@ def _attachment_full_text_primary_interlock_required(
 
 def _project_business_handoff(handoff, outcome, access_factory, detail_reader, receipt_consumer, *, approved_evidence=None):
     from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-    now = lambda: datetime.now(timezone.utc)
+
+    def now():
+        return datetime.now(timezone.utc)
+
     observe_phase(handoff.grant.request_id, "evidence")
     evidence = build_goal_business_evidence(handoff, outcome.compilation, outcome.batch, access_factory,
                                             assessed_at=now(), lf_detail_execution=detail_reader)
@@ -5405,6 +5449,8 @@ async def _route_plan_terminal_events(
                 max_attempts=clarification.max_attempts,
                 expires_at=clarification.expires_at,
                 subject_choice=clarification.subject_choice,
+                metric_choice_ref=clarification.metric_choice_ref,
+                proposal_ref=clarification.proposal_ref,
             )
             if clarification is not None
             else None
@@ -5487,7 +5533,6 @@ def _goal_stage_terminal_message(route, reason: str) -> str:
 def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1 | GoalEvidenceStatusBatchV2) -> str:
     """Explain each sealed Goal status without exposing tool payloads or citations."""
     status = type(status).model_validate(status.model_dump(mode="json"))
-    from app.application.delivery.goal_delivery_projection import GOAL_FAILURE_MESSAGES
 
     reasons = {
         "GOAL_EXECUTION_TIMEOUT": "执行超时",
@@ -5512,6 +5557,8 @@ def _goal_terminal_status_message(status: GoalEvidenceStatusBatchV1 | GoalEviden
             if entry.execution_disposition == "unmapped"
             else reasons.get(entry.reason_code, "该目标尚未形成可核验结论")
         )
+        if entry.period_coverage is not None:
+            detail = lf_period_coverage_message(entry.period_coverage).removesuffix("。")
         lines.append(f"{entry.ordinal}. {detail}。")
     return "\n".join(lines)
 

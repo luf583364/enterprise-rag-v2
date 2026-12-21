@@ -11,6 +11,10 @@ from app.schemas.chat import ChatTurn
 
 QueryAction = Literal["pass_through", "rewrite", "memory_read", "clarify"]
 EXPLICIT_CONDITION_EDIT = "explicit_condition_edit"
+CONTEXT_DEPENDENT_FALLBACK = "llm_fallback_context_dependent"
+ATTACHMENT_MONTH_RECALCULATION = "attachment_month_recalculation"
+CROSS_SESSION_ATTACHMENT = "cross_session_attachment"
+ATTACHMENT_SELECTION = "attachment_selection"
 RelationType = Literal[
     "standalone",
     "recent_context_followup",

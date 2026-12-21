@@ -9,7 +9,7 @@ from __future__ import annotations
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
 
 from app.domain.agent_run.artifact_schema_versions import (
     GOVERNED_ANALYTICS_EXECUTION_INPUT_V2_SCHEMA_VERSION,
@@ -32,6 +32,7 @@ from app.domain.agent_run.governed_parameter_bindings import (
 )
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
 from app.domain.analytics.data_profile import SingleSourceDataProfileV1
+from app.domain.analytics.sales_provider import Digest
 from app.domain.analytics.data_quality import SalesLogisticsDataQualityGateV1
 from app.domain.analytics.source_binding import SourceBindingV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
@@ -41,7 +42,9 @@ from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_SCHEMA_VERSION,
     QUERY_ENVELOPE_V3_SCHEMA_VERSION,
 )
-from app.domain.query_routing.route_plan import ROUTE_PLAN_SCHEMA_VERSION
+from app.domain.query_routing.route_plan import (
+    ROUTE_PLAN_SCHEMA_VERSION, ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION,
+)
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
 
@@ -60,6 +63,7 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
     parameter_schemas: tuple[GovernedParameterSchemaArtifactV1, ...] = Field(min_length=1)
     parameter_bindings: GovernedParameterBindingsV1
     data_profile: SingleSourceDataProfileV1
+    provider_data_version: Digest | None = None
     source_binding: SourceBindingV2
     data_quality_gate: SalesLogisticsDataQualityGateV1
     row_policy_refs: tuple[VersionedArtifactRefV1, ...] = Field(min_length=1, max_length=32)
@@ -70,6 +74,13 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
     runtime_lineage: RuntimeLineageRefV1
     timezone: NonEmptyStr
     report_window: AnalyticsReportWindowV2 | AnalyticsReportWindowV1 | None = None
+
+    @model_serializer(mode="wrap")
+    def _preserve_existing_artifact_identity(self, handler):
+        fields = handler(self)
+        if self.provider_data_version is None:
+            fields.pop("provider_data_version", None)
+        return fields
 
     @field_validator("timezone")
     @classmethod
@@ -99,7 +110,10 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
             or self.query_envelope_ref.artifact_id != grant.request_id
         ):
             raise ValueError("Execution input QueryEnvelope ref must bind the authorized request")
-        if self.route_plan_ref.artifact_schema_version != ROUTE_PLAN_SCHEMA_VERSION:
+        route_schema = self.route_plan_ref.artifact_schema_version
+        if route_schema != ROUTE_PLAN_SCHEMA_VERSION and not (
+            route_schema in {ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION} and grant.parent_grant_hash
+        ):
             raise ValueError("Execution input RoutePlan ref must use the approved schema")
         if spec.data_profile_refs != (profile.to_ref(),):
             raise ValueError("Execution input DataProfile does not match QuerySpecV2")

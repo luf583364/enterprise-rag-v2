@@ -151,6 +151,8 @@ class ContextEvent(BaseModel):
 
 
 class RouteClarificationEvent(BaseModel):
+    metric_choice_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    proposal_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
     pending_route_state_id: str = Field(min_length=1, max_length=128)
     resume_token: str = Field(min_length=24, max_length=512)
     attempt: int = Field(ge=1)
@@ -160,6 +162,8 @@ class RouteClarificationEvent(BaseModel):
 
     @model_validator(mode="after")
     def _validate_credential(self) -> "RouteClarificationEvent":
+        if self.metric_choice_ref and (self.proposal_ref or self.subject_choice):
+            raise ValueError("conflicting clarification references")
         if self.attempt > self.max_attempts:
             raise ValueError("clarification attempt exceeds max_attempts")
         if self.expires_at.tzinfo is None or self.expires_at.utcoffset() is None:

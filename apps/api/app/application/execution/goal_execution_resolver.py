@@ -24,7 +24,7 @@ from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RouteP
 from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 from app.domain.query_routing.pending_state import PendingRouteStateV2, PendingRouteStateV5
 from app.domain.query_routing.query_envelope import QueryEnvelope, RequestedResources
-from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.domain.query_routing.scope_grant import (
     AuthorizedScopeGrant,
@@ -93,7 +93,7 @@ class GoalExecutionResolver:
     ) -> GoalExecutionResolutionV2:
         """Bind each verified v3 instance without authorizing or compiling a tool call."""
 
-        if plan.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5"}:
+        if plan.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5", "route-plan.v6"}:
             raise ExecutionResolutionError("ROUTE_PLAN_VERSION_UNSUPPORTED")
         if (plan.disposition == "clarify") != (pending_state is not None):
             raise ExecutionResolutionError("PENDING_STATE_REQUIRED")
@@ -117,7 +117,7 @@ class GoalExecutionResolver:
                     document_decision=document_decision,
                 )
                 if type(plan) is RoutePlanV4
-                else validator.validate_v3(
+                else (validator.validate_v6 if type(plan) is RoutePlanV6 else validator.validate_v3)(
                     plan,
                     grant=grant,
                     envelope=envelope,
@@ -208,6 +208,7 @@ class GoalExecutionResolver:
             elif (
                 unsupported_knowledge_intent
                 or goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
+                and goal.analysis_binding is None
                 and analytical_metric_status(goal.standalone_query) == "unapproved"
                 or dependency_capability_ids is not None
                 and bool(goal.depends_on_goal_ids)

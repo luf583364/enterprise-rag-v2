@@ -80,14 +80,67 @@ def test_closing_chat_memory_awaits_upstream_cleanup_before_releasing_the_turn(
         assert service.list_messages("session-1")[0].delivery_status == "failed"
 
 
-def _service(tmp_path: Path) -> SessionMessageService:
+def _service(tmp_path: Path, *, actor_id="actor-a") -> SessionMessageService:
     engine = make_engine(f"sqlite:///{(tmp_path / 'primary-memory.db').as_posix()}")
     init_db(engine)
     return SessionMessageService(
         SqliteSessionMessageStore(make_session_factory(engine)),
         owned_mode=True,
-        actor_id="actor-a",
+        actor_id=actor_id,
     )
+
+
+def test_monthly_conditions_are_private_adjacent_and_session_scoped(tmp_path, monkeypatch):
+    from dataclasses import replace
+
+    from app.api.sessions import _to_message_dto
+    from app.application.conversation.server_memory_service import AnalysisTurn
+    from app.domain.query_routing.analysis_binding import AnalysisAnchorV1
+    from app.tests.test_multi_goal_route_plan_v6 import route
+
+    _enable_memory_flags(monkeypatch)
+    initial = "2025年十一月销售额"
+    _, last = route(initial, clarification=True)
+    env = last.envelope
+    service = _service(tmp_path, actor_id=env.actor_context.actor_id)
+    service.create_session(session_type="qa", title="QA", session_id="session-1")
+    memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
+    prepared = memory.prepare(ChatRequest(message=initial, session_id="session-1",
+        client_correlation_id="analysis-first", expected_session_revision=0))
+    anchor = AnalysisAnchorV1.capture(env, last, "ready")
+    assert anchor
+
+    async def source():
+        yield StartEvent(request_id=anchor.request_id, session_id="session-1", timestamp="now")
+        yield AnswerDeltaEvent(content="销售额为45元。")
+        yield DoneEvent(request_id=anchor.request_id, latency_ms=1)
+
+    async def collect():
+        return [e async for e in memory.wrap_stream(source(), prepared, retrieval_progress_text="",
+                                                     analysis_turn=AnalysisTurn(completed=anchor))]
+
+    events = asyncio.run(collect())
+    assert all("_analysis_anchor" not in event.model_dump_json() for event in events)
+    saved = service.list_messages("session-1")[-1]
+    assert "_analysis_anchor" in saved.structured_result
+    assert "_analysis_anchor" not in _to_message_dto(saved).model_dump_json()
+    again = memory.prepare(ChatRequest(message="下一个月呢", session_id="session-1",
+        client_correlation_id="analysis-second", expected_session_revision=2))
+    ctx = env.request_context.model_copy(update={"request_id": "next", "trace_id": "next"})
+    env = env.model_copy(update={"request_context": ctx})
+    assert AnalysisTurn.prepare(again, env, 600).previous == anchor
+    for key, value in [
+        ("request_context", ctx.model_copy(update={"received_at": ctx.received_at + timedelta(seconds=600)})),
+        ("actor_context", env.actor_context.model_copy(update={"authorization_revision": 25})),
+        ("actor_context", env.actor_context.model_copy(update={"auth_session_id": "elsewhere"})),
+        ("runtime_snapshot", env.runtime_snapshot.model_copy(update={"release_id": "changed"})),
+        ("workspace_preference", "knowledge"),
+        ("conversation_context", env.conversation_context.model_copy(update={"conversation_session_id": "other"})),
+    ]:
+        assert AnalysisTurn.prepare(again, env.model_copy(update={key: value}), 600).previous is None
+    for bad in [replace(saved, ordinal=0), replace(saved, delivery_status="failed"),
+                replace(saved, request_id="other"), replace(saved, structured_result={"_analysis_anchor": {}})]:
+        assert AnalysisTurn.prepare(replace(again, history_messages=(bad,)), env, 600).previous is None
 
 
 def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_path, monkeypatch):
@@ -365,6 +418,7 @@ def test_route_terminal_status_is_preserved_for_history(
     outcome: str,
 ) -> None:
     _enable_memory_flags(monkeypatch)
+    monkeypatch.setenv("FF_V2_SUPERVISOR_ANALYSIS_CLARIFICATION_V1", "true")
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
     memory = ServerMemoryService(
@@ -424,6 +478,30 @@ def test_route_terminal_status_is_preserved_for_history(
     else:
         assert messages[-1].delivery_status == "complete"
         assert len(service.context_history("session-1")) == 2
+        # Closing the task is a boundary for implicit continuations only.
+        following = memory.prepare(ChatRequest(
+            message="用上年度的数据", session_id="session-1",
+            client_correlation_id="after-cancel", expected_session_revision=2,
+        ))
+        assert following.history_messages == ()
+        assert following.request.history == []
+        assert len(service.list_messages("session-1")) == 3
+
+
+def test_cancellation_boundary_is_typed_and_preserves_subsequent_questions():
+    from types import SimpleNamespace
+
+    from app.application.conversation.server_memory_service import active_history_start
+    from app.domain.context.conversation_outcome import stored_conversation_outcome
+
+    user = SimpleNamespace(role="user", content="取消", structured_result=None)
+    quoted = SimpleNamespace(role="assistant", content="本次任务已取消。", structured_result=None)
+    cancelled = SimpleNamespace(role="assistant", content="closed", structured_result={
+        CONVERSATION_OUTCOME_KEY: stored_conversation_outcome("ready", reason_codes=("CANCELLED_BY_USER",))
+    })
+    assert active_history_start((user, quoted)) == 0
+    history = (user, cancelled, user, cancelled, user, quoted)
+    assert history[active_history_start(history):] == (user, quoted)
 
 
 def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user(

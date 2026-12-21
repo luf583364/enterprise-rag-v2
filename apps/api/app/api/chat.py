@@ -794,8 +794,15 @@ async def _chat(request, role, container, settings, principal, http_request):
             store.change(run_id, retain_sources)
         return allowed
 
+    analysis_turn = None
+    if (prepared is not None and prepared.mode == "primary" and query_envelope is not None
+            and settings.flags.supervisor_analysis_clarification_v1):
+        from app.application.conversation.server_memory_service import AnalysisTurn
+
+        analysis_turn = AnalysisTurn.prepare(prepared, query_envelope, settings.pending_route_ttl_seconds)
     create_events = partial(
         run_chat_stream,
+        analysis_turn=analysis_turn,
         answer_service=container.answer_service,
         db_service=container.db_service,
         governed_record_lookup_primary=getattr(container, "governed_record_lookup_primary", None),
@@ -1060,6 +1067,7 @@ async def _chat(request, role, container, settings, principal, http_request):
             prepared,
             retrieval_progress_text=RETRIEVAL_PROGRESS_TEXT,
             attachment_reuse_key=reuse_key,
+            analysis_turn=analysis_turn,
             detail_rules_read=detail_rules_read,
             model_sources=model_sources.completed_sources if model_sources is not None else None,
             presentation_access_binding=(

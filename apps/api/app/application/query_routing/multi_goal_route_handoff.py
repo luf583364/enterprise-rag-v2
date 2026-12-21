@@ -19,13 +19,13 @@ from app.domain.query_routing.pending_state import (
     PendingRouteStateV5,
 )
 from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2, QueryEnvelopeV3
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 
 
 @dataclass(frozen=True, slots=True)
 class MultiGoalRouteHandoffV1:
-    route: RoutePlanV3 | RoutePlanV4
+    route: RoutePlanV3 | RoutePlanV4 | RoutePlanV6
     grant: AuthorizedScopeGrantV3
     envelope: QueryEnvelopeV3 | QueryEnvelopeV2 | QueryEnvelope
     packet: ContextPacket

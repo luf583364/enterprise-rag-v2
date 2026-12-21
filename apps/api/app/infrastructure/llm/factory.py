@@ -310,6 +310,7 @@ def build_semantic_understander(
             contract_version=contract_version,
             record_range_lookup_v1=settings.flags.record_range_lookup_v1,
             lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1,
+            analysis_clarification_enabled=settings.flags.supervisor_analysis_clarification_v1,
             max_output_tokens=8192,  # Allow a full multi-goal DTO without reserving the entire model window.
         )
     if settings.app_env == "test":
@@ -341,6 +342,7 @@ def build_semantic_understander(
         contract_version=contract_version,
         record_range_lookup_v1=settings.flags.record_range_lookup_v1,
         lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1,
+        analysis_clarification_enabled=settings.flags.supervisor_analysis_clarification_v1,
     )
 
 

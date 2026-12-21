@@ -555,3 +555,11 @@ permission refusal and existing partial-delivery policy remain enforced downstre
 兼容同一闭集的完整 JSON 字符串/裸枚举及单层代码围栏；拒绝额外字段、解释文本、未知值或截断输出。
 失败通过既有 ErrorEvent 返回 `QUERY_SUBJECT_REPLY_SELECTION_UNAVAILABLE`，随后 Done；
 与普通历史预检 `QUERY_HISTORY_SELECTION_UNAVAILABLE` 区分，pending 不被消费。
+
+
+## 2026-12-18 逐目标分析绑定
+
+v1 不接收新版绑定。逐目标 LF 计划使用独立版本门禁，旧计划缺省省略新增字段。详见 [RoutePlan v6](route_plan_v6.md)。
+
+
+H8 在澄清事件上增加可选展示引用，在续答上增加可选渲染回执。仅用于 [RoutePlan v6 的经营回顾建议](route_plan_v6.md#h8-经营回顾建议与续答)，不改变 v1 执行字段。

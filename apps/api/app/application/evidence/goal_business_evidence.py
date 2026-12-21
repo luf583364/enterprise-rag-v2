@@ -9,7 +9,11 @@ from datetime import datetime
 from app.application.access.goal_database_query_access import GoalDatabaseQueryAccessFactory
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.domain.agent_run.execution_result import BusinessRecordsPayload, OrderRangeRecordsPayloadV1
+from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
+    BusinessRecordsPayload,
+    OrderRangeRecordsPayloadV1,
+)
 from app.domain.db.order_range_query import ORDER_RANGE_CAPABILITY, ORDER_RANGE_LIMITATIONS
 from app.domain.db.lf_order_detail import GRADE_DETAIL, PROTECTED_DETAIL_RULES
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
@@ -20,7 +24,10 @@ from app.domain.db.models import DbResultDTO
 from app.domain.db.result_policy import apply_result_policy
 from app.domain.db.slots import extract_slots
 from app.domain.db.sql_builder import build_query
-from app.domain.evidence.citation_mapper import canonical_citations_from_business_records
+from app.domain.evidence.citation_mapper import (
+    canonical_citations_from_aggregate_metrics,
+    canonical_citations_from_business_records,
+)
 from app.domain.evidence.goal_business_records import (
     GoalBusinessEvidenceBatchV1,
     GoalBusinessEvidenceEntryV1,
@@ -102,6 +109,7 @@ def build_goal_business_evidence(
         node = nodes[result.node_id]
         if node.tool_name not in PROTECTED_DETAIL_RULES | {
             "business_lookup",
+            "descriptive_analytics",
             ORDER_RANGE_CAPABILITY,
         } or result.status not in {"ok", "empty"}:
             continue
@@ -123,6 +131,61 @@ def build_goal_business_evidence(
             scope.content_hash,
         ):
             raise ValueError("GOAL_BUSINESS_EVIDENCE_NODE_MISMATCH")
+        if node.tool_name == "descriptive_analytics":
+            payload = result.typed_payload
+            if result.status == "ok" and not isinstance(payload, AggregateMetricsPayload):
+                raise ValueError("GOAL_ANALYTICS_PAYLOAD_MISSING")
+            if payload is not None and not payload.metrics:
+                raise ValueError("GOAL_ANALYTICS_METRICS_EMPTY")
+            evidence_ids = (
+                tuple(
+                    "analytics-evidence:"
+                    + canonical_sha256(
+                        {
+                            "goal": goal.goal_id,
+                            "result": result.content_hash,
+                            "metric": metric.model_dump(mode="json"),
+                        }
+                    )[:32]
+                    for metric in payload.metrics
+                )
+                if payload is not None
+                else ()
+            )
+            citations = (
+                tuple(
+                    canonical_citations_from_aggregate_metrics(
+                        payload,
+                        citation_namespace="goal:" + canonical_sha256(goal.goal_id)[:16],
+                    )
+                )
+                if payload is not None
+                else ()
+            )
+            query_id = (
+                payload.source_query_refs[0]
+                if payload is not None and payload.source_query_refs
+                else "descriptive_analytics"
+            )
+            entries.append(
+                GoalBusinessEvidenceEntryV1(
+                    ordinal=goal.ordinal,
+                    goal_id=goal.goal_id,
+                    requirement_id=goal.requirement_id,
+                    node_id=node.node_id,
+                    result_hash=result.content_hash,
+                    node_scope_hash=scope.content_hash,
+                    query_id=query_id,
+                    db_slot="lf_analytics",
+                    catalog_hash=canonical_sha256(result.source_versions),
+                    outcome="ready" if payload is not None else "empty",
+                    payload=payload,
+                    evidence_ids=evidence_ids,
+                    citations=citations,
+                    limitation_codes=result.limitation_codes,
+                )
+            )
+            continue
         if node.tool_name in PROTECTED_DETAIL_RULES:
             if lf_detail_execution is None:
                 raise ValueError("LF_DETAIL_UNAVAILABLE")

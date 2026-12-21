@@ -9,7 +9,7 @@ from math import isfinite
 from typing import Annotated, Literal, TypeAlias
 from urllib.parse import urlsplit
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import Field, field_validator, model_serializer, model_validator
 from app.domain.db.order_range_query import OrderRangeQueryV1
 
 from app.domain.query_routing.hashing import canonical_sha256
@@ -169,6 +169,24 @@ class SourceProvenance(ContractModel):
     data_profile_id: ContractId
     data_profile_version: NonEmptyStr
     retrieved_at: datetime
+    provider_receipt_id: ContractId | None = None
+    provider_data_version: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
+
+    @model_validator(mode="after")
+    def _provider_receipt(self):
+        from app.domain.analytics.sales_provider import ADAPTER_ID
+        expected = self.connector_id == ADAPTER_ID
+        if (self.provider_receipt_id is not None) != expected or (self.provider_data_version is not None) != expected:
+            raise ValueError("provider provenance requires its receipt and published version")
+        return self
+
+    @model_serializer(mode="wrap")
+    def _preserve_existing_provenance_hashes(self, handler):
+        fields = handler(self)
+        if self.provider_receipt_id is None:
+            fields.pop("provider_receipt_id", None)
+            fields.pop("provider_data_version", None)
+        return fields
 
     @field_validator("retrieved_at")
     @classmethod
@@ -335,7 +353,15 @@ class AggregateMetricsPayload(ContractModel):
     payload_kind: Literal["aggregate_metrics.v1"] = "aggregate_metrics.v1"
     metrics: tuple[AggregateMetric, ...]
     source_query_refs: tuple[ContractId, ...] = ()
+    provider_receipt_ids: tuple[ContractId, ...] = Field(default=(), max_length=2)
     row_count: int = Field(ge=0)
+
+    @model_serializer(mode="wrap")
+    def _preserve_existing_metric_hashes(self, handler):
+        fields = handler(self)
+        if not self.provider_receipt_ids:
+            fields.pop("provider_receipt_ids", None)
+        return fields
 
     @model_validator(mode="after")
     def _metrics_are_unique_and_finite(self) -> "AggregateMetricsPayload":

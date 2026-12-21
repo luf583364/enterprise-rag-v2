@@ -13,6 +13,7 @@ import re
 from typing import Annotated, Literal, Protocol, get_args
 from app.domain.observability.sink import observe_stage
 
+from app.domain.query_routing.analysis_binding import AnalysisAnswerV1, AnalysisFollowup
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -26,8 +27,10 @@ from pydantic_core import PydanticCustomError
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT
+from app.domain.query_routing.attachment_order_question import OrderCandidate, OrderReviewWindow
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.query_routing.goal_registry import DocumentAnswerPurpose, GoalOutputIntent
+from app.domain.query_routing.knowledge_overview import OverviewPoints, is_subject_overview
 from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
 from app.domain.query_routing.lf_metric_intent import file_generation_forbidden
 from app.domain.query_routing.query_envelope import DeliveryPreference
@@ -35,6 +38,14 @@ from app.domain.query_routing.query_envelope import DeliveryPreference
 # Explicit document slots remain untrusted names until the authorized catalog binds them.
 _EXPLICIT_FULLTEXT_FILENAME = re.compile(
     r"《([^《》\r\n]{1,250}\.(?:pdf|docx|txt|md))》", re.IGNORECASE
+)
+QUOTED_DOCUMENT_TITLE = re.compile(r"《([^《》\r\n]+)》")
+FILENAME_SUFFIX_HINT = re.compile(
+    r"(?:文件名|文档名)以\s*(?P<suffix>[0-9]{6,8})\s*(?:结尾|收尾)(?:的)?\s*(?=《[^《》\r\n]+》)"
+)
+SERIES_TITLE_PAIR = re.compile(
+    r"^(?:请)?(?:比较|对比|对照)\s*(?P<series>[^《》\s，,。；;]{1,64}?)"
+    r"《[^《》\r\n]+》\s*(?:和|与|及|、)\s*《[^《》\r\n]+》"
 )
 
 
@@ -93,7 +104,7 @@ class SlotCandidate(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    slot_type: Literal["business_identifier", "time_scope", "entity", "comparison_basis"]
+    slot_type: Literal["business_identifier", "time_scope", "entity", "comparison_basis", "metric"]
     value: str = Field(min_length=1, max_length=512)
 
 
@@ -109,9 +120,16 @@ class GoalUnderstandingCandidate(BaseModel):
     standalone_query: str = Field(min_length=1, max_length=16_000)
     entity_mentions: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
     time_expression: str | None = Field(default=None, max_length=256)
+    order_intent: OrderCandidate | None = Field(default=None, exclude_if=lambda v: v is None)
     slot_candidates: tuple[SlotCandidate, ...] = Field(default_factory=tuple, max_length=16)
     depends_on_candidate_ids: tuple[str, ...] = Field(default_factory=tuple, max_length=16)
     confidence: float = Field(ge=0.0, le=1.0)
+
+    @model_validator(mode="after")
+    def _order_intent_scope(self):
+        if self.order_intent is not None and self.goal_type != "knowledge.attachment_full_text_analysis":
+            raise ValueError("ATTACHMENT_ORDER_INTENT_SCOPE")
+        return self
 
 
 class RequirementSpanV1(BaseModel):
@@ -145,7 +163,7 @@ class GoalConstraintCandidateV1(BaseModel):
 
     model_config = ConfigDict(extra="forbid", frozen=True)
 
-    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis"]
+    kind: Literal["time", "version", "business_identifier", "entity", "comparison_basis", "metric"]
     value_candidate: str = Field(min_length=1, max_length=512)
     span: RequirementSpanV1 | None = None
 
@@ -168,6 +186,11 @@ class SharedConstraintCandidateV1(BaseModel):
 
 
 class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
+    analysis_followup: AnalysisFollowup | None = Field(default=None, exclude_if=lambda v: v is None)
+    analysis_answer: AnalysisAnswerV1 | None = Field(default=None, exclude_if=lambda v: v is None)
+    metric_alternatives: tuple[str, ...] = Field(default=(), max_length=16, exclude_if=lambda v: not v)
+    recent_business_review: Literal[True] | None = Field(default=None, exclude_if=lambda v: v is None)
+    overview_points: OverviewPoints = ()
     document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_span: RequirementSpanV1
     subject_mentions: tuple[SubjectMentionV1, ...] = Field(default_factory=tuple, max_length=16)
@@ -181,6 +204,8 @@ class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
         values = handler(self)
         if self.document_answer_purpose is None:
             values.pop("document_answer_purpose", None)
+        if not self.overview_points:
+            values.pop("overview_points", None)
         return values
 
     @model_validator(mode="after")
@@ -374,6 +399,8 @@ class SemanticUnderstander(Protocol):
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
         knowledge_context: bool = False,
+        analysis_followup_available: bool = False,
+        order_review: OrderReviewWindow | None = None,
     ) -> str: ...
 
 
@@ -396,6 +423,7 @@ class SemanticUnderstanding:
         goal_types: tuple[str, ...],
         missing: tuple[str, ...],
         target_ordinal: int,
+        choice_labels: tuple[str, ...] = (),
     ):
         from app.domain.query_routing.semantic_task_context import PendingReplyDecisionV1
 
@@ -404,7 +432,8 @@ class SemanticUnderstanding:
             if not callable(method):
                 raise ValueError("reply provider unavailable")
             decision = method(
-                query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal
+                query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal,
+                **({"choice_labels": choice_labels} if choice_labels else {}),
             )
             if not isinstance(decision, PendingReplyDecisionV1):
                 raise ValueError("reply contract invalid")
@@ -422,6 +451,7 @@ class SemanticUnderstanding:
         attachment_context: bool = False,
         semantic_goals: tuple[str, ...] | None = None,
         knowledge_context: bool = False,
+        order_review: OrderReviewWindow | None = None,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
@@ -430,25 +460,18 @@ class SemanticUnderstanding:
         try:
             # The resolved user text already includes the active conditions. Older edits are provenance.
             memory = [] if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT else packet.selected_turns
-            raw = (
-                self._understander.generate(
-                    packet.effective_query,
-                    memory,
-                    semantic_goals=semantic_goals,
-                    **({"knowledge_context": True} if knowledge_context else {}),
-                    **({"attachment_context": True} if attachment_context else {}),
-                )
-                if semantic_goals is not None
-                else (
-                    self._understander.generate(
-                        packet.effective_query,
-                        memory,
-                        attachment_context=True,
-                    )
-                    if attachment_context
-                    else self._understander.generate(packet.effective_query, memory)
-                )
-            )
+            options = {}
+            if semantic_goals is not None:
+                options["semantic_goals"] = semantic_goals
+                if packet.analysis_anchor and not (attachment_context or knowledge_context):
+                    options["analysis_followup_available"] = True
+                if knowledge_context:
+                    options["knowledge_context"] = True
+            if attachment_context:
+                options["attachment_context"] = True
+                if order_review and callable(getattr(self._understander, "review_order_scope", None)):
+                    options["order_review"] = order_review
+            raw = self._understander.generate(packet.effective_query, memory, **options)
         except EgressPolicyDenied:
             raise
         except MultiGoalUnderstandingError:
@@ -661,6 +684,12 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
     for index, goal in enumerate(candidate.goal_candidates):
         target = normalized["goal_candidates"][index]
         target["requirement_span"]["text_sha256"] = verified_hash(goal.requirement_span)
+        question = effective_query[goal.requirement_span.start : goal.requirement_span.end]
+        if (goal.goal_type == "knowledge.question_answer" and goal.output_intent in {"answer", "summary"}
+                and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))):
+            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or ("主体定位", "主要内容")
+        else:
+            target.pop("overview_points", None)
         for field, values in (
             ("subject_mentions", goal.subject_mentions),
             ("per_goal_constraints", goal.per_goal_constraints),
@@ -679,11 +708,58 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
                             "text_sha256": verified_hash(span)
                         }
         if goal.goal_type == "knowledge.question_answer" and goal.output_intent in {
-            "summary",
-            "comparison",
+            "answer", "list", "summary", "comparison",
         }:
-            local = effective_query[goal.requirement_span.start : goal.requirement_span.end]
-            filenames = list(_EXPLICIT_FULLTEXT_FILENAME.finditer(local))
+            from app.domain.query_routing.intent_taxonomy import (
+                document_field_lookup,
+                document_point_difference,
+                historical_market_lookup,
+            )
+
+            from app.domain.context.requested_fields import specification_lookup
+
+            filenames = []
+            if goal.output_intent in {"summary", "comparison"}:
+                filenames = list(_EXPLICIT_FULLTEXT_FILENAME.finditer(question))
+            if goal.document_answer_purpose == "document_content":
+                titles = list(QUOTED_DOCUMENT_TITLE.finditer(question))
+                single_lookup = (
+                    goal.output_intent in {"comparison", "answer"}
+                    and len(candidate.goal_candidates) == 1 and not candidate.unmapped_requirements
+                    and not goal.depends_on_candidate_ids and not candidate.shared_constraints
+                )
+                if (
+                    goal.output_intent in {"answer", "list"} and len(titles) == 1
+                    and len(candidate.goal_candidates) == 1 and not candidate.unmapped_requirements
+                    and not goal.depends_on_candidate_ids and not candidate.shared_constraints
+                    and specification_lookup(question)
+                ):
+                    # The sheet and model are row selectors inside the single named workbook.
+                    filenames = titles
+                paired_fields = single_lookup and len(titles) == 2 and document_field_lookup(question)
+                historical = historical_market_lookup(question) if single_lookup else None
+                if ((len(titles) == 1 and FILENAME_SUFFIX_HINT.search(question))
+                        or (len(titles) == 2 and SERIES_TITLE_PAIR.match(question)) or paired_fields):
+                    filenames = titles
+                if paired_fields or (len(filenames) == 2 and document_point_difference(question) is not None):
+                    target["output_intent"] = "answer"
+                if historical:
+                    title, year, base, _ = historical
+                    # Reported years stay in the verified question. Only that exact comparison
+                    # is a content selector, never a request for effective documents in a period.
+                    for constraint in goal.per_goal_constraints:
+                        value = constraint.value_candidate.strip()
+                        if constraint.kind == "time":
+                            supported = value in {str(year), str(base), f"{year}年", f"{base}年"}
+                        elif constraint.kind == "comparison_basis":
+                            supported = value in question or value in {"同比", f"{year}年与{base}年"}
+                        else:
+                            supported = False
+                        if not supported:
+                            raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+                    target["output_intent"] = "answer"
+                    target["per_goal_constraints"] = []
+                    filenames = [re.search(f"({re.escape(title)})", question)]
             if filenames:
                 mentions = {}
                 for match in filenames:

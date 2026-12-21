@@ -5,6 +5,7 @@ import { createSSRApp, h } from "vue";
 import { renderToString } from "vue/server-renderer";
 import { createPinia } from "pinia";
 import MessageBubble from "./MessageBubble.vue";
+import type { ChatMessage } from "@/stores/chat";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
 
@@ -468,5 +469,22 @@ describe("message processing time", () => {
     } }));
     expect(html).not.toContain('class="message__duration"');
     expect(html).not.toContain('class="thinking-orb"');
+  });
+});
+
+
+describe.each(["proposal_ref", "metric_choice_ref"] as const)("display receipt for %s", key => {
+  it.each(["streaming", "complete", "error"] as const)("marks only completed questions (%s)", async status => {
+    const ref = "a".repeat(64);
+    const html = await renderToString(h(MessageBubble, { message: {
+      id: "review", role: "assistant", status, citations: [], content: "按这个范围看吗？",
+      traceSnapshot: { requestId: "r", workspaceTraceId: "", sessionId: "s", startedAt: null,
+        context: null, retrieval: null, warnings: [], error: "", latencyMs: null,
+        route: { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
+          clarification: { pending_route_state_id: "id", resume_token: "x".repeat(32),
+            [key]: ref, attempt: 1, max_attempts: 3, expires_at: "2030-01-01T00:00:00Z" } } },
+    } as ChatMessage }));
+    expect(html.includes('data-proposal-ref="' + ref + '"')).toBe(status === "complete");
+    if (status === "complete") expect(html).toMatch(/data-proposal-message="review"[^>]*>按这个范围看吗？<\/p>/);
   });
 });

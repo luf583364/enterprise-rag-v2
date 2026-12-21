@@ -38,12 +38,12 @@ from app.domain.agent_run.answer_view_model import (
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.goal_analysis_result import has_limited_answer
 from app.domain.agent_run.goal_catalog_analysis_request import GoalDeliveryRequestV4
-from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES
+from app.domain.agent_run.goal_business_analysis import matches_business_payload
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
 from app.domain.reporting.goal_report_result import GoalReportArtifactResultV1
 
@@ -52,7 +52,7 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     schema_version: Literal["goal-composite-delivery-projection.v1"] = (
         "goal-composite-delivery-projection.v1"
     )
-    route_plan: RoutePlanV3 | RoutePlanV4 | RoutePlanV5
+    route_plan: RoutePlanV3 | RoutePlanV4 | RoutePlanV5 | RoutePlanV6
     grant: AuthorizedScopeGrantV3
     status: GoalEvidenceStatusBatchV1
     knowledge_request: GoalDeliveryRequestV6 | GoalDeliveryRequestV4 | GoalDeliveryRequestV2 | None = None
@@ -338,14 +338,9 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                     completed.add(entry.goal_id)
             elif entry.outcome == "failed":
                 rendered[entry.goal_id] = render_goal_delivery_entry(entry, numbers)
-    for projection, goal_type, intent, render in (
-        (
-            request.catalog,
-            "knowledge.question_answer",
-            "document_catalog",
-            render_goal_catalog_entry,
-        ),
-        (request.business, "business.order.lookup", None, render_goal_business_entry),
+    for projection, render in (
+        (request.catalog, render_goal_catalog_entry),
+        (request.business, render_goal_business_entry),
     ):
         if projection is None:
             continue
@@ -364,11 +359,10 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                 continue
             if (
                 goal is None
-                or goal.goal_type != goal_type and not (
-                    projection is request.business and goal.goal_type in DETAIL_GOAL_RULES
+                or projection is request.business and not matches_business_payload(goal.goal_type, entry.payload)
+                or projection is request.catalog and (
+                    goal.goal_type != "knowledge.question_answer" or goal.output_intent != "document_catalog"
                 )
-                or intent
-                and goal.output_intent != intent
                 or goal.depends_on_goal_ids and not (
                     projection is request.business
                     and set(goal.depends_on_goal_ids) == {proof.source_goal_id for proof in entry.relation_proofs}
@@ -401,8 +395,18 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                     )
                 ):
                     raise ValueError("GOAL_COMPOSITE_DELIVERY_PLACEHOLDER_MISMATCH")
+            if projection is request.business and entry.outcome == "ready":
+                answer = entry.monthly_answer
+                if (answer.request if answer else None) != goal.analysis_answer or (
+                    answer and (not goal.analysis_binding
+                                or answer.threshold_reply_ref != goal.threshold_reply_ref
+                                or answer.period != goal.analysis_binding.primary_period
+                                or answer.metric_id != goal.analysis_binding.metric_id)
+                ):
+                    raise ValueError("LF_ANSWER_PLAN_MISMATCH")
             rendered[entry.goal_id] = (
-                render(entry, numbers) if projection is request.business else render(entry)
+                render(entry, numbers, binding=goal.analysis_binding)
+                if projection is request.business else render(entry)
             )
             if projection is request.business and goal.goal_type == "business.order_shipments":
                 from app.domain.agent_run.goal_business_delivery import render_order_shipments

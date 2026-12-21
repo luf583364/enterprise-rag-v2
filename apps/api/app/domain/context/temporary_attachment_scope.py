@@ -14,6 +14,7 @@ TEMPORARY_ATTACHMENT_SCOPE_RESOLUTION_V1_SCHEMA_VERSION = "temporary-attachment-
 TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL = "knowledge.attachment_full_text_analysis"
 TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID = "attachment_full_text_analysis.v1"
 TEMPORARY_ATTACHMENT_TARGETED_GOAL = "knowledge.attachment_targeted_question"
+NATIVE_ATTACHMENT_OUTPUT_INTENTS = ("answer", "list", "summary")
 TEMPORARY_ATTACHMENT_TARGETED_CAPABILITY_ID = "attachment_targeted_retrieval.v1"
 TEMPORARY_ATTACHMENT_SOURCE_ID = "temporary-chat-attachment-store-v1"
 ATTACHMENT_MANIFEST_SET_HASH_INPUT = "attachment_manifest_set_hash"

@@ -282,6 +282,7 @@ def _to_message_dto(
                 "_conversation_outcome",
                 HISTORY_RECALL_VALIDATED_KEY,
                 "_request_binding_digest",
+                "_analysis_anchor",
                 "presentation_access_binding",
             }
         }

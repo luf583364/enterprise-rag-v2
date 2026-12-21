@@ -1174,6 +1174,7 @@ def _same_source_closure(
         and left.source_binding == right.source_binding
         and left.data_quality_gate == right.data_quality_gate
         and left.schema_fingerprint == right.schema_fingerprint
+        and left.provider_data_version == right.provider_data_version
         and left.row_policy_refs == right.row_policy_refs
         and left.field_policy_refs == right.field_policy_refs
     )

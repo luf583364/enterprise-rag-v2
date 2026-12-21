@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, model_serializer
 
 from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
     BusinessRecordsPayload,
     OrderRangeRecordsPayloadV1,
     DocumentExcerpt,
@@ -138,6 +139,29 @@ def canonical_citations_from_business_records(
             shipment_number=(str(item.values["express_num"]) if tuple(columns) == ("express_num", "order_num", "state_name") else None),
         )
         for index, (columns, item) in enumerate(rows, start=1)
+    ]
+
+
+def canonical_citations_from_aggregate_metrics(
+    payload: AggregateMetricsPayload,
+    *,
+    citation_namespace: str,
+) -> list[CitationProjection]:
+    """Project governed aggregate metrics into canonical db_row citations."""
+
+    namespace = citation_namespace.strip() or "analytics_result"
+    return [
+        CitationProjection(
+            citation_id=f"db:{namespace}:metric:{index}",
+            source_type="db_row",
+            source_span=f"metric:{item.metric_id}",
+            preview_text=(
+                f"{item.metric_id}={item.value}"
+                + (f" {item.unit}" if item.unit else "")
+                + (f", previous={item.previous_value}" if item.previous_value is not None else "")
+            )[:_DB_PREVIEW_LIMIT],
+        )
+        for index, item in enumerate(payload.metrics, start=1)
     ]
 
 

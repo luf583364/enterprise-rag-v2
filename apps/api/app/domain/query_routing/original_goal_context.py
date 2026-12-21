@@ -186,9 +186,23 @@ class GoalSlotRoutingContextV1(ContractModel):
             raise ValueError("slot continuation changed original identity or resources")
         original = self.original.resolved_goals.candidate.model_dump(mode="json")
         current = self.current.resolved_goals.candidate.model_dump(mode="json")
+        # An edit of a single displayed proposal may narrow its output to monthly
+        # rows. All original candidate fields, resources and scopes remain pinned.
+        if self.original.resolved_goals.analysis_proposal and len(current["goal_candidates"]) == 1:
+            edited = self.current.resolved_goals.candidate.goal_candidates[0]
+            answer = edited.analysis_answer
+            if (edited.goal_type == "business.descriptive_analysis" and edited.recent_business_review
+                    and answer and answer.operation == "total" and answer.presentation == "monthly_only"
+                    and "analysis_answer" not in original["goal_candidates"][0]):
+                current["goal_candidates"][0].pop("analysis_answer")
+        for prior, updated in zip(self.original.resolved_goals.goal_resolutions,
+                                  self.current.resolved_goals.goal_resolutions, strict=True):
+            if prior.analysis_version != updated.analysis_version:
+                raise ValueError("slot continuation changed analysis version")
         for payload in (original, current):
-            for goal in payload["goal_candidates"]:
-                goal.pop("standalone_query")
+            for goal, local in zip(payload["goal_candidates"], self.original.resolved_goals.goal_resolutions, strict=True):
+                if local.analysis_version is None:
+                    goal.pop("standalone_query")
         if (
             original != current
             or {item.goal_id for item in self.scope_ceiling}

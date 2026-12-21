@@ -47,10 +47,19 @@ from app.domain.agent_run.answer_view_model import (
     SummaryBlockV1,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
+from app.domain.analytics.data_profile import LfPeriodCoverageV1
+from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
 
 DOCUMENT_DATE_NOTICE = "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
 LEGACY_DOCUMENT_DATE_NOTICE = "业务日期未审核：以下仅描述所引文档内容，不代表当前状态或政策有效性。"
 LEGACY_DATE_ONLY_INTRO = "以下内容已按所引资料核验，资料时效性限制见正文。"
+
+def lf_period_coverage_message(coverage: LfPeriodCoverageV1) -> str:
+    return (
+        f"所选期间为 {coverage.requested_first_month:%Y年%m月}至{coverage.requested_last_month:%Y年%m月}。"
+        f"当前授权数据源的记录覆盖 {coverage.covered_first_month:%Y年%m月}至{coverage.covered_last_month:%Y年%m月}，"
+        "无法计算所选整段期间的结果。"
+    )
 
 
 def build_goal_delivery_request_v6(analysis_request, analysis_batch, grant, *, requested_at):
@@ -574,7 +583,38 @@ def unmapped_requirement_message(reason: str) -> str:
     }.get(reason, "该需求的能力尚未就绪")
 
 
+LF_ANALYTICS_FAILURE_MESSAGES = {
+    **PROVIDER_ERROR_MESSAGES,
+    "LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE": "所选统计期间超出当前业务数据源的已发布覆盖范围，本次无法计算。请改查该数据源覆盖的期间",
+    "LF_ANALYTICS_PREFLIGHT_TIMEOUT": "业务数据源预检超时，本次未取得统计结果。请稍后重试，或联系管理员检查数据源连接",
+    "LF_ANALYTICS_PREFLIGHT_BUSY": "数据源正在处理其他预检请求，请稍后重试",
+    "LF_RUNTIME_SCHEMA_PREFLIGHT_FAILED": "无法核验业务数据源的表结构，本次未取得统计结果。请联系管理员检查数据源连接和表结构",
+    "LF_RUNTIME_SCHEMA_FINGERPRINT_MISMATCH": "业务表结构与已发布的版本不一致，请联系管理员核对数据源版本",
+    "LF_RUNTIME_ARTIFACT_INVALID": "数据源的已发布配置未通过校验，请联系管理员检查数据源绑定",
+    "LF_RUNTIME_QUERY_NOT_APPROVED": "该统计口径尚未发布到当前数据源，请联系管理员核对查询规则",
+    "LF_RUNTIME_POLICY_SCOPE_INVALID": "本次统计的指标或维度未通过数据访问规则校验，请联系管理员核对查询规则",
+    "LF_RUNTIME_SCOPE_INVALID": "本次统计请求的数据访问范围校验失败，请联系管理员核对授权绑定",
+    "LF_RUNTIME_SCOPE_CONTRACT_INVALID": "系统传递的统计授权格式无法通过执行校验，请联系管理员检查查询服务版本",
+    "LF_RUNTIME_SCOPE_REQUEST_MISMATCH": "统计授权与当前请求不匹配，查询已停止，请重新发起查询",
+    "LF_RUNTIME_SCOPE_EXPIRED": "本次统计授权已失效，请重新发起查询",
+    "LF_RUNTIME_SCOPE_SOURCE_MISMATCH": "本次统计授权绑定的数据源与查询所需来源不一致，请联系管理员核对来源绑定",
+    "LF_RUNTIME_SCOPE_PROFILE_VERSION_MISMATCH": "本次统计授权的数据版本与已发布版本不一致，请联系管理员核对数据版本",
+    "LF_RUNTIME_SCOPE_BINDING_VERSION_MISMATCH": "本次统计授权的来源绑定版本与已发布版本不一致，请联系管理员核对来源绑定",
+    "LF_RUNTIME_SCOPE_CAPABILITY_DENIED": "本次授权未覆盖请求的统计操作，请联系管理员核对该数据源的查询能力",
+    "LF_RUNTIME_SCOPE_ENTITY_UNSUPPORTED": "当前汇总查询无法按本次授权的实体范围筛选，已停止计算",
+    "LF_RUNTIME_SCOPE_ROW_POLICY_INVALID": "本次查询的行访问规则未通过校验，请联系管理员核对可查询的数据范围",
+    "LF_RUNTIME_SCOPE_FIELD_POLICY_INVALID": "本次查询的字段访问规则未通过校验，请联系管理员核对可查询的字段范围",
+    "LF_ANALYTICS_BIND_FAILED": "系统未能绑定本次统计查询，请联系管理员核对统计规则和来源配置",
+    "LF_ANALYTICS_EXECUTION_NOT_BOUND": "系统未能为当前统计任务建立有效的执行绑定，请联系管理员核对运行配置",
+    "LF_ANALYTICS_METRIC_NOT_APPROVED": "当前数据源尚未开放所选指标，请确认可查询的统计口径",
+    "GOVERNED_ANALYTICS_RESULT_REJECTED": "返回的统计结果未通过校验，本次无法交付数值",
+    "DATA_QUERY_RULE_FORBIDDEN": "当前账号未获准执行所选查询规则，请联系管理员核对规则授权",
+    "SCOPE_SOURCE_NOT_AUTHORIZED": "本次查询所需的数据源未包含在授权范围内，请联系管理员核对数据源授权",
+}
+
+
 GOAL_FAILURE_MESSAGES = {
+    **LF_ANALYTICS_FAILURE_MESSAGES,
     "CAPABILITY_GRAIN_UNAVAILABLE": "当前获准工具不支持本次要求的统计粒度，未擅自改用其它粒度计算",
     "RELATION_NOT_APPROVED": "这两个来源之间尚无已核验的关联规则，未根据同名字段拼接结果",
     "RELATION_AMBIGUOUS": "存在多个已登记的关联方式，尚不能确定本次应使用哪一种",

@@ -45,6 +45,7 @@ class AuthorizedDocumentIdentityV1(ContractModel):
     revision_id: ContractId
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     display_name: str = Field(min_length=1, max_length=512)
+    reviewed_title: str | None = Field(default=None, min_length=2, max_length=128, exclude_if=lambda value: value is None)
 
 
 class AuthorizedKnowledgeBaseCatalogSnapshot(ContractModel):
