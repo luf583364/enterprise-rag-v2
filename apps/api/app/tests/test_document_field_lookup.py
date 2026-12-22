@@ -284,6 +284,129 @@ def test_distinct_subject_evidence_must_match_names_and_ids(case):
     assert not analysis._has_distinct_field_sources(request, entry.goal)
 
 
+@pytest.mark.parametrize(
+    "mode, outcome, reason",
+    [
+        ("complete", "verified", "GOAL_SUBJECT_FACTS_ASSESSED"),
+        ("short_checks", "failed", "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+        ("unsupported", "refused", "KNOWLEDGE_SEMANTIC_NOT_ENTAILED"),
+        ("conflict", "refused", "KNOWLEDGE_ANSWER_CONFLICT"),
+        ("swap", "refused", "KNOWLEDGE_SEMANTIC_VERIFIER_SCOPE_MISMATCH"),
+    ],
+)
+def test_paired_verifier_keeps_other_source_for_conflicts_only(
+    case, monkeypatch, mode, outcome, reason
+):
+    from dataclasses import replace
+
+    from app.application.analysis import knowledge_semantic_analysis as semantic
+    from app.tests.test_knowledge_semantic_analysis import Completion, knowledge_input
+
+    request, entry = case
+    facts = ["北园区，产线已投用。产线全长32米。", "南园区，产线已投用。产线全长51米。"]
+    context = semantic._legacy_knowledge_context(
+        knowledge_input(*facts, query=entry.goal.standalone_query),
+        None,
+        allow_business_records=False,
+    )
+    items = []
+    for item, bound in zip(context.items, request.evidence_view.items, strict=True):
+        (sid,) = bound.subject_refs
+        bound.requirement_id = "req"
+        bound.evidence_id = "e" + sid
+        bound.evidence_hash = sid * 64
+        content = item.candidate.content.model_copy(
+            update={"file_name": bound.content.file_name, "file_id": sid}
+        )
+        bound.freshness = item.candidate.freshness
+        bound.temporal_scope = item.candidate.temporal_scope
+        candidate = replace(item.candidate, content=content, subject_refs=(sid,))
+        items.append(replace(item, evidence_id=bound.evidence_id, candidate=candidate))
+    budget = AnalysisBudget(
+        max_claims=6, max_comparison_cells=4, max_output_tokens=8192, max_duration_ms=5000
+    )
+    request.entries, request.request_id, request.budget = (entry,), context.request_id, budget
+    entry.directive = context.directive
+    # Replace only the sealed input fixture. Run both real subject checks and joint coverage.
+    monkeypatch.setattr(
+        semantic,
+        "_goal_knowledge_context",
+        lambda *args, budget: replace(context, items=tuple(items), budget=budget),
+    )
+    monkeypatch.setattr(analysis, "document_lookup", lambda _: ())
+    assert analysis._has_distinct_field_sources(request, entry.goal)
+
+    def draft(call):
+        data = json.loads(call.prompt.split("\n", 1)[1])
+        (ev,) = data["EVIDENCE"]
+        texts = [part + "。" for part in ev["text"].split("。") if part]
+        return json.dumps(
+            dict(
+                answer_kind="direct_answer",
+                missing_conditions=[],
+                claims=[
+                    dict(
+                        text=text,
+                        subject_id=ev["subject_refs"][0],
+                        evidence_ids=[ev["evidence_id"]],
+                    )
+                    for text in texts
+                ],
+            )
+        )
+
+    def review(call):
+        data = json.loads(call.prompt.split("\n", 1)[1])
+        claims = data["CLAIMS"]
+        decisions = [
+            dict(
+                claim_id=c["claim_id"],
+                outcome="supported",
+                relevance="answers_question",
+                evidence_ids=c["evidence_ids"],
+            )
+            for c in claims
+        ]
+        decisions[0]["checks"] = ["supported"] * (1 if mode == "short_checks" else 2)
+        if mode in {"conflict", "unsupported"}:
+            decisions[1].update(outcome=mode, evidence_ids=[])
+        if mode == "swap":
+            decisions[1]["evidence_ids"] = [
+                next(
+                    e["evidence_id"]
+                    for e in data["EVIDENCE"]
+                    if e["evidence_id"] not in claims[1]["evidence_ids"]
+                )
+            ]
+        return json.dumps(dict(decisions=decisions))
+
+    completion = Completion(
+        draft, review, draft, review, '{"first":true,"second":true,"outcome":"complete"}'
+    )
+    result = analysis._analyze_subjects(
+        request,
+        entry,
+        budget,
+        semantic.KnowledgeQuestionAnswerStrategy(completion, subject_clarification_v1=True),
+        semantic.KnowledgeSemanticEntailmentVerifier(completion, subject_clarification_v1=True),
+        monotonic_clock_ns=lambda: 0,
+        quality_v1=True,
+        paired_fields="fields",
+    )
+    assert result.outcome == outcome and reason in result.reason_codes, result.reason_codes
+    if mode != "complete":
+        assert len(completion.requests) == 2 and not result.verified_claims
+        assert "GOAL_ANALYSIS_VERIFIED" not in result.reason_codes
+        return
+    assert len(completion.requests) == 5 and len(result.verified_claims) == 4
+    for call, label in zip(completion.requests[1:4:2], ("a.pdf", "b.pdf"), strict=True):
+        payload = json.loads(call.prompt.split("\n", 1)[1])
+        (target,) = payload["REQUESTED_SUBJECTS"]
+        assert target["label"] == label
+        assert all(c["subject_refs"] == [target["subject_id"]] for c in payload["CLAIMS"])
+        assert {e["text"] for e in payload["EVIDENCE"]} == set(facts)
+
+
 @pytest.mark.parametrize("mode", ["fields", "measurement", "missing", "incomplete"])
 def test_both_documents_must_have_complete_verified_fields(case, monkeypatch, mode):
     request, entry = case

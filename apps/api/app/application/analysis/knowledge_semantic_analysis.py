@@ -242,14 +242,12 @@ class _SubjectAnswer(_Answer):
 
 
 _CHECK_GUIDANCE = (
-    "Read parts in order as ONE intact claim. Return checks for parts: exactly one tag per part in order, "
-    "including headings. Check every assertion in context, even within one part. "
-    "Tags: rule (supported general rule), applied (valid case conclusion AFTER exceptions), "
-    "supported (other grounded content), unsupported (any gap), conflict (incompatible conclusions, "
-    "including applying an overridden default), absence (says the document omits something). "
-    "Check omissions against all passages: use conflict if refuted, absence if silent. "
-    "A limit on what this excerpt proves or an explicit prohibition is not document-wide absence. "
-    "For unsplit text omit checks; use outcome conflict or absence directly when applicable. "
+    'For "parts" return "checks", an array of exactly check_count tags, one per part in order '
+    "including headings. Read as one claim. Check every assertion in context. "
+    "Tags: rule (supported general rule), applied (valid case after exceptions), supported (other grounded content), "
+    "unsupported (gap), conflict (incompatible under the same conditions, including overridden defaults), "
+    "absence (document-wide omission, not excerpt limits or prohibitions). Check all passages for "
+    "refutations of omissions. If refuted use conflict. For unsplit text omit checks, use outcome directly. "
 )
 
 
@@ -261,7 +259,7 @@ def _review_text(text: str) -> dict:
         for _, _, segment in segments(text, split_chinese_commas=True)
         for part in re.split(r"(?<=[.!?,])(?=\s+\S)", segment)
     ]
-    return {"parts": parts} if len(parts) > 1 else {"text": text}
+    return {"parts": parts, "check_count": len(parts)} if len(parts) > 1 else {"text": text}
 
 
 class _Support(ContractModel):
@@ -285,11 +283,18 @@ class _Support(ContractModel):
         claim: CandidateClaimV1,
         review: dict,
         *,
+        request_id: str,
         full_sources: dict[str, tuple[str, str]] | None = None,
     ) -> str | None:
         if self.evidence_ids and set(self.evidence_ids) != set(claim.evidence_ids):
             raise _Failure("KNOWLEDGE_SEMANTIC_VERIFIER_SCOPE_MISMATCH")
         if len(self.checks) != len(review.get("parts", ())):
+            logger.warning(
+                "knowledge semantic check count mismatch request_id=%s expected=%d received=%d",
+                request_id,
+                len(review.get("parts", ())),
+                len(self.checks),
+            )
             raise _Failure("KNOWLEDGE_SEMANTIC_RESPONSE_INVALID")
         if self.outcome == "conflict" or "conflict" in self.checks:
             # Never retain a conflicting default through allow_limited.
@@ -1764,7 +1769,6 @@ class KnowledgeSemanticEntailmentVerifier:
                 + "Return JSON with outcome supported|unsupported|conflict|absence, relevance "
                 "answers_question|necessary_clarification|off_topic, and evidence_ids. "
                 "Copy the exact CLAIM evidence_ids for supported or absence, otherwise return []. "
-                'Include "checks":["rule","applied"] only for parts, using the actual tags. '
                 "No explanation, reasoning or Markdown. "
                 + _TABLE_ENTAILMENT
                 + (
@@ -1804,7 +1808,9 @@ class KnowledgeSemanticEntailmentVerifier:
                     )
                 }
             )
-            if reason := support.rejection(claim, review):
+            if reason := support.rejection(
+                claim, review, request_id=evidence.request_ref.request_id
+            ):
                 return self._decision("unsupported", reason)
             return self._decision(
                 "supported", "KNOWLEDGE_SEMANTIC_ENTAILMENT_VERIFIED", support.evidence_ids
@@ -1853,6 +1859,7 @@ class KnowledgeSemanticEntailmentVerifier:
         budget: AnalysisBudget,
         timeout_ms: int | None = None,
         document_synthesis: bool = False,
+        paired_subject_id: str | None = None,
     ) -> tuple[SemanticVerificationDecisionV1, ...]:
         """Verify one Goal with the same prompt and scope rules as the old Bundle path."""
         claims = tuple(
@@ -1876,6 +1883,29 @@ class KnowledgeSemanticEntailmentVerifier:
             return tuple(self._decision("unsupported", reason) for _ in claims)
         if not claims:
             return ()
+        subjects = (
+            tuple(
+                (s.subject_id, s.display_label)
+                for entry in (
+                    request.ready_entries
+                    if type(request) is GoalAnalysisRequestV2
+                    else request.entries
+                )
+                if entry.goal.requirement_id == requirement_id
+                for s in entry.goal.subjects
+            )
+            if self._subject_clarification_v1 and not document_synthesis
+            else ()
+        )
+        if paired_subject_id is not None:
+            # Only the current document may support a field. Keep both documents
+            # visible for counterevidence before the separate joint coverage check.
+            subjects = tuple(pair for pair in subjects if pair[0] == paired_subject_id)
+            if len(subjects) != 1:
+                return tuple(
+                    self._decision("unsupported", "KNOWLEDGE_SUBJECT_CLAIM_SCOPE_MISMATCH")
+                    for _ in claims
+                )
         return self._verify_many_documents(
             claims,
             items=context.items,
@@ -1891,20 +1921,8 @@ class KnowledgeSemanticEntailmentVerifier:
             }
             if document_synthesis
             else None,
-            subject_labels=(
-                tuple(
-                    (s.subject_id, s.display_label)
-                    for entry in (
-                        request.ready_entries
-                        if type(request) is GoalAnalysisRequestV2
-                        else request.entries
-                    )
-                    if entry.goal.requirement_id == requirement_id
-                    for s in entry.goal.subjects
-                )
-                if self._subject_clarification_v1 and not document_synthesis
-                else ()
-            ),
+            subject_labels=subjects,
+            paired_fields=paired_subject_id is not None,
         )
 
     def _verify_many_documents(
@@ -1916,6 +1934,7 @@ class KnowledgeSemanticEntailmentVerifier:
         request_id: str,
         timeout_ms: int | None,
         subject_labels: tuple[tuple[str, str], ...] = (),
+        paired_fields: bool = False,
         full_sources: dict[str, tuple[str, str]] | None = None,
     ) -> tuple[SemanticVerificationDecisionV1, ...]:
         try:
@@ -1972,13 +1991,18 @@ class KnowledgeSemanticEntailmentVerifier:
                 "Reject tangents and unsupported consequences. Uncited Evidence can refute but not support. "
                 + _CHECK_GUIDANCE
                 + "One decision per claim_id. Copy its exact evidence_ids for supported or absence, else []. "
-                'JSON only. Include "checks" only for parts, using the actual tags. '
-                '{"decisions":[{"claim_id":"exact ID","checks":["rule","applied"],'
+                "JSON only. Add checks per split claim to "
+                '{"decisions":[{"claim_id":"exact ID",'
                 '"outcome":"supported|unsupported|conflict|absence",'
                 '"relevance":"answers_question|necessary_clarification|off_topic",'
                 '"evidence_ids":["exact ID"]}]}. No explanation, reasoning or Markdown. '
                 + (
-                    "REQUESTED_SUBJECTS identifies the resolved target of each claim's subject_refs. "
+                    "REQUESTED_SUBJECTS names the one file under review. Verify only its contribution "
+                    "to USER_QUESTION. Match the exact entities, fields and relationships to its cited "
+                    "text. No repeated filename needed. Check other sources for contradictions, never "
+                    "as support. Joint coverage is assessed separately. "
+                    if paired_fields
+                    else "REQUESTED_SUBJECTS identifies the resolved target of each claim's subject_refs. "
                     "Verify the requested fact for that exact subject, not another company mentioned in "
                     "the evidence. When a subject label is the exact cited filename, it identifies the source; "
                     "verify its contents without requiring the filename in each claim. The factual entities "
@@ -2074,7 +2098,7 @@ class KnowledgeSemanticEntailmentVerifier:
             for claim in claims:
                 support = returned[claim.claim_id]
                 if reason := support.rejection(
-                    claim, reviews[claim.claim_id], full_sources=full_sources
+                    claim, reviews[claim.claim_id], request_id=request_id, full_sources=full_sources
                 ):
                     decisions.append(self._decision("unsupported", reason))
                 else:

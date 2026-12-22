@@ -616,6 +616,7 @@ def _analyze_goal_entry_impl(
             budget=budget,
             timeout_ms=max(1, budget.max_duration_ms - elapsed),
             **({"document_synthesis": True} if document_synthesis else {}),
+            **({"paired_subject_id": subject_id} if paired_prior is not None else {}),
         )
     by_claim = dict(zip((claim.claim_id for claim in semantic_claims), decisions, strict=True))
     verified: list[VerifiedClaimV2] = []
@@ -640,7 +641,8 @@ def _analyze_goal_entry_impl(
 
     reasons = tuple(dict.fromkeys(item.reason_code for item in rejected))
     if (
-        subject_clarification_v1
+        verified
+        and subject_clarification_v1
         and not document_synthesis
         and entry.goal.subjects
         and {
@@ -835,6 +837,10 @@ def _analyze_subjects(
                     **part.model_dump(),
                     "allocated_budget": budget,
                     "outcome": "failed" if part.outcome == "failed" else "refused",
+                    "reason_codes": tuple(
+                        "GOAL_ANALYSIS_REFUSED" if code == "GOAL_ANALYSIS_VERIFIED" else code
+                        for code in part.reason_codes
+                    ),
                     "verified_claims": (),
                     "candidate_set_hash": canonical_sha256([p.candidate_set_hash for p in parts]),
                     "elapsed_ms": _elapsed_ms(started, monotonic_clock_ns),

@@ -557,6 +557,54 @@ def test_review_boundaries_preserve_codes_decimals_and_line_endings():
     assert "".join(parts) == text
 
 
+@pytest.mark.parametrize("batched", [False, True])
+def test_each_review_announces_its_actual_check_count(batched):
+    texts = ["东仓全天开放。", "北仓早班开放，午间关闭。", "南仓早班开放，午间关闭，晚班开放。"]
+    value = knowledge_input(*texts, query="各班次如何开放？")
+    port = Completion(
+        json.dumps(
+            dict(
+                answer_kind="direct_answer",
+                missing_conditions=[],
+                claims=[
+                    dict(text=item.candidate.content.text, evidence_ids=[item.evidence_id])
+                    for item in value.evidence.items
+                ],
+            )
+        )
+    )
+    claims = KnowledgeQuestionAnswerStrategy(port).propose(value).claims
+    assert len(claims) == 3
+    verifier = KnowledgeSemanticEntailmentVerifier(port).for_analysis(value)
+
+    def respond(call):
+        payload = json.loads(call.prompt.split("\n", 1)[1])
+        decisions = []
+        for item in payload["CLAIMS"] if batched else [payload["CLAIM"]]:
+            decision = dict(
+                outcome="supported", relevance="answers_question", evidence_ids=item["evidence_ids"]
+            )
+            if batched:
+                decision["claim_id"] = item["claim_id"]
+            if "parts" in item:
+                decision["checks"] = ["supported"] * len(item["parts"])
+            decisions.append(decision)
+        return json.dumps(dict(decisions=decisions) if batched else decisions[0])
+
+    port.outputs.extend([respond] * (1 if batched else len(claims)))
+    results = (
+        verifier.verify_many(claims, value.evidence)
+        if batched
+        else [verifier.verify(c, value.evidence) for c in claims]
+    )
+    assert all(d.outcome == "supported" for d in results)
+    for call in port.requests[1:]:
+        assert '"checks":["rule","applied"]' not in call.prompt
+        payload = json.loads(call.prompt.split("\n", 1)[1])
+        for item in payload["CLAIMS"] if batched else [payload["CLAIM"]]:
+            assert item.get("check_count", 0) == len(item.get("parts", ()))
+
+
 @pytest.mark.parametrize(
     "boundary,claim,valid",
     [
