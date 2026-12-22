@@ -166,3 +166,9 @@ Thumbs.db
 # AOCI agent host integration (machine-bound; do not commit)
 .codex/config.toml
 .codex/config.toml.backup.*
+
+# Private business evaluation inputs and local sign-in capture
+/data/soho-pp-login-20261209.png
+/docs/reports/supervisor-baseline/2026-12-15-business-quality-cases.jsonl
+/docs/reports/supervisor-baseline/2026-12-15-business-quality-cases.xlsx
+/docs/reports/supervisor-baseline/2026-12-15-business-quality-holdout.jsonl

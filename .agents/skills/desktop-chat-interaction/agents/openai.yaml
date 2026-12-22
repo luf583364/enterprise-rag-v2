@@ -1,0 +1,4 @@
+interface:
+  display_name: "桌面对话交互"
+  short_description: "设计和验收桌面端流式对话的打字节奏、平滑跟随、阅读接管与证据呈现"
+  default_prompt: "使用 $desktop-chat-interaction 优化当前项目的桌面对话交互，保留现有内容合同并验证实际滚动表现。"
