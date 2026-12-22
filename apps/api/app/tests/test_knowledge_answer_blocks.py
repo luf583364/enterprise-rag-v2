@@ -150,7 +150,7 @@ def test_verified_rows_can_be_read_as_text_without_losing_units_or_citations(que
     assert ("- 类型" in plain) == ("分点" in query)
 
 
-def facts(*groups, query="项目情况", intent="answer"):
+def facts(*groups, query="项目情况", intent="answer", restrictions=()):
     claims = []
     subjects = []
     for i, group in enumerate(groups, 1):
@@ -165,7 +165,8 @@ def facts(*groups, query="项目情况", intent="answer"):
         subjects.append(SubjectFactResultV1(
             subject_id=f"s{i}", display_label=f"项目{i}",
             outcome="verified" if ids else "insufficient", verified_claim_ids=tuple(ids),
-            reason_codes=("GOAL_ANALYSIS_VERIFIED" if ids else "KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
+            reason_codes=("GOAL_ANALYSIS_VERIFIED", *(restrictions[i - 1] if restrictions else ()))
+            if ids else ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
         ))
     entry = GoalDeliveryEntryV3(
         ordinal=1, goal_id="g", requirement_id="req", standalone_query=query,
@@ -182,6 +183,36 @@ def facts(*groups, query="项目情况", intent="answer"):
         ) for c in claims),
         projected_at=datetime.now(UTC), reason_codes=("GOAL_DELIVERY_PARTIAL",),
     )
+
+
+@pytest.mark.parametrize("measurement", [False, True])
+def test_short_fact_table_shares_only_identical_verified_notices(measurement):
+    scope = ("DOCUMENT_EXCERPT_FIELDS_VERIFIED",)
+    if measurement:
+        scope += ("DOCUMENT_MEASUREMENT_UNCONFIRMED",)
+    projection = facts(["厂区为北岸。"], ["厂区为西岸。"], restrictions=(scope, scope))
+    original = projection.model_dump_json()
+    signed = render_goal_claim_text(projection, canonical=True)
+    assert signed.count("未作全文比较") == 2 and "资料与时间限制" in signed
+    text = render_goal_delivery_text(projection)
+    assert text.count("未作全文比较") == text.count("业务日期未审核") == 1
+    assert text.count("不能直接认定") == int(measurement)
+    assert text.index("业务日期未审核") < text.index("| 查询主体 | 核验结果 |\n")
+    assert "| 项目1 | 厂区为北岸。〔1〕 |\n| 项目2 | 厂区为西岸。〔2〕 |" in text
+    view = project_goal_delivery_answer_view(projection, locale="zh-CN", timezone="Asia/Shanghai")
+    assert view.blocks[0].body == text and view.blocks[0].citation_ids == ("ref-1", "ref-2")
+    assert projection.model_dump_json() == original
+    assert render_goal_claim_text(projection, canonical=True) == signed
+
+
+def test_table_keeps_distinct_limits_and_gaps_on_their_own_rows():
+    projection = facts(["长12米。"], ["长9米。"], restrictions=((), ("DOCUMENT_MEASUREMENT_UNCONFIRMED",)))
+    text = render_goal_delivery_text(projection)
+    assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in text
+    first, second = text.splitlines()[-2:]
+    assert "不能直接认定" not in first and "不能直接认定" in second
+    first, missing = render_goal_delivery_text(facts(["长12米。"], [])).splitlines()[-2:]
+    assert "业务日期未审核" in first and "资料不足以证明" in missing
 
 
 def test_fact_layout_respects_reading_order_and_handles_missing_subjects():

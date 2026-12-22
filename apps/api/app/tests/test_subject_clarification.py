@@ -898,8 +898,13 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
         assert result.entries[0].standalone_query == resumed.route.goals[0].standalone_query
         if all_subjects:
             assert all(line in rendered for line in result.entries[0].standalone_query.splitlines())
-            assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
-            assert rendered.count("| --- | --- | --- |") == len(result.entries)
+            if mode == "all":
+                assert "| 查询主体 | 核验结果 |\n| --- | --- |" in rendered
+                assert rendered.count("业务日期未审核") == 1
+                assert rendered.index("业务日期未审核") < rendered.index("| 查询主体 |")
+            else:
+                assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in rendered
+                assert rendered.count("| --- | --- | --- |") == len(result.entries)
         else:
             assert "| --- |" not in rendered
             assert "> " in rendered

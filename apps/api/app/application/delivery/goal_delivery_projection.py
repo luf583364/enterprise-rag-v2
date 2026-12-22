@@ -566,6 +566,7 @@ def render_goal_claim_text(
             projection.entries,
             citation_numbers,
             include_query=len(projection.entries) > 1,
+            canonical=canonical,
         )
     single_ready = len(projection.entries) == 1 and projection.entries[0].outcome == "ready"
     return (
@@ -738,7 +739,7 @@ def render_goal_delivery_entry(
                 "",
                 _render_subject_narrative(entry, citation_numbers)
                 if _single_subject_narrative((entry,))
-                else _render_subject_table((entry,), citation_numbers),
+                else _render_subject_table((entry,), citation_numbers, canonical=canonical),
             ]
         )
     elif entry.outcome == "ready":
@@ -974,11 +975,28 @@ def _render_subject_table(
     entries: tuple[GoalDeliveryEntryV3, ...],
     citation_numbers: dict[str, int],
     *,
+    canonical: bool,
     include_query: bool = False,
 ) -> str:
     """Compare approved results without merging their query or citation identities."""
     first_column = "查询事项" if include_query else "查询主体"
-    lines = [f"| {first_column} | 核验结果 | 资料与时间限制 |", "| --- | --- | --- |"]
+    # A ready entry binds every subject to verified claims. Only the reading
+    # copy may move a shared notice above them. Preserve per-row gaps and signatures.
+    entry = entries[0]
+    subjects = entry.subject_results
+    shared = (
+        not canonical
+        and len(entries) == 1
+        and entry.outcome == "ready"
+        and len(subjects) > 1
+        and all(code == DOCUMENT_CONTENT_DATE_UNREVIEWED for code in entry.limitation_codes)
+        and not _overview_gap_notice(subjects[0].reason_codes)
+        and all(s.reason_codes == subjects[0].reason_codes for s in subjects[1:])
+    )
+    if shared:
+        lines = ["> " + _subject_limitation(entry, subjects[0]), "", f"| {first_column} | 核验结果 |", "| --- | --- |"]
+    else:
+        lines = [f"| {first_column} | 核验结果 | 资料与时间限制 |", "| --- | --- | --- |"]
     for entry in entries:
         by_id = {claim.claim_id: claim for claim in entry.claims}
         for subject in entry.subject_results:
@@ -998,12 +1016,8 @@ def _render_subject_table(
                     + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
                     for cid in subject.verified_claim_ids
                 )
-            status = _subject_limitation(entry, subject)
-            lines.append(
-                "| "
-                + " | ".join(_markdown_table_cell(value) for value in (label, answer, status))
-                + " |"
-            )
+            cells = (label, answer) if shared else (label, answer, _subject_limitation(entry, subject))
+            lines.append("| " + " | ".join(_markdown_table_cell(value) for value in cells) + " |")
     return "\n".join(lines)
 
 
