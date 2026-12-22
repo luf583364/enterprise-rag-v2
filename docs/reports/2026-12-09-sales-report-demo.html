@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2026 年销售经营报告 · 模拟样稿</title>
+<style>
+:root{--green:#2f6d55;--deep:#1c4636;--ink:#202b28;--muted:#586760;--rule:#cfdbd3;--paper:#fbfaf6;--soft:#e8f1ed;--rust:#9f3f32}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 "Microsoft YaHei UI","PingFang SC",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1296px;margin:auto;padding:24px clamp(16px,4vw,64px) 40px}h1,h2,h3,p{margin:0}.mast,.heading,.section-head,.legend,.footer,.period{display:flex;align-items:center;justify-content:space-between;gap:14px}.mast{border-bottom:1px solid var(--deep);padding-bottom:12px;color:var(--deep);font-weight:650}.mast strong{display:flex;align-items:center;gap:9px}.mark{display:inline-flex;gap:3px;align-items:end;height:20px}.mark i{background:var(--green);width:5px;height:45%}.mark i:nth-child(2){height:72%}.mark i:last-child{height:100%}.sample{font-size:12px;border:1px solid var(--rule);border-radius:20px;padding:2px 11px}
+.heading{margin:30px 0 24px}.heading h1{font:700 clamp(32px,4vw,56px)/1.25 Georgia,"Songti SC","SimSun",serif;letter-spacing:-1px}.meta,small,.legend,.footer{font-size:13px;color:var(--muted)}.meta{margin-top:8px}.period{gap:8px;font-size:14px;color:var(--muted)}select{font:inherit;color:var(--deep);font-weight:bold;background:white;border:1px solid #8ba697;border-radius:5px;padding:9px 12px}select:focus-visible,summary:focus-visible{outline:3px solid var(--green);outline-offset:3px}
+.metrics{display:grid;grid-template-columns:1.2fr 1fr 1fr;background:var(--deep);color:white;border-radius:8px;padding:23px 0}.metric{padding:0 clamp(14px,3vw,38px);border-left:1px solid #537562}.metric:first-child{border:0}.metric h2{font-size:14px;color:#e6eee8;font-weight:500}.value{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.value b{font:500 clamp(32px,3.8vw,55px)/1.4 Georgia,serif}.value span,.compare{font-size:13px;color:#e6eee8}.compare strong{color:#d4eab6}.compare strong.down{color:#ffd5bd}
+.analysis{display:grid;grid-template-columns:1.7fr 1fr;gap:24px;margin-top:24px}.panel{background:white;border:1px solid var(--rule);padding:24px;border-radius:6px;min-width:0}.section-head{margin-bottom:10px;align-items:baseline}.section-head h2,.insight h2{font:700 23px/1.4 "Songti SC","SimSun",serif}.legend{justify-content:start;gap:18px}.line{display:inline-block;width:22px;border-top:3px solid var(--green);margin:0 6px 3px 0}.prior{border-color:#9b7960;border-top-style:dashed}.plot{display:block;width:100%;height:auto;margin:12px 0 3px}.insight{background:#edf2eb;border-top:3px solid var(--green);padding:22px 26px}.insight h3{font-size:18px;color:var(--deep);margin:14px 0 6px}.insight p{font-size:15px;line-height:1.85}.insight p+p{border-top:1px solid var(--rule);padding-top:12px;margin-top:12px}
+details{font-size:13px;color:var(--muted)}summary{cursor:pointer;width:fit-content}.region{margin-top:22px}.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;text-align:right}th,td{padding:9px 8px;border-bottom:1px solid #e0e6df;white-space:nowrap}th{font-weight:550}thead{background:#f2f5f0;color:var(--muted)}th:first-child,td:first-child{text-align:left}.bar{width:31%}.track{display:inline-block;width:100%;height:9px;background:#eef2ec}.fill{display:block;background:var(--green);height:100%}.pos{color:var(--green)}.neg{color:var(--rust)}tfoot{font-weight:700}.footer{margin-top:18px;align-items:start;flex-wrap:wrap}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media(max-width:800px){.analysis{grid-template-columns:1fr;gap:14px}.heading{align-items:start}.metrics{grid-template-columns:repeat(3,1fr)}.bar{width:16%}}
+@media(max-width:580px){main{padding:15px 14px 26px}.heading{flex-direction:column;gap:12px;margin:19px 0}.metrics{padding:14px 0}.metric{padding:0 9px}.value{display:block}.value b{font-size:25px;display:block}.metric h2,.compare,.value span{font-size:12px}.panel,.insight{padding:16px}.analysis,.region{margin-top:14px}.section-head{flex-wrap:wrap;gap:3px}.bar{display:none}td,th{padding:8px 4px;font-size:12px}}
+@media print{@page{size:A4 landscape;margin:10mm}main{padding:0}.metrics,.insight,.fill{print-color-adjust:exact}.analysis{grid-template-columns:1.7fr 1fr}.panel,.metrics,.region{break-inside:avoid}.period,details{display:none}}
+</style>
+<main>
+<header class="mast"><strong><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>销售管理月报</strong><span class="sample">模拟数据样稿</span></header>
+<div class="heading"><div><h1 id="title">2026 年销售经营报告</h1><p class="meta" id="scope"></p></div><label class="period">报告期间 <select id="month"></select></label></div>
+<div class="metrics" id="metrics" aria-label="核心经营指标"></div>
+<div class="analysis"><section class="panel"><div class="section-head"><h2 id="trendTitle">销售额走势</h2><small>单位 · 万元</small></div>
+<div class="legend"><span><i class="line"></i>2026 年本期</span><span><i class="line prior"></i>2025 年同期</span></div>
+<svg class="plot" id="plot" viewBox="0 0 600 205" role="img" aria-labelledby="trendTitle"></svg>
+<details><summary>查看趋势数据表</summary><table><thead><tr><th>期间</th><th>本期（万元）</th><th>同期（万元）</th></tr></thead><tbody id="series"></tbody></table></details></section>
+<section class="panel insight"><h2>经营分析</h2><h3 id="finding"></h3><p id="performance"></p><p id="driver"></p></section></div>
+<section class="panel region"><div class="section-head"><h2>区域销售表现</h2><small>按本期销售额降序 · 金额单位为万元</small></div><div class="scroll"><table><thead><tr><th>区域</th><th class="bar">规模对比</th><th>本期销售额</th><th>去年同期</th><th>增减额</th><th>同比</th></tr></thead><tbody id="regions"></tbody><tfoot id="total"></tfoot></table></div></section>
+<footer class="footer"><span>统计口径 · 人民币销售额，平均订单金额按销售额除以订单数计算。</span><span>2025–2026 年均为全期模拟数据</span></footer><span class="sr" role="status" id="status"></span>
+</main>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const number = n => n.toLocaleString("zh-CN",{maximumFractionDigits:0});
+const signed = n => (n > 0 ? "+" : "") + number(n);
+const pct = (now, prior) => (now >= prior ? "+" : "−") + Math.abs((now / prior - 1) * 100).toFixed(1) + "%";
+const regions = ["华东","华南","华北","西部"];
+const changes = [1.09,.93,1.11,1.04,.98,1.21,.89,1.05,1.16,1.04,1.18,1.08];
+// Build reproducible synthetic daily records, then aggregate one snapshot per selectable period.
+function fixture(year, month) {
+  const days = new Date(year,month,0).getDate();
+  return Array.from({length:days}, (_,i) => regions.map((_,r) => {
+    const profile = 1 + .13*Math.sin((i+month)*.51+r) + .09*Math.cos(i*.93+month*r);
+    const season = 1 + .024*month + .11*Math.cos(month*1.7);
+    const shift = year === 2026 ? changes[month-1] + .12*Math.sin(month*1.4+r*1.7) + .06*Math.sin(i*.7) : 1;
+    const amount = Math.round([21,19,14,10][r]*season*profile*shift);
+    const unitPrice = (5200+r*630)*(1+.09*Math.cos(month+r+(year-2025)));
+    return {amount,orders:Math.round(amount*10000/unitPrice)};
+  }));
+}
+const sum = rows => rows.reduce((v,n) => v+n,0);
+function summarize(days) {
+  const regional = regions.map((_,r) => sum(days.map(day => day[r].amount)));
+  const amount = sum(regional), orders = sum(days.flat().map(row => row.orders));
+  return {regional,amount,orders,average:amount*10000/orders};
+}
+function snapshot(month) {
+  const months = month ? [month] : Array.from({length:12},(_,i)=>i+1);
+  function data(year) {
+    const blocks = months.map(m=>fixture(year,m));
+    const points = month ? blocks[0].map(day=>sum(day.map(row=>row.amount))) : blocks.map(days=>summarize(days).amount);
+    return {...summarize(blocks.flat()),points};
+  }
+  return {month,current:data(2026),prior:data(2025)};
+}
+const reports = Array.from({length:13},(_,m)=>snapshot(m));
+const monthSelect = byId("month");
+reports.forEach(({month})=>monthSelect.add(new Option(month ? month+" 月" : "全年",month)));
+function chart(current,prior,unit) {
+  const top = Math.max(...current,...prior);
+  const step = 10 ** Math.floor(Math.log10(top))/2;
+  const tick = Math.ceil(top/4/step)*step;
+  const x = i=>48+i*536/(current.length-1), y = n=>170-n*148/(tick*4);
+  const path = points=>points.map((n,i)=>(i?"L":"M")+x(i).toFixed(2)+" "+y(n).toFixed(2)).join(" ");
+  let drawing = "";
+  for(let i=0;i<5;i++){
+    const h=y(i*tick);
+    drawing += '<path d="M48 '+h+' H584" stroke="#dce3dc"/><text x="40" y="'+(h+4)+'" text-anchor="end">'+number(i*tick)+'</text>';
+  }
+  const trace = path(current);
+  drawing += '<path d="'+trace+' L584 170 H48 Z" fill="#2f6d55" opacity=".08"/><path d="'+path(prior)+'" fill="none" stroke="#9b7960" stroke-width="2.5" stroke-dasharray="6 5"/><path d="'+trace+'" fill="none" stroke="#2f6d55" stroke-width="3"/>';
+  const labels = current.length===12 ? [1,3,6,9,12] : [1,7,14,21,current.length];
+  labels.forEach(n=>drawing+='<text x="'+x(n-1)+'" y="194" text-anchor="middle">'+n+unit+'</text>');
+  byId("plot").innerHTML='<g font-family="sans-serif" font-size="13" fill="#586760">'+drawing+'</g>';
+  byId("series").innerHTML=current.map((n,i)=>'<tr><th scope="row">'+(i+1)+unit+'</th><td>'+number(n)+'</td><td>'+number(prior[i])+'</td></tr>').join("");
+}
+function render() {
+  const {month,current,prior} = reports[Number(monthSelect.value)];
+  const period = month ? month+" 月" : "全年", unit=month?"日":"月";
+  byId("title").textContent="2026 年"+(month?" "+month+" 月":"度")+"销售经营报告";
+  const mm=String(month).padStart(2,"0");
+  byId("scope").textContent=(month?"2026."+mm+".01 — 2026."+mm+"."+current.points.length:"2026.01.01 — 2026.12.31")+"　｜　去年同期对比";
+  const metrics=[["销售额","amount","万元"],["订单数","orders","笔"],["平均订单金额","average","元／笔"]];
+  byId("metrics").innerHTML=metrics.map(([label,key,unit])=>'<section class="metric"><h2>'+label+'</h2><div class="value"><b>'+number(current[key])+'</b><span>'+unit+'</span></div><div class="compare">同比 <strong class="'+(current[key]<prior[key]?"down":"")+'">'+pct(current[key],prior[key])+'</strong></div></section>').join("");
+  byId("trendTitle").textContent=month?"每日销售走势":"逐月销售走势";
+  chart(current.points,prior.points,unit);
+  const rows=regions.map((name,i)=>({name,amount:current.regional[i],prev:prior.regional[i],delta:current.regional[i]-prior.regional[i]})).sort((a,b)=>b.amount-a.amount);
+  const delta=current.amount-prior.amount;
+  const driver=rows.reduce((a,b)=>(delta>=0 ? b.delta>a.delta : b.delta<a.delta)?b:a);
+  const changeCells=(a,b)=>'<td>'+number(a)+'</td><td>'+number(b)+'</td><td class="'+(a<b?"neg":"pos")+'">'+signed(a-b)+'</td><td>'+pct(a,b)+'</td>';
+  byId("regions").innerHTML=rows.map(r=>'<tr><th scope="row">'+r.name+'</th><td class="bar"><span class="track"><i class="fill" style="width:'+100*r.amount/rows[0].amount+'%"></i></span></td>'+changeCells(r.amount,r.prev)+'</tr>').join("");
+  byId("total").innerHTML='<tr><th scope="row">合计</th><td class="bar"></td>'+changeCells(current.amount,prior.amount)+'</tr>';
+  const verb=delta>=0?"增加":"减少";
+  byId("finding").textContent=period+"销售额同比"+(delta>=0?"增长":"下降")+pct(current.amount,prior.amount).slice(1);
+  const peak=current.points.indexOf(Math.max(...current.points));
+  byId("performance").textContent="本期实现销售额 "+number(current.amount)+" 万元，较去年同期"+verb+" "+number(Math.abs(delta))+" 万元。"+(peak+1)+unit+"销售额最高，达到 "+number(current.points[peak])+" 万元。";
+  byId("driver").textContent=rows[0].name+"以 "+number(rows[0].amount)+" 万元居销售规模首位。"+driver.name+"同比"+verb+" "+number(Math.abs(driver.delta))+" 万元，是"+(delta>=0?"增量":"降幅")+"最大的区域。";
+  byId("status").textContent="已显示 2026 年"+period+"的指标、走势和区域分析。";
+}
+monthSelect.value="6";monthSelect.addEventListener("change",render);render();
+</script>
+</html>

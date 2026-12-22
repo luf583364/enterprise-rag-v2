@@ -1,0 +1,24 @@
+{"query":"麻烦从这份销售明细里算下2024年7月一共卖了多少万元？","expect":{"month":"2024-07","through":null,"comparisons":[]}}
+{"query":"我在填月报，附件中2023年十一月的销售额合计是多少？单位用万元。","expect":{"month":"2023-11","through":null,"comparisons":[]}}
+{"query":"请把表里2025年02月每笔订单的销售金额加起来，给我一个万元数就行。","expect":{"month":"2025-02","through":null,"comparisons":[]}}
+{"query":"照上传的 CSV 核对一下，2022年12月份销售总额是几万元？","expect":{"month":"2022-12","through":null,"comparisons":[]}}
+{"query":"附件里从2024年4月到6月这三个月的销售额合起来有多少万元？","expect":{"month":"2024-04","through":"2024-06","comparisons":[]}}
+{"query":"把2023年11月到2024年2月的销售额汇成一笔，首尾两个月也算上，按万元报。","expect":{"month":"2023-11","through":"2024-02","comparisons":[]}}
+{"query":"只看这张订单表，2025年1月至2025年5月累计销售额多少万元？","expect":{"month":"2025-01","through":"2025-05","comparisons":[]}}
+{"query":"要一个区间总数，帮忙把2022年八月到十月的销售金额一起加总，换算成万元。","expect":{"month":"2022-08","through":"2022-10","comparisons":[]}}
+{"query":"用附件里的数算一下，2025年3月的销售额是多少万元，同比增幅是多少？","expect":{"month":"2025-03","through":null,"comparisons":["同比"]}}
+{"query":"表内2023年9月销售额合计几万元？和去年同月比涨跌了百分之几？","expect":{"month":"2023-09","through":null,"comparisons":["同比"]}}
+{"query":"做同期复盘，想知道这份明细里2024年十二月的销售额（万元）和同比变化率。","expect":{"month":"2024-12","through":null,"comparisons":["同比"]}}
+{"query":"能给个2026年1月份销售总额吗，单位万元，顺便算算比上年同期增长了百分之多少。","expect":{"month":"2026-01","through":null,"comparisons":["同比"]}}
+{"query":"麻烦报一下附件中2024年10月的销售额，按万元算，环比是升了还是降了，幅度多大？","expect":{"month":"2024-10","through":null,"comparisons":["环比"]}}
+{"query":"看这份流水，2023年1月卖了多少万元？较上个月的销售额变化百分比是多少？","expect":{"month":"2023-01","through":null,"comparisons":["环比"]}}
+{"query":"把2025年六月销售金额合计换成万元，再给我当月的环比增长率。","expect":{"month":"2025-06","through":null,"comparisons":["环比"]}}
+{"query":"根据这个 CSV，2022年8月销售额共计几万元，跟前一个月比增长了百分之多少？","expect":{"month":"2022-08","through":null,"comparisons":["环比"]}}
+{"query":"只统计华东区，2024年7月的销售额是多少万元？","expect":null}
+{"query":"这份表里剔除已经退货的订单后，2025年2月销售金额一共多少万元？","expect":null}
+{"query":"查一下2023年9月销售总额，万元口径，再列出当月销售额前三的客户。","expect":null}
+{"query":"附件里2024年4月和6月的销售额分别是多少万元？五月不用。","expect":null}
+{"query":"帮我把表里十一月的销售额汇总成万元。","expect":null}
+{"query":"2025年3月中旬到4月上旬，销售额一共多少万元？","expect":null}
+{"query":"按附件算2024年10月份的销售额，单位万元，再算一下跟前期比变化了多少。","expect":null}
+{"query":"用这份订单明细给我算下2022年8月的平均每单销售额，保留万元单位。","expect":null}
