@@ -1,7 +1,7 @@
 """Request-local rendezvous with the shared scheduler; never a second scheduler."""
 
 import asyncio
-from datetime import UTC, datetime
+from datetime import datetime
 from collections.abc import Callable
 
 from app.application.execution.execution_control_context import ExecutionScopeViolation

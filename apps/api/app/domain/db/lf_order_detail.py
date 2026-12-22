@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from app.domain.db.driver_contact import DRIVER_CONTACT
 from app.domain.db.catalog import (
     LF_LOGISTICS_FACT_CTES,
     LF_SALES_FACT_CTES,
@@ -34,7 +35,6 @@ DETAIL_SOURCES = {
     GRADE_DETAIL: LF_SALES_SOURCE_ID,
 }
 DETAIL_SOURCES[PRODUCT_TREND] = LF_SALES_SOURCE_ID
-from app.domain.db.driver_contact import DRIVER_CONTACT
 
 PROTECTED_DETAIL_RULES = frozenset(DETAIL_SOURCES) | {DRIVER_CONTACT}
 

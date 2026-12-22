@@ -267,11 +267,14 @@ def test_real_title_route_returns_published_title_and_sanitized_denial(title):
             s.title for s in h.messages.list_sessions() if s.session_id == session_id
         )
         path = f"/api/sessions/{session_id}/generated-title"
-        generate = lambda: client.post(
-            path,
-            params={"expected_title": title_before},
-            json={"first_message": h.prepared.request.message},
-        )
+
+        def generate():
+            return client.post(
+                path,
+                params={"expected_title": title_before},
+                json={"first_message": h.prepared.request.message},
+            )
+
         assert generate().json()["title"] == "Synthetic title"
         assert (
             next(s.title for s in h.messages.list_sessions() if s.session_id == session_id)

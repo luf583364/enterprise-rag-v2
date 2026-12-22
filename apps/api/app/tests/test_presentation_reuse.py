@@ -107,7 +107,7 @@ def test_presentation_reuse_applies_current_source_revalidation():
 
 def test_presentation_reuse_rejects_missing_or_changed_runtime_binding():
     view = _view()
-    message = _message(view)
+    _message(view)
     assert (
         revalidate_presentation_access_binding(
             None,

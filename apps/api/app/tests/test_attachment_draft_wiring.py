@@ -47,7 +47,9 @@ def test_chat_passes_draft_to_selected_full_text_profile(monkeypatch, dispatcher
     candidate = draft()
     calls = []
     route_calls = []
-    review_consumer = lambda value: None
+
+    def review_consumer(value):
+        return None
 
     class Routing(_FixedRoutePlanService):
         def plan(self, **kwargs):

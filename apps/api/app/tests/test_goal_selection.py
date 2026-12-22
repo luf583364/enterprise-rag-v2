@@ -383,13 +383,16 @@ async def test_missing_dependency_is_blocked_and_real_original_result_can_be_bou
         goal_result_binding_enabled=True,
         clock=lambda: NOW,
     )
-    select = lambda ids, refs=(): GoalSelectionRequestV1.build(
-        route=context.route,
-        grant=context.grant,
-        compilation=context.compilation,
-        selected_goal_ids=ids,
-        dependency_result_refs=refs,
-    )
+
+    def select(ids, refs=()):
+        return GoalSelectionRequestV1.build(
+            route=context.route,
+            grant=context.grant,
+            compilation=context.compilation,
+            selected_goal_ids=ids,
+            dependency_result_refs=refs,
+        )
+
     blocked = await executor.execute_goals(context, selection=select(("goal:2",)))
     assert (
         blocked.used_calls == 0 and blocked.results[0].status == "blocked" and not knowledge.calls

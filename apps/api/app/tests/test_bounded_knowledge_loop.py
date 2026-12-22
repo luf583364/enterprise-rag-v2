@@ -563,14 +563,17 @@ def test_real_scope_guard_pins_knowledge_release_without_breaking_old_records(
         "kb_ids": [] if change == "removed_kb" else ["policy"],
         "releases": {"policy": "release-new"},
     }
-    authorize = lambda: online.guard(
-        store,
-        run,
-        SimpleNamespace(user_id="owner", session_id="auth"),
-        SimpleNamespace(),
-        identities,
-        lambda _: current,
-    )
+
+    def authorize():
+        return online.guard(
+            store,
+            run,
+            SimpleNamespace(user_id="owner", session_id="auth"),
+            SimpleNamespace(),
+            identities,
+            lambda _: current,
+        )
+
     if change == "legacy":
         assert authorize()["run_id"] == run
     else:

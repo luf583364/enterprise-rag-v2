@@ -844,9 +844,10 @@ async def submit(
                 raise
             raise HTTPException(409, code) from None
         run_id = state["run_id"]
-        authorize = lambda snapshot=None: guard(
-            store, run_id, principal, container, identities, knowledge, snapshot
-        )
+
+        def authorize(snapshot=None):
+            return guard(store, run_id, principal, container, identities, knowledge, snapshot)
+
         authorize()
         if fresh:
             JOBS[run_id] = asyncio.create_task(

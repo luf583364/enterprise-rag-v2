@@ -517,11 +517,13 @@ class BoundedChatAgent:
             )
             else ()
         )
-        progress = lambda phase, status="running": (
-            self.progress(request_id, phase, status)
-            if request.execution_progress_version == "execution-task-progress.v2"
-            else None
-        )
+
+        def progress(phase, status="running"):
+            return (
+                self.progress(request_id, phase, status)
+                if request.execution_progress_version == "execution-task-progress.v2"
+                else None
+            )
 
         relayed = set()
 

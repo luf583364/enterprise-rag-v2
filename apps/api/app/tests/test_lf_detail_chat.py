@@ -233,7 +233,9 @@ def synthetic_detail_runtime(facts, routing, monkeypatch, now, scenario=None):
             revision=1,
         )
 
-    clock = lambda: now + timedelta(seconds=2)
+    def clock():
+        return now + timedelta(seconds=2)
+
     reader = LfOrderDetailExecution(
         detail_catalog(),
         Sql(),
