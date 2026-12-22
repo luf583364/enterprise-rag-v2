@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from "vue";
-import { BookOpen, Clock3, Database, Download, Eye, ShieldCheck } from "@lucide/vue";
+import { BookOpen, Clock3, Database, Download, Eye } from "@lucide/vue";
 import type { EChartsCoreOption } from "echarts/core";
 
 import DynamicResultTable from "@/components/DynamicResultTable.vue";
@@ -500,7 +500,6 @@ function closeReportPreview(): void {
         <span class="analysis-card__pulse" />
         <div>
           <strong>正在计算分析结果</strong>
-          <p>查询、统计与叙述校验正在依次执行。</p>
         </div>
       </div>
       <ChartPanel title="分析图表" :option="{}" :loading="true" :height="220" />
@@ -509,7 +508,6 @@ function closeReportPreview(): void {
     <template v-else-if="props.response">
       <header class="analysis-card__head">
         <div>
-          <p class="analysis-card__eyebrow"><ShieldCheck :size="14" /> 确定性分析</p>
           <h2>{{ presentation?.title ?? "分析结果" }}</h2>
         </div>
         <span v-if="props.response.fallback_used" class="analysis-card__badge">模板已回退</span>
@@ -548,7 +546,7 @@ function closeReportPreview(): void {
       </div>
 
       <div v-if="result" class="analysis-card__summary">
-        <p>{{ presentation?.summary ?? "本次结果由受治理查询确定性计算。" }}</p>
+        <p v-if="presentation?.summary">{{ presentation.summary }}</p>
         <details v-if="props.response.narrative">
           <summary>查看完整分析说明</summary>
           <p class="analysis-card__narrative">{{ props.response.narrative }}</p>
@@ -569,7 +567,7 @@ function closeReportPreview(): void {
         <div class="analysis-card__details-head">
           <div>
             <strong>范围内明细</strong>
-            <small>{{ props.response.detail.total_rows }} 条 · 仅显示权限允许字段</small>
+            <small>{{ props.response.detail.total_rows }} 条</small>
           </div>
           <button type="button" :disabled="detailLoading" @click="openDetailModal">
             {{ detailLoading ? "加载中..." : "查看明细" }}

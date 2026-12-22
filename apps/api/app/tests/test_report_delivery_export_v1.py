@@ -132,6 +132,25 @@ def test_four_formats_share_one_projection_one_render_model_and_provenance() -> 
     ]
 
 
+def test_report_separates_metric_units_without_editing_the_frozen_view_or_snapshot() -> None:
+    view = _answer_view()
+    grid = next(block for block in view.blocks if block.kind == "metric_grid")
+    snapshot = ReportDeliverySnapshotProjectorV1().project(
+        view,
+        created_by="owner-1",
+        created_by_role="analyst",
+    )
+    original = snapshot.model_dump()
+    rendered = ReportRenderService().build(snapshot)
+    assert [(item.display_value, item.unit) for item in rendered.kpis] == [
+        ("100", "CNY"),
+        ("120", "CNY"),
+    ]
+    assert [item.formatted_value for item in grid.items] == ["100 CNY", "120 CNY"]
+    assert snapshot.model_dump() == original
+    assert rendered.report.snapshot_content_hash == snapshot.content_hash
+
+
 def test_governed_narrative_survives_the_real_delivery_report_export_chain() -> None:
     result = ReportDeliveryExportServiceV1(
         projector=ReportDeliverySnapshotProjectorV1(governed_narratives_enabled=True),

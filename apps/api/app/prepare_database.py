@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import sqlite3
 import time
-from contextlib import closing, contextmanager
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -18,6 +17,7 @@ from alembic.script import ScriptDirectory
 from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
+from app.infrastructure.storage.file_lock import exclusive_file_lock
 
 API_ROOT = Path(__file__).resolve().parents[1]
 
@@ -64,32 +64,8 @@ def revisions(database: Path) -> tuple[str, ...]:
         )
 
 
-@contextmanager
 def migration_lock(database: Path):
-    database.parent.mkdir(parents=True, exist_ok=True)
-    with database.with_suffix(database.suffix + ".startup.lock").open("a+b") as lock:
-        lock.seek(0, 2)
-        if lock.tell() == 0:
-            lock.write(b"0")
-            lock.flush()
-        lock.seek(0)
-        if os.name == "nt":
-            import msvcrt
-
-            msvcrt.locking(lock.fileno(), msvcrt.LK_NBLCK, 1)
-            try:
-                yield
-            finally:
-                lock.seek(0)
-                msvcrt.locking(lock.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            try:
-                yield
-            finally:
-                fcntl.flock(lock, fcntl.LOCK_UN)
+    return exclusive_file_lock(database.with_suffix(database.suffix + ".startup.lock"))
 
 
 def check_integrity(database: Path) -> None:

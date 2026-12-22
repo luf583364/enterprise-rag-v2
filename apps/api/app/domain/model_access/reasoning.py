@@ -2,13 +2,14 @@
 from typing import Literal
 
 ReasoningEffort = Literal['none', 'low', 'high', 'max']
+GLM_THINKING_ONLY_MODELS = frozenset({'glm-5.3', 'glm-5.4'})
 
 
 def reasoning_levels(provider: str, model: str) -> tuple[ReasoningEffort, ...]:
-    # Official thinking-mode documentation checked 2026-11-04; no name inference.
+    # Use only documented provider/model pairs.
     if provider == 'deepseek' and model in {'deepseek-flash', 'deepseek-v4-pro'}:
         return ('none', 'low', 'high', 'max')
-    if provider == 'glm' and model == 'glm-5.3':
+    if provider == 'glm' and model in GLM_THINKING_ONLY_MODELS:
         return ('low', 'high', 'max')
     return ()
 

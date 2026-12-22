@@ -166,6 +166,34 @@ def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
     assert declined.status == "not_report"
 
 
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize("month", ["7月", "七月份"])
+def test_named_month_without_year_never_becomes_previous_completed_report(
+    interaction_enabled, month
+):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    resolver = ReportRequestResolver(sales_interaction_enabled=interaction_enabled)
+    result = resolver.resolve(envelope=_envelope(f"生成{month}销售月报"))
+    assert result.status == "clarify"
+    assert result.missing_requirement == "time_scope"
+    assert result.request is None
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize("month", ["去年7月", "2025年七月份", "2025年7月"])
+def test_report_month_uses_year_from_request(interaction_enabled, month):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    result = ReportRequestResolver(sales_interaction_enabled=interaction_enabled).resolve(
+        envelope=_envelope(f"生成{month}销售月报")
+    )
+    assert result.status == "resolved"
+    assert result.request.main_period.period_start.isoformat() == "2025-07-01"
+
+
 def test_v2_exact_windows_reach_evidence_analysis_and_presentation(monkeypatch):
     from app.tests.test_governed_sales_evidence_pipeline import _standard_result
     from app.tests.test_governed_sales_analysis import _coordinator

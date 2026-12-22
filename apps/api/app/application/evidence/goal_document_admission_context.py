@@ -396,6 +396,12 @@ def build_goal_document_admission_context(
                     goal,
                     query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,
                     enabled=knowledge_undated_content_v1,
+                    bound_content=candidate.content if (
+                        binding is not None
+                        and instance.document_ids == (binding.document_id,)
+                        and len(route.goals) == len(goal.subjects) == 1
+                        and tuple(observed) == (goal.subjects[0].subject_id,)
+                    ) else None,
                 )
                 else "DOCUMENT_BUSINESS_DATE_UNKNOWN",
             )
@@ -416,7 +422,7 @@ def build_goal_document_admission_context(
                 enabled=True,
             )
         ):
-            matched = []
+            matched = set(observed)
             content = candidate.content
             headings = section_headings.get(
                 (candidate.node_id, content.file_id, content.table_id, content.row_id), ()
@@ -439,7 +445,7 @@ def build_goal_document_admission_context(
                             section_heading_candidate_id=source.candidate_id if source is not candidate else None,
                         )
                     )
-                    matched.append(subject.subject_id)
+                    matched.add(subject.subject_id)
             observed = tuple(sorted(matched))
         items.append(
             GoalDocumentAdmissionItemV1(

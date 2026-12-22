@@ -47,7 +47,7 @@ from app.tests.test_route_plan_cutover import (
 
 def _chat_case(tmp_path, monkeypatch, *, owner_denied=False, mixed=False, malformed=False, question=None,
                shipment_allowed=None, capture=None, detail_facts=None, agent_turns=None,
-               targeted=False):
+               targeted=False, sales_store=None, order_calculation_enabled=False):
     _enable_shared_context(monkeypatch)
     monkeypatch.setattr(
         "app.application.conversation.chat_service.get_settings",
@@ -82,7 +82,7 @@ def _chat_case(tmp_path, monkeypatch, *, owner_denied=False, mixed=False, malfor
                 "objective": query[boundary:], "standalone_query": query[boundary:], "output_intent": "list",
                 "requirement_span": {"start": boundary, "end": len(query)}, "confidence": 1.0})
     model = _Model("{invalid" if malformed else candidate)
-    store = _store(tmp_path)
+    store = sales_store if sales_store is not None else _store(tmp_path)
     scope_resolver = TemporaryAttachmentScopeResolver(store)
     routing = _service(
         model,
@@ -90,6 +90,8 @@ def _chat_case(tmp_path, monkeypatch, *, owner_denied=False, mixed=False, malfor
         attachment_full_text_analysis_enabled=True,
         attachment_targeted_retrieval_enabled=targeted,
         temporary_attachment_scope_resolver=scope_resolver,
+        sales_report_specialist_enabled=sales_store is not None,
+        order_calculation_enabled=order_calculation_enabled,
     )
     routing._multi_goal_route_entry_enabled = True
     routing.attachment_shipment_continuation_enabled = targeted
@@ -196,6 +198,8 @@ def _chat_case(tmp_path, monkeypatch, *, owner_denied=False, mixed=False, malfor
         )
         capture["verification_requests"] = completion.requests
     primary = ObservedPrimary(
+        order_calculation_enabled=order_calculation_enabled,
+        sales_report_specialist_enabled=sales_store is not None,
         runtime_data_profile_id="temporary-attachment-profile",
         execution_compiler=AttachmentFullTextExecutionPlanCompiler(
             scope_resolver,
@@ -330,6 +334,21 @@ def test_mixed_attachment_requirement_chat_refuses_without_flattening_or_executi
     assert len(model.calls) == len(plans) == 1
     assert "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE" in plans[0].reason_codes
     assert plans[0].grant is None and not calls and not results and not delivered
+    assert all(not event.items for event in events if isinstance(event, CitationsEvent))
+    assert isinstance(events[-1], DoneEvent)
+
+
+@pytest.mark.parametrize("question", [
+    "按订单号逐笔核对附件与系统里同一期间的订单。分别列一致、金额不同、仅附件有、仅系统有、无法唯一匹配。",
+    "解释本月销售变化，核对上传的订单明细和正式系统，结合适用制度给总经理简报，并标明尚不能证明的原因。",
+])
+def test_system_order_reconciliation_cannot_degrade_to_an_attachment_answer(tmp_path, monkeypatch, question):
+    # The default model fixture would accept the complete text as one attachment goal.
+    events, model, plans, calls, results, delivered = _chat_case(tmp_path, monkeypatch, question=question)
+    assert not model.calls and len(plans) == 1
+    assert "MULTI_GOAL_RESOURCE_BINDING_UNAVAILABLE" in plans[0].reason_codes
+    assert plans[0].grant is None and not calls and not results and not delivered
+    assert "本次未执行" in _answer_text(events)
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
     assert isinstance(events[-1], DoneEvent)
 

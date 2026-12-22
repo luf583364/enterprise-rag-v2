@@ -43,11 +43,7 @@ function statusLabel(status: DatasourceStatus): string {
 
 <template>
   <div>
-    <ConsolePageHeader
-      crumb="知识与资源"
-      title="数据源"
-      subtitle="查看已接入的数据来源，并管理人员和部门的查询权限。"
-    >
+    <ConsolePageHeader title="数据源">
       <template #actions>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
       </template>

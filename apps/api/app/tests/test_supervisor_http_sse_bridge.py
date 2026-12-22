@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 
 from app.api import chat as chat_api
 from app.api import bounded_agent as bounded_agent_api
+from app.api import sessions as sessions_api
 from app.application.conversation.session_message_service import SessionMessageService
 from app.application.orchestration import bounded_agent_online as online
 from app.core.config import FeatureFlags
@@ -160,12 +161,20 @@ def test_supervisor_http_sse_bridge_persists_one_run_and_one_event_tail(tmp_path
     monkeypatch.setattr(online, "sessions", lambda *_args: service)
     monkeypatch.setattr(online, "guard", lambda store, run_id, *_args: store.read(run_id))
     monkeypatch.setattr(bounded_agent_api, "build_agent", lambda *_args: FakeAgent())
+    monkeypatch.setattr(bounded_agent_api, "get_settings", lambda: settings)
+    monkeypatch.setattr(bounded_agent_api, "get_container", lambda: container)
+    monkeypatch.setattr(bounded_agent_api, "get_identity_service", lambda _: None)
+    monkeypatch.setattr(bounded_agent_api, "guard", lambda store, run_id, *_: store.read(run_id))
     monkeypatch.setattr(chat_api, "get_identity_service", lambda _settings: None)
     app.dependency_overrides[chat_api.get_container] = lambda: container
     app.dependency_overrides[chat_api.get_settings] = lambda: settings
     app.dependency_overrides[chat_api.resolve_chat_memory_principal] = lambda: principal
     app.dependency_overrides[chat_api.resolve_role] = lambda: "system"
     app.dependency_overrides[require_flag("chat_api")] = lambda: None
+    app.dependency_overrides[require_flag("bounded_chat_agent_v1")] = lambda: None
+    app.dependency_overrides[bounded_agent_api.require_authenticated] = lambda: principal
+    app.dependency_overrides[sessions_api.resolve_session_principal] = lambda: principal
+    app.dependency_overrides[sessions_api.get_session_message_service] = lambda: session_service
 
     try:
         with TestClient(app) as client:
@@ -179,10 +188,14 @@ def test_supervisor_http_sse_bridge_persists_one_run_and_one_event_tail(tmp_path
                     "stream": True,
                 },
             )
+            assert response.status_code == 200
+            run_id = response.headers["x-agent-run-id"]
+            detail = client.get(f"/api/chat/agent-runs/{run_id}")
+            tail = client.get(f"/api/chat/agent-runs/{run_id}/events?after=2")
+            history = client.get("/api/sessions/supervisor-http-session/messages")
+            assert detail.status_code == tail.status_code == history.status_code == 200
 
-        assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
-        assert response.headers["x-agent-run-id"]
         observed = _events(response.text)
         assert [event["type"] for event in observed] == [
             "start",
@@ -192,6 +205,17 @@ def test_supervisor_http_sse_bridge_persists_one_run_and_one_event_tail(tmp_path
             "done",
         ], observed
         assert observed[1]["progress"]["supervisor_plan"]["plan_hash"] == "a" * 64
+        task = detail.json()
+        saved = history.json()[-1]
+        assert task["status"] == "completed" and saved["delivery_status"] == "complete"
+        assert task["run_id"] == run_id == observed[1]["progress"]["agent_run_id"]
+        assert task["session_id"] == saved["session_id"] == observed[0]["session_id"]
+        assert task["request_id"] == saved["request_id"] == observed[-1]["request_id"]
+        assert _events(tail.text) == observed[2:]
+        assert saved["content"] == observed[3]["content"]
+        restored = saved["structured_result"]["answer_view_model"]
+        assert restored["content_hash"] == observed[2]["view_model"]["content_hash"]
+        assert restored["citations"] == observed[2]["view_model"]["citations"]
 
         state = online.store_for(settings).read(response.headers["x-agent-run-id"])
         assert state["runner_id"] == "deep-agents-supervisor.v1"

@@ -132,6 +132,9 @@ class SqliteResourceAuthorizationStore:
                         )
                     )
                 )
+            active_kbs = set(session.scalars(
+                select(KnowledgeBaseRow.kb_id).where(KnowledgeBaseRow.status == "active")
+            ))
             grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow)
                 .where(
@@ -168,6 +171,7 @@ class SqliteResourceAuthorizationStore:
                 )
                 if (
                     not resource_id
+                    or (kind is ResourceType.KNOWLEDGE_BASE and resource_id not in active_kbs)
                     or (
                         kind is ResourceType.DATABASE_SOURCE
                         and resource_id not in self._database_source_ids
@@ -260,7 +264,7 @@ class SqliteResourceAuthorizationStore:
                         subject_type="ROLE",
                         subject_id=assignment.role_id,
                     )
-                    for kb_id in session.scalars(select(KnowledgeBaseRow.kb_id)).all():
+                    for kb_id in sorted(active_kbs):
                         source_map[(ResourceType.KNOWLEDGE_BASE, kb_id)].append(lineage)
                     for source_id in self._database_source_ids:
                         source_map[(ResourceType.DATABASE_SOURCE, source_id)].append(lineage)
@@ -379,7 +383,8 @@ class SqliteResourceAuthorizationStore:
             raise ValueError("user_grant_valid_until_required")
         active_window = (start is None or start <= now) and (end is None or end > now)
         with self._sessions() as session:
-            if session.get(KnowledgeBaseRow, knowledge_base_id) is None:
+            kb = session.get(KnowledgeBaseRow, knowledge_base_id)
+            if kb is None or kb.status != "active":
                 raise ValueError("knowledge_base_not_found")
             if session.get(UserRow, subject_id) is None and subject_type == "USER":
                 raise ValueError("resource_grant_preview_subject_invalid")

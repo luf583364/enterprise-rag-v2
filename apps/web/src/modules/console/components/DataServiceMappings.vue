@@ -17,21 +17,19 @@ const selected = computed(() => props.items.find(item => item.source_id === sele
       <button type="button" :aria-pressed="view === 'published'" @click="view = 'published'">已发布绑定</button>
       <button type="button" :aria-pressed="view === 'associations'" @click="view = 'associations'">关联</button>
       <button type="button" :aria-pressed="view === 'example'" @click="view = 'example'">关系图示例</button>
-      <span class="hub-muted">{{ view === 'example' ? '演示数据仅供布局参考' : '关联定义与 Agent 执行共用版本' }}</span>
+      <span v-if="view === 'example'" class="hub-muted">演示数据仅供布局参考</span>
     </div>
     <DataServiceRelationshipExample v-if="view === 'example'" />
     <AssociationManager v-else-if="view === 'associations'" />
     <template v-else>
-    <div class="mapping-summary"><Info :size="18" /><strong>仅已批准、已发布的来源绑定摘要</strong><span class="hub-muted">{{ sectionLabels[status] }}</span></div>
-    <div class="mapping-layout">
-      <section class="hub-panel mapping-table-panel">
-        <header class="hub-panel-header"><h2><GitBranch :size="18" />业务映射目录</h2><span class="hub-muted">{{ items.length }} 项可见摘要</span></header>
-        <div class="hub-table-scroll" tabindex="0" role="region" aria-label="已发布绑定列表，可横向滚动"><table class="hub-table mapping-table"><thead><tr><th scope="col">资源 / 来源</th><th scope="col">已批准绑定数</th><th scope="col">Registry 发布版本</th><th scope="col">已发布指标引用</th></tr></thead><tbody><tr v-for="item in items" :key="item.source_id" :class="{ selected: selected?.source_id === item.source_id }"><th scope="row"><button type="button" class="hub-text-button" :aria-pressed="selected?.source_id === item.source_id" @click="selectedSource = item.source_id">{{ resourceName(item.resource_key) }} · {{ item.source_id }}</button></th><td>{{ item.reviewed_binding_count }}</td><td>{{ item.registry_release_ref.version ?? '未知' }}</td><td>{{ item.metric_ids.join(' / ') || '无同源已发布指标引用' }}</td></tr></tbody></table></div>
-        <div v-if="!items.length" class="hub-empty" role="status"><FileText :size="24" /><h3>无当前可见的已发布绑定</h3><p>{{ sectionLabels[status] }}；不显示草稿或候选关系。</p></div>
-        <footer class="hub-panel-footer">不从绑定数量、名称或同名字段推导跨源关系。</footer>
-      </section>
-      <aside class="hub-panel" aria-label="映射选择详情"><header class="hub-panel-header"><h2><Info :size="18" />绑定摘要详情</h2></header><div class="selection-body"><template v-if="selected"><h3>{{ resourceName(selected.resource_key) }}</h3><dl><div><dt>来源</dt><dd>{{ selected.source_id }}</dd></div><div><dt>发布 ID</dt><dd>{{ selected.registry_release_ref.id }}</dd></div><div><dt>版本</dt><dd>{{ selected.registry_release_ref.version }}</dd></div><div><dt>定义 hash</dt><dd>{{ selected.registry_release_ref.definition_hash ?? '未提供' }}</dd></div></dl></template><p class="selection-note">当前合同未提供实体关系边、关联键、粒度、授权或跨源执行证据。绑定已发布不代表销售与物流已经打通，不展示可执行关系图。</p></div></aside>
-    </div>
+      <div class="mapping-layout">
+        <section class="hub-panel mapping-table-panel">
+          <header class="hub-panel-header"><h2><GitBranch :size="18" />业务映射目录</h2><span class="hub-muted">{{ items.length }} 项可见摘要</span></header>
+          <div class="hub-table-scroll" tabindex="0" role="region" aria-label="已发布绑定列表，可横向滚动"><table class="hub-table mapping-table"><thead><tr><th scope="col">资源 / 来源</th><th scope="col">已批准绑定数</th><th scope="col">Registry 发布版本</th><th scope="col">已发布指标引用</th></tr></thead><tbody><tr v-for="item in items" :key="item.source_id" :class="{ selected: selected?.source_id === item.source_id }"><th scope="row"><button type="button" class="hub-text-button" :aria-pressed="selected?.source_id === item.source_id" @click="selectedSource = item.source_id">{{ resourceName(item.resource_key) }} · {{ item.source_id }}</button></th><td>{{ item.reviewed_binding_count }}</td><td>{{ item.registry_release_ref.version ?? '未知' }}</td><td>{{ item.metric_ids.join(' / ') || '无同源已发布指标引用' }}</td></tr></tbody></table></div>
+          <div v-if="!items.length" class="hub-empty" role="status"><FileText :size="24" /><h3>无当前可见的已发布绑定</h3><p>{{ sectionLabels[status] }}</p></div>
+        </section>
+        <aside class="hub-panel" aria-label="映射选择详情"><header class="hub-panel-header"><h2><Info :size="18" />绑定摘要详情</h2></header><div class="selection-body"><template v-if="selected"><h3>{{ resourceName(selected.resource_key) }}</h3><dl><div><dt>来源</dt><dd>{{ selected.source_id }}</dd></div><div><dt>发布 ID</dt><dd>{{ selected.registry_release_ref.id }}</dd></div><div><dt>版本</dt><dd>{{ selected.registry_release_ref.version }}</dd></div><div><dt>定义 hash</dt><dd>{{ selected.registry_release_ref.definition_hash ?? '未提供' }}</dd></div></dl></template></div></aside>
+      </div>
     </template>
   </div>
 </template>

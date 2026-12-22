@@ -1,5 +1,16 @@
 # enterprise-rag-v2
 
+[打开交互演示](https://trade-desk-rag-lab-261210.shuker001.chatgpt.site/login?v=0.5.2) · 点击「进入工作台」，在智能对话中选择一个合成场景。展开回答上方的处理记录，可以查看自动选库、引用、主 Agent 派工与子 Agent 执行。
+
+| 场景 | 可以体验的功能 |
+| --- | --- |
+| 跨库知识问答 | 从两座已发布的知识库自动选库，查看回答依据和引用原文 |
+| 多 Agent 生成报告 | 销售、物流与知识子任务分工，报表子助手汇总经营报告 |
+| 业务指标比较与澄清 | 核对季度数据和口径，补齐时间条件后继续查询 |
+| 模型选择与用途分配 | 切换模拟回答模型和推理等级，在配置页调整临时草稿 |
+
+演示数据在浏览器内运行，覆盖 336 笔订单、420 票发运、168 条外贸记录和两座知识库。业务看板、知识库试检索及管理页面也可体验。详见 [演示说明](apps/web/showcase/README.md)。
+
 **Current release: `v0.5.1`** · Enterprise AI assistant for governed RAG,
 business-data lookup, descriptive analytics, and report delivery. Clean rebuild
 of V1 (`E:/TraeWorkStation/AICustomerService/demo`, frozen at tag

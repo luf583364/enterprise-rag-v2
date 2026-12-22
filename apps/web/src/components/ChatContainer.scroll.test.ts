@@ -34,6 +34,16 @@ function mounted() {
 async function flush() { await nextTick(); await nextTick(); }
 
 describe("manual reading position during streaming", () => {
+  it("continues following after layout shrink clamps the position to the new bottom", async () => {
+    const { props, bindings, element } = mounted();
+    element.scrollHeight = 600;
+    element.scrollTop = 400;
+    bindings.updateScrollState();
+    element.scrollHeight = 900;
+    props.messages[0]!.content += " more output";
+    await flush();
+    expect(element.scrollTo).toHaveBeenLastCalledWith({ top: 900, behavior: "auto" });
+  });
   it("locates a persisted notification target once and keeps later results from snapping back", async () => {
     const { props, bindings, element } = mounted();
     class Target { getBoundingClientRect() { return { top: 30 }; } }

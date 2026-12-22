@@ -314,10 +314,33 @@ def test_data_evidence_scope_preserves_v2_source_identity(monthly):
 def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
     values, unit, required, absent
 ):
+    from app.domain.agent_run.monthly_delivery_narrative import monthly_delivery_narrative
+
+    snapshot = _monthly_snapshot(values, unit)
+    text = monthly_delivery_narrative(snapshot)
+    assert all(word in text for word in required)
+    assert all(word not in text for word in absent)
+    assert "同比增长" not in text or "不代表同比增长" in text
+    sections = dict(
+        output_narrative_sections(
+            SimpleNamespace(
+                verified_snapshot=snapshot,
+                explanation=None,
+                findings=(),
+            )
+        )
+    )
+    if len(values) == 6:
+        assert "基数为零或负数，不作增长率解读" in sections["季度对照说明"]
+        assert "增加" not in sections["季度对照说明"]
+    else:
+        assert "季度对照说明" not in sections or "较 2025-Q" not in sections["季度对照说明"]
+
+
+def _monthly_snapshot(values, unit, *, comparison=None):
     from datetime import date
     from decimal import Decimal
-    from app.domain.analytics.monthly_summary import monthly_statistics
-    from app.domain.agent_run.monthly_delivery_narrative import monthly_delivery_narrative
+    from app.domain.analytics.monthly_summary import calendar_half_statistics, monthly_statistics
 
     points = tuple((date(2025, index + 1, 1), Decimal(value)) for index, value in enumerate(values))
     ids = tuple(f"e{index}" for index in range(len(points)))
@@ -331,6 +354,9 @@ def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
             unit=unit,
         )
     ]
+    statistics = monthly_statistics(points, unit=unit)
+    if comparison == "calendar_halves":
+        statistics += calendar_half_statistics(points, unit=unit)
     calculations += [
         SimpleNamespace(
             formula_id=item.formula_id,
@@ -338,7 +364,7 @@ def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
             result_decimal=item.value,
             unit=item.unit,
         )
-        for item in monthly_statistics(points, unit=unit)
+        for item in statistics
     ]
     items = [
         SimpleNamespace(
@@ -351,23 +377,32 @@ def test_fallback_does_not_overstate_single_month_ties_negative_or_unknown_unit(
         )
         for eid, (month, value) in zip(ids, points)
     ]
-    snapshot = SimpleNamespace(
+    return SimpleNamespace(
         calculations=calculations,
-        analysis_input=SimpleNamespace(evidence=SimpleNamespace(items=items),
-                                       directive=SimpleNamespace(period_comparison=None)),
+        analysis_input=SimpleNamespace(
+            evidence=SimpleNamespace(items=items),
+            directive=SimpleNamespace(period_comparison=comparison),
+        ),
     )
-    text = monthly_delivery_narrative(snapshot)
-    assert all(word in text for word in required)
-    assert all(word not in text for word in absent)
-    assert "同比增长" not in text or "不代表同比增长" in text
-    sections = dict(output_narrative_sections(SimpleNamespace(
-        verified_snapshot=snapshot, explanation=None, findings=(),
-    )))
-    if len(values) == 6:
-        assert "基数为零或负数，不作增长率解读" in sections["季度对照说明"]
-        assert "增加" not in sections["季度对照说明"]
+
+
+@pytest.mark.parametrize("base", ["0", "-2", "4"])
+def test_half_year_lead_uses_verified_amount_year_and_available_change(base):
+    snapshot = _monthly_snapshot([base] * 6 + ["2"] * 6, "CNY", comparison="calendar_halves")
+    output = SimpleNamespace(
+        verified_snapshot=snapshot,
+        explanation=None,
+        findings=(),
+    )
+    ((title, text),) = output_narrative_sections(output, concise=True, comparison_lead=True)
+    assert title == "2025年销售额 · 上下半年对比"
+    assert "下半年合计 12.00 元" in text
+    assert "不代表同比" in text
+    if base == "4":
+        assert "-50.00%" in text
     else:
-        assert "季度对照说明" not in sections or "较 2025-Q" not in sections["季度对照说明"]
+        assert "%" not in text and "不提供增长率" in text
+    assert output_narrative_sections(output, concise=True)[0][0] == "一句话结论"
 
 
 def test_no_chart_promise_when_delivery_row_budget_omits_chart(monthly):
@@ -434,6 +469,7 @@ def test_chat_presentation_intent_selects_existing_shapes(query, shapes):
 @pytest.mark.parametrize("monthly", [
     {"requested_output_shapes": ("answer",)},
     {"requested_output_shapes": ("answer", "table")},
+    {"requested_output_shapes": ("answer", "chart")},
     {"requested_output_shapes": ("answer", "table", "chart")},
 ], indirect=True)
 def test_chat_composition_selects_verified_content_and_disabled_mode_restores_old_output(monthly):
@@ -458,13 +494,14 @@ def test_chat_composition_selects_verified_content_and_disabled_mode_restores_ol
     assert all(block.binding.calculation_ids and block.binding.evidence_ids for block in summaries)
     shapes = output.verified_snapshot.analysis_input.directive.requested_output_shapes
     assert any(block.kind == "chart" for block in answer.blocks) == ("chart" in shapes)
-    assert any(block.kind == "data_table" for block in answer.blocks) == ("table" in shapes)
+    assert any(block.kind == "data_table" for block in answer.blocks) == ("table" in shapes or "chart" in shapes)
     if shapes == ("answer",):
         assert len(summaries) == 1 and "月均" not in summaries[0].body
         assert len(next(block for block in answer.blocks if block.kind == "metric_grid").items) == 1
     else:
         assert any(block.headline == "核心发现" for block in summaries)
-        assert all(block.visibility == "details" for block in answer.blocks if block.kind == "data_table")
+        table = next(block for block in answer.blocks if block.kind == "data_table")
+        assert table.visibility == ("details" if "chart" in shapes else "primary")
         assert "不能判断变化的业务原因" in "".join(block.body for block in summaries)
     _, old, _ = deliver(False)
     assert next(block.body for block in old.blocks if block.kind == "summary") == output_narrative(output)

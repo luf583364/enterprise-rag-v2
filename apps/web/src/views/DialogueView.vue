@@ -3,11 +3,13 @@ import { saveAttachmentBlob } from "@/utils/attachmentPresentation";
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { CircleAlert, History, Paperclip, Plus, X } from "@lucide/vue";
+import { CircleAlert, History, MessageCirclePlus, PanelLeftClose, PanelLeftOpen, Paperclip, X } from "@lucide/vue";
 import "@/styles/floatingDrawer.css";
 import "@/styles/agentConversation.css";
 
 import ChatContainer from "@/components/ChatContainer.vue";
+import ExecutionTaskProgress from "@/components/ExecutionTaskProgress.vue";
+import { activityAuditScope, activityRequestId } from "@/components/dialogue/dialogueActivity";
 import SessionRail from "@/components/SessionRail.vue";
 import brandSeal from "@/assets/dhe-brand-seal-sidebar.png";
 import ChatEvidencePanel from "@/components/chat-home/ChatEvidencePanel.vue";
@@ -31,6 +33,7 @@ import {
 import { useResizableRail } from "@/composables/useResizableRail";
 import { useDialogueStore } from "@/stores/dialogue";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import { useSessionsStore } from "@/stores/sessions";
 import type {
@@ -47,9 +50,12 @@ import { dialogueTitle } from "@/utils/dialogueTitle";
 import { chatAttachmentJobError } from "@/utils/chatAttachmentJobPresentation";
 import { validateUploadFile } from "@/utils/uploadFileValidation";
 
-const emit = defineEmits<{ welcome: [] }>();
+const showcaseScenarios: { id: string; label: string; question: string }[] =
+  import.meta.env.VITE_SHOWCASE_SCENARIOS ? JSON.parse(import.meta.env.VITE_SHOWCASE_SCENARIOS) : [];
+
 const dialogue = useDialogueStore();
 const auth = useAuthStore();
+const ask = useAppDialog();
 const sessions = useSessionsStore();
 const route = useRoute();
 const router = useRouter();
@@ -58,6 +64,7 @@ const draft = computed({
   set: (value: string) => { dialogue.draft = value; },
 });
 const composerRef = ref<InstanceType<typeof DialogueComposer> | null>(null);
+const welcomeTitle = ref<HTMLHeadingElement | null>(null);
 const clarificationError = ref("");
 const composerClarification = computed(() => {
   const pending = dialogue.pendingClarification;
@@ -126,14 +133,27 @@ const workspaceRail = useResizableRail({
   maxWidth: 320,
   collapsedWidth: 0,
 });
-workspaceRail.collapsed.value = true;
+const historyMedia = typeof window === "undefined" ? undefined : window.matchMedia("(max-width: 600px)");
+const compactHistory = ref(historyMedia?.matches ?? false);
+const compactHistoryOpen = ref(false);
+const historyExpanded = computed(() =>
+  compactHistory.value ? compactHistoryOpen.value : !workspaceRail.collapsed.value,
+);
+function updateHistoryViewport(event: MediaQueryListEvent): void {
+  compactHistory.value = event.matches;
+  compactHistoryOpen.value = false;
+}
+historyMedia?.addEventListener("change", updateHistoryViewport);
+onBeforeUnmount(() => historyMedia?.removeEventListener("change", updateHistoryViewport));
+
 const headerReady = ref(false);
 const historyButton = ref<HTMLButtonElement | null>(null);
 async function toggleHistory(): Promise<void> {
-  workspaceRail.toggleCollapsed();
+  if (compactHistory.value) compactHistoryOpen.value = !compactHistoryOpen.value;
+  else workspaceRail.toggleCollapsed();
   await nextTick();
-  if (workspaceRail.collapsed.value) historyButton.value?.focus();
-  else document.querySelector<HTMLElement>('#dialogue-history button')?.focus();
+  if (!historyExpanded.value) historyButton.value?.focus();
+  else document.querySelector<HTMLElement>('#dialogue-history :is(button, input):enabled')?.focus();
 }
 
 const dialogueSessions = computed(() => sessions.sessionsByType("dialogue").map(session => {
@@ -170,19 +190,10 @@ const attachmentUploadBusy = computed(
       ["uploading", "processing"].includes(attachment.status),
     ),
 );
+const sessionActionsLocked = computed(() => attachmentUploadBusy.value || sessions.isHydrating || dialogue.networkChanging);
 const historySyncBlocked = computed(
   () => sessions.isHydrating || Boolean(sessions.hydrationError || dialogue.historyLoadError),
 );
-let initialSidebarPending = true;
-watch(() => sessions.isHydrating, (hydrating) => {
-  if (hydrating || !initialSidebarPending) return;
-  initialSidebarPending = false;
-  if (!hasMessages.value && !historySyncBlocked.value) enterWelcome();
-}, { immediate: true });
-function enterWelcome(): void {
-  workspaceRail.collapsed.value = true;
-  emit("welcome");
-}
 const historySyncMessage = computed(
   () => sessions.hydrationError || dialogue.historyLoadError,
 );
@@ -229,6 +240,8 @@ const evidenceTrace = computed<TraceState>(() => {
   return evidenceAssistant.value?.traceSnapshot ?? frozenMessageTrace(evidenceAssistant.value);
 });
 const selectedKnowledgeName = "已授权企业知识";
+const recordRequest = computed(() => evidenceAssistant.value && activityRequestId(evidenceAssistant.value));
+const recordAuditScope = computed(() => activityAuditScope(auth));
 const evidenceIsStreaming = computed(
   () => dialogue.isStreaming && evidenceAssistant.value?.status === "streaming",
 );
@@ -278,8 +291,11 @@ watch(
   },
   { immediate: true },
 );
-watch(() => dialogue.networkBinding?.revision, () => {
-  if (viewActive && dialogue.networkBinding) void dialogue.prepareNetworkAvailability();
+// Wait for the binding response and its matching catalog to reach the store together.
+watch([() => dialogue.networkBinding?.revision, () => dialogue.networkChanging], ([, changing]) => {
+  if (viewActive && !changing && dialogue.networkBinding && dialogue.networkState !== "error") {
+    void dialogue.prepareNetworkAvailability();
+  }
 });
 watch(() => auth.identityRevision, () => {
   draft.value = "";
@@ -308,17 +324,19 @@ function captureWorkspaceRequest(sessionId = sessions.activeDialogueSessionId): 
 }
 
 async function createNewSession(): Promise<void> {
-  if (sessions.isHydrating || dialogue.networkChanging || attachmentUploadBusy.value) return;
+  if (sessionActionsLocked.value) return;
   if (dialogue.networkState === "ready") {
     const method = dialogue.networkBinding?.answer_method ?? dialogue.networkAvailability?.default_answer_method;
-    if (method && await dialogue.createConversation(method)) enterWelcome();
-    return;
+    if (!method || !(await dialogue.createConversation(method))) return;
+  } else {
+    if (dialogue.networkState === "error" || dialogue.networkBinding) return;
+    const session = sessions.createSession("dialogue");
+    dialogue.selectSession(session.id);
+    selectedHistoricalAnalysisRef.value = null;
   }
-  if (dialogue.networkState === "error" || dialogue.networkBinding) return;
-  const session = sessions.createSession("dialogue");
-  dialogue.selectSession(session.id);
-  selectedHistoricalAnalysisRef.value = null;
-  enterWelcome();
+  compactHistoryOpen.value = false;
+  await nextTick();
+  welcomeTitle.value?.focus();
 }
 
 async function ensureDefaultAnswerMethod(): Promise<void> {
@@ -359,10 +377,6 @@ function deleteSession(sessionId: string): void {
   if (result.deletedWasActive) {
     sessionAttachments.value = [];
   }
-}
-
-function renameSession(sessionId: string, title: string): void {
-  sessions.renameSession(sessionId, title);
 }
 
 function consumeHomeQuestion(): void {
@@ -626,7 +640,7 @@ async function previewAttachment(item: ChatAttachmentItem): Promise<void> {
   } catch (error) {
     previewWindow?.close();
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法打开");
+    void ask({ title: "附件打开失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   }
 }
 
@@ -642,7 +656,7 @@ async function downloadAttachment(item: ChatAttachmentItem): Promise<void> {
     saveAttachmentBlob(blob, item.file_name);
   } catch (error) {
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法下载");
+    void ask({ title: "附件下载失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   }
 }
 
@@ -666,7 +680,7 @@ async function removeSessionAttachment(item: ChatAttachmentItem): Promise<void> 
     );
   } catch (error) {
     if (!isCurrent()) return;
-    window.alert(error instanceof Error ? error.message : "附件暂时无法删除");
+    void ask({ title: "附件删除失败", message: error instanceof Error ? error.message : "请稍后重试。", notice: true, confirmLabel: "知道了" });
   } finally {
     if (isCurrent()) deletingAttachmentRef.value = null;
   }
@@ -1094,33 +1108,36 @@ watch(() => [route.query.notification_session, route.query.notification_message,
 <template>
   <section class="dialogue-page agent-report" :style="workspaceRail.style.value">
   <Teleport v-if="headerReady" to="#dialogue-header-start">
-    <button class="dialogue-header-button new-dialogue" type="button" aria-label="新建对话" :disabled="attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging" @click="createNewSession"><Plus v-if="hasMessages" :size="18" />新对话</button>
+    <button ref="historyButton" class="dialogue-header-button history-button" type="button"
+      aria-label="历史记录" :title="historyExpanded ? '收起历史记录' : '展开历史记录'"
+      :aria-expanded="historyExpanded" aria-controls="dialogue-history" @click="toggleHistory">
+      <PanelLeftOpen v-if="!historyExpanded" :size="18" aria-hidden="true" />
+      <PanelLeftClose v-else :size="18" aria-hidden="true" />
+    </button>
+    <button v-if="!historyExpanded" class="dialogue-header-button new-dialogue" type="button"
+      :disabled="sessionActionsLocked" @click="createNewSession">
+      <MessageCirclePlus :size="18" aria-hidden="true" />新建对话
+    </button>
   </Teleport>
-  <Teleport v-if="headerReady" to="#dialogue-header-actions">
-    <button ref="historyButton" class="dialogue-header-button" type="button" :aria-expanded="!workspaceRail.collapsed.value" aria-controls="dialogue-history" @click="toggleHistory"><History :size="18" /><span>历史记录</span></button>
-  </Teleport>
-    <div v-if="!workspaceRail.collapsed.value" id="dialogue-history" class="history-panel" @keydown.esc.stop.prevent="toggleHistory">
+    <div v-if="historyExpanded" id="dialogue-history" class="history-panel" @keydown.esc.stop.prevent="toggleHistory">
     <SessionRail
       group-by-date
       title="对话记录"
       description=""
-      :collapsed="workspaceRail.collapsed.value"
-      create-label="新建对话"
       :sessions="dialogueSessions"
       :active-session-id="sessions.activeDialogueSessionId"
-      :actions-locked="attachmentUploadBusy || sessions.isHydrating || dialogue.networkChanging"
+      :actions-locked="sessionActionsLocked"
       :navigation-locked="attachmentUploadBusy"
       :unread-session-ids="dialogue.unreadSessionIds"
       :running-session-ids="dialogue.runningSessionIds"
+      :rename-session="sessions.renameSession"
       @create="createNewSession"
       @select="selectSession"
-      @rename="renameSession"
       @remove="deleteSession"
-      @toggle-collapse="toggleHistory"
     />
     </div>
     <div
-      v-if="!workspaceRail.collapsed.value"
+      v-if="historyExpanded && !compactHistory"
       class="workspace-rail-resizer"
       role="separator"
       aria-orientation="vertical"
@@ -1173,7 +1190,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
             :attachments="sessionAttachments"
             :submitting="dialogue.runningSessionIds.includes(dialogue.sessionId)"
             report-mode
-            :reading-paused="evidenceDrawerOpen"
+            :reading-paused="evidenceDrawerOpen || attachmentDrawerOpen"
             show-conversation-navigator
             @business-prompt="draft = $event; composerRef?.focus()"
             @reanalyze-attachment="reanalyzeAttachment"
@@ -1192,7 +1209,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
         </Transition>
       <section ref="composerRegion" class="composer-region" :class="{ 'agentos-empty': !hasMessages }">
         <div v-if="!hasMessages" class="empty-card">
-          <div class="welcome-heading"><img :src="brandSeal" class="welcome-emblem" alt="" /><h1 class="welcome-title">今天有什么需要一起完成？</h1></div>
+          <div class="welcome-heading"><img :src="brandSeal" class="welcome-emblem" alt="" /><h1 ref="welcomeTitle" class="welcome-title" tabindex="-1">今天有什么需要一起完成？</h1></div>
           <p v-if="!canUseKnowledge && !canUseAnalytics" class="welcome-access-note" role="status">{{ dialogueGuide.subtitle }}</p>
         </div>
         <DialogueComposer
@@ -1205,6 +1222,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
           :disabled="attachmentPreparationBusy || dialogue.networkBlocked || historySyncBlocked"
           :network-visible="networkVisible"
           :answer-method="dialogue.networkBinding?.answer_method"
+          :pending-answer-method="!attachmentPreparationBusy && !historySyncBlocked ? dialogue.pendingAnswerMethod : null"
           :answer-methods="dialogue.networkAvailability?.methods ?? []"
           :answer-model-id="dialogue.networkBinding?.answer_model_entry_id"
           :answer-models="answerModelOptions"
@@ -1242,6 +1260,16 @@ watch(() => [route.query.notification_session, route.query.notification_message,
           @retry-attachment="retryComposerAttachment"
           @send-message="submitWithAttachments"
         />
+        <section v-if="!hasMessages && showcaseScenarios.length" class="showcase-examples" aria-label="合成演示场景">
+          <div class="showcase-examples__heading">
+            <strong>合成演示</strong>
+            <RouterLink to="/admin/model-config">查看模型配置</RouterLink>
+          </div>
+          <div class="showcase-examples__actions">
+            <button v-for="scene in showcaseScenarios" :key="scene.id" type="button"
+              @click="draft = scene.question; composerRef?.focus()">{{ scene.label }}</button>
+          </div>
+        </section>
         <p v-if="attachmentPolicyNotice && composerAttachments.length" class="welcome-note attachment-policy-notice" role="status">{{ attachmentPolicyNotice }}</p>
         <div v-if="!hasMessages && sessionAttachments.length" class="welcome-start">
           <button v-if="sessionAttachments.length" type="button" class="session-attachment-trigger welcome-attachments"
@@ -1281,7 +1309,32 @@ watch(() => [route.query.notification_session, route.query.notification_message,
         :is-streaming="evidenceIsStreaming"
         :selected-citation-id="selectedCitationId"
         :highlight-citation-id="previewCitationId"
-      />
+      >
+        <template
+          v-if="evidenceDrawerOpen && evidenceAssistant && (evidenceAssistant.executionProgress ||
+            evidenceAssistant.supervisorState || evidenceAssistant.supervisorPlan || evidenceAssistant.traceSnapshot?.retrieval)"
+          #execution="{ elapsedMs, changeTab }"
+        >
+          <ExecutionTaskProgress
+            :key="evidenceAssistant.id"
+            record-only
+            @record-tab="changeTab"
+            :progress="evidenceAssistant.executionProgress"
+            :supervisor-plan="evidenceAssistant.supervisorPlan"
+            :supervisor-state="evidenceAssistant.supervisorState"
+            :answer-view="evidenceAssistant.answerView"
+            :result-status="evidenceAssistant.answerView?.status"
+            :result-reasons="evidenceAssistant.answerView?.reason_codes"
+            :session-id="dialogue.sessionId"
+            :request-id="recordRequest || undefined"
+            :audit-scope="recordAuditScope"
+            :retrieval="recordRequest ? evidenceAssistant.traceSnapshot?.retrieval : null"
+            :streaming="evidenceIsStreaming"
+            :fallback-elapsed-ms="recordRequest && recordRequest === evidenceTrace.requestId ? elapsedMs : null"
+            :interrupted="!evidenceIsStreaming && evidenceAssistant.executionProgress?.status === 'running'"
+          />
+        </template>
+      </ChatEvidencePanel>
       </div>
     </aside>
     </Teleport>
@@ -1308,7 +1361,10 @@ watch(() => [route.query.notification_session, route.query.notification_message,
 .dialogue-header-button:hover { background: var(--c-surface-2); }
 .dialogue-header-button:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
 .dialogue-header-button:disabled { opacity: .5; cursor: default; }
+.history-button { justify-content: center; width: 36px; height: 36px; color: var(--c-text-sub); }
+.history-button[aria-expanded="true"] { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .new-dialogue { font-weight: 600; }
+.new-dialogue:is(:hover, :focus-visible):not(:disabled) { background: var(--c-brand-soft); color: var(--c-brand-link); }
 .welcome-heading { display: flex; align-items: center; justify-content: center; gap: 12px; }
 .welcome-heading .welcome-emblem { width: 40px; height: 40px; flex: none; }
 .dialogue-main { grid-column: 2; }
@@ -1322,7 +1378,7 @@ watch(() => [route.query.notification_session, route.query.notification_message,
   .workspace-rail-resizer { display: none; }
 }
 .dialogue-page {
-  --chat-content-width: 900px;
+  --chat-content-width: 760px;
   --chat-start-width: var(--chat-content-width);
   position: relative;
   display: grid;
@@ -1386,7 +1442,6 @@ watch(() => [route.query.notification_session, route.query.notification_message,
   background: transparent;
 }
 
-.dialogue-main.is-welcome { --chat-start-width: 800px; }
 .dialogue-page :deep(.rail-head strong) { white-space: nowrap; font-size: var(--text-body); }
 
 .history-sync-notice {
@@ -1505,6 +1560,31 @@ h1 {
   padding: 16px 18px 12px;
 }
 .empty-dialogue-composer :deep(.composer-input) { min-height: 52px; }
+.showcase-examples {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 800px);
+  padding: 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-md);
+  background: var(--c-surface-soft);
+  font-size: var(--text-label);
+}
+.showcase-examples__heading, .showcase-examples__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.showcase-examples__heading { justify-content: space-between; }
+.showcase-examples button {
+  min-height: 35px;
+  padding: 4px 10px;
+  color: var(--c-text);
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-radius: var(--r-sm);
+  font: inherit;
+  cursor: pointer;
+}
+.showcase-examples button:hover { background: var(--c-brand-soft); border-color: var(--c-brand); }
+.showcase-examples a { color: var(--c-brand-link); }
+.showcase-examples p { margin: 0; color: var(--c-text-sub); }
 .empty-dialogue-composer :deep(.answer-method-picker summary) {
   border-color: transparent;
   color: var(--c-text-sub);

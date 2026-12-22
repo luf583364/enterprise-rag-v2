@@ -4,6 +4,7 @@ from app.domain.query_routing.lf_metric_intent import (
     classify_lf_report_intent,
     report_response_mode,
     requests_lf_fixed_sales_monthly_report,
+    select_lf_metric_intent,
 )
 
 
@@ -14,6 +15,22 @@ from app.domain.query_routing.lf_metric_intent import (
         "不用报表，分析销售变化就可以",
         "介绍《销售报告.docx》写了什么",
         "总结销售报告.pdf的内容",
+        "文件末尾是20200820的《有色市场调研》，首页的报告日期是几号？",
+        "对照行业周报《供应概况》和《需求概况》，两期库存差多少？",
+        "2022年电池市场报告中，两类材料的份额怎样变化？",
+        "请查销售月报里的销售总额。",
+        "根据上月的销售周报，说明利润变化。",
+        "运营月报里写的报告时间是哪天？",
+        "请不要生成报告，只提取周报的发布日期。",
+        "根据周报中的数字生成趋势图。",
+        "从上次的季报里，能否确认报告期？",
+        "提取月报内的订单数量并导出表格。",
+        "请在销售月报中查出销售额。",
+        "下面是产品周报，请总结正文。",
+        "2024年报告中回收率是多少？",
+        "本月报告中写了什么？",
+        "上周报表里的订单数是多少？",
+        "请比较两个版本报告的结论。",
         "最近一个月销售怎么样",
     ],
 )
@@ -30,6 +47,9 @@ def test_inline_or_source_title_does_not_request_a_report(query):
         "销售周报",
         "不要周报，要销售月报",
         "请帮我生成销售报告.pdf",
+        "请在销售报告中列出本期明细。",
+        "制作销售月报《上月经营情况》。",
+        "依据行业周报中的数字，生成一份销售月报。",
     ],
 )
 def test_explicit_artifact_or_meeting_purpose_requests_report(query):
@@ -41,6 +61,48 @@ def test_report_only_uses_existing_mode_and_preserves_explicit_choice():
     assert report_response_mode("销售月报，不需要文字说明") == "report_only"
     assert report_response_mode("分析销售额并生成报表") == "analysis_and_report"
     assert classify_lf_report_intent("不要周报，要销售月报").granularity == "month"
+
+
+@pytest.mark.parametrize("query", [
+    "请把销售周报中的数字生成销售月报。",
+    "无需制作销售日报但请生成销售月报。",
+    "根据销售日报生成一份销售月报。",
+    "请生成销售月报，备注里不要重复引用销售周报。",
+    "根据销售额给我一份销售月报。",
+    "请生成销售月报，不要销售周报。",
+    "根据工作量编写销售月报。",
+])
+def test_only_requested_output_sets_report_period(query):
+    signal = classify_lf_report_intent(query)
+    assert signal.requested and signal.granularity == "month" and signal.reason_code is None
+    assert requests_lf_fixed_sales_monthly_report(query)
+
+
+@pytest.mark.parametrize("query", [
+    "请查销售月报里的销售总额。",
+    "请按《渠道周报》查询销售额。",
+    "请提取销售周报中的订单数量。",
+])
+def test_reading_a_report_does_not_activate_the_earlier_business_metric_shortcut(query):
+    assert select_lf_metric_intent(query) is None
+
+
+@pytest.mark.parametrize("query", [
+    "不要出销售月报，只查2023年销售总额。",
+    "不要引用销售周报，只查2024年销售额。",
+])
+def test_declining_a_report_preserves_an_independent_metric_lookup(query):
+    assert not classify_lf_report_intent(query).requested
+    assert select_lf_metric_intent(query).metric_id == "sales_amount_total"
+
+
+@pytest.mark.parametrize("query", [
+    "用销售月报里的数据生成销售周报。",
+    "不要销售月报，要销售周报。",
+])
+def test_input_or_declined_monthly_report_cannot_select_fixed_monthly_output(query):
+    assert classify_lf_report_intent(query).granularity == "week"
+    assert not requests_lf_fixed_sales_monthly_report(query)
 
 
 def test_online_report_starts_with_verified_content_and_formal_export_keeps_cover():

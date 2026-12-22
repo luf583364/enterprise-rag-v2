@@ -78,7 +78,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain('v-if="readOnlyMode"');
     expect(source).toContain("可访问知识库");
     expect(source).toContain("当前没有可访问的知识库");
-    expect(source).toContain("管理员尚未向你或你的部门授予知识库查询范围");
+    expect(source).toContain("当前没有可访问的知识库");
 
     const mounted = source.match(/onMounted\(\(\) => \{[\s\S]*?^\}\);/m)?.[0] ?? "";
     expect(mounted).toContain("if (canManageKnowledge.value)");
@@ -87,7 +87,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
   });
 
   it("keeps automatic server-side knowledge routing authoritative", () => {
-    expect(source).toContain("系统将在授权范围内自动选库");
+    expect(source).toContain("@click=\"openReadableDialogue\"");
     expect(source).toContain('router.push("/dialogue")');
     expect(source).not.toContain("router.push(`/dialogue?kb_id=");
   });
@@ -98,7 +98,7 @@ describe("KnowledgeView truthful knowledge-space states", () => {
     expect(source).toContain("正在读取知识库");
     expect(source).toContain("知识库列表加载失败");
     expect(source).toContain("当前还没有知识库");
-    expect(source).toContain("不会使用示例空间替代真实结果");
+    expect(source).not.toContain("示例空间");
   });
 
   it("shows Release-backed retrieval state instead of a hardcoded algorithm label", () => {
@@ -167,6 +167,12 @@ describe("KnowledgeView file retrieval switch", () => {
 });
 
 describe("KnowledgeView chunk preview", () => {
+  it("labels candidate uploads separately from published chunk counts", () => {
+    expect(source).toContain('documentCatalog ? "已发布切片" : "切片"');
+    expect(source).toContain("原文件已保存");
+    expect(source).toContain('file.enabled ? "发布时构建索引" : "候选已停用"');
+  });
+
   it("keeps the full file action set available for Release-backed documents", () => {
     const actionCell = source.match(/<td class="action-cell"[\s\S]*?<\/td>/)?.[0] ?? "";
     const selectDisplayedFile = source.match(/function selectDisplayedFile[\s\S]*?^}/m)?.[0] ?? "";
@@ -176,8 +182,8 @@ describe("KnowledgeView chunk preview", () => {
     expect(actionCell).toContain('@click="reprocess(file)"');
     expect(actionCell).toContain('@click="remove(file)"');
     expect(actionCell).not.toContain("file.source !== 'release'");
-    expect(actionCell).toContain("发布后可查看切片");
-    expect(actionCell).toContain(
+    expect(actionCell).toContain("预览待发布切片");
+    expect(actionCell).not.toContain(
       ":disabled=\"file.source === 'release' && file.status !== 'ready'\"",
     );
     expect(selectDisplayedFile).toContain("store.selectFile(file.file_id)");
@@ -200,15 +206,24 @@ describe("KnowledgeView chunk preview", () => {
     expect(openChunkDialog).toContain("adminApi.fileChunks");
     expect(openChunkDialog).toContain("file.kb_id");
     expect(openChunkDialog).not.toContain("store.selectFile");
-    expect(closeChunkDialog).toContain("chunkDialogFileId.value = null");
+    expect(closeChunkDialog).toContain("chunkDialogFile.value = null");
     expect(closeChunkDialog).toContain("chunkDialogChunks.value = null");
   });
 
   it("scopes every Release document action to its owning knowledge base", () => {
-    expect(source).toContain("adminApi.fileChunks(store.apiKey, file.file_id, file.kb_id)");
+    expect(source).toContain("adminApi.fileChunks(store.apiKey, file.file_id, file.kb_id, revision)");
+    expect(adminApiSource).toContain("candidate_revision_id=${encodeURIComponent(candidateRevisionId)}");
     expect(source).toContain("adminApi.downloadFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.reprocessFile(store.apiKey, file.file_id, file.kb_id)");
     expect(source).toContain("adminApi.deleteFile(store.apiKey, file.file_id, file.kb_id)");
+    expect(source).not.toContain("删除后整库将暂停自动检索");
+    expect(source).toContain("adminApi.archiveFile(store.apiKey, file.kb_id, file.file_id)");
+    expect(source).toContain("adminApi.restoreFile(store.apiKey, kb, file)");
+    expect(source).toContain("adminApi.purgeFile(store.apiKey, kb, file, name)");
+    expect(source).toContain("name !== file.display_name");
+    expect(source).toContain('file.purging ? "继续清理"');
+    expect(source).toContain("提交成功后立即停止检索");
+    expect(source).toContain("!catalog.content_version_id && catalog.document_count === 0");
     expect(adminApiSource).toContain("kb_id=${encodeURIComponent(kbId)}");
   });
 
@@ -404,6 +419,27 @@ describe("KnowledgeView temporary legacy import", () => {
 });
 
 describe("KnowledgeView governance access control", () => {
+  it("keeps archived files on a separate, paginated management tab", () => {
+    const nav = source.slice(source.indexOf('<nav class="detail-nav"'), source.indexOf('aria-label="文件统计"'));
+    expect(nav).toContain(`@click="detailPanel = 'archive'"`);
+    expect(source).not.toContain("showFileArchive");
+    const files = source.slice(source.indexOf('class="workbench-grid"'), source.indexOf("<KnowledgeBaseAccessControl"));
+    expect(files).not.toContain("archivedFiles");
+    expect(source).toContain(`v-if="detailPanel === 'archive'"`);
+    expect(source).toContain('aria-label="文件归档分页"');
+    expect(source).toContain("rows.slice(0, KNOWLEDGE_TABLE_PAGE_SIZE)");
+  });
+
+  it("separates routine file work, grants and history and keeps failed uploads visible", () => {
+    for (const panel of ["files", "access", "history"]) {
+      expect(source).toContain(`@click="detailPanel = '${panel}'"`);
+      expect(source).toContain(`v-show="detailPanel === '${panel}'"`);
+    }
+    expect(source).toContain('v-if="uploading || uploadStats.failed"');
+    expect(source).toContain('@click="retryFailedUploads"');
+    expect(source).not.toContain("shortId(file.file_id)");
+  });
+
   it("shows access control only to a session with grant-read capability", () => {
     expect(source).toContain("KnowledgeBaseAccessControl");
     expect(source).toContain("v-if=\"auth.hasCapability('authorization.grant.read')\"");

@@ -369,9 +369,7 @@ function openDialogue(question = quickQuestion.value): void {
                 </button>
               </div>
             </form>
-            <p class="ask-status">{{ dialogueGuide.scopeNote }}</p>
             <div class="ask-examples" aria-label="示例问题">
-              <span>也可以试试：</span>
               <button
                 v-for="question in exampleQuestions"
                 :key="question"
@@ -469,11 +467,9 @@ function openDialogue(question = quickQuestion.value): void {
             <BookOpen :size="22" aria-hidden="true" /><strong>{{
               accessibleKnowledgeError ? "授权知识库加载失败" : "当前没有可访问的知识库"
             }}</strong>
-            <p v-if="accessibleKnowledgeError">不会回退到全量知识库或示例数据，请稍后重试。</p>
-            <p v-else-if="accessibleKnowledgeUnavailableCount">
+            <p v-if="!accessibleKnowledgeError && accessibleKnowledgeUnavailableCount">
               有 {{ accessibleKnowledgeUnavailableCount }} 个已授权知识库尚未发布或暂不可用。
             </p>
-            <p v-else>如需访问企业知识，请联系管理员配置资源授权。</p>
             <ConsoleRefreshButton v-if="accessibleKnowledgeError" :loading="accessibleKnowledgeLoading" label="重新加载" @refresh="loadAccessibleKnowledgeBases" />
           </div>
           <div class="knowledge-footer">
@@ -493,7 +489,7 @@ function openDialogue(question = quickQuestion.value): void {
           @click="navigateTo(card.to)"
         >
           <component :is="card.icon" class="feature-icon" :size="22" aria-hidden="true" />
-          <span class="feature-copy"><strong>{{ card.title }}</strong><small>{{ card.desc }}</small></span>
+          <span class="feature-copy"><strong>{{ card.title }}</strong></span>
           <ChevronRight class="feature-arrow" :size="15" aria-hidden="true" />
         </button>
       </nav>
@@ -531,6 +527,7 @@ function openDialogue(question = quickQuestion.value): void {
   background: transparent;
 }
 .home-content {
+  container-type: inline-size;
   width: 100%;
   padding: var(--workspace-pad-y) var(--workspace-pad-x) 38px;
 }
@@ -680,12 +677,7 @@ function openDialogue(question = quickQuestion.value): void {
   background: var(--c-brand-hover);
   border-color: var(--c-brand-hover);
 }
-.ask-status {
-  margin: 10px 3px 0;
-  color: var(--c-text-sub);
-  font-size: var(--text-caption);
-  line-height: 1.6;
-}
+
 .ask-examples {
   display: flex;
   align-items: baseline;
@@ -867,16 +859,7 @@ time {
   font-size: var(--text-body);
   font-weight: var(--weight-semibold);
 }
-.feature-copy small {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  color: var(--c-text-sub);
-  font-size: var(--text-caption);
-  line-height: 1.6;
-  font-weight: var(--weight-regular);
-}
+
 .feature-arrow {
   transition: transform 180ms ease;
 }
@@ -1181,6 +1164,12 @@ time {
   .kpi-card:first-child {
     border-left: 0;
     padding-left: 0;
+  }
+}
+
+@container (max-width: 820px) {
+  .home-workspace {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 </style>

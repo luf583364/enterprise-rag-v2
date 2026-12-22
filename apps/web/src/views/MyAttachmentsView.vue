@@ -6,6 +6,7 @@ import SourceEgressGrants from "@/components/SourceEgressGrants.vue";
 import { RouterLink } from "vue-router";
 import type { ChatAttachmentAssetV1 } from "@/types/chatAttachments";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 import { sessionsApi } from "@/api/sessions";
 import type { SessionDTO } from "@/types/sessions";
 import {
@@ -21,6 +22,7 @@ import {
 } from "@/utils/attachmentPresentation";
 
 const auth = useAuthStore();
+const ask = useAppDialog();
 const filters = reactive({ q: "", session_id: "", created_from: "", created_to: "", status: "" });
 const items = ref<ChatAttachmentAssetV1[]>([]);
 const sessionOptions = ref<SessionDTO[]>([]);
@@ -121,12 +123,14 @@ async function act(
   kind: "preview" | "download" | "delete",
 ): Promise<void> {
   if (busyRef.value) return;
-  if (
-    kind === "delete" &&
-    !window.confirm(`确定删除“${item.file_name}”吗？原会话将无法继续使用此附件。`)
-  )
-    return;
   const generation = lifetime;
+  if (kind === "delete") {
+    const confirmed = await ask({
+      title: "删除附件", message: `删除“${item.file_name}”后，原会话将无法继续使用此附件。`,
+      danger: true, confirmLabel: "删除附件",
+    });
+    if (!confirmed || generation !== lifetime || busyRef.value) return;
+  }
   const controller = new AbortController();
   actionController = controller;
   const popup =
@@ -207,13 +211,13 @@ onBeforeUnmount(invalidate);
   <main class="attachments-page">
     <header class="page-heading">
       <div>
-        <p class="eyebrow">个人工作区</p>
         <h1>我的附件</h1>
-        <p>仅显示现存会话的附件，删除会话会同时删除附件。</p>
       </div>
-      <RouterLink to="/dialogue">返回对话</RouterLink>
+      <div class="attachment-actions">
+        <SourceEgressGrants />
+        <RouterLink to="/dialogue">返回对话</RouterLink>
+      </div>
     </header>
-    <SourceEgressGrants />
     <form v-if="enabled !== false" class="filters" @submit.prevent="load(true)">
       <label class="filename">文件名<input
         v-model="filters.q"
@@ -255,7 +259,7 @@ onBeforeUnmount(invalidate);
       {{
         Object.values(filters).some(Boolean)
           ? "没有找到匹配的附件"
-          : "还没有附件，在对话中上传后可在这里查找"
+          : "暂无附件"
       }}
     </p>
     <div v-else-if="items.length" class="table-wrap">
@@ -373,7 +377,10 @@ onBeforeUnmount(invalidate);
   gap: 24px;
   margin-bottom: 28px;
 }
-.page-heading > a {
+.attachment-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
   white-space: nowrap;
 }
 .eyebrow {

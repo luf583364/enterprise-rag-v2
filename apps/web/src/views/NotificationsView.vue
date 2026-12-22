@@ -40,7 +40,7 @@ onBeforeUnmount(() => { active = false; dialog.value?.close(); });
 </script>
 <template>
   <section class="notifications-page">
-    <ConsolePageHeader crumb="消息 / 通知中心" title="通知中心" :subtitle="`${store.unread} 条未读 · 最近 30 天的任务结果与系统公告`">
+    <ConsolePageHeader title="通知中心">
       <template #actions>
         <ConsoleRefreshButton :loading="store.loading" @refresh="store.refresh()" />
         <button class="notice-action" type="button" :disabled="!store.unread || store.writing" @click="store.markRead(store.items.filter(n => !n.read).map(n => n.id))"><Check :size="16" />全部标为已读</button>

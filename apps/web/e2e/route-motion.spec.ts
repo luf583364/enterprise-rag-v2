@@ -45,7 +45,7 @@ async function recordIconPlayback(item: Locator): Promise<void> {
   });
 }
 
-async function mockWorkspace(page: Page): Promise<void> {
+async function mockWorkspace(page: Page, mustChangePassword = false): Promise<void> {
   await page.addInitScript(() => {
     window.localStorage.setItem("enterprise-rag-v2:session-present", "1");
   });
@@ -86,7 +86,7 @@ async function mockWorkspace(page: Page): Promise<void> {
           is_active: true,
           status_changed_at: null,
           status_changed_by: null,
-          must_change_password: false,
+          must_change_password: mustChangePassword,
           failed_login_count: 0,
           locked_until: null,
           last_login_at: null,
@@ -171,7 +171,30 @@ async function assertStableMotion(page: Page): Promise<void> {
   expect(renderedSamples.length).toBeGreaterThan(0);
   expect(renderedSamples.every((sample) => sample.transform === "none")).toBe(true);
   expect(widths.size).toBe(1);
+  await expect(page.locator(".main-panel.workspace-card")).toHaveCSS("border-top-left-radius", "20px");
 }
+
+test("authentication screens use the same card on desktop and narrow viewports", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route(url => url.pathname.startsWith("/api/"), route => route.fulfill({ status: 401, json: {} }));
+  await page.goto("/login");
+  const card = page.locator(".workspace-card.auth-panel");
+  await expect(card.getByRole("heading", { name: "登录工作台" })).toBeVisible();
+  await expect(card).toHaveCSS("border-top-left-radius", "20px");
+  const desktop = await card.boundingBox();
+  expect(desktop!.x).toBeGreaterThan(0);
+  expect(desktop!.x + desktop!.width).toBeCloseTo(1440, 0);
+  expect(desktop!.y + desktop!.height).toBeCloseTo(900, 0);
+
+  await mockWorkspace(page, true);
+  await page.setViewportSize({ width: 390, height: 630 });
+  await page.goto("/change-password");
+  await expect(card.getByRole("heading", { name: "首次登录，请修改密码" })).toBeVisible();
+  await expect(card).toHaveCSS("border-top-left-radius", "12px");
+  await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await card.getByRole("button", { name: "保存并重新登录" }).scrollIntoViewIfNeeded();
+  await expect(card.getByRole("button", { name: "保存并重新登录" })).toBeInViewport();
+});
 
 test("route transitions never move or resize page modules", async ({ page }) => {
   const pageErrors: string[] = [];

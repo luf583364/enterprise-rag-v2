@@ -157,9 +157,23 @@ class FileSystemKnowledgeBaseProfileSemanticIndex:
     ) -> tuple[KnowledgeBaseProfileMatch, ...]:
         """Search exact per-KB snapshot artifacts in one compatible vector space."""
 
-        normalized_query = _validated_query(query)
         if isinstance(top_k, bool) or not isinstance(top_k, int) or not 1 <= top_k <= _MAX_TOP_K:
             raise ProfileSemanticIndexError("PROFILE_SEMANTIC_TOP_K_INVALID")
+        return self.rank_snapshot(
+            profile_index_version_ids_by_kb=profile_index_version_ids_by_kb,
+            expected_profile_version_ids_by_kb=expected_profile_version_ids_by_kb,
+            query=query,
+        )[:top_k]
+
+    def rank_snapshot(
+        self,
+        *,
+        profile_index_version_ids_by_kb: dict[str, str],
+        expected_profile_version_ids_by_kb: dict[str, str],
+        query: str,
+    ) -> tuple[KnowledgeBaseProfileMatch, ...]:
+        """Keep the authorized tail for uniqueness checks before candidate truncation."""
+        normalized_query = _validated_query(query)
         bindings = _validated_snapshot_bindings(
             profile_index_version_ids_by_kb,
             expected_profile_version_ids_by_kb,
@@ -229,7 +243,7 @@ class FileSystemKnowledgeBaseProfileSemanticIndex:
                 match.profile_version_id,
             ),
         )
-        return tuple(ordered[: min(top_k, len(ordered))])
+        return tuple(ordered)
 
 
 def _validated_id(value: object) -> str:

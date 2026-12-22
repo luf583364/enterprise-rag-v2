@@ -14,6 +14,10 @@ from app.domain.agent_run.supervisor_progress import (
 from app.domain.agent_run.models import ContextPacket
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import QueryEnvelope, QueryEnvelopeV2, QueryEnvelopeV3
+from app.domain.query_routing.report_work_intent import ReportWorkIntentV1, rejected_report_work
+from app.domain.context.temporary_attachment_scope import (
+    TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL, TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID,
+)
 
 
 class SupervisorTaskPlanV1(BaseModel):
@@ -37,6 +41,10 @@ class SupervisorTaskPlanV1(BaseModel):
         if self.content_hash != canonical_sha256(self.model_dump(mode="json", exclude={"content_hash"})):
             raise ValueError("SUPERVISOR_PLAN_CHANGED")
         handoff = self.planning.multi_goal_handoff
+        if self.planning.material is not None:
+            from app.application.query_routing.material_lookup import route_material
+            if route_material(self.envelope, self.packet) != self.planning.material:
+                raise ValueError("SUPERVISOR_MATERIAL_PLAN_CHANGED")
         if handoff is not None and (handoff.envelope != self.envelope or handoff.packet != self.packet):
             raise ValueError("SUPERVISOR_PLAN_BINDING_CHANGED")
         return self
@@ -56,6 +64,62 @@ class SupervisorTaskPlanV1(BaseModel):
         return self
 
     @property
+    def report_work_receipt(self):
+        """Record work and presentation separately without changing the sealed V1 plan."""
+        handoff = self.planning.multi_goal_handoff
+        route = handoff.route if handoff else self.planning.plan
+        if route is None:
+            return None
+        rejection = getattr(route, "rejection", None)
+        work = rejected_report_work(getattr(rejection, "rejection_code", None))
+        if self.attachment_report_mode:
+            work = ReportWorkIntentV1(work_mode=self.attachment_report_mode, delivery="inline")
+        if work is None:
+            if route.disposition != "proceed" or not any(goal.goal_type == "delivery.report_request" for goal in route.goals):
+                return None
+            if not (
+                {"GOVERNED_STANDARD_REPORT_RESOLVED", "GOVERNED_STANDARD_REPORT_V2_RESOLVED"}.intersection(self.planning.reason_codes)
+                or "FIXED_SALES_MONTHLY_REPORT_SCOPE" in route.policy_summary.deterministic_rule_hits
+            ):
+                return None
+            work = ReportWorkIntentV1(work_mode="standard", delivery="report")
+        return {"plan_hash": self.content_hash, "intent": work.model_dump(mode="json")}
+
+    @property
+    def attachment_report_mode(self):
+        route, grant = self.planning.plan, self.planning.grant
+        if (route is None or route.disposition != "proceed" or grant is None or len(route.goals) != 1
+                or route.goals[0].goal_type != TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+                or TEMPORARY_ATTACHMENT_FULL_TEXT_CAPABILITY_ID not in grant.authorized_capability_ids
+                or len(grant.attachment_refs) != 1 or grant.attachment_refs != self.envelope.requested_resources.attachment_refs):
+            return None
+        question = route.goals[0].attachment_sales_question
+        if question and question.route_code in route.policy_summary.authorization_reason_codes:
+            return question.mode
+        return None
+
+    @property
+    def report_specialist_goal(self):
+        if self.attachment_report_mode:
+            return self.planning.plan.goals[0].goal_id
+        return self.standard_report_goal
+
+    @property
+    def standard_report_goal(self) -> str | None:
+        """Only a granted standalone standard report can delegate the original DAG."""
+        work = self.report_work_receipt
+        route, grant = self.planning.plan, self.planning.grant
+        if (not work or work["intent"]["work_mode"] != "standard" or route is None
+                or grant is None or "report_generation" not in grant.authorized_capability_ids):
+            return None
+        reports = [goal for goal in route.goals if goal.goal_type == "delivery.report_request"]
+        inputs = {goal.goal_id for goal in route.goals if goal.goal_type == "business.descriptive_analysis"}
+        if (len(reports) != 1 or not inputs or len(inputs) + 1 != len(route.goals)
+                or set(reports[0].depends_on_goal_ids) != inputs):
+            return None
+        return reports[0].goal_id
+
+    @property
     def requires_supervision(self):
         handoff = self.planning.multi_goal_handoff
         if handoff is None or self.planning.status != "planned" or handoff.route.clarification is not None:
@@ -69,9 +133,23 @@ class SupervisorTaskPlanV1(BaseModel):
         handoff = self.planning.multi_goal_handoff
         return [
             {"goal_id": goal.goal_id, "requirement_id": goal.requirement_id, "goal_type": goal.goal_type,
+             **({"overview_points": list(goal.overview_points)} if goal.overview_points else {}),
              "depends_on_goal_ids": list(goal.depends_on_goal_ids)}
             for goal in handoff.route.goals
         ] if handoff is not None else []
+
+    def order_period_label(self) -> str | None:
+        """Only the resolved, inclusive date bounds of a single order scope."""
+        handoff = self.planning.multi_goal_handoff
+        if not handoff or self.planning.status != "planned" or handoff.route.clarification:
+            return None
+        orders = {g.goal_id for g in handoff.route.goals if g.goal_type == "business.customer_orders"}
+        periods = [r.time_scope for r in handoff.resolved.goal_resolutions
+                   if handoff.goal_ids.get(r.candidate_id) in orders and not r.missing_requirements and not r.conflicts]
+        if len(orders) == len(periods) == 1 and periods[0]:
+            period = periods[0]
+            return f"订单统计范围为 {period.start:%Y-%m-%d} 至 {period.end:%Y-%m-%d}"
+        return None
 
     def public_projection(self) -> SupervisorTaskPlanProjectionV1:
         handoff = self.planning.multi_goal_handoff

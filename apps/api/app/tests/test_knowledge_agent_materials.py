@@ -99,6 +99,8 @@ def test_visible_material_and_submission_share_task_scope(subject_id):
     visible = material_observation(snapshot)
     expected = ['bound'] if subject_id else ['bound', 'unbound', 'other']
     assert [item['evidence_id'] for item in visible['evidence']] == expected
+    finalized = material_observation({**snapshot, 'finalization': {'content_hash': 'b' * 64}})
+    assert finalized['status'] == 'delivery_ready' and finalized['evidence'] == visible['evidence']
     assert snapshot == before
     for eid in ['bound', 'unbound', 'other', 'foreign', 'invented']:
         draft = proposals(snapshot)
@@ -111,6 +113,30 @@ def test_visible_material_and_submission_share_task_scope(subject_id):
             assert eid in str(error.value) and 'claim 0' in str(error.value)
 
 
+def test_two_source_field_tasks_use_one_scoped_instruction_without_changing_evidence():
+    from copy import deepcopy
+    from app.application.orchestration.knowledge_agent_exchange import material_observation
+    from app.domain.agent_run.knowledge_answer_draft import (
+        KNOWLEDGE_READING_GUIDANCE, PAIRED_FIELDS_GUIDANCE,
+    )
+    from app.domain.tokens.estimator import estimate_tokens
+
+    question = "根据《建设公告》和《投入使用记录》，分别给出东站与西站的启用日期。"
+    subjects = [{'subject_id': key, 'display_label': name}
+                for key, name in [('a', '建设公告.pdf'), ('b', '投入使用记录.docx')]]
+    tasks = [dict(requirement_id='req', subject_id=s['subject_id'], subjects=subjects,
+                  question=question) for s in subjects]
+    snapshot = {'content_hash': 'a' * 64, 'material': {'tasks': tasks, 'evidence': []}}
+    original = deepcopy(snapshot)
+    observed = material_observation(snapshot)
+    assert snapshot == original and observed['tasks'] == tasks
+    assert observed['next_action'].endswith(PAIRED_FIELDS_GUIDANCE)
+    assert estimate_tokens(PAIRED_FIELDS_GUIDANCE) <= estimate_tokens(KNOWLEDGE_READING_GUIDANCE)
+    for task in tasks:
+        task['question'] = "比较《建设公告》和《投入使用记录》全文异同。"
+    assert material_observation(snapshot)['next_action'].endswith(KNOWLEDGE_READING_GUIDANCE)
+
+
 def test_main_agent_gets_existing_overview_guidance_without_mutating_material():
     from app.application.orchestration.knowledge_agent_exchange import material_observation
     from app.domain.agent_run.knowledge_answer_draft import KNOWLEDGE_OVERVIEW_GUIDANCE
@@ -120,6 +146,30 @@ def test_main_agent_gets_existing_overview_guidance_without_mutating_material():
     assert observation['tasks'][0]['answer_guidance'] == KNOWLEDGE_OVERVIEW_GUIDANCE
     assert 'answer_guidance' not in task
     assert observation['material_ref'] == snapshot['content_hash']
+
+
+@pytest.mark.parametrize('run', [1, 2])
+def test_main_agent_reads_ranked_sources_with_current_request_ids_without_changing_checkpoint(run):
+    from copy import deepcopy
+    from app.application.orchestration.knowledge_agent_exchange import material_observation
+
+    rows, admitted = [], []
+    for name, score in [('unscored', None), ('b', 0.75), ('a', 0.75), ('first', 0.9)]:
+        eid = f'evidence-{run}-{len(rows)}'
+        content = {'file_id': name, 'text': name}
+        rows.append({'evidence_id': eid, 'requirement_id': 'r1', 'subject_refs': [], **content})
+        admitted.append({'evidence_id': eid, 'content': {**content, 'retrieval_score': score}})
+    snapshot = {
+        'content_hash': 'a' * 64,
+        'material': {'tasks': [{'question': 'Explain', 'requirement_id': 'r1', 'subject_id': None}],
+                     'evidence': rows if run == 1 else rows[::-1]},
+        'analysis_request': {'evidence_view': {'items': admitted[::-1]}},
+    }
+    before = deepcopy(snapshot)
+    observed = material_observation(snapshot)['evidence']
+    assert [row['file_id'] for row in observed] == ['first', 'a', 'b', 'unscored']
+    assert [row['evidence_id'] for row in observed] == [rows[index]['evidence_id'] for index in (3, 2, 1, 0)]
+    assert snapshot == before
 
 
 @pytest.mark.parametrize('network', [False, True])
@@ -203,7 +253,7 @@ def test_readmission_still_rejects_changed_evidence_dependencies(tmp_path, monke
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize('rejected_tool', [None, 'fixed_monthly_query', 'existing_runtime', 'resume', 'free_text', 'repeated_free_text', 'unsupported_number', 'semantic_rejection', 'repeated_semantic_rejection', 'semantic_resume'])
+@pytest.mark.parametrize('rejected_tool', [None, 'fixed_monthly_query', 'existing_runtime', 'resume', 'free_text', 'repeated_free_text', 'unsupported_number', 'semantic_rejection', 'repeated_semantic_rejection', 'semantic_resume', 'invalid_arguments'])
 async def test_real_agent_graph_owns_candidate_and_reuses_native_results(tmp_path, monkeypatch, rejected_tool, entry_tool='search_enterprise_knowledge'):
     from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
     from app.tests.test_bounded_chat_agent import Adapter, setup
@@ -234,6 +284,9 @@ async def test_real_agent_graph_owns_candidate_and_reuses_native_results(tmp_pat
         snapshot = store.read(run)['knowledge_material']
         if rejected_tool == 'resume':
             yield None, RuntimeError('synthetic interrupted model request')
+        elif rejected_tool == 'invalid_arguments':
+            from app.tests.test_bounded_chat_agent import syntax_failure
+            yield 'submit_knowledge_answer', syntax_failure('submit_knowledge_answer')
         elif rejected_tool == 'unsupported_number':
             yield 'submit_knowledge_answer', {'material_ref': snapshot['content_hash'],
                 'drafts': proposals(snapshot, text='该公司有97家分部。')}
@@ -268,6 +321,10 @@ async def test_real_agent_graph_owns_candidate_and_reuses_native_results(tmp_pat
     semantic = rejected_tool in {'semantic_rejection', 'repeated_semantic_rejection', 'semantic_resume'}
     assert len(adapter.inputs) == (4 if rejected_tool == 'semantic_resume' else 3 if rejected_tool else 2) and len(calls) == (3 if semantic else 2)
     assert retrieval.attempts == 1 and completion.operations == ['knowledge_verify'] * (2 if semantic else 1)
+    if rejected_tool == 'invalid_arguments':
+        messages = adapter.inputs[-1]['messages']
+        assert any('malformed-call' in str(m.get('content')) for m in messages if m['role'] == 'assistant')
+        assert not any(m.get('tool_call_id') == 'malformed-call' for m in messages)
     if semantic:
         assert 'claim_index' in str(adapter.inputs[2]['messages'])
         assert '通信设备' in str(adapter.inputs[2]['messages'])
@@ -441,7 +498,9 @@ def test_subject_specific_material_keeps_subject_binding_and_existing_verifier(t
                 self.operations.append(request.operation)
                 payload = json.loads(request.prompt.rsplit('\n', 1)[-1])
                 assert payload['USER_QUESTION'] == query
-                return json.dumps({'outcome': 'complete', 'claim_ids': [c['claim_id'] for c in payload['CLAIMS']]})
+                ids = [c['claim_id'] for c in payload['CLAIMS']]
+                return json.dumps({'outcome': 'complete', 'claim_ids': ids,
+                                   'overview_support': {point: ids for point in payload['OVERVIEW_POINTS']}})
             return super().complete(request)
     completion = Completion(source)
     def invoke(request, **kwargs):

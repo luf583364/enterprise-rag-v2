@@ -331,6 +331,8 @@ def _normalize_response(
                         content, element, source_image if page_count == 1 else None,
                     )
                     if recovered is None:
+                        _logger.warning("OCR_TABLE_GRID_INCONSISTENT page=%s table_index=%s",
+                                        base_page + offset, element_index)
                         raise NeedsOcrError(
                             "NEEDS_OCR: OCR_TABLE_GRID_INCONSISTENT，表格列结构未确认，请核对原页",
                             pages={base_page + offset},

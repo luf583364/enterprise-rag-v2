@@ -11,7 +11,7 @@ const source = readFileSync(
 describe("ReportNotificationsPage", () => {
   it("lists unread notifications and opens the recipient-secure HTML endpoint", () => {
     expect(source).toContain("listReportNotifications");
-    expect(source).toContain("unread_count");
+    expect(source).toContain("!item.opened_at");
     expect(source).toContain("openReportNotification(item.delivery_record_id)");
     expect(source).toContain("result.secure_report_path");
     expect(source).toContain('window.open(result.secure_report_path, "_blank"');

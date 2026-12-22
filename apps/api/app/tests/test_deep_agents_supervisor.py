@@ -133,6 +133,7 @@ async def test_bounded_stream_uses_pinned_sdk_and_delegates_original_request_onc
     agent = BoundedChatAgent(
         store=store, run_id=state["run_id"], runner_id=SUPERVISOR_RUNNER,
         guard=lambda: [], query=None, read_sources=lambda: (), bind_sources=lambda _: None,
+        rule_catalog=lambda: pytest.fail("Supervisor does not offer the monthly query tool"),
     )
     events = [event async for event in agent.stream(
         chat, runtime=SimpleNamespace(resolve=lambda *_: provider), sources=None,

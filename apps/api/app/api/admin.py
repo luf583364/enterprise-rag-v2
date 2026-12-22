@@ -25,6 +25,7 @@ from app.application.observability.outbox_worker import drain
 from app.application.bootstrap.container import Container, get_container
 from app.core.flags import require_flag
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
+from app.domain.ingestion.parsers.base import NeedsOcrError
 from app.domain.knowledge_base.errors import KnowledgeBaseReleaseError
 from app.domain.knowledge_base.documents import is_live_document_revision_binding
 from app.domain.knowledge_base.registry import KnowledgeBase
@@ -32,15 +33,20 @@ from app.domain.knowledge_base.registry import DuplicateKnowledgeBase
 from app.domain.identity.models import IdentityPrincipal
 from app.domain.observability.models import AuditRecord
 from app.infrastructure.storage.file_store import RevisionBlobNotFound
+from app.infrastructure.persistence.sqlite_knowledge_base_purge import PurgeBlocked
 from app.schemas.admin import (
     ActionResult,
     AdminChunk,
     AdminFile,
     AdminKb,
     AdminSummary,
+    ArchiveAction,
+    ArchivedKb,
     CollectionStat,
     CreateKbRequest,
     FileChunksResponse,
+    PurgeArchivedFileRequest,
+    PurgeKbRequest,
 )
 
 router = APIRouter(
@@ -134,32 +140,97 @@ def create_kb(
     return _admin_kb(container, kb)
 
 
+@router.get("/kb/archived", response_model=list[ArchivedKb])
+def archived_kbs(container: Container = Depends(get_container)) -> list[ArchivedKb]:
+    return [
+        ArchivedKb(
+            kb_id=kb.kb_id, name=kb.name, archived_at=kb.updated_at,
+            row_version=kb.row_version, purging=purging,
+        )
+        for kb, purging in container.kb_registry.archived()
+    ]
+
+
+@router.post("/kb/{kb_id}/restore", response_model=ActionResult)
+def restore_kb(
+    kb_id: str, req: ArchiveAction,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    if not container.kb_registry.restore(kb_id, req.row_version):
+        raise HTTPException(status_code=409, detail="归档状态已变化，请刷新后重试。")
+    _record_admin_audit(container, AuditRecord(
+        request_id=uuid.uuid4().hex, actor_id=principal.user_id, db_slot="knowledge_base",
+        query_id=kb_id, query_type="admin_kb_restore", outcome="ok",
+        reason="admin_restore", row_count=1, latency_ms=0, release_id=container.release_id,
+    ))
+    return ActionResult(detail="knowledge base restored", fields={"kb_id": kb_id})
+
+
+@router.post("/kb/{kb_id}/files/{file_id}/purge", response_model=ActionResult)
+def purge_archived_file(
+    kb_id: str, file_id: str, req: PurgeArchivedFileRequest,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    if not _release_pipeline_enabled(container) or container.knowledge_base_purge is None:
+        raise HTTPException(status_code=409, detail="请先启用文件版本管理与持久化存储。")
+    try:
+        container.knowledge_base_purge.purge_file(
+            kb_id, file_id, req.source_content_version_id, req.confirm_name, principal.user_id,
+        )
+    except PurgeBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="文件清理未完成，请检查存储与版本后重试。") from exc
+    return ActionResult(detail="archived file purged", fields={"kb_id": kb_id, "file_id": file_id})
+
+
+@router.post("/kb/{kb_id}/purge", response_model=ActionResult)
+def purge_kb(
+    kb_id: str, req: PurgeKbRequest,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    if kb_id != req.confirm_kb_id:
+        raise HTTPException(status_code=409, detail="输入的知识库 ID 不匹配。")
+    if container.knowledge_base_purge is None:
+        raise HTTPException(status_code=409, detail="彻底删除需要持久化存储和审计记录。")
+    try:
+        container.knowledge_base_purge.run(kb_id, req.row_version, principal.user_id)
+    except PurgeBlocked as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    except (OSError, RuntimeError, ValueError, TypeError) as exc:
+        raise HTTPException(status_code=503, detail="清理未完成，请检查存储和版本记录后重试。") from exc
+    return ActionResult(detail="knowledge base purged", fields={"kb_id": kb_id})
+
+
+@router.post("/kb/{kb_id}/archive", response_model=ActionResult)
 @router.delete("/kb/{kb_id}", response_model=ActionResult)
-def delete_kb(kb_id: str, container: Container = Depends(get_container)) -> ActionResult:
-    _reject_unsafe_release_operation(container)
-    if container.kb_registry.get(kb_id) is None:
+def delete_kb(
+    kb_id: str,
+    container: Container = Depends(get_container),
+    principal: IdentityPrincipal = Depends(require_api_key),
+) -> ActionResult:
+    """Retire the registry entry without mutating any file or release artifact."""
+    if not container.kb_registry.delete(kb_id):
         raise HTTPException(status_code=404, detail="kb not found")
-    jobs = [job for job in container.jobs.values() if job.kb_id == kb_id]
-    vector_deleted = 0
-    facts_deleted = 0
-    raw_deleted = 0
-    for job in jobs:
-        vector_deleted += _delete_file_vectors(container, job)
-        facts_deleted += container.table_fact_repo.delete_by_file(job.file_id)
-        raw_deleted += int(container.file_store.delete(job.kb_id, job.file_id))
-        container.file_quality_stats.pop(job.file_id, None)
-        container.jobs.pop(job.job_id, None)
-    raw_deleted += container.file_store.delete_kb(kb_id)
-    container.kb_registry.delete(kb_id)
-    return ActionResult(
-        detail=f"deleted kb {kb_id}",
-        fields={
-            "jobs_deleted": str(len(jobs)),
-            "vectors_deleted": str(vector_deleted),
-            "facts_deleted": str(facts_deleted),
-            "raw_files_deleted": str(raw_deleted),
-        },
+    _record_admin_audit(
+        container,
+        AuditRecord(
+            request_id=str(uuid.uuid4()),
+            actor_id=principal.user_id,
+            db_slot="knowledge_base",
+            query_id=kb_id,
+            query_type="admin_kb_archive",
+            row_count=1,
+            outcome="ok",
+            reason="admin_archive",
+            latency_ms=0,
+            release_id=container.release_id,
+        ),
     )
+    return ActionResult(detail="knowledge base archived", fields={"kb_id": kb_id})
 
 
 # ---- Files (lifecycle) ---------------------------------------------------
@@ -216,6 +287,19 @@ def enable_file(
             "progress": str(job.progress),
         },
     )
+
+
+@router.post("/kb/{kb_id}/files/{file_id}/archive", response_model=ActionResult)
+def archive_file(
+    kb_id: str, file_id: str, response: Response,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    container: Container = Depends(get_container),
+) -> ActionResult:
+    if not _release_pipeline_enabled(container):
+        raise HTTPException(status_code=409, detail="当前版本不支持文件归档。")
+    key = _prepare_idempotency_key(idempotency_key)
+    response.headers["Idempotency-Key"] = key
+    return _delete_file_release_change(container, file_id, key, requested_kb_id=kb_id)
 
 
 @router.delete("/files/{file_id}", response_model=ActionResult)
@@ -319,11 +403,19 @@ def _reprocess_legacy_job_action(container: Container, job: IngestionJob) -> Act
 @router.get("/files/{file_id}/chunks", response_model=FileChunksResponse)
 def file_chunks(
     file_id: str,
+    response: Response,
     kb_id: str | None = Query(default=None, min_length=1, max_length=64),
+    candidate_revision_id: str | None = Query(default=None, min_length=1, max_length=128),
     container: Container = Depends(get_container),
 ) -> FileChunksResponse:
     if _release_pipeline_enabled(container):
-        return _release_file_chunks(container, _require_release_read_scope(kb_id), file_id)
+        scoped_kb_id = _require_release_read_scope(kb_id)
+        if candidate_revision_id is not None:
+            response.headers["Cache-Control"] = "no-store"
+            return _candidate_file_chunks(container, scoped_kb_id, file_id, candidate_revision_id)
+        return _release_file_chunks(container, scoped_kb_id, file_id)
+    if candidate_revision_id is not None:
+        raise _release_document_not_found()
 
     job = _job_by_file(container, file_id)
     records = _records_for_file(container, job)
@@ -367,14 +459,14 @@ def summary(container: Container = Depends(get_container)) -> AdminSummary:
     kb_ids = {kb.kb_id for kb in container.kb_registry.list()}
     return AdminSummary(
         kb_count=len(kb_ids),
-        file_count=len(container.jobs),
+        file_count=sum(job.kb_id in kb_ids for job in container.jobs.values()),
         collection_count=len(container.vector_store.collections()),
     )
 
 
 def _job_by_file(container: Container, file_id: str) -> IngestionJob:
     for job in container.jobs.values():
-        if job.file_id == file_id:
+        if job.file_id == file_id and container.kb_registry.get(job.kb_id) is not None:
             return job
     raise HTTPException(status_code=404, detail="file not found")
 
@@ -568,11 +660,47 @@ def _release_file_chunks(
     )
 
 
-def _admin_chunks(records: Iterable[Any]) -> list[AdminChunk]:
+def _candidate_file_chunks(
+    container: Container, kb_id: str, file_id: str, revision_id: str,
+) -> FileChunksResponse:
+    item, revision = _current_release_document(container, kb_id, file_id)
+    if item.revision_id != revision_id:
+        raise _release_document_not_found()
+    content = _read_release_revision(container, kb_id, revision)
+    job = IngestionJob(
+        job_id=revision_id, kb_id=kb_id, file_id=file_id,
+        file_name=item.display_name, content_type=revision.media_type,
+        content_hash=revision.content_hash,
+    )
+    try:
+        evidence = container.ingestion_service.preview_chunks(
+            job, content, local_parser_router=container.candidate_chunk_preview_parser,
+        )
+    except NeedsOcrError as exc:
+        raise HTTPException(409, detail={
+            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
+            "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
+            "pages": exc.pages,
+        }) from None
+    except Exception:
+        raise HTTPException(422, detail={
+            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
+            "message": "当前文件无法生成切片预览，请检查原文件后重试。",
+        }) from None
+    current, _ = _current_release_document(container, kb_id, file_id)
+    if current != item:
+        raise _release_document_not_found()
+    return FileChunksResponse(
+        file_id=file_id, chunks=_admin_chunks(evidence.records, full_text=True),
+        quality_stats=evidence.quality_stats,
+    )
+
+
+def _admin_chunks(records: Iterable[Any], *, full_text: bool = False) -> list[AdminChunk]:
     return [
         AdminChunk(
             chunk_id=record.id,
-            text_preview=" ".join(record.text.split())[:240],
+            text_preview=record.text if full_text else " ".join(record.text.split())[:240],
             chunk_type=str(record.metadata.get("chunk_type") or ""),
             page=record.metadata.get("page"),
             source_span=record.metadata.get("source_span"),
@@ -1049,6 +1177,10 @@ def _record_vector_clear_audit(container: Container, deleted: int, collection: s
         latency_ms=0,
         release_id=container.release_id,
     )
+    _record_admin_audit(container, record)
+
+
+def _record_admin_audit(container: Container, record: AuditRecord) -> None:
     outbox = getattr(container, "outbox", None)
     if outbox is not None:
         try:

@@ -268,6 +268,27 @@ class FileStore:
         path.unlink(missing_ok=True)
         return True
 
+    def archive_files(self, kb_id: str, legacy_indexes: list[str]) -> list[Path]:
+        """Enumerate the two exclusive KB directories without following links."""
+        paths: list[Path] = []
+        for root, scope in (
+            (self._root, _safe_component(kb_id)),
+            (self._revision_anchor, _revision_scope_digest(kb_id)),
+        ):
+            directory = _ensure_inside(root / scope, root)
+            if not directory.exists():
+                continue
+            for child in directory.iterdir():
+                path = _ensure_inside(child, root)
+                if not path.is_file():
+                    raise ValueError("unexpected storage entry")
+                paths.append(path)
+        indexes = self._root.parent / "index_versions"
+        for index_id in legacy_indexes:
+            digest = hashlib.sha256(index_id.encode()).hexdigest()
+            paths.append(_ensure_inside(indexes / digest / "table_facts.json", indexes))
+        return paths
+
     def delete_kb(self, kb_id: str) -> int:
         kb_dir = _ensure_inside(self._root / _safe_component(kb_id), self._root)
         if not kb_dir.exists():

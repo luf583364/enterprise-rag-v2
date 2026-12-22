@@ -33,7 +33,7 @@ describe("ChatEvidencePanel compact drawer", () => {
     expect(source).toContain('<section v-if="!compact" class="evidence-card context-card">');
     expect(source).toContain('<section v-if="!compact" class="evidence-card">');
     expect(source).toContain(
-      '<section class="evidence-card">\n      <header class="panel-head">\n        <h2>本次处理过程</h2>',
+      '<section v-if="!$slots.execution || selectedCitationId || recordTab === 2" class="evidence-card">\n      <header class="panel-head">\n        <h2>本次处理过程</h2>',
     );
     expect(source).toContain("处理时间");
     expect(source).toContain("const layerSteps = computed");

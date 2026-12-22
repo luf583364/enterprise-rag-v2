@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from datetime import UTC, datetime
 import logging
 from collections import deque
 from threading import Lock
@@ -13,6 +14,9 @@ from typing import Generic, Literal, TypeVar
 from app.domain.agent_run.verified_section import PendingSectionDelivery
 
 from app.domain.agent_run.execution_plan import ExecutionPlan
+from app.domain.agent_run.execution_result import AggregateMetricsPayload, BusinessRecordsPayload, DocumentExcerptsPayload
+from app.domain.agent_run.goal_execution_result import GoalToolResultV1
+from app.domain.db.lf_order_detail import SALES_DETAIL, SHIPMENT_DETAIL
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.agent_run.task_progress_v2 import (
     ExecutionNodeProgressV2,
@@ -27,6 +31,48 @@ _observer: ContextVar[ExecutionProgress | None] = ContextVar("execution_progress
 _T = TypeVar("_T")
 _logger = logging.getLogger(__name__)
 _detached_workers: set[asyncio.Task[object]] = set()
+
+
+# Counts describe the returned payload, never an inferred answer or an estimate.
+TRACE_QUERIES = {
+    SALES_DETAIL: ("查询销售订单", "orders"),
+    SHIPMENT_DETAIL: ("查询物流记录", "shipments"),
+    "knowledge_search": ("检索企业知识库", "excerpts"),
+    "descriptive_analytics": ("查询分析指标", "metrics"),
+}
+
+
+def query_activity(run_id, attempt, node, result: GoalToolResultV1 | None = None):
+    label, kind = TRACE_QUERIES[node.capability_id]
+    op = dict(operation_id="op-" + canonical_sha256([run_id, attempt, "query", node.node_id])[:16],
+              tool_name=node.capability_id, label=label, kind="query", status="running")
+    if result is None:
+        return dict(op, started_at=datetime.now(UTC).isoformat())
+    op.update(started_at=result.started_at.astimezone(UTC).isoformat(),
+              finished_at=result.completed_at.astimezone(UTC).isoformat(), elapsed_ms=result.duration_ms)
+    if result.status not in {"ok", "empty"}:
+        op["status"] = ("blocked" if result.status in {"blocked", "denied"} else
+                        "cancelled" if result.status == "cancelled" else "failed")
+        return op
+    op["status"] = "completed"
+    payload = result.typed_payload
+    if result.limitation_codes or result.tool_name != node.capability_id:
+        return op
+    if result.status == "empty":
+        count = 0
+    elif kind in {"orders", "shipments"} and isinstance(payload, BusinessRecordsPayload):
+        key = "order_num" if kind == "orders" else "express_num"
+        keys = [record.values.get(key) for record in payload.records]
+        if payload.missing_fields or not all(keys) or len(set(keys)) != len(keys):
+            return op
+        count = len(keys)
+    elif kind == "excerpts" and isinstance(payload, DocumentExcerptsPayload):
+        count = len(payload.excerpts)
+    elif kind == "metrics" and isinstance(payload, AggregateMetricsPayload):
+        count = sum(item.value is not None for item in payload.metrics)
+    else:
+        return op
+    return dict(op, observation={"kind": kind, "count": count})
 
 
 class ExecutionProgress:
@@ -106,6 +152,40 @@ class ExecutionProgress:
         )
         if nodes != self.snapshot.nodes:
             self.update(nodes=nodes)
+
+    def business(self, evidence, outcome, *, include_queries: bool) -> None:
+        """Publish only after the delivery source recheck. Never join raw records here."""
+        run_id = self.snapshot.agent_run_id
+        if not run_id or evidence.request_id != self.snapshot.request_id:
+            return
+        nodes = {node.node_id: node for node in outcome.compilation.plan.nodes}
+        results = {result.content_hash: result for result in outcome.batch.results}
+        operations = {op.operation_id: op.model_dump() for op in self.snapshot.operations}
+        for entry in evidence.entries:
+            result = results.get(entry.result_hash)
+            if not result or result.node_id != entry.node_id or result.request_id != evidence.request_id:
+                continue
+            node = nodes[entry.node_id]
+            if include_queries and node.capability_id in TRACE_QUERIES:
+                op = query_activity(run_id, self.snapshot.plan_revision, node, result)
+                operations[op["operation_id"]] = op
+            for proof in entry.relation_proofs:
+                parent = results.get(proof.source_result_hash)
+                if (parent is None or parent.status != "ok" or parent.limitation_codes
+                        or result.status not in {"ok", "empty"} or result.limitation_codes
+                        or proof.relation.source_capability != SALES_DETAIL
+                        or proof.relation.target_capability != SHIPMENT_DETAIL):
+                    continue
+                links = proof.record_links
+                matched = sum(bool(targets) for _, targets in links)
+                identity = "op-" + canonical_sha256([run_id, "matches", proof.source_result_hash, entry.result_hash])[:16]
+                operations[identity] = dict(
+                    operation_id=identity, kind="verify", label="核对订单与物流记录", status="completed",
+                    finished_at=evidence.assessed_at.astimezone(UTC),
+                    observation=dict(kind="matches", count=matched, unmatched=len(links) - matched),
+                )
+        if operations:
+            self.update(operations=[dict(op, ordinal=i) for i, op in enumerate(operations.values(), 1)])
 
     def finish(self, status: ProgressStatus) -> ExecutionTaskProgressV2:
         self.update(status=status)

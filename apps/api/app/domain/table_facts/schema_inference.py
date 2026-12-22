@@ -21,6 +21,7 @@ from app.domain.table_facts.models import TableSchemaMappingCandidate
 from app.domain.table_facts.normalize import normalize_header
 
 _NUMERIC_RE = re.compile(r"^[\d.,%/\-±~ ]+$")
+_TABLE_CAPTION_RE = re.compile(r"(?:数据|参数|性能|指标|对比|对照|一览|汇总|明细|统计)表:?$")
 
 
 def _classified(headers: list[str]) -> list[tuple[str, str | None]]:
@@ -32,11 +33,11 @@ def _first_field(classified: list[tuple[str, str | None]], field: str) -> str | 
 
 
 def is_company_like(text: str) -> bool:
-    """A short, non-numeric token that isn't itself a header field word."""
+    """Exclude field names and descriptive table captions from title inference."""
     value = normalize_header(text)
     if not value or _NUMERIC_RE.match(value) or len(value) > 20:
         return False
-    return classify_header(value) is None
+    return not _TABLE_CAPTION_RE.search(value.replace(" ", "")) and classify_header(value) is None
 
 
 def infer_company_source(

@@ -124,3 +124,23 @@ async def test_partial_permission_denial_keeps_independent_business_evidence_del
     assert "RD0792504250068" in composite.text
     assert status.entries[1].reason_code == "GOAL_EXECUTION_PERMISSION_DENIED"
     assert "暂无可交付的事实回答" in composite.text
+
+
+def test_business_payload_families_cannot_be_substituted():
+    from app.domain.agent_run.execution_result import (
+        AggregateMetricsPayload, BusinessRecordsPayload, OrderRangeRecordsPayloadV1,
+    )
+    from app.domain.agent_run.goal_business_analysis import matches_business_payload
+
+    metrics = AggregateMetricsPayload(metrics=(), row_count=0)
+    orders = BusinessRecordsPayload.model_construct()
+    order_range = OrderRangeRecordsPayloadV1.model_construct()
+    for kind in ("business.comparison", "business.descriptive_analysis"):
+        assert matches_business_payload(kind, metrics)
+        assert not matches_business_payload(kind, orders)
+        assert not matches_business_payload(kind, order_range)
+    assert not matches_business_payload("business.order.lookup", metrics)
+    for payload in (orders, order_range):
+        assert matches_business_payload("business.order.lookup", payload)
+    for payload in (metrics, orders, order_range, None):
+        assert not matches_business_payload("knowledge.question_answer", payload)

@@ -183,7 +183,11 @@ OCR 每次调用只携带一页 `EgressCallV1.media: OcrPageMediaV1`：`source` 
 
 `GET /api/model-access/v1/availability?session_id=…` 返回 `contract_version: model-access.v1, availability_revision, default_answer_method|null, methods[]`。每项包含 `answer_method, available, reason_code|null, recipients[{destination_id, destination_revision, display_name, service_host, purposes[]}], model_summary[], answer_model_options[]`；模型选项列出当前发布中通过回答能力、用途预算、目的地/网络模式、凭据与当前账号检查的 chat 模型，不再要求与默认回答模型属于同一连接；供应商和 logo 来自每个选项自己的连接。草稿、停用、失效或专用 OCR/Embedding/Rerank 模型不进入回答选择器。已存在会话另返回 `network_binding_revision`，当前回答方式的 `recipients/model_summary` 按该会话选择的模型生成；未选模型及其他回答方式按默认绑定生成。地址仅返回不带凭据和路径参数的展示主机，选项也不返回密钥或连接地址。此读取不触发供应商调用；发送前仍重新验证，目录状态不能充当许可。前端打开选择器重新读取本接口，保留当前选择；旧 revision 仍拒绝，不自动重发。
 
-`availability_revision` 覆盖当前授权、接收方和发布状态；过期返回 `409 network_availability_changed`，前端刷新并保留草稿，不自动向新接收方重发。新会话流程必须显示包括辅助服务在内的接收方。
+`availability_revision` 覆盖当前授权、接收方和发布状态。过期返回 `409 network_availability_changed`，前端刷新并保留草稿，不自动向新接收方重发。新会话流程必须显示包括辅助服务在内的接收方。
+
+`PUT /api/sessions/{session_id}/network-binding` 成功响应在原会话字段上增补可空的 `network_availability`。结构沿用上述 GET，非空时必须携带与返回绑定一致的 `network_binding_revision`。服务端使用本次冻结的模型发布，按切换后的实际选择重新确定受影响的接收方、附件预授权提示和可用性版本。凭据检查仅在单次发布快照评估内复用连接校验成功标记，不缓存密钥或跨请求授权。
+
+客户端等待绑定确认时可编辑草稿，禁止发出消息、上传附件或重复切换。只有当前登录身份和会话仍一致、绑定及目标方式已确认且可用性结构和版本均匹配时，才可省去紧随其后的 GET。首次绑定、旧服务无该字段、空值或投影不匹配时继续读取会话专属目录。手动刷新及发送前授权检查不变。
 
 其他错误：401 未登录；403 `network_permission_denied / egress_source_denied / egress_destination_denied / sensitive_input_detected`；409 `network_context_changed / source_version_changed / revision_conflict`；503 `network_modes_unavailable / purpose_model_unavailable / required_audit_unavailable`。沿用 FastAPI 的 `{detail:{code,message,request_id}}` 错误投影，不透传上游 response body。
 

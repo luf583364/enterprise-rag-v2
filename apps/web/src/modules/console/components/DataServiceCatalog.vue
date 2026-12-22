@@ -50,8 +50,8 @@ watch(() => props.preset, preset => {
             </tr></tbody>
           </table>
         </div>
-        <div v-if="!services.length" class="hub-empty" role="status"><Search :size="24" /><h3>没有匹配的可见服务</h3><p>调整关键词、来源、能力或发布状态。</p><button class="hub-button" type="button" @click="resetFilters">重置筛选，查看全部</button></div>
-        <footer class="hub-panel-footer" aria-live="polite">共 {{ services.length }} 条记录<span>选择任意服务行查看详情</span></footer>
+        <div v-if="!services.length" class="hub-empty" role="status"><Search :size="24" /><h3>没有匹配的可见服务</h3><button class="hub-button" type="button" @click="resetFilters">重置筛选，查看全部</button></div>
+        <footer class="hub-panel-footer" aria-live="polite">共 {{ services.length }} 条记录</footer>
       </section>
       <aside class="hub-panel service-detail" aria-label="服务详情" aria-live="polite">
         <header class="hub-panel-header"><h2><FileText :size="18" />服务详情</h2><span class="hub-muted">{{ preview ? '演示数据' : '只读预览' }}</span></header>
@@ -64,9 +64,9 @@ watch(() => props.preset, preset => {
           <h4>输入摘要</h4><p class="inline-empty">{{ selected.input }}</p>
           <h4>输出摘要</h4><p class="inline-empty">{{ selected.output }}</p>
           <h4>当前限制</h4><p class="limitation" :class="{ failed: selected.publication === 'failed' }">{{ selected.limitation }}</p>
-          <p class="demo-caption"><Info :size="15" />{{ preview ? '演示数据，待连接真实服务；不代表已发布或已验证。' : '管理员只读目录；不提供工具调用或执行授权。' }}</p>
+          <p v-if="preview" class="demo-caption"><Info :size="15" />演示数据</p>
         </div>
-        <div v-else class="hub-empty"><FileText :size="26" /><h3>暂无可选服务</h3><p>清空筛选或检查目录分区状态。</p></div>
+        <div v-else class="hub-empty"><FileText :size="26" /><h3>暂无可选服务</h3></div>
       </aside>
     </div>
   </div>

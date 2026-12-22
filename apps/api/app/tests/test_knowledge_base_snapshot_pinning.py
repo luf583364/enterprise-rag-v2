@@ -178,6 +178,33 @@ def test_flag_on_planner_refuses_kb_default_when_pinned_artifacts_are_missing() 
     assert vector.calls == []
 
 
+def test_exclusions_filter_before_scoring_without_changing_the_release():
+    from dataclasses import replace
+
+    class Filtered(FakeVectorStore):
+        def query(self, collection, text, *, top_k=5, where=None):
+            assert where["file_id_in"] == ("doc-1",)
+            return super().query(collection, text, top_k=top_k, where=where)
+
+    class TwoFiles(FakePinnedArtifactResolver):
+        def resolve_knowledge_base_snapshot(self, snapshot_ref):
+            full = super().resolve_knowledge_base_snapshot(snapshot_ref)
+            keep, = full.content_version_manifest
+            removed = keep.model_copy(update={"document_id": "doc-2", "revision_id": "r2"})
+            return replace(full, content_version_manifest=(keep, removed))
+
+    ref = _snapshot_ref("kb-a", 12)
+    assert "excluded_document_ids" not in ref.model_dump()
+    narrowed = ref.model_copy(update={"excluded_document_ids": ("doc-2",)})
+    assert narrowed.ref_hash != ref.ref_hash
+    retrieval = RetrievalService(
+        RetrievalPlanner(InMemoryTableFactRepository(), Filtered(), collection="test"),
+        knowledge_base_artifact_resolver=TwoFiles(),
+    )
+    result = retrieval.retrieve("policy", "kb-a", snapshot_ref=narrowed)
+    assert [item.file_id for item in result.items] == ["doc-1"]
+
+
 def test_request_a_remains_pinned_to_release_12_while_new_request_b_uses_13() -> None:
     active_calls: list[str | None] = []
 

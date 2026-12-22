@@ -1,5 +1,7 @@
 # ADR（草案）：通用多目标理解与逐目标执行
 
+2026-12-16 补充。授权活动清单可按[文档标题规范化规则](../api/multi_goal_routing_v1.md#2026-12-16-文档标题规范化)将明确标注的文件主名或系列标题唯一还原为完整文档名。只在原有按授权派生文档主体的入口适用，保持歧义澄清和逐项核验。撤销时停用调用方的 `allow_title_aliases`，回到 P4h 的完整名称要求。
+
 - 状态：**所有者已于 2026-09-24 批准本 ADR 的三项语义边界；待分阶段实施，未切流量**
 
 2026-09-30：目录、知识事实、受限全文与受治理订单已默认关闭接聊天；新 V3/V4 Evidence/Analysis 与 V2 Analysis/Delivery 保留不可执行与未映射目标。目录 V2 的普通失败只保留无载荷终态，成功项精确绑定原执行批次及当前发布清单，不给正文借 Citation。所有者已批准独立不可变 `release-document-review.v2` 审核清单锚定核心 `manifest_hash`，不修改核心 Release 语义。受限 revision-blob 全文只读当前 ACL/活跃 Release/revision/content_hash 的 TXT/Markdown，PDF/DOCX 无完整性证明不可执行。知识片段原回执 checkpoint V2／准入 V4 补齐合同也已批准，已接原执行器/存储/Evidence/聊天；旧缺证明记录仍不可回答。通用 HTML 制品已接原报告服务/原子存储/当前权限与审计，保存成功才标报告完成。P6 整体未完成，所有开关关闭。

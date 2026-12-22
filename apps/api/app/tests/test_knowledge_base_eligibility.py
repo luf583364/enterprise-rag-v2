@@ -64,6 +64,60 @@ def _confirmed(kb_id: str):
     )
 
 
+def test_partially_available_release_remains_eligible_for_whole_kb_selection():
+    from dataclasses import replace
+    from app.domain.knowledge_base.documents import ContentVersionManifestItem
+
+    record = _confirmed("kb-a")
+    manifest = tuple(ContentVersionManifestItem(
+        document_id=doc, revision_id=f"r-{doc}", revision_number=1,
+        content_hash="a" * 64, display_name=doc, enabled=True,
+    ) for doc in ("kept", "removed"))
+    content = record.content_version.model_copy(update={"manifest": manifest})
+    binding = {"content_manifest_hash": content.manifest_hash}
+    partial = replace(
+        record, content_version=content, tombstoned_manifest_documents=("removed",),
+        document_index_version=record.document_index_version.model_copy(update=binding),
+        table_fact_index_version=record.table_fact_index_version.model_copy(update=binding),
+    )
+    artifacts = _Artifacts()
+    result = EligibleKnowledgeBaseResolver(
+        knowledge_bases=_Catalog((partial,)), snapshot_source=_Source((partial,)), artifact_resolver=artifacts,
+    ).resolve(grant=_grant(("kb-a",)))
+    assert result.knowledge_base_ids == ("kb-a",)
+    assert artifacts.calls == ["kb-a"]
+
+
+def test_published_tombstone_is_excluded_before_automatic_kb_selection():
+    from dataclasses import replace
+
+    removed = replace(_confirmed("kb-a"), tombstoned_manifest_documents=("doc-removed",))
+    ready = _confirmed("kb-b")
+    records = (removed, ready)
+    artifacts = _Artifacts()
+    result = EligibleKnowledgeBaseResolver(
+        knowledge_bases=_Catalog(records), snapshot_source=_Source(records), artifact_resolver=artifacts,
+    ).resolve(grant=_grant(("kb-a", "kb-b")))
+    assert result.knowledge_base_ids == ("kb-b",)
+    assert [item.reason_code for item in result.exclusions] == ["RELEASE_CONTAINS_DELETED_DOCUMENTS"]
+    assert artifacts.calls == ["kb-b"]
+
+
+@pytest.mark.parametrize("documents, eligible", [
+    (("kept",), ("kb-a",)),
+    (("kept", "removed"), ()),
+])
+def test_explicit_document_grant_checks_only_its_own_subset(documents, eligible):
+    from dataclasses import replace
+
+    records = (replace(_confirmed("kb-a"), tombstoned_manifest_documents=("removed",)),)
+    grant = _grant(("kb-a",)).model_copy(update={"document_ids": documents})
+    result = EligibleKnowledgeBaseResolver(
+        knowledge_bases=_Catalog(records), snapshot_source=_Source(records), artifact_resolver=_Artifacts(),
+    ).resolve(grant=grant)
+    assert result.knowledge_base_ids == eligible
+
+
 def test_five_authorized_knowledge_bases_yield_only_two_runnable_targets() -> None:
     ready_a = _confirmed("kb-a")
     ready_b = _confirmed("kb-b")

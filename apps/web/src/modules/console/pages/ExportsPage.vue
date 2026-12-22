@@ -295,18 +295,11 @@ function jobLabel(status: ReportExportJob["status"]): string {
   return { ready: "可下载", queued: "排队中", running: "生成中", failed: "生成失败", denied: "无权导出" }[status];
 }
 
-function jobTitle(job: ReportExportJob): string {
-  const group = groups.value.find((group) => group.versions.some((version) => version.report_id === job.report_id));
-  return group ? reportTitle(group.title) : `报告 ${job.report_id}`;
-}
 </script>
 
 <template>
   <div class="report-center">
-    <ConsolePageHeader
-      title="报告中心"
-      subtitle="查找、预览和导出报告，随时回看历史版本。"
-    >
+    <ConsolePageHeader title="报告中心">
       <template #actions>
         <ConsoleRefreshButton :disabled="loading || jobsLoading" :loading="loading || jobsLoading" @refresh="activeView === 'reports' ? loadReports() : loadJobs()" />
         <button v-if="canGenerate" class="primary" type="button" @click="createInChat">
@@ -377,7 +370,6 @@ function jobTitle(job: ReportExportJob): string {
       <div v-if="errorMessage" class="notice error" role="alert"><ShieldAlert :size="17" /> {{ errorMessage }}</div>
       <details v-if="canGenerate" class="analysis-conversion panel">
         <summary>从已验证分析生成报告 <span>{{ historicalLoading ? '加载中' : historicalError ? '加载失败' : `${historicalAnalyses.length} 项可选分析` }}</span></summary>
-        <p>复用当前账号可访问的分析结果，在对话中继续生成报告。</p>
         <div v-if="historicalError" class="notice error" role="alert">{{ historicalError }} <ConsoleRefreshButton label="重试" @refresh="loadHistoricalAnalyses" /></div>
         <div class="analysis-controls">
           <AppSelect
@@ -401,7 +393,6 @@ function jobTitle(job: ReportExportJob): string {
       <div v-else-if="loading" class="state panel" role="status"><LoaderCircle class="spinning" /> 正在加载报告中心…</div>
       <div v-else-if="!groups.length && !errorMessage" class="state panel">
         <strong>暂无符合条件的报告</strong>
-        <span>可在对话中描述日报、周报或月报需求，生成后会出现在这里。</span>
       </div>
 
       <section v-else-if="groups.length" class="report-grid panel" aria-label="报告列表">
@@ -439,7 +430,7 @@ function jobTitle(job: ReportExportJob): string {
               <div><dt>报告类型标识</dt><dd>{{ group.report_family }}</dd></div>
               <div><dt>创建人 ID</dt><dd>{{ group.latest.created_by }}</dd></div>
             </dl>
-            <p class="history-caption">查看不可变版本历史 · 已保存版本不会被覆盖</p>
+            <p class="history-caption">版本历史</p>
             <div class="version-list">
               <button v-for="version in group.versions" :key="`${version.report_id}:${version.revision}`" type="button" @click="openPreview(version)"><Eye :size="14" /><span>r{{ version.revision }} · {{ formatTime(version.created_at) }}</span></button>
             </div>
@@ -470,14 +461,14 @@ function jobTitle(job: ReportExportJob): string {
     </div>
 
     <section v-if="canExport" v-show="activeView === 'jobs'" class="jobs panel" aria-label="持久化导出任务">
-      <header><div><h2>导出任务</h2><p class="muted">查看生成进度，下载已完成的文件。</p></div><ConsoleRefreshButton :disabled="jobsLoading" :loading="jobsLoading" label="恢复状态" @refresh="loadJobs" /></header>
+      <header><div><h2>导出任务</h2></div><ConsoleRefreshButton :disabled="jobsLoading" :loading="jobsLoading" label="恢复状态" @refresh="loadJobs" /></header>
       <div v-if="jobsError" class="notice error" role="alert">{{ jobsError }}</div>
       <p v-if="jobsLoading" class="muted" role="status">正在加载导出任务…</p>
-      <p v-else-if="!jobs.length && !jobsError" class="muted">暂无导出任务。选择报告并导出后，可在这里继续下载。</p>
+      <p v-else-if="!jobs.length && !jobsError" class="muted">暂无导出任务</p>
       <div v-else class="job-list">
         <div v-for="job in visibleJobs" :key="job.artifact_id" class="job-row">
           <span class="job-format">{{ job.format.toUpperCase() }}</span>
-          <div class="job-copy"><strong>{{ jobTitle(job) }}</strong><small>版本 r{{ job.report_revision ?? "-" }} · {{ job.artifact_id }}</small><small v-if="job.error_message" class="danger">{{ job.error_message }}</small></div>
+          <div class="job-copy"><strong>{{ job.report_title || "报告名称暂不可用" }}</strong><small>版本 r{{ job.report_revision ?? "-" }} · {{ job.artifact_id }}</small><small v-if="job.error_message" class="danger">{{ job.error_message }}</small></div>
           <StatusBadge :tone="jobTone(job.status)">{{ jobLabel(job.status) }}</StatusBadge>
           <small>{{ formatTime(job.created_at) }}</small>
           <button v-if="job.status === 'ready'" type="button" :disabled="Boolean(activeAction)" @click="downloadJob(job)"><Download :size="14" />{{ activeAction === job.artifact_id ? '下载中…' : '下载' }}</button>

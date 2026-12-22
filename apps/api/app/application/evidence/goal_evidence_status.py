@@ -51,6 +51,16 @@ from app.domain.agent_run.goal_catalog_analysis_request import GoalDocumentEvide
 from app.domain.evidence.goal_supplement_evidence import GoalDocumentEvidenceViewV8
 
 
+def goal_business_date_unknown(admission: GoalDocumentAdmissionResultV1, goal_id: str) -> bool:
+    """Use only the revalidated admission decisions for this Goal."""
+    decisions = [item for item in admission.decisions if item.goal_id == goal_id]
+    return bool(decisions) and all(
+        item.outcome == "accepted_with_limitation"
+        and "DOCUMENT_BUSINESS_DATE_UNKNOWN" in item.reason_codes
+        for item in decisions
+    )
+
+
 @observe_result("evidence.goal_status", goal_evidence_status)
 def build_goal_evidence_status_batch(
     route: RoutePlanV3,
@@ -315,14 +325,12 @@ def build_goal_evidence_status_batch(
         )
         if decision.reason_code:
             reason = decision.reason_code
-        if reason == "GOAL_EVIDENCE_INSUFFICIENT" and admission is not None:
-            decisions = [item for item in admission.decisions if item.goal_id == goal.goal_id]
-            if decisions and all(
-                item.outcome == "accepted_with_limitation"
-                and "DOCUMENT_BUSINESS_DATE_UNKNOWN" in item.reason_codes
-                for item in decisions
-            ):
-                reason = "DOCUMENT_BUSINESS_DATE_UNKNOWN"
+        if (
+            reason == "GOAL_EVIDENCE_INSUFFICIENT"
+            and admission is not None
+            and goal_business_date_unknown(admission, goal.goal_id)
+        ):
+            reason = "DOCUMENT_BUSINESS_DATE_UNKNOWN"
         if view is not None and view.schema_version == "goal-document-evidence-view.v4":
             full_entry = next(
                 (item for item in view.full_text_evidence.entries if item.goal_id == goal.goal_id),

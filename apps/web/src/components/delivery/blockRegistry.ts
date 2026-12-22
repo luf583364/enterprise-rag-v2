@@ -1,4 +1,5 @@
 import type { Component } from "vue";
+import type { AnswerViewModel } from "@shared/answer-view-model";
 
 import DeliveryChartBlock from "./DeliveryChartBlock.vue";
 import DeliveryCitationBlock from "./DeliveryCitationBlock.vue";
@@ -7,6 +8,16 @@ import DeliveryNarrativeBlock from "./DeliveryNarrativeBlock.vue";
 import DeliveryResourceBlock from "./DeliveryResourceBlock.vue";
 import DeliveryTableBlock from "./DeliveryTableBlock.vue";
 import UnknownDeliveryBlock from "./UnknownDeliveryBlock.vue";
+
+export function isGoalAnswerSummary(viewId: string | undefined, block: { kind: string; block_id: string }): boolean {
+  return block.kind === "summary" && Boolean(viewId?.startsWith("goal-answer-")) && block.block_id.startsWith("goal-summary-");
+}
+
+export function isAttachmentView(view: AnswerViewModel | null | undefined): boolean {
+  return view?.schema_version === "answer-view-model.v1" &&
+    (view.capabilities.some(c => c.capability_id === "attachment-document.v2" && c.enabled)
+      || view.citations.length > 0 && view.citations.every(c => c.source_type === "temporary_attachment"));
+}
 
 export const DELIVERY_BLOCK_KINDS = [
   "summary",

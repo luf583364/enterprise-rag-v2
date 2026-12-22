@@ -13,6 +13,7 @@ from typing import Any
 
 from sqlalchemy import (
     JSON,
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -31,6 +32,14 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.infrastructure.persistence.db import Base
+
+
+class PeriodSnapshotRow(Base):
+    __tablename__ = "period_data_snapshots"
+    scope_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    revision: Mapped[str] = mapped_column(String(36))
+    expires_at: Mapped[int] = mapped_column(BigInteger, index=True)
+    payload: Mapped[dict] = mapped_column(JSON)
 
 
 class ApprovedMappingRow(Base):
@@ -108,7 +117,7 @@ class KnowledgeBaseRow(Base):
     owner_actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     owner_display_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
     collection_name: Mapped[str] = mapped_column(String(128))
-    status: Mapped[str] = mapped_column(String(32), default="active")  # active|deleted
+    status: Mapped[str] = mapped_column(String(32), default="active")  # active|archived|purging|deleted
     created_at: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[str] = mapped_column(String(64), default="")
     active_release_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
@@ -127,6 +136,32 @@ class KnowledgeBaseRow(Base):
         String(24), default="PENDING", server_default="PENDING", index=True
     )
     governance_revision: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+
+
+class KnowledgeBaseFilePurgeRow(Base):
+    """Persist the irreversible file fence across retries and process restarts."""
+
+    __tablename__ = "knowledge_base_file_purges"
+    kb_id: Mapped[str] = mapped_column(ForeignKey("knowledge_bases.kb_id"), primary_key=True)
+    document_id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    source_content_version_id: Mapped[str] = mapped_column(String(256))
+    actor_id: Mapped[str] = mapped_column(String(256))
+    file_stamps: Mapped[list[str]] = mapped_column(JSON)
+    started_at: Mapped[str] = mapped_column(String(64))
+    completed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+
+class KnowledgeBasePurgeRow(Base):
+    """Durable reservation and completion receipt. Never store file contents here."""
+
+    __tablename__ = "knowledge_base_purges"
+    kb_id: Mapped[str] = mapped_column(ForeignKey("knowledge_bases.kb_id"), primary_key=True)
+    actor_id: Mapped[str] = mapped_column(String(256))
+    plan_hash: Mapped[str] = mapped_column(String(64))
+    profile_ids: Mapped[list[str]] = mapped_column(JSON)
+    file_stamps: Mapped[list[str]] = mapped_column(JSON)
+    started_at: Mapped[str] = mapped_column(String(64))
+    completed_at: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class IngestionJobRow(Base):
@@ -2699,8 +2734,30 @@ _SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
     ),
 )
 
+def purge_guarded_ddl(table: Any, ddl: str) -> str:
+    if "BEFORE DELETE ON" not in ddl or table.name not in {
+        "document_revisions", "knowledge_base_content_versions",
+        "knowledge_base_content_manifest_items", "index_versions",
+        "knowledge_base_table_fact_index_versions", "knowledge_base_profile_versions",
+        "knowledge_base_profile_index_versions", "knowledge_base_profile_index_members",
+        "knowledge_base_releases", "knowledge_base_change_jobs",
+    }:
+        return ddl
+    scope = "p.kb_id = OLD.kb_id"
+    if table.name == "knowledge_base_profile_index_versions":
+        scope = "OLD.profile_index_version_id IN (SELECT value FROM json_each(p.profile_ids))"
+    # purge_commit exists only inside the final locked transaction, never between retries.
+    guard = f"""NOT EXISTS (
+        SELECT 1 FROM knowledge_base_purges p JOIN knowledge_bases k ON k.kb_id = p.kb_id
+        WHERE k.status = 'purge_commit' AND p.completed_at IS NULL AND {scope}
+    )"""
+    if "WHEN " in ddl:
+        return ddl.replace("WHEN ", f"WHEN {guard} AND ", 1)
+    return ddl.replace("BEGIN SELECT", f"WHEN {guard} BEGIN SELECT", 1)
+
+
 for _table, _ddl in _SQLITE_IMMUTABILITY_DDL:
-    event.listen(_table, "after_create", DDL(_ddl).execute_if(dialect="sqlite"))
+    event.listen(_table, "after_create", DDL(purge_guarded_ddl(_table, _ddl)).execute_if(dialect="sqlite"))
 
 
 class ModelAccessWorkspaceRow(Base):

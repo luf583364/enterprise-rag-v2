@@ -178,7 +178,7 @@ try {
       await surface.getByLabel('搜索文档', { exact: true }).fill('采购业务');
       await expect(surface.locator('tbody tr')).toHaveCount(3);
       await surface.getByLabel('搜索文档', { exact: true }).fill('无此文档');
-      await expect(surface.getByText('当前筛选下没有真实文档记录。', { exact: true })).toBeVisible();
+      await expect(surface.getByText('暂无匹配的文档', { exact: true })).toBeVisible();
       await surface.locator('.kb-card').nth(5).click(); await expect(surface.locator('.detail-title')).toContainText('采购款知识库 V2');
     }
     await page.evaluate(() => { window.fixtureFailure = 'permission-denied'; });

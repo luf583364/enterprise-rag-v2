@@ -41,8 +41,7 @@ onMounted(() => { void run(async () => { [bases.value, entities.value] = await P
 
 <template>
   <section class="document-association hub-panel" aria-label="关联知识资料" :aria-busy="busy">
-    <header><h3>关联知识资料</h3><a href="/admin/knowledge-bases" target="_blank" rel="noopener">上传或管理资料 ↗</a></header>
-    <p>资料可独立检索。需要业务联动时，再选择已发布资料、业务对象及准确内容范围。</p>
+    <header><a href="/admin/knowledge-bases" target="_blank" rel="noopener">上传或管理资料 ↗</a></header>
     <p v-if="error" role="alert">{{ error }}</p>
     <div class="document-choices">
       <label>知识库<AppSelect v-model="kb" aria-label="知识库" :disabled="busy" :options="[{ value: '', label: '请选择' }, ...bases.map(base => ({ value: base.kb_id, label: base.name }))]" @change="chooseBase" /></label>
@@ -50,15 +49,15 @@ onMounted(() => { void run(async () => { [bases.value, entities.value] = await P
       <label>业务对象<AppSelect v-model="entity" aria-label="业务对象" :disabled="busy" :options="[{ value: '', label: '请选择' }, ...entities.filter(item => item.enabled).map(item => ({ value: item.entity_id, label: item.canonical_name + ' · ' + item.entity_id }))]" /></label>
     </div>
     <template v-if="preview">
-      <p>已发现 {{ suggested.length }} 个包含该对象名称或别名的候选片段。请核对上下文，不会自动将同名内容认定为同一对象。</p>
+      <p>已发现 {{ suggested.length }} 个候选片段</p>
       <div class="document-chunks" tabindex="0" role="region" aria-label="选择准确章节或表格范围">
         <label v-for="(chunk, index) in preview.chunks" :key="`${chunk.source_span}:${index}`" class="document-chunk" :class="{ suggested: chunk.candidate_entity_ids.includes(entity) }">
-          <input v-model="spans" type="checkbox" :value="chunk.source_span" :disabled="busy || chunk.truncated" />
+          <input v-model="spans" type="checkbox" :value="chunk.source_span" :disabled="busy || chunk.truncated">
           <span><strong>{{ chunk.source_span }}{{ chunk.candidate_entity_ids.includes(entity) ? ' · 名称匹配候选' : '' }}</strong><span>{{ chunk.text }}</span><em v-if="chunk.truncated">片段过长，当前预览不完整，暂不能确认此片段。</em></span>
         </label>
       </div>
-      <div class="document-choices"><label>章节 / 关联名称<input v-model="heading" maxlength="256" /></label><label>确认依据<input v-model="basis" maxlength="1000" placeholder="说明为什么这些内容属于所选对象" /></label></div>
-      <p>已选择 {{ new Set(spans).size }} 个片段。若一个片段混合了多个对象且无法分清，先调整资料切分。</p>
+      <div class="document-choices"><label>章节 / 关联名称<input v-model="heading" maxlength="256"></label><label>确认依据<input v-model="basis" maxlength="1000" placeholder="说明为什么这些内容属于所选对象"></label></div>
+      <p>已选择 {{ new Set(spans).size }} 个片段</p>
       <button :disabled="busy || !entity || !spans.length || !heading.trim() || !basis.trim()" @click="prepare">预览这项关联</button>
     </template>
   </section>

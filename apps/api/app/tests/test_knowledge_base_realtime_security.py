@@ -858,6 +858,21 @@ def test_sqlite_kb_only_state_is_payload_minimal_and_current(tmp_path: Path) -> 
     assert not hasattr(state, "active_release_id")
 
 
+@pytest.mark.parametrize("stage", ["backend_read", "evidence_ingress", "delivery"])
+def test_archived_member_is_excluded_from_new_access_checks_only(stage):
+    ref = _snapshot_ref().model_copy(update={"excluded_document_ids": ("doc-b",)})
+    guard = _OrderedGuard([])
+    retrieval = RetrievalService(
+        _Planner([]), knowledge_base_artifact_resolver=_OrderedArtifactResolver([], ref),
+        knowledge_base_access_guard=guard, require_knowledge_base_access_guard=True, clock=lambda: NOW,
+    )
+    retrieval.revalidate_snapshot_access(
+        stage=stage, snapshot_refs=(ref,), scope_grant=_grant(document_ids=()),
+        source_bindings=_source_bindings(), auth_session_id="session-a", identity_version="identity.v1",
+    )
+    assert guard.targets == (_target(document_id="doc-a"),)
+
+
 def test_pinned_backend_guard_runs_before_any_physical_artifact_read() -> None:
     events: list[str] = []
     snapshot_ref = _snapshot_ref()

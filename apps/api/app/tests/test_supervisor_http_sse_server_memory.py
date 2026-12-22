@@ -5,9 +5,8 @@ import json
 from pathlib import Path
 from types import SimpleNamespace
 
-from fastapi.responses import StreamingResponse
-
 from app.application.conversation.server_memory_service import ServerMemoryService
+from app.application.delivery.sse import chat_event_stream
 from app.application.orchestration import bounded_agent_online as online
 from app.core.config import FeatureFlags, Settings
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
@@ -17,7 +16,7 @@ from app.infrastructure.persistence.sqlite_session_message_store import (
 )
 from app.application.conversation.session_message_service import SessionMessageService
 from app.schemas.chat import ChatRequest
-from app.schemas.events import AnswerDeltaEvent, DoneEvent, StartEvent, TaskProgressEvent, sse
+from app.schemas.events import AnswerDeltaEvent, DoneEvent, StartEvent, TaskProgressEvent
 
 
 def test_supervisor_http_sse_server_memory_history_bridge(tmp_path, monkeypatch):
@@ -87,24 +86,17 @@ def test_supervisor_http_sse_server_memory_history_bridge(tmp_path, monkeypatch)
         )
 
         async def upstream():
-            yield sse(
-                StartEvent(
-                    request_id=request_id,
-                    session_id=request.session_id,
-                    timestamp="2026-11-18T00:00:00+00:00",
-                )
+            yield StartEvent(
+                request_id=request_id,
+                session_id=request.session_id,
+                timestamp="2026-11-18T00:00:00+00:00",
             )
-            yield sse(TaskProgressEvent(progress=progress))
-            yield sse(AnswerDeltaEvent(content="已通过受控 Supervisor 历史链路。"))
-            yield sse(DoneEvent(request_id=request_id, latency_ms=1))
+            yield TaskProgressEvent(progress=progress)
+            yield AnswerDeltaEvent(content="已通过受控 Supervisor 历史链路。")
+            yield DoneEvent(request_id=request_id, latency_ms=1)
 
-        return StreamingResponse(
-            memory.wrap_stream(
-                upstream(),
-                prepared,
-                retrieval_progress_text="",
-            ),
-            media_type="text/event-stream",
+        return chat_event_stream(
+            memory.wrap_stream(upstream(), prepared, retrieval_progress_text="")
         )
 
     async def run():
@@ -117,8 +109,10 @@ def test_supervisor_http_sse_server_memory_history_bridge(tmp_path, monkeypatch)
             invoke,
         )
         run_id = response.headers["x-agent-run-id"]
+        worker = online.JOBS[run_id]
         body = "".join([chunk async for chunk in response.body_iterator])
-        await online.JOBS[run_id]
+        await worker
+        assert run_id not in online.JOBS
         return run_id, body
 
     run_id, body = asyncio.run(run())

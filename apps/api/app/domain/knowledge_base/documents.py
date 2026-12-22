@@ -82,6 +82,14 @@ class DocumentRevision(ContractModel):
         return canonical_sha256(self)
 
 
+class DeletedKnowledgeBaseFile(ContractModel):
+    document_id: DocumentId
+    display_name: NonEmptyStr = Field(max_length=512)
+    deleted_at: datetime
+    source_content_version_id: ContractId
+    purging: bool = False
+
+
 class ContentVersionManifestItem(ContractModel):
     document_id: DocumentId
     revision_id: ContractId

@@ -209,12 +209,20 @@ def analysis_finding_claims(snapshot, explanation=None) -> tuple[VerifiedClaimV2
     return tuple(result)
 
 
-def output_narrative_sections(output, *, concise: bool = False) -> tuple[tuple[str, str], ...]:
+def output_narrative_sections(
+    output,
+    *,
+    concise: bool = False,
+    comparison_lead: bool = False,
+) -> tuple[tuple[str, str], ...]:
     """Select typed, already verified paragraphs; never classify prose in the UI."""
     snapshot = output.verified_snapshot
     if snapshot is None:
         return ()
-    baseline = monthly_delivery_sections(snapshot, concise=concise)
+    comparison_lead = (
+        comparison_lead and snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+    )
+    baseline = monthly_delivery_sections(snapshot, concise=concise, comparison_lead=comparison_lead)
     if not baseline or concise:
         return baseline
     explanation = output.explanation
@@ -237,9 +245,12 @@ def output_narrative_sections(output, *, concise: bool = False) -> tuple[tuple[s
         if explanation is not None:
             explanation.render(snapshot)
             grouped.setdefault("业务提醒", []).append(DEGRADED_MESSAGES[explanation.reason_code])
-    grouped.setdefault("业务提醒", []).append("仅凭这组月度汇总，还不能判断变化的业务原因。")
+    # The comparison already includes the causality caveat. Preserve any actual
+    # limitations and verification warnings above, even on a short data series.
+    if not comparison_lead:
+        grouped.setdefault("业务提醒", []).append("仅凭这组月度汇总，还不能判断变化的业务原因。")
     # Keep the explanation fact/token catalogue unchanged for sealed historical replies.
-    if output.findings:
+    if output.findings and not comparison_lead:
         grouped["月度走势说明"] = [text for label, text in baseline if label == "核心发现"]
     calculations = {item.formula_id: item for item in snapshot.calculations}
     supplementary = []
@@ -343,7 +354,10 @@ def calculation_finding_claims(snapshot: VerifiedAnalysisSnapshotV3) -> tuple[Ve
 
 
 def monthly_delivery_sections(
-    snapshot: VerifiedAnalysisSnapshotV3, *, concise: bool = False,
+    snapshot: VerifiedAnalysisSnapshotV3,
+    *,
+    concise: bool = False,
+    comparison_lead: bool = False,
 ) -> tuple[tuple[str, str], ...]:
     calculations = {item.formula_id: item for item in snapshot.calculations}
     if PREFIX + "mean" not in calculations:
@@ -381,18 +395,37 @@ def monthly_delivery_sections(
     if len(observations) > 1 and not concise:
         overview += f"，月均 {display(statistic('mean'))}"
     paragraphs = [("一句话结论", overview + "。")]
-    if concise:
+    halves = snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+    if concise and not (comparison_lead and halves):
         return tuple(paragraphs)
-    if snapshot.analysis_input.directive.period_comparison == "calendar_halves":
-        baseline, current = (calculations["calendar_half." + key] for key in ("baseline", "current"))
+    if halves:
+        baseline, current = (
+            calculations["calendar_half." + key] for key in ("baseline", "current")
+        )
         difference = calculations["calendar_half.difference"]
         rate = calculations.get("calendar_half.rate")
-        direction = "增加" if difference.result_decimal > 0 else "减少" if difference.result_decimal < 0 else "持平"
-        paragraphs.append(("核心发现", f"上半年合计 {display(baseline)}；下半年合计 {display(current)}。"))
-        paragraphs.append(("核心发现", f"下半年较上半年{direction}，差额为 {display(difference)}。"
-                           + (f"以上半年为基准，变化率为 {'-' if rate.result_decimal < 0 else ''}{display(rate)}。" if rate is not None else
-                              "基准合计为零或负数，不提供增长率。")
-                           + "这是同年期间比较，不代表同比，也不能证明业务原因。"))
+        direction = (
+            "增加"
+            if difference.result_decimal > 0
+            else "减少"
+            if difference.result_decimal < 0
+            else "持平"
+        )
+        totals = f"上半年合计 {display(baseline)}；下半年合计 {display(current)}。"
+        comparison = (
+            f"下半年较上半年{direction}，差额为 {display(difference)}。"
+            + (
+                f"以上半年为基准，变化率为 {'-' if rate.result_decimal < 0 else ''}{display(rate)}。"
+                if rate is not None
+                else "基准合计为零或负数，不提供增长率。"
+            )
+            + "这是同年期间比较，不代表同比，也不能证明业务原因。"
+        )
+        if comparison_lead:
+            # Only the chat presentation changes. The default text also feeds
+            # the frozen explanation fact catalogue and must stay byte-identical.
+            return ((f"{start.year}年{label} · 上下半年对比", f"{totals}\n\n{comparison}"),)
+        paragraphs.extend((("核心发现", totals), ("核心发现", comparison)))
         return tuple(paragraphs)
     peak, low = statistic("peak"), statistic("low")
     if len(observations) > 1:

@@ -10,26 +10,7 @@ const root = fileURLToPath(new URL('../', import.meta.url));
 const output = process.argv[2] ?? path.join(root, '.audit/report-center');
 const user = { user_id: 'report-review', username: 'review', display_name: '报告评审', role: 'admin', status: 'ACTIVE', is_active: true, must_change_password: false };
 const access = { user_id: user.user_id, status: 'ACTIVE', roles: [{ key: 'analyst', name: '分析人员', type: 'BUILTIN' }], capabilities: ['report.read', 'report.export', 'report.generate'], authorization_revision: 1 };
-const groups = [
-  ['销售经营月报', 'sales_standard_v1', '2026 年 9 月', 'complete', false, []],
-  ['物流经营周报', 'logistics_standard_v1', '2026-10-12 — 2026-10-18', 'limited', false, ['部分运输记录缺少签收时间，相关时效指标不完整。']],
-  ['历史销售月报', 'fixed_sales_monthly', '2025-06-01 — 2025-06-30', 'unknown', true, []],
-  ['analysis_result报告', 'analysis_result', '2020-01-01 — 2020-12-31', 'unknown', true, []],
-  ['客户结构专题分析', 'ad_hoc', '2026 年第三季度', 'complete', false, []],
-].map(([title, family, period, quality, legacy, limitations], index) => {
-  const latest = { report_id: `report-${index}`, revision: 2, schema_version: 'report-snapshot.v4', definition_id: `definition-${index}`,
-    report_family: family, report_profile_id: `profile-${index}`, report_profile_revision: 1, title, granularity: index === 1 ? 'week' : 'month',
-    period_mode: 'completed', period_label: period, period_start: '2026-09-01', period_end_exclusive: '2026-10-01', quality,
-    limitation_codes: [], material_limitations: limitations, data_as_of: '2026-10-20T08:42:00Z', created_at: '2026-10-20T08:45:00Z',
-    created_by: user.user_id, status: 'generated', is_latest: true, is_archived: false, legacy_read_only: legacy,
-    available_formats: ['html', 'pdf', 'xlsx', 'csv'] };
-  return { group_key: `group-${index}`, ...latest, latest, versions: [latest, { ...latest, revision: 1, is_latest: false, created_at: '2026-10-19T08:45:00Z' }] };
-});
-const jobs = Array.from({ length: 11 }, (_, i) => ({ artifact_id: `export-${i}`, report_id: `report-${i % 5}`, report_revision: 2,
-  format: ['pdf', 'xlsx', 'html', 'csv'][i % 4], status: ['ready', 'running', 'queued', 'failed', 'denied'][i % 5],
-  created_at: '2026-10-22T04:36:00Z', created_by: user.user_id, file_size_bytes: 1024,
-  error_message: i % 5 === 3 ? '文件生成失败，请重新导出。' : i % 5 === 4 ? '当前资源授权已失效。' : null }));
-const analyses = [{ analysis_output_ref: { artifact_id: 'analysis-review', artifact_schema_version: 'analysis-output-envelope.v2', revision: 1, artifact_hash: 'a'.repeat(64) }, metric_ids: ['销售收入'], dimension_ids: [], outcome: 'deliverable', limitation_codes: [], data_as_of: '2026-10-20T00:00:00Z', produced_at: '2026-10-21T00:00:00Z' }];
+import { groups, jobs, analyses } from '../../../scripts/fixtures/report-center-sample.mjs';
 let failJobs = false, failDownload = false, failPreview = false, failReports = false, failAnalyses = false;
 const requests = [], writes = [], checks = [], errors = [];
 const entry = `
@@ -75,7 +56,11 @@ try {
     if (url.pathname === '/api/reports/analysis-outputs') return failAnalyses ? reply({ detail: '历史分析暂时无法加载' }, 503) : reply({ items: analyses });
     if (url.pathname.endsWith('/preview.html')) return failPreview ? reply({ detail: '预览暂时无法加载' }, 503) : route.fulfill({ contentType: 'text/html', body: '<html lang="zh-CN"><body><h1>隔离测试报告</h1><p>版本预览验证</p></body></html>' });
     if (url.pathname.endsWith('/export') && method === 'POST') return reply({ artifact_id: 'created-export', report_id: url.pathname.split('/')[3], format: body.format, status: 'ready' });
-    if (url.pathname.endsWith('/download')) return failDownload ? reply({ detail: '下载授权已失效' }, 403) : route.fulfill({ contentType: 'application/octet-stream', headers: { 'content-disposition': 'attachment; filename="review.txt"' }, body: 'Isolated export fixture' });
+    if (url.pathname.endsWith('/download')) {
+      const job = jobs.find(item => url.pathname.endsWith(`/${item.artifact_id}/download`));
+      const filename = job ? `${job.report_title}_r${job.report_revision}.${job.format}` : 'review.txt';
+      return failDownload ? reply({ detail: '下载授权已失效' }, 403) : route.fulfill({ contentType: 'application/octet-stream', headers: { 'content-disposition': `attachment; filename*=utf-8''${encodeURIComponent(filename)}` }, body: 'Isolated export fixture' });
+    }
     if (url.pathname.endsWith('/archive')) { groups.find(group => url.pathname.includes(group.latest.report_id)).latest.is_archived = body.archived; return reply({ archived: body.archived }); }
     if (url.pathname === '/api/report-notifications') return reply({ items: [], unread_count: 0 });
     return reply({ detail: 'Isolated report review: endpoint not mocked' }, 503);
@@ -127,19 +112,25 @@ try {
   await expect(report.locator('.report-card')).toHaveCount(1);
   await report.getByRole('searchbox').fill('不存在'); await report.getByRole('searchbox').press('Enter');
   await expect(report.getByText('暂无符合条件的报告', { exact: true })).toBeVisible();
-  await report.getByRole('searchbox').fill(''); await report.getByRole('searchbox').press('Enter');
-  await expect(report.locator('.report-card')).toHaveCount(5);
   await jobsView.click(); await expect(report.locator('.job-row')).toHaveCount(8);
   await expect(report.getByText('生成失败', { exact: true }).first()).toBeVisible();
   await page.screenshot({ path: path.join(output, 'jobs-desktop.png'), fullPage: true });
   await report.getByRole('navigation', { name: '导出任务分页' }).getByRole('button', { name: '下一页' }).click();
   await expect(report.locator('.job-row')).toHaveCount(3);
+  const historical = report.locator('.job-row').filter({ hasText: '2020年第1季度销售额季报' });
+  const download = page.waitForEvent('download');
+  await historical.getByRole('button', { name: '下载', exact: true }).click();
+  assert.equal((await download).suggestedFilename(), '2020年第1季度销售额季报_r2.html');
   failDownload = true; await report.getByRole('button', { name: '下载', exact: true }).click();
   await expect(report.getByText('下载授权已失效', { exact: true })).toBeVisible(); failDownload = false;
   failJobs = true; await report.getByRole('button', { name: '恢复状态', exact: true }).click();
   await expect(report.getByText('导出任务暂时无法加载', { exact: true })).toBeVisible(); failJobs = false;
   await report.getByRole('button', { name: '恢复状态', exact: true }).click(); await expect(report.locator('.job-row')).toHaveCount(3);
   checks.push('search, empty results, job status labels, job pagination, download denial and task retry');
+
+  await reportsView.click();
+  await report.getByRole('searchbox').fill(''); await report.getByRole('searchbox').press('Enter');
+  await expect(report.locator('.report-card')).toHaveCount(5);
 
   for (const width of [1280, 768, 390]) {
     await page.setViewportSize({ width, height: 1100 });

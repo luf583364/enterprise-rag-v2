@@ -68,8 +68,16 @@ def matched_identifiers(query: str, text: str) -> tuple[str, ...]:
     identifiers = extract_identifiers(query)
     if not identifiers:
         return ()
-    normalized_text = normalize_identifier(text)
-    return tuple(identifier for identifier in identifiers if identifier in normalized_text)
+    # A cheap negative check avoids tokenizing every unrelated passage. Whole-row
+    # normalization alone joins cells and loses the boundaries of longer models.
+    compact = normalize_identifier(text)
+    if not any(identifier in compact for identifier in identifiers):
+        return ()
+    tokens = set(extract_identifiers(text))
+    # A slash can also separate independently named grades.
+    if "/" in text:
+        tokens.update(extract_identifiers(text.replace("/", " ")))
+    return tuple(identifier for identifier in identifiers if identifier in tokens)
 
 
 def prioritize_identifier_matches(query: str, items: Iterable[T], *, text_of) -> list[T]:

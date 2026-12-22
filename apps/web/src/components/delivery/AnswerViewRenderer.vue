@@ -2,6 +2,8 @@
 import { computed, ref } from "vue";
 import { AlertCircle, Clock3, LoaderCircle, ShieldAlert } from "@lucide/vue";
 
+import { provideChartColumns } from "./useChartMetrics";
+import ReportInlineSummary from "./ReportInlineSummary.vue";
 import ReportPreviewDrawer from "@/components/business/ReportPreviewDrawer.vue";
 import {
   createReportExportById,
@@ -17,10 +19,11 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
-import { resolveDeliveryBlockComponent } from "./blockRegistry";
+import { isAttachmentView, isGoalAnswerSummary, resolveDeliveryBlockComponent } from "./blockRegistry";
 import { citationPresentation } from "./citationPresentation";
 import { ATTACHMENT_DEMAND_OUTPUT_CAPABILITY } from "@shared/answer-view-model";
-import { businessDisplayLabel } from "./businessDisplay";
+import { disclosureLabel, isReportReceipt } from "./businessDisplay";
+import { answerStatusLabel } from "./answerStatus";
 import type { SourceCitation } from "@/utils/citationSources";
 import type {
   AnswerBlockV1,
@@ -31,6 +34,7 @@ import type {
 
 type RendererState = "ready" | "loading" | "empty" | "error";
 
+provideChartColumns();
 const props = withDefaults(
   defineProps<{
     viewModel?: AnswerViewModel | null;
@@ -54,7 +58,6 @@ const props = withDefaults(
 );
 const emit = defineEmits<{ action: [action: DeliveryActionV1]; openSource: [citation: SourceCitation] }>();
 const answerElement = ref<HTMLElement | null>(null);
-defineExpose({ copyText: () => renderedAnswerText(answerElement.value, props.viewModel?.citations ?? []) });
 
 const orderedBlocks = computed(() => {
   const blocks = [...(props.viewModel?.blocks ?? [])].sort((left, right) => left.order - right.order);
@@ -71,10 +74,7 @@ const inlineReportSummary = computed(() =>
 const demandOutput = computed(() => props.viewModel?.capabilities.some(c =>
   c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
 // Historical views keep their original document contract; new views use explicit Delivery order.
-const isAttachmentDocument = computed(() => !demandOutput.value
-  && props.viewModel?.schema_version === "answer-view-model.v1"
-  && (props.viewModel.capabilities.some(c => c.capability_id === "attachment-document.v2" && c.enabled)
-    || props.viewModel.citations.length > 0 && props.viewModel.citations.every(c => c.source_type === "temporary_attachment")));
+const isAttachmentDocument = computed(() => !demandOutput.value && isAttachmentView(props.viewModel));
 function availableAction(action: DeliveryActionV1): boolean {
   const format = action.action_type === "open_artifact" ? "html" : action.action_type.replace("export_", "");
   return !props.artifactInterrupted && action.enabled
@@ -84,6 +84,10 @@ function availableAction(action: DeliveryActionV1): boolean {
 }
 const bodyBlocks = computed(() => orderedBlocks.value.flatMap<AnswerBlockV1 | AnswerBlockV2>(block => {
   if ((props.resourcesOnly && !["artifact", "actions"].includes(block.kind))
+    || (inlineReportSummary.value && block.kind === "summary" && !block.headline && isReportReceipt(block.body, block.citation_ids))
+    || (inlineReportSummary.value && block.kind === "artifact" && block.status === "ready"
+      && block.artifact_id === inlineReportSummary.value.snapshot_ref.artifact_id
+      && block.title === inlineReportSummary.value.period_label + block.label)
     || (props.externalSources && block.kind === "citations")) return [];
   if (block.kind === "actions") {
     const actions = block.actions.filter(availableAction);
@@ -91,11 +95,17 @@ const bodyBlocks = computed(() => orderedBlocks.value.flatMap<AnswerBlockV1 | An
   }
   return [block];
 }));
+defineExpose({ copyText: () => renderedAnswerText(answerElement.value, {
+  viewId: props.viewModel?.view_model_id ?? "",
+  citations: props.viewModel?.citations ?? [],
+  blocks: bodyBlocks.value,
+  hasFinalReportSummary: !!inlineReportSummary.value,
+}) });
 const showStatus = computed(() => !props.externalStatus && !isAttachmentDocument.value && !props.resourcesOnly);
 const statusLabel = computed(() => {
-  if (props.viewModel?.status === "partial") return "部分交付";
-  if (props.viewModel?.status === "refused") return "已拒绝";
-  if (props.viewModel?.status === "failed") return "交付失败";
+  if (props.viewModel && props.viewModel.status !== "ready") {
+    return answerStatusLabel(props.viewModel.status, props.viewModel.reason_codes);
+  }
   return "已验证交付";
 });
 const dataAsOf = computed(() => props.viewModel?.data_as_of
@@ -124,11 +134,15 @@ function renderableBlockKind(block: AnswerBlockV1 | AnswerBlockV2): unknown {
 }
 
 function documentBlockProps(block: AnswerBlockV1 | AnswerBlockV2) {
+  if (isGoalAnswerSummary(props.viewModel?.view_model_id, block)) {
+    return { knowledgeAnswer: true, externalSources: props.externalSources };
+  }
   if (demandOutput.value) {
     return { contentMode: true, compact: props.compactSources };
   }
   if (props.reportMode && !isAttachmentDocument.value) return {
     reportMode: true,
+    externalSources: props.externalSources,
     interrupted: props.artifactInterrupted,
   };
   const sourceProps = block.kind === "citations" ? {
@@ -262,7 +276,6 @@ async function waitForArtifact(
     <div v-if="state === 'loading'" class="renderer-state" role="status" aria-live="polite">
       <LoaderCircle class="spinner" :size="28" />
       <strong>正在整理交付视图</strong>
-      <p>仅格式化已批准的分析结果，不会重新检索或查询数据库。</p>
     </div>
 
     <div v-else-if="state === 'error'" class="renderer-state is-error" role="alert">
@@ -285,7 +298,7 @@ async function waitForArtifact(
         </div>
       </header>
 
-      <aside v-if="!externalStatus && !resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status">
+      <aside v-if="!externalStatus && !resourcesOnly && viewModel.status === 'partial'" class="delivery-notice is-partial" role="status" data-copy-keep>
         <ShieldAlert :size="17" />
         结果已生成；使用时请留意下方的数据范围与限制。
       </aside>
@@ -298,46 +311,20 @@ async function waitForArtifact(
         当前结果暂时无法展示，请稍后重试或联系管理员。
       </aside>
 
-      <section
-        v-if="!resourcesOnly && inlineReportSummary"
-        class="report-inline-summary"
-        aria-label="报表核心指标"
-      >
-        <header>
-          <strong>{{ inlineReportSummary.period_label }}</strong>
-          <span :class="{ 'is-limited': inlineReportSummary.quality === 'limited' }">
-            {{ inlineReportSummary.quality === "complete" ? "数据完整" : "数据受限" }}
-          </span>
-        </header>
-        <div class="report-kpi-grid">
-          <article v-for="kpi in inlineReportSummary.kpis" :key="kpi.metric_id">
-            <span>{{ kpi.label }}</span>
-            <p>
-              <strong>{{ kpi.display_value }}</strong>
-              <small v-if="kpi.unit">{{ kpi.unit }}</small>
-            </p>
-            <small v-if="kpi.comparison_value || kpi.comparison_rate" class="comparison">
-              {{ kpi.comparison_value }}{{ kpi.comparison_rate ? ` (${kpi.comparison_rate})` : "" }}
-            </small>
-          </article>
-        </div>
-        <ul v-if="inlineReportSummary.limitations.length" class="report-limitations">
-          <li v-for="item in inlineReportSummary.limitations" :key="item.limitation_id">
-            {{ item.message }}
-          </li>
-        </ul>
-      </section>
+      <ReportInlineSummary v-if="!resourcesOnly && inlineReportSummary" :summary="inlineReportSummary" />
 
       <div class="block-stack">
-        <div v-if="failedReportArtifact" class="report-retry" role="status">
+        <div v-if="failedReportArtifact" class="report-retry" role="status" data-copy-keep>
           <span>分析结果已保留，报告文件未生成。</span>
           <button v-if="!retriedReportId" type="button" :disabled="retryingReport" @click="retryReport">{{ retryingReport ? "正在重新生成…" : "重新生成报告" }}</button>
           <button v-else type="button" @click="openPreview(retriedReportId)">打开已生成的报表</button>
         </div>
         <component :is="isDisclosure(block) ? 'details' : 'div'"
           v-for="block in bodyBlocks" :key="block.block_id" class="delivery-section"
+          :data-copy-block="block.block_id"
+          :data-copy-omit="block.kind === 'actions' || block.kind === 'citations' ? '' : undefined"
           :class="{ 'document-disclosure': isDisclosure(block), 'delivery-section--sources': compactSources && block.kind === 'citations' }">
-          <summary v-if="isDisclosure(block)">{{ businessDisplayLabel(block.label, "查看详情") }}</summary>
+          <summary v-if="isDisclosure(block)">{{ disclosureLabel(block) }}</summary>
           <component
             :is="resolveDeliveryBlockComponent(renderableBlockKind(block), viewModel.schema_version)"
             :block="block"
@@ -350,9 +337,9 @@ async function waitForArtifact(
           />
         </component>
       </div>
-      <footer v-if="!externalStatus && !resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'">
+      <p v-if="externalStatus && !resourcesOnly && dataAsOf" class="document-status">数据截止：{{ dataAsOf }}</p>
+      <footer v-if="!externalStatus && !resourcesOnly && isAttachmentDocument && (viewModel.status !== 'ready' || dataAsOf)" class="document-status" :role="viewModel.status === 'failed' ? 'alert' : 'status'" data-copy-keep>
         <span v-if="viewModel.status !== 'ready'" :class="`status-${viewModel.status}`">{{ statusLabel }}</span>
-        <span v-if="viewModel.status === 'partial'">本次仅展示已核验内容。</span>
         <span v-if="dataAsOf">数据截止：{{ dataAsOf }}</span>
       </footer>
       <p v-if="actionStatus" class="report-action-status" role="status">{{ actionStatus }}</p>
@@ -457,70 +444,6 @@ async function waitForArtifact(
 .document-status .status-failed,
 .document-status .status-refused {
   color: var(--c-danger);
-}
-
-.report-inline-summary {
-  display: grid;
-  gap: 12px;
-  margin-bottom: 16px;
-  border: var(--border-width) solid var(--c-border);
-  border-radius: var(--r-lg);
-  background: var(--panel-bg-soft);
-  padding: 16px;
-}
-
-.report-inline-summary > header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.report-inline-summary > header > span {
-  color: var(--c-success);
-  font-size: var(--text-caption);
-  font-weight: var(--weight-semibold);
-}
-
-.report-inline-summary > header > span.is-limited {
-  color: var(--c-warning);
-}
-
-.report-kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
-}
-
-.report-kpi-grid article {
-  min-width: 0;
-  border-left: 3px solid var(--c-brand);
-  padding: 8px 10px;
-}
-
-.report-kpi-grid article > span,
-.report-kpi-grid .comparison {
-  color: var(--c-text-muted);
-  font-size: var(--text-caption);
-}
-
-.report-kpi-grid p {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  margin: 4px 0 0;
-}
-
-.report-kpi-grid p strong {
-  overflow-wrap: anywhere;
-  font-size: 22px;
-}
-
-.report-limitations {
-  margin: 0;
-  padding-left: 20px;
-  color: var(--c-warning);
-  font-size: var(--text-caption);
 }
 
 .block-stack {

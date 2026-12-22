@@ -19,9 +19,15 @@ const metricBlock = computed(() =>
   props.block.kind === "metric_grid" ? (props.block as MetricGridBlockV1) : null,
 );
 const slots = computed(() => props.pendingItems ?? metricBlock.value?.items ?? []);
-const items = computed(
-  () => new Map((metricBlock.value?.items ?? []).map((item) => [item.metric_id, item])),
-);
+const items = computed(() => new Map((metricBlock.value?.items ?? []).map(item => {
+  // Older V1 cards can supply the unit separately. Use one value for the
+  // visible number, tooltip and clipboard without editing the saved item.
+  const appendUnit = props.schemaVersion === "answer-view-model.v1" && item.unit
+    && !item.formatted_value.endsWith(` ${item.unit}`);
+  return [item.metric_id, appendUnit
+    ? { ...item, formatted_value: `${item.formatted_value} ${item.unit}` }
+    : item] as const;
+})));
 const monthly = computed(
   () =>
     props.schemaVersion === "answer-view-model.v2" &&
@@ -79,9 +85,6 @@ const trendLabel = {
   unknown: "无趋势",
 } as const;
 
-function showSeparateUnit(unit: string | null | undefined): boolean {
-  return props.schemaVersion === "answer-view-model.v1" && Boolean(unit);
-}
 </script>
 
 <template>
@@ -99,7 +102,7 @@ function showSeparateUnit(unit: string | null | undefined): boolean {
         </h2>
       </div>
       <span v-if="receiving" role="status">正在接收 {{ metricBlock.items.length }}/{{ slots.length }}</span>
-      <span v-else-if="interrupted" role="status">接收未完成</span>
+      <span v-else-if="interrupted" role="status" data-copy-keep>接收未完成</span>
       <span v-else>{{ slots.length }} 项已核验指标</span>
     </header>
     <template v-if="monthly">
@@ -197,7 +200,6 @@ function showSeparateUnit(unit: string | null | undefined): boolean {
           <dt>{{ businessDisplayLabel(slot.label, "受治理指标") }}</dt>
           <dd v-if="items.has(slot.metric_id)">
             <strong :title="exactValue(slot.metric_id)" :data-copy-value="exactValue(slot.metric_id)">{{ displayValue(slot.metric_id) }}</strong>
-            <span v-if="showSeparateUnit(slot.unit)">{{ slot.unit }}</span>
           </dd>
           <dd v-else aria-label="待接收"><strong>—</strong></dd>
           <p

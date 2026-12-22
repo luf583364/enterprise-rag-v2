@@ -3,7 +3,7 @@
 import type { WireCitation } from "@/types/events";
 import type { SupervisorTaskPlanProjectionV1, SupervisorTaskStateProjectionV1 } from "@/types/events";
 import type { AnswerViewModel } from "@shared/answer-view-model";
-import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
+import type { BoundNetworkAvailabilityV1, NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 export type { PendingTaskViewV1, PendingTaskSummaryV1, RecoverPendingTaskRequestV1 } from "@shared/pending-task";
 
 export type ServerSessionType = "dialogue" | "qa";
@@ -17,6 +17,10 @@ export interface SessionDTO {
   created_at: string;
   updated_at: string;
   network_binding?: SessionNetworkBindingV1 | null;
+}
+
+export interface SessionNetworkUpdateDTO extends SessionDTO {
+  network_availability?: BoundNetworkAvailabilityV1 | null;
 }
 
 export interface CreateSessionRequest {

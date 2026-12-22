@@ -3,6 +3,17 @@ import pytest
 from app.tests.test_multi_goal_slot_isolation import _goal, _candidate, _resolve
 
 
+def test_named_sources_cover_all_upload_formats():
+    from app.api.upload_security import ALLOWED_UPLOAD_SUFFIXES
+    from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE
+
+    for suffix in ALLOWED_UPLOAD_SUFFIXES:
+        name = "原始资料2020" + suffix.upper()
+        match = NAMED_FILE_REFERENCE_RE.fullmatch(f"《{name}》")
+        assert match and match["name"] == name
+    assert not NAMED_FILE_REFERENCE_RE.search("《原始资料.png.bak》")
+
+
 def candidate(query,name,output,*,outside=None,unspanned=False):
     start=query.index(name)
     year=name.index('2020')+start
@@ -42,14 +53,15 @@ def test_unlocated_model_version_condition_cannot_be_erased():
     assert 'version_basis' in result.missing_requirements
 
 
+@pytest.mark.parametrize('suffix', ['pdf', 'png'])
 @pytest.mark.parametrize('label',['聚丙烯腈基碳纤维',None])
-def test_semantic_candidate_must_retain_the_explicit_file_identity(label):
+def test_semantic_candidate_must_retain_the_explicit_file_identity(label, suffix):
     import json
     from app.domain.query_routing.semantic_task_context import adapt_task_candidate
     from app.domain.agent_run.understanding import MultiGoalUnderstandingError
     from app.tests.test_semantic_task_context import proposal
 
-    name='GBT 26752-2020 聚丙烯腈基碳纤维.pdf'
+    name=f'GBT 26752-2020 聚丙烯腈基碳纤维.{suffix}'
     query=f'根据《{name}》解释灰分要求。'
     data=proposal(query,'knowledge.question_answer',output='answer')
     if label:

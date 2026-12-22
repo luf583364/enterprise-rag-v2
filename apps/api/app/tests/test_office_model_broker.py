@@ -156,7 +156,7 @@ def test_full_tool_history_and_definitions_reach_both_policy_boundaries(provider
     assert usage["model"] == "configured-model" and usage["streaming"] is False
     assert usage["completion_tokens"] == 30 and usage["prompt_tokens_estimate"] > 0
     if provider == "glm":
-        assert payload["thinking"] == {"type": "disabled"}
+        assert "thinking" not in payload
     assert "synthetic-secret" not in json.dumps(result)
     assert "provider.example.test" not in json.dumps(result)
 

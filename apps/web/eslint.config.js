@@ -6,7 +6,7 @@ configureVueProject({ rootDir: fileURLToPath(new URL("./src", import.meta.url)) 
 
 export default defineConfigWithVueTs(
   {
-    ignores: ["dist", "coverage", "**/*.timestamp-*.mjs", ".pytest_cache"],
+    ignores: ["dist", "showcase/dist", "coverage", "**/*.timestamp-*.mjs", ".pytest_cache", ".audit/**"],
   },
   pluginVue.configs["flat/recommended"],
   vueTsConfigs.recommended,

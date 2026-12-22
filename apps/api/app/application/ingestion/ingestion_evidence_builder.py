@@ -58,6 +58,7 @@ class IngestionEvidenceBuilder:
         doc_company: str | None = None,
         artifact_binding: "IngestionArtifactBindingV1 | None" = None,
         input_budget: EmbeddingInputBudget | None = None,
+        build_table_facts: bool = True,
     ) -> IngestionEvidenceBuildResult:
         doc = normalized.document
         prose_doc = doc.model_copy(update={"tables": []})
@@ -103,7 +104,9 @@ class IngestionEvidenceBuilder:
             normalized,
             artifact_binding=artifact_binding,
         )
-        facts, review_count, warnings = self._build_facts(doc, job, doc_company)
+        facts, review_count, warnings = (
+            self._build_facts(doc, job, doc_company) if build_table_facts else ([], 0, [])
+        )
         warnings = [*normalized.warnings, *warnings]
         return IngestionEvidenceBuildResult(
             records=kept_records,

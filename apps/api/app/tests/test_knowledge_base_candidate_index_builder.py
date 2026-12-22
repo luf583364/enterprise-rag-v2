@@ -748,7 +748,8 @@ def test_mixed_pdf_candidate_ingestion_accounts_for_scan_pages(tmp_path, monkeyp
         assert response.value.status_code == 409
         assert response.value.detail == {
             "code": "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE",
-            "message": f"PDF 第 {'、'.join(map(str, expected_pages))} 页的 OCR 未完成，无法构建完整索引。",
+            "document_id": "doc-1",
+            "message": f"《mixed.pdf》 第 {'、'.join(map(str, expected_pages))} 页的 OCR 未完成，无法构建完整索引。",
         }
     expected_requests = {"ocr_unavailable": [], "header_existing_layer": [4]}
     assert requested == expected_requests.get(outcome, [2, 4])

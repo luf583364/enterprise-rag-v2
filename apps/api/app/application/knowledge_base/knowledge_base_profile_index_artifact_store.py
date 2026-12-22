@@ -210,6 +210,9 @@ class FileSystemProfileIndexArtifactStore:
             records,
         )
 
+    def archive_artifact(self, version_id: str) -> Path:
+        return self._root / "profile" / f"{_safe_artifact_id(version_id)}.json"
+
     def _artifact_path(self, artifact_id: str) -> Path:
         parent = (self._root / "profile").resolve()
         candidate = (parent / f"{artifact_id}.json").resolve()

@@ -583,11 +583,7 @@ function inferRootCause(record: BadCaseRecord): string {
 
 <template>
   <div class="bad-cases-page">
-    <ConsolePageHeader
-      crumb="工作台"
-      title="问题样本处理工作台"
-      subtitle="面向离线飞轮的人审队列：聚焦当前问题、根因判断和进入训练集前的下一步动作。"
-    >
+    <ConsolePageHeader title="问题样本处理工作台">
       <template #actions>
         <StatusBadge tone="info">离线飞轮</StatusBadge>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
@@ -610,12 +606,10 @@ function inferRootCause(record: BadCaseRecord): string {
         <article>
           <span>待人工复核</span>
           <strong>{{ pendingCount }}</strong>
-          <small>等待人工确认根因与正确结果</small>
         </article>
         <article>
           <span>已进入候选</span>
           <strong>{{ promotedCount }}</strong>
-          <small>已通过隔离门，等待离线评测</small>
         </article>
         <article class="wide">
           <span>当前处理建议</span>
@@ -794,7 +788,6 @@ function inferRootCause(record: BadCaseRecord): string {
                   </StatusBadge>
                   <h2>{{ selectedCase.metadata.query_missing_from_log === true ? "原始问题未记录" : selectedCase.query }}</h2>
                   <p :title="selectedCase.case_id">样本 ID：{{ selectedCase.case_id }}</p>
-                  <p v-if="selectedCase.metadata.message_feedback">员工反馈状态与纠错说明见下方“根因与证据字段”；撤销反馈不撤销已完成的人工审核。</p>
                 </div>
                 <dl>
                   <div>
@@ -904,7 +897,6 @@ function inferRootCause(record: BadCaseRecord): string {
             <div class="panel-title">
               <div>
                 <h3>根因与证据字段</h3>
-                <p>来自后端问题样本记录的真实元数据</p>
               </div>
             </div>
 
@@ -912,7 +904,6 @@ function inferRootCause(record: BadCaseRecord): string {
               <div class="diagnosis-card">
                 <span>当前判断</span>
                 <strong>{{ rootCauseLabel(reviewForm.rootCause) }}</strong>
-                <p>这里只记录人审意见，线上查询路径不会读取问题样本队列。</p>
               </div>
 
               <dl class="metadata">
@@ -922,12 +913,6 @@ function inferRootCause(record: BadCaseRecord): string {
                 </div>
               </dl>
 
-              <div class="backend-gap">
-                <strong>后续治理字段</strong>
-                <p>
-                  训练集分区、样本权重、多轮迁移和指标汇总仍由后端契约提供；当前页面不会在前端伪造这些数据。
-                </p>
-              </div>
             </template>
           </details>
         </div>

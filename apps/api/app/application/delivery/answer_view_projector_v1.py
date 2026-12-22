@@ -6,6 +6,7 @@ from datetime import date, datetime
 import re
 
 from app.application.delivery.delivery_planner_v1 import attachment_summary_parts
+from app.application.delivery.knowledge_answer_blocks import ORDERED_ITEM_MARKER
 from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
 from app.domain.agent_run.attachment_document_template import (
     ATTACHMENT_TEMPLATE_VERSION,
@@ -112,6 +113,7 @@ class DeterministicAnswerViewProjectorV1:
             section_citations = _citation_ids(
                 section.binding.evidence_ids,
                 catalog_by_evidence,
+                plan.citation_ids,
             )
             common = {
                 "block_id": block_id,
@@ -125,16 +127,20 @@ class DeterministicAnswerViewProjectorV1:
                 if not isinstance(options, SummaryOptionsV1):
                     raise ValueError("summary section options mismatch")
                 selected = _bound_claims(section.binding.claim_ids, claims)[: options.max_claims]
+                # Older plans bound the entire report to the summary. Preserve the
+                # signed plan, but cite only evidence of the claims actually shown.
+                visible = {ref.evidence_id for claim in selected for ref in claim.evidence_refs}
+                if not visible.issubset(section.binding.evidence_ids):
+                    raise ValueError("summary Claim Evidence is outside its section binding")
+                common["citation_ids"] = tuple(
+                    item for item in section_citations if catalog_by_id[item].evidence_id in visible
+                )
                 typed_document = any(document_content(item.text) for item in selected)
                 body = "\n\n".join(_document_text(item.text) for item in selected) or _empty_summary(
                     plan.locale
                 )
                 if not selected and section.label_key.startswith("delivery.attachment_"):
                     body = "—"
-                    # This placeholder has no verified Claim. Its context binding
-                    # must not become a factual citation (nor publish unselected
-                    # coverage Evidence outside the Delivery plan's citation set).
-                    common["citation_ids"] = ()
                 if section.label_key in {
                     "delivery.attachment_conclusion",
                     "delivery.attachment_overview",
@@ -225,6 +231,7 @@ class DeterministicAnswerViewProjectorV1:
                                 citation_ids=_citation_ids(
                                     tuple(item.evidence_id for item in claim.evidence_refs),
                                     catalog_by_evidence,
+                                    plan.citation_ids,
                                 ),
                                 evidence_ids=tuple(
                                     dict.fromkeys(item.evidence_id for item in claim.evidence_refs)
@@ -421,7 +428,7 @@ def _document_text(text: str) -> str:
     if content.items:
         lines = []
         for item in content.items:
-            marker = re.match(r"\d+[.)]\s+", item.text)
+            marker = ORDERED_ITEM_MARKER.match(item.text)
             lines.append(item.text if marker else f"- {item.text}")
             indent = " " * (marker.end() if marker else 2)
             lines.extend(f"{indent}- {child}" for child in item.children)
@@ -472,6 +479,9 @@ def attachment_compatibility_text(view: AnswerViewModelV1) -> str:
             sections.append(f"## {title}\n\n{body}" if body else f"## {title}")
         elif block.kind == "key_findings":
             if demand_output:
+                if not block.label and len(block.items) > 1:
+                    sections.append("\n".join(f"- {item.text}" for item in block.items))
+                    continue
                 sections.append("\n\n".join(part for part in (
                     f"## {block.label}" if block.label else "",
                     *(item.text.strip() for item in block.items),
@@ -781,8 +791,12 @@ def _action(
     )
 
 
-def _citation_ids(evidence_ids, catalog_by_evidence) -> tuple[str, ...]:
-    return tuple(catalog_by_evidence[item].citation_id for item in sorted(set(evidence_ids)))
+def _citation_ids(evidence_ids, catalog_by_evidence, plan_order=()) -> tuple[str, ...]:
+    ids = tuple(catalog_by_evidence[item].citation_id for item in sorted(set(evidence_ids)))
+    # A full-answer binding must follow the same numbering as its public catalog.
+    if len(ids) == len(plan_order) and set(ids) == set(plan_order):
+        return plan_order
+    return ids
 
 
 def _format_value(value, unit: str | None) -> str:

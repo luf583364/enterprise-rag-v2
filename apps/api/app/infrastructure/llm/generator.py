@@ -15,7 +15,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.domain.generation.generator import Generator
-from app.domain.model_access.reasoning import ReasoningEffort, apply_reasoning
+from app.domain.model_access.catalog import BUILTIN_MODELS
+from app.domain.model_access.reasoning import GLM_THINKING_ONLY_MODELS, ReasoningEffort, apply_reasoning
 from app.domain.retrieval.evidence import EvidencePack
 
 logger = logging.getLogger(__name__)
@@ -540,7 +541,9 @@ def _apply_chat_protocol(
         apply_reasoning(body, provider_key, reasoning_effort)
         return
     if provider_key == "glm":
-        _apply_thinking(body, "disabled")
+        # Leave thinking at the provider default on unrecognized model IDs.
+        if body.get("model") in BUILTIN_MODELS["glm"]:
+            _apply_thinking(body, "disabled")
     elif (provider_key == "deepseek"
           and body.get("model") in {"deepseek-flash", "deepseek-v4-pro"}
           and (body.get("response_format") == {"type": "json_object"} or body.get("tools"))):
@@ -558,8 +561,8 @@ def _apply_thinking(body: dict[str, Any], thinking_type: str) -> None:
     tokens don't silently consume max_tokens and truncate the visible answer."""
 
     normalized = (thinking_type or "").strip().lower()
-    # GLM-5.3 no longer accepts disabled; keep the requested output budget intact.
-    if normalized == "disabled" and body.get("model") == "glm-5.3":
+    # Use the lowest supported effort without changing the requested output budget.
+    if normalized == "disabled" and body.get("model") in GLM_THINKING_ONLY_MODELS:
         normalized = "enabled"
         body["reasoning_effort"] = "low"
     if normalized in {"disabled", "enabled"}:

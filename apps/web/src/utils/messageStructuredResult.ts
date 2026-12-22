@@ -59,6 +59,7 @@ export function executionProgressFromStructuredResult(result: MessageStructuredR
 
 export function supervisorProjectionsFromStructuredResult(
   result: MessageStructuredResultDTO | null | undefined,
+  requestId?: string | null,
 ): {
   supervisorPlan?: SupervisorTaskPlanProjectionV1;
   supervisorState?: SupervisorTaskStateProjectionV1;
@@ -67,15 +68,18 @@ export function supervisorProjectionsFromStructuredResult(
   const state = result?.supervisor_state ?? undefined;
   if (!plan && !state) return {};
 
-  const syntheticProgress = result?.execution_progress ?? {
-    schema_version: "execution-task-progress.v2" as const,
-    request_id: state?.request_id ?? "history",
-    agent_run_id: state?.agent_run_id ?? null,
-    sequence: 1,
-    plan_revision: state?.plan_revision ?? plan?.plan_revision ?? 0,
-    phase: "planning" as const,
-    status: "running" as const,
-    nodes: [],
+  if (requestId && state && state.request_id !== requestId) return {};
+  const syntheticProgress = {
+    ...(result?.execution_progress ?? {
+      schema_version: "execution-task-progress.v2" as const,
+      request_id: state?.request_id ?? "history",
+      agent_run_id: state?.agent_run_id ?? null,
+      sequence: 1,
+      plan_revision: state?.plan_revision ?? plan?.plan_revision ?? 0,
+      phase: "planning" as const,
+      status: "running" as const,
+      nodes: [],
+    }),
     ...(plan ? { supervisor_plan: plan } : {}),
     ...(state ? { supervisor_state: state } : {}),
   };

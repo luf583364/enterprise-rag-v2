@@ -187,6 +187,10 @@ def test_department_and_organization_query_grants_form_sorted_deduplicated_scope
         "kb-alpha",
         "kb-zeta",
     )
+    assert kbs.delete("kb-zeta")
+    assert _knowledge_ids(provider, _context(user, session, department_id=sales.department_id)) == (
+        "kb-alpha",
+    )
 
 
 def test_department_isolation_and_no_primary_falls_back_only_to_organization() -> None:

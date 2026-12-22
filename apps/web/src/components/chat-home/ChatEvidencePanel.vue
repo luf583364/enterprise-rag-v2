@@ -8,7 +8,7 @@ import AppIcon from "@/components/AppIcon.vue";
 import type { ChatMessage, TraceState } from "@/stores/chat";
 import type { RouteTerminalStage } from "@/types/events";
 import { isRouteCancellation, isRouteFailure } from "@/utils/chatHistory";
-import { accessRecovery } from "@/utils/messageRecovery";
+import { accessRecovery, refusedGoalCodes } from "@/utils/messageRecovery";
 import {
   citationPreview,
   citationWebUrl,
@@ -16,6 +16,8 @@ import {
   type SourceCitation as CitationItem,
 } from "@/utils/citationSources";
 
+const recordTab = ref(0);
+function changeRecordTab(index: number) { recordTab.value = index; }
 const props = defineProps<{
   bound: boolean;
   knowledgeName: string;
@@ -270,12 +272,9 @@ const layerSteps = computed(() => {
     },
   ];
 });
-const runningSeconds = computed(() => {
-  if (!panelIsStreaming.value || !props.trace.startedAt) {
-    return "";
-  }
-  return formatElapsedTime(Math.max(0, now.value - props.trace.startedAt));
-});
+const runningMs = computed(() => panelIsStreaming.value && props.trace.startedAt
+  ? Math.max(0, now.value - props.trace.startedAt) : null);
+const runningSeconds = computed(() => runningMs.value === null ? "" : formatElapsedTime(runningMs.value));
 const finalLatency = computed(() =>
   props.trace.latencyMs !== null ? formatElapsedTime(props.trace.latencyMs) : "",
 );
@@ -304,6 +303,7 @@ const badCaseHint = computed(() => {
     const traceCode = props.trace.error !== content && props.trace.error.includes(":")
       ? props.trace.error.split(":", 1)[0] : "";
     const access = accessRecovery(props.latestAssistant?.business?.status, [
+      ...refusedGoalCodes(props.latestAssistant?.supervisorState ?? props.latestAssistant?.executionProgress?.supervisor_state),
       props.latestAssistant?.errorCode ?? "", props.latestAssistant?.business?.diagnostics.error_code ?? "", traceCode,
     ]);
     if (access) return access.hint;
@@ -374,6 +374,10 @@ function sourceMeta(item: CitationItem): string {
 
 <template>
   <aside class="evidence-panel" aria-label="知识库与检索上下文">
+    <section v-if="$slots.execution && !selectedCitationId" class="evidence-card">
+      <header class="panel-head"><h2>完整执行记录</h2></header>
+      <slot name="execution" :change-tab="changeRecordTab" :elapsed-ms="runningMs ?? trace.latencyMs" />
+    </section>
     <section v-if="!compact" class="evidence-card context-card">
       <header class="panel-head">
         <h2>知识库上下文</h2>
@@ -382,7 +386,6 @@ function sourceMeta(item: CitationItem): string {
       <div class="kb-context">
         <div class="kb-copy">
           <strong>{{ bound ? knowledgeName : "未绑定知识库" }}</strong>
-          <span>{{ bound ? "可用于文档问答与业务查询" : "请选择知识库后开始查询" }}</span>
         </div>
         <span class="connect-state" :class="{ active: bound }">
           <span class="connect-dot" aria-hidden="true" />
@@ -407,14 +410,14 @@ function sourceMeta(item: CitationItem): string {
       </dl>
     </section>
 
-    <section class="evidence-card">
+    <section v-if="!$slots.execution || selectedCitationId || recordTab === 2" class="evidence-card">
       <header class="panel-head">
         <h2>本次处理过程</h2>
         <span class="process-head-meta">
           <span class="status-pill" :class="`status-pill--${processStatus.tone}`">{{
             processStatus.label
           }}</span>
-          <span v-if="runningSeconds" class="latency active">思考 {{ runningSeconds }}</span>
+          <span v-if="runningSeconds" class="latency active">已用时 {{ runningSeconds }}</span>
           <span v-else-if="finalLatency" class="latency">{{ finalLatency }}</span>
         </span>
       </header>
@@ -500,7 +503,7 @@ function sourceMeta(item: CitationItem): string {
       <p v-else class="empty-state">等待本次检索。</p>
     </section>
 
-    <section class="evidence-card sources-card">
+    <section v-if="!$slots.execution || selectedCitationId || (recordTab === 0 && sourceGroups.length)" class="evidence-card sources-card">
       <header class="panel-head">
         <h2>引用来源（{{ sourceGroups.length }}）</h2>
       </header>
@@ -548,7 +551,7 @@ function sourceMeta(item: CitationItem): string {
           </div>
         </article>
       </div>
-      <p v-else class="empty-state">暂无引用来源，答案生成后会在这里展示。</p>
+      <p v-else class="empty-state">暂无引用来源</p>
     </section>
   </aside>
 </template>

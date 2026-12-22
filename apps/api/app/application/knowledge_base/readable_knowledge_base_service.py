@@ -15,6 +15,7 @@ from app.domain.authorization.capabilities import PLATFORM_MANAGEMENT_CAPABILITY
 from app.domain.identity.models import UserStatus
 from app.domain.identity.ports import ResourceAuthorizationStorePort
 from app.domain.identity.resource_authorization import ResourceGrantSourceKind
+from app.domain.knowledge_base.eligibility import readable_document_count
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 
 GrantSourceLabel = Literal["organization", "department", "direct_user"]
@@ -164,7 +165,8 @@ class ReadableKnowledgeBaseService:
                     "KNOWLEDGE_BASE_READ_SNAPSHOT_SCOPE_MISMATCH"
                 )
             record = records[0]
-            if record.release.ready_at is None:
+            count = readable_document_count(record)
+            if record.release.ready_at is None or not count:
                 unavailable_count += 1
                 continue
             visible.append(
@@ -176,9 +178,7 @@ class ReadableKnowledgeBaseService:
                     entity_types=record.profile_version.entity_types,
                     active_release_id=record.release.release_id,
                     release_ready_at=record.release.ready_at,
-                    published_document_count=sum(
-                        1 for item in record.content_version.manifest if item.enabled
-                    ),
+                    published_document_count=count,
                     grant_sources=source_labels.get(kb_id, ()),
                 )
             )

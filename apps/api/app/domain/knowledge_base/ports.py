@@ -17,6 +17,7 @@ from app.domain.knowledge_base.access_grants import (
     KnowledgeBaseAccessGrant,
 )
 from app.domain.knowledge_base.documents import (
+    DeletedKnowledgeBaseFile,
     DocumentRevision,
     KnowledgeBaseContentVersion,
     KnowledgeBaseDocument,
@@ -322,6 +323,12 @@ class KnowledgeBaseAtomicChangeStore(
     """Atomic write boundary for one knowledge-base content change."""
 
     def inspect_head(self, kb_id: str) -> KnowledgeBaseChangeHead: ...
+
+    def list_deleted_files(
+        self, kb_id: str, *, offset: int, limit: int,
+    ) -> tuple[DeletedKnowledgeBaseFile, ...]: ...
+
+    def get_deleted_file(self, kb_id: str, document_id: str) -> DeletedKnowledgeBaseFile | None: ...
 
     def create_bound(
         self,

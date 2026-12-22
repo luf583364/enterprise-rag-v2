@@ -1,5 +1,63 @@
 # 系统运行机制操作手册（当前仓库真值）
 
+## 智能选材只读查询（4.2）
+
+FF_V2_MATERIAL_LOOKUP_V1 默认关闭。启用后，内网独立选材问题可从原对话路由调用同机智材 HTTPS 服务，沿用已有资源授权、会话和交付事件。配置、证书、可用问法、错误和回退见[选材接入合同](../api/material_lookup_v1.md)及[架构决策](../decisions/2026-12-21-material-lookup.md)。关闭开关并重启后端即可恢复原行为。
+
+## 普通附件的逐单月度核算
+
+排查时先检查语义候选 `order_intent` 中的订单范围、额外约束和原文引文，再看服务端 RoutePlan 中是否生成 `attachment_order_question`，最后核对本轮 Evidence、已核验公式和实际交付。缺少该目标字段时，普通路径仍可能作答。`scripts/evaluation/run_attachment_generalization.py --cases <题集路径>` 只检查无模型候选的严格解析。两种语义入口和合成 CSV 交付另由 `test_attachment_order_generalization.py` 隔离验证。范围见[附件核算泛化记录](../reports/supervisor-baseline/2026-12-17-attachment-generalization.md)。
+
+明确自然月区间合计沿用同一开关和公式。核对首尾月及每个中间月是否有订单。缺月须明确提示，已覆盖月份小计不可作为区间总额，无订单的月份不得补零。跨年必须写明起止年份。
+
+`FF_V2_ATTACHMENT_ORDER_CALCULATION_V1` 的类型与示例默认关闭，本地配置已开启，依赖 `FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1`。重启 API 后进程才会加载配置和新代码。关闭子开关并重启即可恢复普通附件分析，报表专项设置保持独立。
+
+对单份人民币逐单 CSV 的明确月度问题，检查核验快照中是否有 `sales.order_monthly.v1`，再复核合计、基期、分项和附件行引用。完整性来自本次获得的附件，不能据此推断企业全部交易已齐。仅 P6 已验证的同月换版销售额重算允许继承年月、销售额、万元三个条件，核对所有引用均来自新版。含额外筛选、指定其他单位、已提交草稿、定点读取或其他改写等情况仍走既有路径。适用条件和限制见[核算决策](../decisions/2026-12-17-attachment-order-calculation.md)。
+
+## 本机复测前核对后端版本
+
+开发启动器可能复用已在监听的进程。手动复测前，在仓库根目录运行
+`.\apps\api\.venv\Scripts\python.exe -B scripts/verification/runtime_identity.py --check-local-source 5100`。
+检查会关联监听端口、PID、进程创建令牌和本机健康响应，逐个比对启动清单中的应用模块路径及文件哈希。成功时输出 PID、Build ID 与模块数。Windows 默认从本机启动记录目录查找，也可用 `--identity-file` 指定启动时的身份文件。
+
+确认源码变化时，已获准重启的开发实例可用 `.\start-dev.ps1 -RestartApi -SkipMigrations` 重启后重新检查。仅在无需数据库迁移时使用此命令。维护实例沿用受控维护流程。此检查不改变公共健康响应，也不会启停服务。
+
+`run_business_quality.py --run` 在登录前拦截已确认的版本差异，并直连 `/readyz`。后端无法连接或未就绪时，脚本在创建结果目录和询问账号前退出。请从仓库根目录运行 `.\start-dev.ps1 -NoBrowser`，等待启动器完成数据库检查和服务启动。若启动超时，请检查对应启动日志中的 `api.stderr.log`。早期 0063 数据库可能缺少 `knowledge_base_purges.file_stamps`。0064 迁移会给空表补列并保留已有列，遇到缺列且已有清理记录时会停止，须人工核对原记录。
+
+版本核验成功时，脚本在结果目录写入 `runtime.json`。后端就绪但缺少匹配的启动记录时会明确告警，此类运行不能证明当前工作区已生效。检查只覆盖启动清单中的模块，不能证明之后延迟导入的代码、浏览器资源或模型效果。
+
+业务质量脚本在每次新建会话前重新读取可用性。仅版本号变化时，按当前版本建会话并记录该版本。模式、模型、接收方或附件授权等公开信息变化，或建会话时再次收到 `409 network_availability_changed`，会停止后续发题并保留结果。已经发出的请求不会自动重试。若测试期间调整了知识库，请核对已发题的任务回执和历史交付状态，再选择复测范围。可读目录缺库的用例不发题、不扩大检索范围。连续追问仍核对原会话与原知识库版本。
+
+检索拒绝时，可按请求 ID 查询后端 `knowledge execution denied` 日志。范围、快照、实时授权及证据归属均可能导致拒绝。内部原因经过筛选，不记录原始异常正文。仅凭公开的执行拒绝状态无法判定账号权限不足。
+
+### 重复验证知识问答
+
+在仓库根目录执行 `.\apps\api\.venv\Scripts\python.exe -B -m scripts.evaluation.run_knowledge_stability --method cloud` 可预览工作量。经授权实测时追加 `--run`，可用 `--repeats 1` 先跑 8 轮。默认对 X01 至 X04 各做五轮新会话和五轮连续会话，共 40 次。直连本机 5100，客户端不读取环境代理。云端模式使用已发布模型，实际产生用量。
+
+该入口要求本机启动记录。按原题发送，不传预期库作为检索参数。连续模式使用同一服务端会话，相邻轮次交换题序以覆盖重复提问。逐轮记录请求、历史回答和结构化视图。对比时排除每次请求新生成的引用标识，保留原件、位置、行级引用、标题、单位和展示值。版本或授权漂移时停止，不自动重发。
+
+结果位于 `.tmp/verification/business-quality/*-stability-*/`。仅出现 `partial` 时保留业务复核状态，不能当成业务有效性审核。相同的错误答案也可能稳定，仍须按原件独立核实。结果目录含内部问答，避免提交或上传。
+
+## 业务接口查询月度销售额
+
+`FF_V2_SALES_PROVIDER_V1` 启用后，聊天与月度销售 BI 的销售额查询通过项目内的 HTTPS 适配器读取已授权的固定版本。DHE 的销售库执行槽关闭，在线查询无需 Oracle 预检。业务侧在发布时用只读连接核验表结构并生成快照。业务端逐次核对授权，DHE 验证回执、月份和版本，缺少正式快照时给出对应原因。配置依赖、证书与授权文件、更新和回退步骤见[销售业务接口部署说明](../api/business_sales_provider_v1.md#在可访问-oracle-后启用销售额)。
+
+月度销售额支持管理员更新快照。开启 `FF_V2_SALES_PUBLICATION_REFRESH_V1` 且业务侧登记发布账号后，销售原月报的「更新销售数据」会准备并核验新版本，成功后切换。关闭该开关恢复固定版本。参见[管理入口、文件位置与回退](../api/business_sales_provider_v1.md#管理员更新销售数据)。
+
+## 销售和物流期间查询
+
+独立的期间查询开关为 `FF_V2_PERIOD_DATA_SNAPSHOTS_V1`。获准的 BI 账号可选择日、周或月，通过业务平台校验同一范围的数据快照。功能默认关闭。业务端支持受控发布文件或业务内网只读 Oracle。配置、覆盖范围、授权和回退见[期间查询合同](../api/period_data_query_v1.md)及[运行边界](../decisions/2026-12-09-period-data-snapshots.md)。
+
+## 2026-12-08：多目标描述性分析能力对齐、两位数年份归一化与澄清进度语义修复
+
+1. **能力覆盖断层补齐（`descriptive_analytics` 接入多目标主链）**：
+   - 新增 [`GoalDescriptiveAnalyticsTool`](../../apps/api/app/application/execution/goal_descriptive_analytics_tool.py)（`capability_id="descriptive_analytics"`、`output_type="aggregate_metrics.v1"`），复用 `GovernedAnalyticsToolV2`、`ExactLfRuntimeClosureProvider`、`AnalysisDirectiveService.build_for_goal_v2` 及 `data_query_rule_access` 守卫；在 `container.py` 的 `goal_tools`（受 `multi_goal_execution_v1` 与 `sales_logistics_analytics_v1` 控制）与 `data_platform_runtime.py` 中挂载。
+   - 扩展 `citation_mapper.py`、`goal_business_records.py`、`goal_business_evidence.py`、`goal_business_analysis.py`、`goal_business_delivery.py` 与 `chat_service.py`（`compose_delivery`）以统一接纳 `AggregateMetricsPayload`，支持 `business.descriptive_analysis` 与 `business.comparison` 在多目标路径及澄清续接路径下完成 Evidence → Analysis → Delivery 交付。
+   - **安全移除/回退**：在 `container.py` 移除 `goal_descriptive_analytics_tool` 注册或关闭 `FF_V2_MULTI_GOAL_EXECUTION_V1` / `FF_V2_SALES_LOGISTICS_ANALYTICS_V1` 即可回退，不影响单目标 `GovernedAnalyticsChatPrimary`。
+2. **通用语义理解与澄清进度修复**：
+   - `time_model.py` 新增两位数年份归一化（`24年` → `2024年`，排除 `近12年` 等时长表达）及相对年份对比（`去年和前年对比`、`去年和今年对比`）；`goal_routing_service.py` 移除 `_single_lf_sales_v2_candidate` 对 `goal.subject_mentions` 的一刀切拒绝（实体解析与授权仍由 `DeterministicResolver` / `ScopeGrant` 强制执行）。
+   - `chat_service.py` 调整 `route_planning.status != "clarify"` 分支顺序，避免正常澄清命中 `_stream_multi_goal_handoff` 并被标记为 `failed`（“处理未完成”）。
+
 ## 2026-12-07：对话编排模块化、分层门禁与编排下线清单
 
 本批在保持全部 API/SSE 合同、权限复验和开关行为不变的前提下完成四项治理：
@@ -20,6 +78,10 @@
 | **已于 2026-12-07 下线移除** | ~~`execution_evidence_analysis_adapter`~~、~~`governed_sales_five_layer_nodes`~~、~~`governed_sales_runtime_selection`~~、~~`governed_sales_runtime_artifacts`~~ | 生产与运维脚本调用数均为 0（月度销售节点已由 `governed_analytics_five_layer_nodes_v4` 替代） | 已连同专属旧单测移除；回退可通过 Git 还原对应提交 |
 
 > 共享开发服务未在本批自动重启；源码变更需在重启 API 后加载生效。
+
+## 开放式知识问答的返工与补检
+
+开放式主体介绍在路由时选定至多三个回答要点。开启既有知识回答质量核验时，主 Agent 同时收到初稿中未获证据支持的陈述和遗漏要点，优先用原材料返工。仅已确认的材料缺口可触发同一授权范围内的一次补检，补检后根据累计证据重新作答并逐条核验。证据仍不足时，部分回答标出尚未核实的要点。
 
 ## 2026-11-30：本地 Supervisor 人工试用
 
@@ -1651,7 +1713,11 @@ Owner 明确的使用逻辑是：用户提问，Query Routing 判断单个或组
 模型接入中心采用“保存草稿 → 核验已保存版本 → 显式发布”。加密凭据不可读回，型号目录不授予账户调用能力。不可变发布固定在途任务，新请求才读取新发布；停用仍即时阻止旧版本继续调用。配置管理和网络许可属于五层主链的控制面，不改变各层职责。
 
 2026-10-26 Kimi 地址修复：本地部署清单已准备 `moonshot-cn-official@1`，中国站地址
-`https://api.moonshot.cn/v1`；复用原兼容适配器的鉴权模型目录读取，未预设型号、容量或业务资料许可。
+`https://api.moonshot.cn/v1`；复用原兼容适配器的鉴权模型目录读取。
+
+管理员打开模型配置页时，系统使用已有连接检查支持查询的云端账号目录。可按服务、模型 ID 或版本搜索，在“管理模型”中选择新型号或更新版本记录，保存为草稿。单项“重新测试”会向该模型发送测试请求，可能产生费用。按用途测试并发布后供新会话使用。
+
+部署启用 `FF_V2_CLOUD_CATALOG_METADATA_V1` 时，受控公网传输可匿名读取 `api-docs.deepseek.com` 的模型版本、`docs.bigmodel.cn` 的模型概览和 `models.dev` 的能力建议。官方文档列出的候选仍需核实账号权限。公共域名解析为非公网地址时，请检查本机代理和 DNS。资料不可用时页面标记上次核对日期，仍可查看账号目录。将开关设为 false 并重启 API 即停止读取补充来源。
 前端只自动匹配部署已经返回的官方地址，无法通过表单添加未批准目的地。用户后续重启的共享 API 已有该地址；
 K2.6 连接探针与生成器的参数兼容修补仍待受控加载，不能以地址出现证明该修补生效。
 修补后的源码进程已用当前保存连接完成一次固定64token合成探针；无业务文件、无自动发布。
@@ -2385,7 +2451,11 @@ Analysis 保留的 missing_fields；这不等于数据库范围参数已接通�
 
 现有 Goal 入口的 Execution 与后续 Evidence／Analysis／Delivery 复用同一个 `ExecutionProgress` 观察器，经现有 `task_progress` V2 事件发送真实阶段。接线同时要求客户端协商 V2 与 `FF_V2_EXECUTION_PROGRESS_SSE_V1=true`（当前本地 `.env` 为 true）；前提是原 Goal 路由、执行及相应资料能力已启用。关闭该开关并重启 API 只回退进度事件，不改变授权、引用或答案核验。事件字段和五层职责没有变化，前端不解释模型隐含思维过程。
 
-Delivery 只根据已验证的主体数量、目标数量和 `output_intent` 选展示：单目标、单主体、非 comparison 的事实结果用原 Claim 段落与独立限制说明；多主体、多目标或明确 comparison 保留 Markdown 对照表。判断位于 `goal_delivery_projection.py`，没有在前端按用户关键词改写内容。缺资料仍直说不足，原文、Claim 与引用对应不变。
+2026-12-17 更新。知识问答的[去重与结论顺序](../api/answer_view_model_v1.md#2026-12-17-知识问答去重与结论顺序)沿用原核验、引用和交付路径。复查时区分签名原文与用户展示副本。核对流式文字和历史视图的事实、引用与限制，不按引用首次出现的序号重新编号。回退时一并还原本批百分点陈述与交付排序，重启 API 即可，无需更新存量对话。
+
+2026-12-16 更新。逐主体文档事实问答沿用原 Analysis 核验与 Delivery 投影。定点行查询要求同一修订、表、标题和列，且行与证据标识各自唯一。Analysis 按原表头核对完整单元格，无法唯一定位时交回既有候选与验证流程，复核失败不交付该候选。
+
+Delivery 在 `goal_delivery_projection.py` 按已核验的结论、目标、主体和用户格式要求选择简答、分点、对照表或分节。多条结论、超过 120 字的长段和嵌套结构不强塞进同一表格单元。表格分组和文字展开共用 `knowledge_answer_blocks.py`，详见[知识问答的表格与引用](../api/answer_view_model_v1.md)。复合请求保留原签名正文，只有对用户展示时才应用新的排版。前端继续消费既有块和引用，无新增模型调用。回退时一并还原本批 Analysis 与 Delivery 改动并重启 API。
 
 答案仍须经过原 Evidence／Analysis 核验边界；之后用现有 `answer_delta` 无损分段（默认最多 64 字符），客户端按实际帧刷新，流式表格只提交完整行，`done` 后补齐最后一行。等待区展开真实步骤，完成后折叠；进度高度变化时只在用户原本停在底部的情况下跟随，不打断历史阅读。界面耗时显示整数秒，诊断中的原始毫秒不变。旧历史表格不自动改写，需要重新生成才采用新的 Delivery 选择。API 重启生效，无数据迁移、索引重建或新开关。
 
@@ -2599,6 +2669,14 @@ execution progress SSE、delivery view SSE 及原控制面，配置变更需 API
 字段/端点与限制见 [交互合同](../api/sales_report_interaction_v1.md)，自动测试与真实业务验收状态分别记录在
 [原需求执行记录](../plans/2026-10-19-sales-conversation-report-rules.md)。
 
+2026-12-09 已在标准报表入口补充期间澄清、专题和调查的准入检查。Supervisor 对识别出的工作方式留存与计划绑定的内部记录。合成订单已按客户所属销售区域通过统计算子核对；当前受管销售来源只发布月份维度，正式区域查询仍需要授权字段绑定。加载这些代码需要更新运行实例，既有报表开关沿用原配置。实施进度及运行边界见[报表 Agent 执行计划](../plans/2026-12-09-report-agent-execution.md)。
+
+报表子 Agent 使用 `FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1`，默认 false，依赖 `FF_V2_BOUNDED_SUPERVISOR_V1` 和 `FF_V2_GOVERNED_STANDARD_REPORTS_V1`。标准报表沿原数据链交付制品。销售专题和有界调查可通过单份会话 CSV 在聊天内交付，上传与全文分析分别依赖 `FF_V2_OFFICE_TABLE_PROCESSING_V1` 和 `FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1`。调整开关须重启 API，置 false 并重启可恢复原委派和附件分析方式。
+
+上传本期、上月及可选上年同月的逐单记录后，可问“给总经理一份 2026 年 7 月简报，解释华东对整体变化的贡献”，或“2026 年 7 月销售为什么下滑，有必要就按客户查”。后者先核对比较方向，再选取贡献区域，按明细可用性检查订单数、平均单额和客户变化。每次使用同一版本文件的已授权证据，各项比较在 Analysis 内按上一步结果执行。数据只能支持贡献定位时，正文列出待核查的经营原因。无附件时仍须满足业务数据源的字段和历史绑定。
+
+逐单表使用 `sale_date,order_id,sales_amount_cny`，地区和客户分别使用 `customer_sales_region,customer_id`。汇总表使用 `sales_month,sales_amount_cny`，可按客户销售区域每月一行。日期为 YYYY-MM-DD，月份为 YYYY-MM，金额单位为人民币元。中文表头见[输入合同](../api/report_request_plan_v1.md)。每次计算最多引用 256 个已准入的证据片段，含表头。附件范围、文件版本和引用随报告保留，区域取自该期间的订单或汇总行。
+
 ### 2026-10-20：普通追问保真与断流后的用户消息
 
 普通追问沿既有共享 ContextPacket 规划；QueryPlan 提示要求插入式消歧，句中指代保留并加括注，
@@ -2699,8 +2777,21 @@ typed/default/example 为 false，本机 `.env` 与 local YAML 为 true。2026-1
 普通总额问题选择 answer，明确分析/情况/趋势问题选择表图，显式表格要求保留表。
 结构化 BI 入口维持原形状；正式报告仍走原报告入口。没有第二条编排或新增模型调用。
 
-Delivery 在原 V2 投影点消费该字段：简答保留短结论和期间合计，分析问题保留受控结论、
-现有月度发现与合法趋势，明细标记 details。补充指标与季度对照按需展开。
+Delivery 在原 V2 聊天投影点结合该字段、核验后的计算结果和数据视图决定阅读顺序。
+简答保留所问的合计或期间比较。比较只展示核验通过的值，基期为零时不补变化率。
+没有核算结果且只有原始核验表可回答时保留该表。表格为主时先展示结论和必要提示，
+随后直接展开表格。趋势为主时先展示主指标，再展示图和配套明细，补充指标与季度对照按需展开。
+折线要求至少两个连续且同一行期间一致的观测，混合单位仅允许已有分指标切换的月度视图。
+图表可用时折叠它绑定的明细表，详细模式保留展开。图表不适用或区块额度不足时，
+完整表格保持可见并记录降级原因。不得截行、补零或为放下图表移除限制与来源。
+必要区块仍超额时拒绝交付。历史转报告先按冻结区块数量还原，旧版仅在原策略逐节一致时可重放。
+
+同年上下半年对比先给出核验期间的年份、指标名称、两期值和差额，变化率以核算结果为准。
+比较结论已经说明不能据此判断业务原因时，省去重复的通用提示，保留实际限制和核验告警。
+主指标和核心发现绑定的计算项、证据完全相同时，标准模式将对比中的重复发现折叠，详细模式展开。
+已保存的早期比较仍按原模板复核标题和正文。桌面回答中销售订单计数统一显示为“单”，
+物流运单计数显示为“票”，不变更接口中的单位代码、精度和引用。
+
 月度段落逐字来自受控模板或受支持的 Explanation kind；不把 Calculation 伪造成 VerifiedClaim，
 也不把月度涨跌写成客户、产品或价格原因。未通过的模型段落继续移除。
 每段仍核对完整计算/Evidence/Citation 绑定；前端只渲染现有块及标题，不从正文推测业务结构。
@@ -3003,6 +3094,10 @@ query_envelope_v1、server_session_memory、relative_time_v1 的本地有效值�
 `FF_V2_ENTITY_ASSOCIATIONS_V1` 在根 `.env` 仍为 `false`；依赖实体注册、对应连接器能力与知识库发布元数据。启用前须在目标实例应用 Alembic `20261107_0061`、核对关联发布，并重新加载后端。关闭后回到原连接器关系及产品 YAML 路径，不能降低授权或证据校验。关联开关关闭时不允许覆盖已包含关联的发布快照，以免静默丢失定义。正式实例本轮未迁移、未重启。
 
 本轮使用本地 SQLite 副本和 5101/5174 隔离进程：目录读取、页面实体/片段确认发布及实际消费者身份解析通过；没有执行真实云端聊天。多文档、版本变化、权限不足和范围越界以本机合成数据验证，不能宣称完整 Agent 或新资料上传链已验收。
+
+## 候选文件发布前制标签
+
+开启 `FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1` 后，有发布、云模型使用和外发审批权限的管理员可在发布窗口的“主题标签”中预览单份文件完整解析正文，检查目标模型后确认发送。依赖已开启的文件主题及画像草稿功能、可完整提取的本地正文以及模型配置中已发布的云端“文档标签生成”用途。确认一次有效，失败后重新预览。关闭开关并重启 API 即恢复原有审批路径。[接口合同](../api/knowledge_base_profile_autodraft_v1.md)
 
 # 2026-10-25 附件模型企业预授权与登录准备
 

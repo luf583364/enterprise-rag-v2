@@ -32,6 +32,22 @@ class ExecutionNodeProgressV2(ContractModel):
     status: NodeProgressStatus = "pending"
 
 
+class BusinessObservationV1(ContractModel):
+    """Counts from authorized receipts or approved links. No customer or record identifiers."""
+
+    kind: Literal["orders", "shipments", "matches", "excerpts", "metrics", "monthly_rows"]
+    count: int = Field(strict=True, ge=0, le=9007199254740991)
+    unmatched: int | None = Field(default=None, strict=True, ge=0, le=9007199254740991)
+
+    @model_validator(mode="after")
+    def _check_match(self) -> "BusinessObservationV1":
+        if (self.kind == "matches") != (self.unmatched is not None):
+            raise ValueError("only a relation proof carries an unmatched count")
+        if self.count + (self.unmatched or 0) > 9007199254740991:
+            raise ValueError("invalid order count")
+        return self
+
+
 class ExecutionOperationProgressV2(ContractModel):
     operation_id: OperationId
     ordinal: int = Field(ge=1, le=MAX_OPERATION_SNAPSHOT)
@@ -48,6 +64,15 @@ class ExecutionOperationProgressV2(ContractModel):
     actor: Literal["supervisor", "sales", "logistics", "rag"] | None = None
     parent_operation_id: OperationId | None = None
     tool_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_]{0,63}$")
+
+    observation: BusinessObservationV1 | None = None
+    record_only: bool = Field(default=False, strict=True, exclude_if=lambda value: not value)
+
+    @model_validator(mode="after")
+    def _completed_observation(self) -> "ExecutionOperationProgressV2":
+        if self.observation and self.status != "completed":
+            raise ValueError("business observation requires completed operation")
+        return self
 
     _timestamps=field_validator('started_at','finished_at')(_utc_timestamp)
 

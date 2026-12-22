@@ -141,7 +141,10 @@ onBeforeUnmount(() => { document.removeEventListener('pointerdown', outside); wi
         <button type="button" role="menuitemradio" :aria-checked="reasoningEffort == null" @click="chooseEffort(null)"><span class="model-info">默认 <small>跟随模型配置</small></span><Check v-if="reasoningEffort == null" :size="16" /></button>
         <button v-for="level in selected?.reasoning_levels" :key="level" type="button" role="menuitemradio" :aria-checked="reasoningEffort === level" @click="chooseEffort(level)"><span class="model-info">{{ reasoningLabels[level] }}</span><Check v-if="reasoningEffort === level" :size="16" /></button>
       </div>
-      <footer><span>{{ pane === 'reasoning' ? '更高等级可能更慢、消耗更多额度。' : '从下一次发送开始生效' }}</span><RouterLink v-if="canConfigure && pane === 'summary'" to="/admin/model-config" @click="close()">管理模型</RouterLink></footer>
+      <footer v-if="pane === 'reasoning'">高推理等级可能增加耗时和费用。</footer>
+      <footer v-else-if="canConfigure && pane === 'summary'">
+        <RouterLink to="/admin/model-config" @click="close()">管理模型</RouterLink>
+      </footer>
     </div>
   </Teleport>
 </template>

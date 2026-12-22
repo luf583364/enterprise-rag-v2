@@ -9,6 +9,47 @@ import type { ChatMessage } from "@/stores/chat";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import { CLIENT_STREAM_STOPPED } from "@/utils/messageRecovery";
 
+it.each(["live", "history"])("uses a published document refusal on the %s message", async surface => {
+  const html = await renderToString(h(MessageBubble, { message: {
+    id: "binding", role: "assistant", status: "error", citations: [], content: "本次请求未形成可交付回答。",
+    errorCode: "AGENT_DELIVERY_REFUSED",
+    supervisorState: {
+      schema_version: "supervisor-task-state-projection.v1", request_id: "binding", agent_run_id: "agent",
+      attempt: 1, plan_revision: 1, plan_hash: "a".repeat(64), content_hash: "b".repeat(64),
+      evidence_status: "pending", analysis_status: "pending", delivery_status: "refused",
+      goals: [{ schema_version: "supervisor-goal-state-projection.v1", ordinal: 1, goal_id: "g1",
+        requirement_id: "r1", goal_type: "knowledge.question_answer", depends_on_goal_ids: [],
+        status: "refused", reason_code: "GOAL_KNOWLEDGE_ACCESS_OR_LINEAGE_INVALID" }],
+    },
+    ...(surface === "live" ? { traceSnapshot: {
+      requestId: "binding", workspaceTraceId: "", sessionId: "s", startedAt: null, context: null,
+      retrieval: null, warnings: [], error: "", latencyMs: null,
+      route: { type: "route" as const, route: "clarify" as const, reason: "MULTI_GOAL_EXECUTION_REFUSED", flags: {} },
+    } } : {}),
+  } }));
+  expect(html).toContain("资料范围或版本");
+  expect(html).not.toContain("权限不足");
+  expect(html).not.toContain("GOAL_KNOWLEDGE");
+});
+
+it.each([
+  ["streaming", true, true, false],
+  ["streaming", undefined, true, false],
+  ["streaming", false, true, true],
+  ["streaming", true, false, true],
+  ["complete", true, true, true],
+  ["error", true, true, true],
+] as const)("handles compatible text on multi-goal %s with expected view %s and active %s", async (status, expected, active, visible) => {
+  const html = await renderToString(h(MessageBubble, { active, reportMode: true, message: {
+    id: "projection", role: "assistant", status, content: "已收到的兼容正文", citations: [],
+    traceSnapshot: { requestId: "projection", workspaceTraceId: "", sessionId: "s", startedAt: null,
+      context: null, retrieval: null, warnings: [], error: "", latencyMs: null,
+      route: { type: "route", route: "doc", reason: "multi_goal_delivery_v1",
+        flags: expected === undefined ? {} : { answer_view_expected: expected } } },
+  } }));
+  expect(html.includes("已收到的兼容正文")).toBe(visible);
+});
+
 it.each([false, true])("shows one registered download when the Markdown link is literal=%s", async literal => {
   const runId = "a".repeat(64);
   const url = `/api/chat/agent-runs/${runId}/files/extracted`;
@@ -35,6 +76,20 @@ it.each(["stream_timeout", "stream_incomplete"])("presents %s once without repla
   expect(html).not.toContain("报告中心");
 });
 
+it("keeps a typed refusal visible and its troubleshooting information in details", async () => {
+  const html = await renderToString(h(MessageBubble, { reportMode: true, message: {
+    id: "refused", role: "assistant", status: "error", content: "", citations: [],
+    answerView: { schema_version: "answer-view-model.v1", view_model_id: "goal-answer-one",
+      request_id: "req-one", status: "refused", blocks: [{
+        kind: "refusal", block_id: "goal-refusal-one", title: "当前结果无法交付",
+        message: "当前账号没有查询权限。", suggested_actions: [], citation_ids: [],
+      }], citations: [], artifacts: [], capabilities: [], reason_codes: ["GOAL_DELIVERY_REFUSED"] } as unknown as AnswerViewModel,
+  } }));
+  expect(html).toContain("当前账号没有查询权限。");
+  expect(html).not.toContain("当前结果无法交付");
+  expect(html).toMatch(/<details[^>]*delivery-details[^>]*>[\s\S]*?请求编号 req-one[\s\S]*?查看处理详情[\s\S]*?<\/details>/);
+});
+
 it("does not describe a confirmed server error as a disconnected transport", async () => {
   const html = await renderToString(h(MessageBubble, { message: {
     id: "server-error", role: "assistant", status: "error", content: "已核验内容", citations: [],
@@ -55,11 +110,26 @@ it("tells an interrupted user turn to check its result before submitting again",
 });
 
 it.each([false, true])("keeps the recorded partial result visible with progress=%s after history restore", async withProgress => {
-  const history = JSON.parse(readFileSync(fileURLToPath(new URL(
-    "../../../../docs/reports/agent-comprehensive-20261102/evidence/dsh-comparison-seams52-recheck-1-history.json",
-    import.meta.url,
-  )), "utf8"));
-  const saved = history.body.find((m: { role: string }) => m.role === "assistant");
+  // Reproduce a persisted partial delivery without private conversation logs.
+  const block = { binding: {}, citation_ids: [], visibility: "primary" };
+  const saved = {
+    message_id: "partial", content: "",
+    structured_result: {
+      answer_view_model: {
+        schema_version: "answer-view-model.v1", status: "partial", request_id: "r",
+        citations: [], artifacts: [], capabilities: [], reason_codes: ["DELIVERY_PLAN_DEGRADED"],
+        blocks: [
+          { ...block, kind: "summary", block_id: "overview", label: "文件概览", order: 0,
+            headline: null, body: "已读原文提要：项目进度" },
+          { ...block, kind: "limitations", block_id: "limits", label: "限制说明", order: 1,
+            visibility: "secondary", items: [{ limitation_id: "l1", severity: "warning",
+              code: "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE", message: "本次未能完成请求覆盖核对。" }] },
+        ],
+      },
+      execution_progress: { schema_version: "execution-task-progress.v2", request_id: "r",
+        agent_run_id: "run", sequence: 2, plan_revision: 1, phase: "delivery", status: "limited", nodes: [] },
+    },
+  };
   const result = JSON.parse(JSON.stringify(saved.structured_result));
   // The same persisted result also supports historical messages without progress snapshots.
   const html = await renderToString(h(MessageBubble, { message: {
@@ -100,6 +170,19 @@ it.each(["failed", "refused", "cancelled"] as const)("stops the running presenta
   expect(html).not.toContain('class="thinking-orb"');
   expect(html).not.toContain('class="message__failure-help"');
   expect(html).not.toContain("查看处理详情");
+});
+
+it("collapses only generic recovery advice when the report already shows an error", async () => {
+  const message: ChatMessage = { id: "failure", role: "assistant", status: "error", content: "请求未完成", citations: [] };
+  const render = (errorCode?: string) => renderToString(h(MessageBubble, { reportMode: true, message: { ...message, errorCode } }));
+  const generic = await render();
+  expect(generic).toContain('<details class="message__failure-help"');
+  expect(generic).toContain("查看处理详情");
+  expect(generic).not.toContain('class="message__processing"');
+  const specific = await render("RECORD_ORDER_DATE_FIELD_MISSING");
+  expect(specific).toContain("资料缺少订单/销售日期");
+  expect(specific).toContain('role="alert"');
+  expect(specific).not.toContain('<details class="message__failure-help"');
 });
 
 it("puts the processing details link immediately after the explanation once the response ends", async () => {

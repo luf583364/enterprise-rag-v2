@@ -116,7 +116,7 @@ function formatTime(value: string): string {
     <header class="snapshot-header">
       <div>
         <h4>运行快照</h4>
-        <p class="snapshot-time">按已保存的记录展示 · {{ formatTime(snapshot.generatedAt) }}</p>
+        <p class="snapshot-time">{{ formatTime(snapshot.generatedAt) }}</p>
       </div>
       <StatusBadge :tone="overallTone(snapshot.overallStatus)">
         {{ overallStatusLabels[snapshot.overallStatus] }}
@@ -142,9 +142,6 @@ function formatTime(value: string): string {
         <p v-else class="empty-note">该请求未采集阶段计数，不代表请求没有执行。</p>
       </section>
       <p class="request-id">请求 ID · {{ snapshot.requestId }}</p>
-      <p class="empty-note detail-note">
-        按请求发生时保存的记录汇总。缺失信息不由前端估算，不适用的阶段不表示执行失败。
-      </p>
       <dl class="runtime-meta">
         <div>
           <dt>Release</dt>

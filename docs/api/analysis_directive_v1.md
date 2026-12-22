@@ -128,3 +128,8 @@ Dependencies:
 Turning the flag off removes the adjacent Directive artifact. RoutePlan,
 Legacy execution, answer, citations, SSE and Query Log remain unchanged; AN-04
 uses the explicitly labelled compatibility fallback.
+
+
+## 2026-12-18 逐目标分析绑定
+
+逐目标 build_for_goal_v2 校验已绑定的 selection 与期间。build_v2 的文本选择仅保留给原有入口。详见 [RoutePlan v6](route_plan_v6.md)。

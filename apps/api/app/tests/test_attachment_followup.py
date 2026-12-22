@@ -1,11 +1,12 @@
 import asyncio
 from dataclasses import replace
+from itertools import permutations
 from types import SimpleNamespace
 
 import pytest
 from fastapi import HTTPException
 
-from app.application.query_routing.attachment_followup import inherited_attachment_refs
+from app.application.query_routing.attachment_followup import inherited_attachment_refs, replacement_month_plan
 from app.application.conversation.server_memory_service import PreparedServerMemory
 from app.domain.context.session_store import StoredConversationMessage
 from app.schemas.chat import ChatRequest
@@ -18,6 +19,76 @@ def message(role, content, *, view=None):
         request_id="previous", ordinal=1, actor_id="actor-a", idempotency_key=None,
         delivery_status="complete", error_code=None, created_at="2026-10-27T00:00:00Z",
     )
+
+
+def _month_plan(previous, current):
+    new = "att_" + "b" * 32
+    req = ChatRequest(message=current, session_id="session-1", attachment_refs=[new])
+    previous_user = replace(message("user", previous), structured_result={
+        "blocks": [{"kind": "attachments", "payload": {"attachment_refs": ["att_old"]}}],
+    })
+    reply = replace(message("assistant", "旧金额99000", view={
+        "status": "ready", "citations": [{"source_type": "temporary_attachment", "file_id": "att_old"}],
+    }), ordinal=2)
+    memory = PreparedServerMemory(mode="primary", request=req, user_revision=3,
+                                  user_message=message("user", current), history_messages=(previous_user, reply))
+    return replacement_month_plan(memory, (SimpleNamespace(attachment_ref=new),),
+                                  memory.history_messages, prior_user_verified=True)
+
+
+@pytest.mark.parametrize("previous, expected", [
+    ("按附件中2024年3月的实际应付金额合计是多少元？", "2024年3月的实际应付金额是多少元"),
+    ("请查2024年7月销售金额是多少万元？", "2024年7月的销售金额是多少万元"),
+    ("按万元给出附件里2024年7月的销售额。", "2024年7月的销售额是多少万元"),
+    ("销售额合计是多少？按附件中2024年7月统计，单位为万元。", "2024年7月的销售额是多少万元"),
+    ("2024年9月和2025年9月销售额是多少万元？", None),
+    ("2024年9月销售额和实际应付各是多少万元？", None),
+    ("2024年9月销售额是多少？", None),
+    ("9月销售额是多少万元？", None),
+    ("2024年9月北区销售额是多少万元？", None),
+    ("2024年9月销售额是多少万元？附上旧答案。", None),
+    ("2024年9月销售额是多少万元？按区域拆分。", None),
+    ("2024年9月销售额是多少万元？单位改为元。", None),
+    ("不要计算2024年9月销售额是多少万元。", None),
+    ("2024年9月只统计订单金额超过100万元的销售额。", None),
+])
+def test_month_recalculation_cannot_guess_or_drop_previous_qualifiers(previous, expected):
+    current = "请仅用本次新上传的文件重新核算同月金额。"
+    plan = _month_plan(previous, current)
+    assert plan.raw_query == current and plan.history_scope == "none"
+    if expected:
+        assert plan.action == "rewrite" and expected in plan.effective_query
+        assert "99000" not in plan.effective_query and "att_" not in plan.effective_query
+    else:
+        assert plan.action == "clarify" and not plan.router_required
+
+
+@pytest.mark.parametrize("current", [
+    *("，".join(parts) for parts in permutations(("月份不变", "用新上传的文件", "再算一次"))),
+    "用这次上传的附件重算上次那个自然月",
+    "请帮我把同一个月的金额重新算一下，只用新版本。",
+    "还是上次那个月，改用刚上传的表格再计算一遍。",
+    "请重新算上次的同一个月，按刚传的文件。",
+    "新文件里，同月的数据再核算一下。",
+])
+def test_recalculation_requires_three_independent_cues_in_any_order(current):
+    plan = _month_plan("只用附件，2024年7月销售额是多少万元？", current)
+    assert plan.action == "rewrite" and plan.history_scope == "none"
+    assert plan.effective_query == "只按本次新上传的附件，重新计算2024年7月的销售额是多少万元？"
+
+
+@pytest.mark.parametrize("current", [
+    "月份不变，不要用新上传的文件再算一次",
+    "用新版本重新算一个月", "用旧附件重算同月", "同月，请用新文件。",
+    "请按上次的新文件重算同月。", "请按之前的新版本再算同月。",
+    "用新文件重算上个月", "重算同月，只看新上传文件的北区。",
+    "用新上传的文件重算同月，按元显示。", "用新附件重算同月并与旧结果对比。",
+    "用新附件重算同月，顺便核对库存。", "重新算同月，新文件加上原文件一起算。",
+    "同月，按新版附件重算实际应付金额。", "按新文件重算同月的销售额和应付金额。",
+])
+def test_unsupported_switch_or_new_filter_never_reuses_previous_conditions(current):
+    plan = _month_plan("只用附件，2024年7月销售额是多少万元？", current)
+    assert plan is None or plan.action == "clarify"
 
 
 def prepared(query, **changes):
@@ -43,6 +114,39 @@ def test_recovers_file_references_from_owned_snapshot(query):
 
 def test_auto_source_mode_keeps_server_context_recovery():
     assert inherited_attachment_refs(prepared("这份文件是什么？", resource_scope_mode="auto")) == ("att_example",)
+
+
+@pytest.mark.parametrize("query", [
+    "请继续读取上个对话的临时附件，复核批次。",
+    "换成上一个会话里的这份工作计划，安排检修。",
+    "用另一段聊天中上传的文件，告诉我负责人。",
+    "请读之前的会话里上传的工作计划.docx。",
+    "那份文件在另一个会话里，帮我读取。",
+    "附件是我在上一段聊天里上传的，帮我核对。",
+    "上一段会话里，麻烦打开那份附件。",
+    "请读取那份文件，来自上一个对话。",
+])
+def test_another_conversation_cannot_be_substituted_with_current_file(query):
+    from app.application.query_routing.attachment_followup import references_foreign_attachment
+
+    assert references_foreign_attachment(query)
+    assert not inherited_attachment_refs(prepared(query))
+
+
+@pytest.mark.parametrize("query", [
+    "上一个问题提到的这份文件是什么？",
+    "从上个对话开始讲起，你还记得哪些问题？",
+    "不要使用上个会话的附件，请分析本次新文件。",
+    "之前对话里的文件不用再读，请用当前附件。",
+    "这份附件不是上个对话的。",
+    "上个会话在讨论客户，这次请读取新上传的文件。",
+    "我上个会话忘了上传附件，这次传好了。",
+    "只按这次新上传的版本重新算同一个月。",
+])
+def test_current_turn_and_ordinary_history_are_not_foreign_files(query):
+    from app.application.query_routing.attachment_followup import references_foreign_attachment
+
+    assert not references_foreign_attachment(query)
 
 
 @pytest.mark.parametrize("query", [

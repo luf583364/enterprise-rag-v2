@@ -21,6 +21,27 @@ class AdminKb(BaseModel):
     updated_at: datetime | None = None
 
 
+class ArchivedKb(BaseModel):
+    kb_id: str
+    name: str
+    archived_at: datetime | None
+    row_version: int
+    purging: bool
+
+
+class ArchiveAction(BaseModel):
+    row_version: int = Field(ge=0)
+
+
+class PurgeArchivedFileRequest(BaseModel):
+    source_content_version_id: str = Field(min_length=1, max_length=256)
+    confirm_name: str = Field(min_length=1, max_length=512)
+
+
+class PurgeKbRequest(ArchiveAction):
+    confirm_kb_id: str = Field(min_length=1, max_length=64)
+
+
 class CreateKbRequest(BaseModel):
     kb_id: str
     name: str

@@ -234,6 +234,32 @@ def test_availability_discloses_auxiliary_recipients_and_uses_physical_model_pro
     assert len(h.probe.calls) == calls
 
 
+def test_source_binding_change_requires_fresh_session_preference(configured):
+    h = configured
+    before = _availability(h)
+    h.runtime = h.runtime.model_copy(update={"source_binding_version": "sources-4"})
+    after = _availability(h)
+    assert before.methods == after.methods
+    assert before.availability_revision != after.availability_revision
+    with pytest.raises(NetworkPolicyError, match="network_availability_changed"):
+        h.network.create_session(
+            NetworkPreferenceV1(
+                contract_version="network-policy.v1",
+                answer_method="cloud",
+                expected_availability_revision=before.availability_revision,
+            ),
+            h.actor,
+            h.auth.session_id,
+            h.runtime,
+            session_type="qa",
+            title="Stale source binding",
+            request_id="stale-source",
+            trace_id="stale-source",
+        )
+    assert SqliteSessionMessageStore(h.sessions).list_sessions(actor_id=h.actor.actor_id) == []
+    assert _create(h).source_binding_version == "sources-4"
+
+
 def test_bound_availability_revision_can_create_another_controlled_session(configured):
     h = configured
     _create(h)
@@ -577,8 +603,7 @@ def test_audit_failure_blocks_send_and_disabled_connection_blocks_pinned_call(co
     assert h.sent == []
 
 
-def test_local_model_with_external_search_requires_search_permission_only(configured):
-    h = configured
+def _publish_local_model_with_search(h):
     # Synthetic immutable release fixture; no search provider or network is contacted.
     raw = h.store.get_draft(h.scope)
     local = raw["connections"][0]
@@ -652,6 +677,11 @@ def test_local_model_with_external_search_requires_search_permission_only(config
         h.actor, capability_keys=h.actor.capability_keys - {"network.external_model.use"}
     )
     h.search_enabled = True
+
+
+def test_local_model_with_external_search_requires_search_permission_only(configured):
+    h = configured
+    _publish_local_model_with_search(h)
     methods = {item.answer_method: item for item in _availability(h).methods}
     assert methods["web_search"].available
     assert {item.destination_id for item in methods["web_search"].recipients} == {

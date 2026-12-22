@@ -57,6 +57,15 @@ class ReportRenderModelBuilder:
         self._validate_snapshot(snapshot)
         template = self._templates.for_report_type(snapshot.report_type)
         options = deepcopy(render_options or {})
+        kpis = _build_kpis(snapshot)
+        # Legacy Answer Views carry a formatted number plus its unit. Report
+        # consumers render the unit separately. Keep the sealed snapshot intact.
+        for kpi in kpis:
+            if kpi.unit and kpi.raw_decimal_string is not None:
+                number = kpi.display_value.removesuffix(f" {kpi.unit}")
+                if number and number != kpi.display_value:
+                    kpi.display_value = number
+                    options["kpi_unit_layout"] = "separate"
         render_input_hash = report_render_input_hash(
             snapshot.content_hash,
             template,
@@ -95,7 +104,7 @@ class ReportRenderModelBuilder:
                 knowledge_enrichment=deepcopy(source.get("knowledge_enrichment")),
             ),
             narratives=list(snapshot.narratives_snapshot),
-            kpis=_build_kpis(snapshot),
+            kpis=kpis,
             charts=_build_charts(snapshot),
             tables=_build_tables(snapshot),
             detail=detail,

@@ -82,7 +82,6 @@ const formattedDataAsOf = computed(() => {
         <div v-if="status === 'loading'" class="report-preview-drawer__state" aria-live="polite">
           <span class="report-preview-drawer__spinner" />
           <strong>正在生成正式预览</strong>
-          <p>仅从已冻结的报告快照整理版式，不会重新查询业务数据。</p>
         </div>
 
         <div v-else-if="status === 'failed'" class="report-preview-drawer__state is-error">
@@ -94,7 +93,7 @@ const formattedDataAsOf = computed(() => {
 
         <div v-else-if="status === 'ready' && html" class="report-preview-drawer__document">
           <div class="report-preview-drawer__safe-note">
-            <ShieldCheck :size="14" /> 已使用冻结快照生成 · 预览明细最多 20 行
+            <ShieldCheck :size="14" /> 预览明细最多 20 行
           </div>
           <iframe
             :title="`${reportTitle}预览`"

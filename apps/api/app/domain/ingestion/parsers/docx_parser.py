@@ -31,6 +31,7 @@ _DOCX_TYPES = {
 _HEADING_STYLE = re.compile(r"^(?:heading|标题)\s*(\d+)$", re.IGNORECASE)
 _ANSWER_START = re.compile(r"^(?:回答|答|answer|a)\s*[:：]", re.IGNORECASE)
 _QUESTION_START = re.compile(r"^(?:问题|问|question|q)\s*[:：]", re.IGNORECASE)
+_LIST_MARKER = re.compile(r"^[-•·▪●◆](?!\d)\s*\S")
 
 
 class DocxParserReal:
@@ -45,6 +46,7 @@ class DocxParserReal:
         blocks: list[ParsedBlock] = []
         tables: list[ParsedTable] = []
         last_title_candidate: str | None = document_title
+        previous_marker = None
         headings: dict[int, str] = {}
 
         block_index = 0
@@ -75,9 +77,14 @@ class DocxParserReal:
                         question.heading_path = block.heading_path
                 blocks.append(block)
                 block_index += 1
-                last_title_candidate = text
+                # Consecutive bullet items describe siblings. The final item alone
+                # must not be repeated as the title of every following table row.
+                marker = text[0] if level is None and _LIST_MARKER.match(text) else None
+                last_title_candidate = None if marker and marker == previous_marker else text
+                previous_marker = marker
                 continue
 
+            previous_marker = None
             raw_matrix, merged_ranges = _table_matrix(item)
             if _is_empty_matrix(raw_matrix):
                 continue

@@ -200,7 +200,7 @@ ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接
   `AuditRecord`，不含异常原文、SQL、路径、凭据、文件名、media type 或客户 bytes。SQLite 临时操作
   失败由适配器转换为 `KNOWLEDGE_BASE_CHANGE_TEMPORARY_FAILURE`，不得被固化为不可重试失败。
 - `KnowledgeBaseDocumentAdmissionReader.inspect_document_admission_state(kb_id, document_id)` 返回
-  KB status/migration/emergency 与 Document missing/active/tombstoned/emergency 的只读状态；它不
+  KB status/migration/emergency 与 Document missing/active/disabled/tombstoned/emergency 的只读状态。它不
   自行作准入决定。调用方必须显式 allowlist，任何读取异常均拒绝。
 
 ### Batch 2A Revision Blob 约束
@@ -225,14 +225,17 @@ ActivationEvent 不允许独立写入；Batch 4 只可通过原子 CAS 激活接
   TableFact、Revision、旧 ContentVersion 或 legacy Job。reprocess 创建 replace ChangeJob，并从当前
   manifest 绑定的不可变 Revision Blob 读取原文，不依赖 legacy ingestion job/raw file。文档
   enable/disable 创建 `set_document_enabled` ChangeJob，只修改候选 ContentVersion manifest 的
-  `enabled`，发布激活后生效；delete-kb 和 vector-clear 仍明确返回 409，不回退 legacy 破坏路径。
+  `enabled`。停用提交成功后立即从可检索范围移除。启用和恢复只允许访问活动发布中已启用的内容，新修订须发布后才能检索。
 - Release 文档的 download/chunks/delete/reprocess 管理动作必须显式携带 `kb_id + document_id`；
   download 只返回当前 ContentVersion 绑定且 hash 校验通过的 Revision Blob，chunks 只读取当前已激活
-  Release 验证过的 document-index artifact。候选文档尚未激活时 chunks 返回
-  `KNOWLEDGE_BASE_DOCUMENT_PENDING_ACTIVATION`，不得偷读候选或旧 legacy 索引。
+  Release 验证过的 document-index artifact。未指定 `candidate_revision_id` 时，候选文档尚未激活返回
+  `KNOWLEDGE_BASE_DOCUMENT_PENDING_ACTIVATION`。管理员可显式传入 `candidate_revision_id` 预览当前候选修订，
+  服务校验原文件和修订绑定后在本地解析并切片，响应沿用 `FileChunksResponse`，预览中的
+  `text_preview` 包含完整切片内容。预览跳过 OCR 服务、向量写入和表格映射，需 OCR 的文件返回
+  `KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR`。预览与发布后的检索索引状态独立。
 - 实时文档准入要求状态结果精确绑定请求 `(kb_id, document_id)`、migration 只能是
   `legacy/release_v1`，且 callback 必须返回字面量 `True`。legacy Document 仍叠加旧 enabled；
-  release-v1 的 active Document 不依赖 legacy FileStore。release-v1 缺行、tombstone、emergency、
+  release-v1 的 active Document 不依赖 legacy FileStore。release-v1 缺行、停用、tombstone、emergency、
   deleted KB、空白/跨库 ID、依赖缺失或读取异常拒绝。
 - Flag-off 的旧 HTTP DTO、SSE、上传/替换/删除和查询行为不变。本批不修改 `active_release_id`。
 
@@ -302,6 +305,37 @@ row version，并必须把候选身份回传为 `expected_content_version_id + e
 ProfileIndexVersion。任一步骤失败都不得切换活动 Release。页面和 API 不要求调用者提供
 ContentVersion、DocumentIndexVersion、TableFactIndexVersion 或 Release ID。
 
+管理员仅更新已批准画像时走[单库画像索引更新](knowledge_base_profile_routing_v1.md#单库已批准画像更新2026-12-16)，再执行原有的构建、验证和激活接口。一键发布候选内容的行为不变。
+
+### 已发布内容首次补审文档主题（2026-12-16）
+
+管理员调用原有 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/publish`，仅在
+`publish-readiness` 返回 `up_to_date`、已开启逐文档主题审核且当前发布没有主题或日期审核时，
+可以只传非空的 `document_topics` 补审。保留原有四个 `expected_*` 前置条件、模型快照、
+网络模式和原因。不传首次画像及日期。每项必须精确对应启用文档的 ID、修订 ID 和内容哈希，
+主题列表必须经人工确认、排序、去重。知识库画像和模型建议均不自动成为文档审核。
+
+服务端重开原发布的文档和表格事实索引，沿用画像及画像索引，不重新解析文档或请求模型。
+新发布通过原有发布校验，绑定不可变的 `release-document-review.v2`，再校验和 CAS 激活。
+审核记录保留实际操作者和时间，不写入业务日期或改动旧发布。已有审核、文档或指针漂移、
+索引不可读等条件均阻断切换。普通无改动请求仍返回无待发布内容。需要回退时使用原流程
+校验并重新激活先前发布，历史审核随原发布保留。
+
+### 已发布原件首次补审标题（2026-12-17）
+
+经负责人确认，管理员可在相同的发布接口单独提交 `document_title`。对象包含
+`document_id`、`revision_id`、`content_hash` 与 `alias`，本次仅接受一个完整标题。
+沿用上述首次补审的四个前置条件、管理员权限、活动模型快照、网络模式和既有
+`FF_V2_KB_DOCUMENT_TOPICS_V1` 开关。要求发布内容未变化、未有任何既存审核记录、
+文档已启用、修订和内容哈希一致。不得同时提交主题、日期、首次画像或新增内容。
+同库其他文件名或主文件名冲突时拒绝发布。现有主题补审也不能覆盖标题审核。
+
+新发布沿用原内容、两个索引、画像及画像索引。不可变的 `release-document-review.v4`
+记录 `title_entries`、实际审核人及时间，绑定发布与清单哈希。标题不产生主题或业务日期。
+仅在授权范围内按活动发布读取审核，核验清单和审核哈希后，用文档 ID、修订及内容哈希
+投影 `AuthorizedDocumentIdentityV1.reviewed_title`。无审核时省略该字段，旧版本散列保持原样。
+路由还须排除跨库重名。关闭开关后不投影受审标题，回退旧程序前须先校验并切回旧发布。
+
 ## 保留期限
 
 Revision、ContentVersion、DocumentIndex、TableFactIndex、批准的 ProfileVersion、共享
@@ -329,6 +363,48 @@ actor、reason、expected plan hash，并在同一写事务内重验计划。审
 collector 回执错绑或失败也不能声称删除。首版只闭合候选、授权和零删除确认协议，不删除数据库
 lineage。真实硬删必须等待后续 GC reservation/fence Gate，证明并发请求、活动指针、事务重验、
 外部产物删除及崩溃恢复之间的安全性。
+
+### 文件归档与单文件检索隔离
+
+版本管理开启时，管理页用 `POST /api/admin/kb/{kb_id}/files/{file_id}/archive`
+提交归档，沿用 delete ChangeJob 和 Idempotency-Key。版本管理关闭时此专用入口返回 409。
+旧版未迁移文件的原始删除接口保持原语义，界面单独标注不可撤销。
+
+- `GET /api/knowledge-bases/{kb_id}/deleted-files?offset=0&limit=50` 列举可见归档，
+  返回文件 ID、文件名、时间、来源内容版本及 `purging`。分页上限 100。
+- `POST /api/knowledge-bases/{kb_id}/files/{file_id}/restore?source_content_version_id=...`
+  校验当前归档版本、内容冲突、修订和原件哈希，恢复到候选清单。列表和恢复沿用库管理权限及归属校验。
+- 归档与彻底删除使用管理员路由。`POST /api/admin/kb/{kb_id}/files/{file_id}/purge`
+  要求 JSON 字段 `confirm_name`、`source_content_version_id` 与当前归档完全一致。
+  需迁移 `20261217_0065`。当前发布仍引用、未满既有 360 天最低保留期、历史证据引用、
+  共享原件、关联旧版任务或构建中等情况均拒绝清理。清理开始前持久化文件身份，
+  中断后只能继续清理，禁止恢复。完成后原件、目标文件的向量和表格事实、对应已过期且
+  可释放的旧索引描述文件清除，保留不可变版本元数据、归档标记和审计回执。不能从归档恢复。
+
+请求内 `KnowledgeBaseSnapshotRef.excluded_document_ids` 固定活动清单中已归档、已停用或
+紧急禁用的文档，非空时参与快照哈希。完整清单与索引仍须通过完整性校验。
+全库查询在候选打分前缩小检索范围，表格和文档别名沿用同一范围。没有可用文件时
+从可读目录移除。显式限定文档的请求、在途请求的权限复查仍须满足原范围。
+此规则不改变发布校验，不能跳过构建失败的文件并自动发布残缺版本。
+
+### 归档知识库清理
+
+管理员从[已归档列表](knowledge_base_owner_contract.md#permanent-removal)提交整库清理。
+此入口独立于单版本 GC，原有 CLI 和零删除回执合同保持不变。清理要求 SQLite
+迁移 `20261216_0063`，并校验管理员身份、归档版本与二次输入的原 ID。
+
+归档保留历史版本和文件，停用检索、发布及现有授权的运行时投影。恢复只适用于
+`archived` 状态。活动发布指针、激活事件、业务日期审核、有效关联授权、默认库设置、
+未完成任务、共享索引、证据及会话引用会阻止清理。已发布且仍有激活记录的库只能归档。
+各版本按既有 360 天最低保留期及实际期限检查。每个 Release 还须通过现有 GC 绑定校验、
+请求窗口与引用检查。未产生版本的空库不额外设置等待期。
+
+首次检查在 SQLite 写事务内生成清理清单，持久化目标摘要、文件标识、画像索引 ID、
+管理员和开始时间，再将库置为 `purging`。第二个写事务内重新检查版本、引用和清单，
+只有该事务中的 `purge_commit` 状态允许删除预约范围内的版本记录。清理所有权明确的文件、
+版本、向量、表格事实、索引和处理记录后，写入完成时间和审计发件箱，留下 `deleted` 占位。
+清理中断时数据库事务回滚，已移除的文件无法恢复。预约仍保留，禁止恢复或复用 ID。
+重试允许文件已经不存在，出现新文件、文件被替换或版本清单变化时停止并要求管理员核查。
 
 ## 请求快照
 

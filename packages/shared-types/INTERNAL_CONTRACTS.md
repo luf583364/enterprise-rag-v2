@@ -1,5 +1,9 @@
 # 服务端内部交接合同
 
+2026-12-21 的 [自然月答复要求](../../docs/api/route_plan_v6.md) 仅在服务器语义候选、v6 目标及内部 Analysis 结果间传递。客户端没有新的可写字段，SSE 继续使用原文本及引用事件。
+
+知识概览的可选 `overview_points` 随服务器保存的候选和 Goal 传递。缺省字段保持原哈希；补查只接受原计划绑定的缺项。详见[多目标路由合同](../../docs/api/multi_goal_routing_v1.md)。
+
 2026-10-17 已批准完整版本的内容/时效分离：内部语义候选和 GoalSpecV2 可选
 `document_answer_purpose=document_content|business_validity|null`，null 在候选/Route 中省略以保持旧哈希。
 全文 `goal-revision-blob-proof.v3` 明确 date_basis=document_content_only，审核与审核哈希均 null，
@@ -52,3 +56,8 @@ AnswerDelta、引用与受控交付视图；如未来需要公开投影，应另
 订单范围查询增加 `order-range-query.v1`、`order_range_records.v1` 和业务 Evidence / Analysis /
 Delivery v2。规范见 [内部合同](../../docs/api/governed_order_range_v1.md)。这些类型只在服务端五层
 之间传递；前端继续消费原有文本、表格和 CitationItem[]，不导出查询参数证明或数据库物理字段。
+
+
+## RoutePlan v6
+
+[AnalysisBindingV1](../../docs/api/route_plan_v6.md) 仅在服务端路由和逐目标执行间传递。共享类型继续使用计划引用与摘要，H8 澄清可下发展示引用 `proposal_ref`。前端随原恢复凭据和用户输入可回传 `displayed_proposal: {ref, question}`，不接收指标授权、绑定或模型槽位。缺少完整回执不允许简短确认。

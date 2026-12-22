@@ -131,6 +131,8 @@ class AttachmentFullTextPrimaryRuntime:
         delivery: AttachmentFullTextDeliveryCoordinator | None = None,
         directive_service: AnalysisDirectiveService | None = None,
         analysis_budget: AnalysisBudget = _DEFAULT_ANALYSIS_BUDGET,
+        sales_report_specialist_enabled: bool = False,
+        order_calculation_enabled: bool = False,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         if runtime_ref is None and not isinstance(runtime_data_profile_id, str):
@@ -153,6 +155,8 @@ class AttachmentFullTextPrimaryRuntime:
         self._delivery = delivery or AttachmentFullTextDeliveryCoordinator()
         self._directives = directive_service or AnalysisDirectiveService()
         self._analysis_budget = analysis_budget
+        self._sales_report_specialist_enabled = sales_report_specialist_enabled
+        self._order_calculation_enabled = order_calculation_enabled
         self._clock = clock or (lambda: datetime.now(UTC))
 
     async def run(
@@ -277,13 +281,44 @@ class AttachmentFullTextPrimaryRuntime:
                 ),
                 handoff_at=observed_at,
             )
+            from app.domain.context.attachment_query_strategy import attachment_execution_query
+            from app.domain.query_routing.report_work_intent import ATTACHMENT_SALES_ROUTES
+            options = {'strategy': AttachmentDraftStrategy(analysis_draft)} if analysis_draft is not None else {}
+            if set(ATTACHMENT_SALES_ROUTES.values()).intersection(route_plan.policy_summary.authorization_reason_codes):
+                from app.application.analysis.attachment_sales_report import AttachmentSalesReportStrategy
+                question = route_plan.goals[0].attachment_sales_question
+                if (not self._sales_report_specialist_enabled or options or question is None
+                        or question.route_code not in route_plan.policy_summary.authorization_reason_codes):
+                    raise ValueError("ATTACHMENT_SALES_ASSIGNMENT_CHANGED")
+                sales_strategy = AttachmentSalesReportStrategy(question)
+                options = {'strategy': sales_strategy, 'calculation_verifier': sales_strategy}
+            elif (
+                self._order_calculation_enabled and not options
+                and len(directive.subject_refs) == 1
+                and directive.resolved_query.strip() == attachment_execution_query(context_packet, query_envelope).strip()
+                and directive.resolved_query == route_plan.query_resolution.effective_query
+            ):
+                from app.application.analysis.attachment_order_calculation import AttachmentOrderCalculationStrategy
+                from app.application.analysis.attachment_sales_report import supports_order_csv
+
+                goal = route_plan.goals[0]
+                order_question = goal.attachment_order_question
+                if order_question is not None and (
+                    goal.standalone_query != directive.resolved_query
+                    or order_question.replacement != (
+                        directive.resolved_query.strip() != query_envelope.query_input.raw_query.strip()
+                    )
+                ):
+                    raise ValueError("ATTACHMENT_ORDER_INTENT_MISMATCH")
+                if order_question is not None and supports_order_csv(evidence):
+                    calculation = AttachmentOrderCalculationStrategy(order_question.calculation_terms())
+                    options = {"strategy": calculation, "calculation_verifier": calculation}
             with model_evidence_scope(evidence):
                 analysis_result = await asyncio.to_thread(
                     self._analysis.analyze,
                     handoff,
                     produced_at=observed_at,
-                    **({'strategy': AttachmentDraftStrategy(analysis_draft)}
-                       if analysis_draft is not None else {}),
+                    **options,
                 )
         except Exception as exc:
             raise AttachmentFullTextPrimaryError(

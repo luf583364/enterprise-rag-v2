@@ -218,6 +218,11 @@ export interface NetworkAvailabilityV1 {
   attachment_preauthorization?: AttachmentModelPreauthorizationV1 | null;
 }
 
+/** PUT /network-binding may return this projection only for the confirmed binding. */
+export interface BoundNetworkAvailabilityV1 extends NetworkAvailabilityV1 {
+  network_binding_revision: number;
+}
+
 /** Read-only preparation hint. Every actual send is authorized again server-side. */
 export interface AttachmentModelPreauthorizationV1 {
   schema_version: "attachment-model-preauthorization.v1";

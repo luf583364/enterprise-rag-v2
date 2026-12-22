@@ -267,6 +267,8 @@ async def test_disjoint_periods_preserve_all_rows_in_one_table_and_download(tmp_
         {'rule_id':'sales_order_count','periods':periods,'excel':True}),(None,{})],query=query,
         chat_request=request().model_copy(update={'message':'查询两个季度的月度订单数，用表格展示并导出Excel。'}))
     assert len(calls)==2 and state['model_calls']==2
+    observations = [op.get('observation') for op in state['execution_progress']['operations'] if op.get('observation')]
+    assert len(observations) == 1 and observations[0]['kind'] == 'monthly_rows' and observations[0]['count'] == 2
     text=''.join(e.content for e in events if e.type=='answer_delta')
     assert text.count('| month | count |')==1
     assert '| 2025-01 | 10 |' in text and '| 2025-07 | 10 |' in text

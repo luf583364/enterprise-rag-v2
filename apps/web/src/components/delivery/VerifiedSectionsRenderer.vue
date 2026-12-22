@@ -43,6 +43,7 @@ const visibleSections = computed(() => {
 <template>
   <section aria-label="已核验内容" class="verified-sections">
     <DeliveryNarrativeBlock v-for="{ event, block: visibleBlock, complete } in visibleSections" :key="event.section.section_id"
+      :knowledge-answer="event.section.analysis_input_ref.artifact_id.startsWith('goal-analysis-')"
       :block="visibleBlock" :citations="complete ? event.section.citations : []" content-mode :streaming="!complete"
       @open-source="emit('openSource', $event)" />
     <p v-if="active || isRevealing" class="batch-status" role="status">

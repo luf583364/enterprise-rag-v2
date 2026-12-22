@@ -1,9 +1,10 @@
 import { defineStore } from "pinia";
 import { computed, ref, watch } from "vue";
 import { sessionsApi } from "@/api/sessions";
+import { parseNetworkAvailability, NetworkPolicyApiError } from "@/api/networkPolicy";
 import { useAuthStore } from "@/stores/auth";
 import type { SessionDTO } from "@/types/sessions";
-import type { NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
+import type { NetworkAvailabilityV1, NetworkPreferenceV1, SessionNetworkBindingV1 } from "@shared/networkPolicy";
 
 export interface ChatSession {
   id: string;
@@ -114,7 +115,7 @@ export const useSessionsStore = defineStore("sessions", () => {
     sessionId: string,
     preference: NetworkPreferenceV1,
     expectedBindingRevision: number,
-  ): Promise<ChatSession> {
+  ): Promise<ChatSession & { availability?: NetworkAvailabilityV1 }> {
     const revision = auth.identityRevision;
     const remote = await sessionsApi.updateNetworkBinding(
       sessionId,
@@ -140,6 +141,19 @@ export const useSessionsStore = defineStore("sessions", () => {
     if (index < 0) throw new Error("session_missing");
     const next = toChatSession(remote);
     sessions.value[index] = next;
+    // Only this PUT may supply the confirmed catalog. Never persist it in the session list.
+    const catalog = remote.network_availability;
+    if (catalog && catalog.network_binding_revision === remote.network_binding.revision) {
+      try {
+        const availability = parseNetworkAvailability(catalog);
+        if (availability.methods.some(item => item.answer_method === preference.answer_method && item.available)) {
+          return { ...next, availability };
+        }
+      } catch (error) {
+        // A missing or malformed optimization falls back to the session-specific GET.
+        if (!(error instanceof NetworkPolicyApiError)) throw error;
+      }
+    }
     return next;
   }
 
@@ -261,18 +275,23 @@ export const useSessionsStore = defineStore("sessions", () => {
     return true;
   }
 
-  function renameSession(sessionId: string, title: string): boolean {
+  async function renameSession(sessionId: string, title: string): Promise<boolean> {
     const session = sessions.value.find((item) => item.id === sessionId);
     const nextTitle = title.trim();
-    if (!session || !nextTitle) {
-      return false;
+    if (!session || !nextTitle) return false;
+    if (auth.isAuthenticated) {
+      const revision = auth.identityRevision;
+      if (!(await ensurePersistedSession(sessionId)) || revision !== auth.identityRevision) return false;
+      try {
+        const saved = await sessionsApi.rename(sessionId, { title: nextTitle }, auth.normalizedApiKey);
+        if (revision !== auth.identityRevision || saved.session_id !== sessionId || saved.title !== nextTitle) return false;
+      } catch {
+        return false;
+      }
     }
-    session.title = nextTitle;
-    if (auth.isAuthenticated && isPersistedSession(sessionId)) {
-      void sessionsApi
-        .rename(sessionId, { title: nextTitle }, auth.normalizedApiKey)
-        .catch(() => {});
-    }
+    const current = sessions.value.find(item => item.id === sessionId);
+    if (!current) return false;
+    current.title = nextTitle;
     return true;
   }
 

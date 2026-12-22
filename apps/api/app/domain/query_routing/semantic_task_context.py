@@ -44,7 +44,7 @@ from app.domain.query_routing.intent_taxonomy import (
 # Describes semantic outcomes only; registry membership still decides availability.
 GOAL_DESCRIPTIONS = {
     "conversation.social_reply": "不依赖企业私有资料的普通回答，包括致谢、上传前交流、能力说明、讨论思路、公开知识、文学默写、翻译、写作及概念讲解。对未来上传或执行的能力询问可先自然回应，等待资料；不是立即执行该任务。解释、举例不自动构成业务分析。",
-    "knowledge.question_answer": "从企业资料回答事实，包括对象介绍、条款解释、作业记录、表格字段与实测值，用answer。用户指定某文件作为依据，只限定来源，不等于要求总结整份文件。仅当任务对象是文档整体、要求归纳全文或比较文档本身时用summary/comparison；subjects保留指定文档原名，内容焦点写objective。",
+    "knowledge.question_answer": "从企业资料回答事实，包括对象介绍、条款解释、作业记录、表格字段与实测值，用answer。仅泛指资料类别时用source_category，具名文件用subjects。仅要求归纳全文或比较文档本身时用summary/comparison。内容焦点与来源写入objective。",
     "business.order.lookup": "查询已有业务订单/销售记录及其字段；多个字段、总额列不等于统计分析。",
     "business.descriptive_analysis": "对业务数据做汇总、统计或趋势分析（如销售额、订单数、实际应付金额、出库吨数、运单数等业务指标统计，即使未给出时间范围或带有企业主体名称，也应归为此类以便澄清缺失条件）；与列出现有明细记录或查阅企业文档区分。",
     "business.comparison": "对业务数据的明确对象、时期或数值指标进行比较；文档内容差异属于知识目标，各目标条件保持独立。",
@@ -92,6 +92,10 @@ class TaskRequirementV1(_ClosedModel):
     output_intent: GoalOutputIntent = "answer"
     document_answer_purpose: DocumentAnswerPurpose | None = None
     overview_points: OverviewPoints = ()
+    source_category: str | None = Field(
+        default=None, min_length=1, max_length=256, exclude_if=lambda v: v is None,
+        description="仅泛指一类资料时逐字摘录类别，保留在原问及objective。具名来源、实体或歧义时省略。",
+    )
     subjects: tuple[SubjectMentionV1, ...] = Field(default=(), max_length=16)
     constraints: tuple[GoalConstraintCandidateV1, ...] = Field(default=(), max_length=16)
     depends_on: tuple[StrictInt, ...] = Field(default=(), max_length=16)
@@ -392,10 +396,18 @@ def task_prompt(
         + QUERY_SOURCE_BOUNDARY_RULES
         + DOCUMENT_ANSWER_PURPOSE_RULES
         + OVERVIEW_PLANNING_GUIDANCE
+        + "\n知识问答先判断来源角色。仅说明按哪类资料查条款，未指定实体、原件、版本或时效，"
+        "且无歧义时，用source_category逐字记录来源类别，subjects=[]。保留完整原问和来源条件。"
+        '例如“按维修规程，停电时如何交接？”填 {"source_category":"维修规程","subjects":[],'
+        '"objective":"按维修规程说明停电交接要求"}。流程、行为和条款条件留在原问中。'
+        "指定某一份资料时省略source_category。即使没有书名号，subject 也须逐字保留完整资料名和中心词，"
+        "去掉引导语，不能截成地名或组织名。例如“依照北区设备台账，查甲泵和乙泵的功率”，"
+        "资料主体是“北区设备台账”，泵名和指标保留在原需求中。不得为未具名的资料编造名称。"
+        "具体主体、版本、时间等限定照常保留。身份有歧义时标记 needs_identity_confirmation。"
         + (
             "\n服务端上下文已选择知识资料范围。结合当前任务判断是否需要内部资料；该选择不是授权，"
             "也不改变用户的否定、取消、普通交流或其它独立需求。"
-            "用知识资料回答属性或指标时，subjects 必须保留明确写出的对象，包括通用材料类别或型号。"
+            "区分被问对象和查阅依据。问产品属性时，subjects 必须保留明确写出的对象，包括通用材料类别或型号。"
             "例如询问‘铝合金的屈服强度和延伸率’，subjects 记录‘铝合金’，两个指标保留在 objective。"
             "通用类别不是待确认的专名，不补全为某个公司或牌号。"
             if knowledge_context else ""
@@ -460,6 +472,19 @@ def adapt_task_candidate(
     subtype_by_goal = {v: k for k, v in GOAL_BY_INTENT_SUBTYPE.items()}
     for ordinal, item in enumerate(proposal.requirements, 1):
         text = item.span.text(query)
+        # Only a proposal about the original wording. Never remove a proposed
+        # subject or turn the category into a trusted document identity.
+        if item.source_category is not None:
+            category = item.source_category
+            if (
+                item.goal_type != "knowledge.question_answer" or item.output_intent != "answer"
+                or item.document_answer_purpose != "document_content"
+                or item.subjects or item.constraints or item.depends_on or proposal.shared_constraints
+                or len(proposal.requirements) != 1 or text != query
+                or "《" in text or "》" in text or not category.strip()
+                or category not in text or category not in (item.objective or text[:1000])
+            ):
+                raise ValueError("source_category must preserve an unambiguous unqualified source class")
         if item.metric_alternatives and (
             any(left.end > right.start for left, right in zip(item.metric_alternatives, item.metric_alternatives[1:]))
             or len(item.metric_alternatives) < 2 or item.goal_type != "business.descriptive_analysis"

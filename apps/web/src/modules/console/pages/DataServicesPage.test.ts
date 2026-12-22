@@ -50,7 +50,7 @@ describe("管理员只读 Catalog", () => {
   it("未登录不取数据、不回退演示目录", async () => {
     const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
     const html = await renderToString(createSSRApp(DataServicesPage).use(createPinia()));
-    expect(html).toContain("具有平台管理权限"); expect(html).toContain("管理只读目录");
+    expect(html).toContain("具有平台管理权限"); expect(html).not.toContain("演示数据");
     expect(html.match(/role="tab"/g)).toHaveLength(3);
     expect(html).not.toContain("resource-card"); expect(html).not.toContain("demo.sales"); expect(fetch).not.toHaveBeenCalled();
   });
@@ -90,7 +90,7 @@ describe("管理员只读 Catalog", () => {
   it("映射仅显示已发布绑定摘要，不生成实体或关联边", async () => {
     const html = await renderToString(createSSRApp(DataServiceMappings, { items: [{ resource_key: "sales", source_id: "sales-source", reviewed_binding_count: 2,
       registry_release_ref: { kind: "entity_registry_release", id: "active-release", version: "v1", definition_hash: null }, metric_ids: [] }], status: "ready" }));
-    expect(html).toContain("绑定已发布不代表销售与物流已经打通"); expect(html).toContain("active-release");
+    expect(html).not.toContain("绑定已发布不代表销售与物流已经打通"); expect(html).toContain("active-release");
     expect(html).not.toContain("relationship-lines"); expect(html).not.toContain("match_value");
   });
   it("API 使用 session-only 和 no-store，不发送部署密钥", async () => {

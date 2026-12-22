@@ -254,9 +254,8 @@ onBeforeUnmount(() => {
       <AppIcon class="app-select__chevron" name="chevronDown" :size="14" />
     </button>
 
-    <Teleport to="body">
+    <Teleport v-if="open" to="body" :disabled="!!trigger?.closest('dialog')">
       <div
-        v-if="open"
         :id="listboxId"
         ref="menu"
         class="app-select__menu"

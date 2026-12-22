@@ -12,6 +12,7 @@ from pydantic import field_validator, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.understanding import DeliverableSpec
+from app.domain.analytics.time_model import named_calendar_month_start
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.reporting.report_period_policy import ReportPeriodPolicyResult, ReportPeriodWindow
 from app.domain.reporting.request_plan_v1 import ReportRequestPlanV1, StandardReportRequestV1
@@ -229,6 +230,11 @@ def resolve_period_selection_v2(
             comparison=comparison,
             cutoff_at=cutoff,
         )
+    explicit_month = re.search(r"(?<!\d)(\d{4})[年/-](\d{1,2})月?(?![\d/-])", text)
+    named_month = (
+        named_calendar_month_start(text, today)
+        if not dates and not explicit_month else None
+    )
     natural = []
     for names, kind, months in (
         (("上个月", "上月", "本月", "这个月", "月报", "月度报告"), "month", 1),
@@ -238,13 +244,19 @@ def resolve_period_selection_v2(
     ):
         if any(name in text for name in names):
             natural.append((kind, months))
+    if named_month and ("year", 12) in natural and not any(t in text for t in ("年报", "年度报告")):
+        natural.remove(("year", 12))
     if len(natural) > 1:
         raise ValueError("ambiguous natural report period")
-    explicit_month = re.search(r"(?<!\d)(\d{4})[年/-](\d{1,2})月?(?![\d/-])", text)
     explicit_quarter = re.search(r"(?<!\d)(\d{4})(?:年第?([一二三四1-4])季度|[qQ]([1-4]))", text)
     explicit_half = re.search(r"(?<!\d)(\d{4})年(上|下)半年", text)
     explicit_year = re.search(r"(?<!\d)(\d{4})(?:年度|年)(?!\d|[一二三四上下])", text)
-    if explicit_quarter:
+    if named_month is not None:
+        if explicit_quarter or explicit_half:
+            raise ValueError("ambiguous report periods")
+        start, end = named_month, shift_calendar_months(named_month, 1)
+        kind, mode = "month", "exact"
+    elif explicit_quarter:
         token = explicit_quarter[2] or explicit_quarter[3]
         quarter = int(token) if token.isdigit() else _CN_NUMBERS[token]
         start = date(int(explicit_quarter[1]), (quarter - 1) * 3 + 1, 1)

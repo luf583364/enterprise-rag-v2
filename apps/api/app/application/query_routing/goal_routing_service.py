@@ -127,7 +127,7 @@ from app.domain.query_routing.hashing import canonical_sha256, resolved_slot_ref
 from app.application.data_services.lf_analytics_request import select_lf_metric_request
 from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, is_order_grade_request
 from app.domain.query_routing.report_work_intent import AttachmentSalesQuestion, attachment_sales_question
-from app.domain.query_routing.attachment_order_question import OrderReviewWindow
+from app.domain.query_routing.attachment_order_question import OrderReviewWindow, OrderRoleLabels
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
     QueryEnvelopeV3,
@@ -1144,11 +1144,21 @@ class GoalRoutingService:
             and packet.effective_query.strip() == attachment_execution_query(packet, envelope).strip()
         ):
             replacement = packet.effective_query.strip() != raw.strip()
+            proposal = None if replacement else candidate.goal_candidates[0].order_intent
             question = order_review.resolve(
-                packet.effective_query, replacement=replacement,
-                proposal=None if replacement else candidate.goal_candidates[0].order_intent,
+                packet.effective_query, replacement=replacement, proposal=proposal,
             )
             if order_review.unclear_scope:
+                if isinstance(proposal, OrderRoleLabels):
+                    intent = proposal.semantics
+                    logging.getLogger(__name__).info(
+                        "attachment scope unresolved request_id=%s scope=%s roles=%s "
+                        "source=%s measure=%s operation=%s filters=%s unresolved=%s",
+                        envelope.request_context.request_id, proposal.row_scope, proposal.roles,
+                        intent.source if intent else None, intent.measure if intent else None,
+                        intent.operation if intent else None, len(intent.filters) if intent else None,
+                        len(intent.unresolved) if intent else None,
+                    )
                 return GoalRoutingResult(
                     status="clarify", handling_action="clarify", candidate=candidate,
                     resolved=resolved, goals=goals, scope_intent=scope_intent, grant=grant,

@@ -1,7 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import type { KnowledgeBaseAccessGrant } from "@/types/knowledgeBaseGovernance";
-import { deriveQueryScope, planGrantSynchronization } from "./knowledgeBaseAccessControl";
+import { deriveQueryScope, planGrantSynchronization, userGrantExpiry } from "./knowledgeBaseAccessControl";
+
+describe("userGrantExpiry", () => {
+  it("keeps local time and clamps calendar months and years to their last day", () => {
+    const start = new Date(2024, 0, 31, 10, 48);
+    const leapDay = new Date(2024, 1, 29, 10, 48);
+    expect(userGrantExpiry(7, "day", start)).toBe(new Date(2024, 1, 7, 10, 48).toISOString());
+    expect(userGrantExpiry(1, "month", start)).toBe(leapDay.toISOString());
+    expect(userGrantExpiry(1, "year", leapDay)).toBe(new Date(2025, 1, 28, 10, 48).toISOString());
+  });
+
+  it.each([0, -1, 1.5, NaN, Infinity, 10000])("rejects invalid year count %s", count => {
+    expect(userGrantExpiry(count, "year")).toBeNull();
+  });
+});
 
 function grant(
   grantId: string,

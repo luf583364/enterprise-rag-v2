@@ -264,6 +264,21 @@ def test_primary_failure_is_terminal_and_never_falls_back(monkeypatch) -> None:
     )
 
 
+def test_goal_analytics_preserves_public_failures_and_filters_unregistered_errors():
+    from app.application.delivery.goal_delivery_projection import LF_ANALYTICS_FAILURE_MESSAGES
+    from app.application.evidence.goal_evidence_status import _status_for_goal
+    from app.domain.db.catalog import LF_ANALYTICS_EXECUTION_FAILURE_CODES
+
+    goal = SimpleNamespace(goal_type="business.descriptive_analysis")
+    for code in LF_ANALYTICS_EXECUTION_FAILURE_CODES | {"private driver error"}:
+        result = SimpleNamespace(status="failed", capability_id="descriptive_analytics", error_code=code)
+        _, public_code = _status_for_goal(goal, "scheduled", result, None, ())
+        if code in LF_ANALYTICS_EXECUTION_FAILURE_CODES:
+            assert public_code == code and LF_ANALYTICS_FAILURE_MESSAGES[code]
+        else:
+            assert public_code == "GOAL_EXECUTION_FAILED"
+
+
 @pytest.mark.parametrize("goal_type", ["business.descriptive_analysis", "business.comparison"])
 @pytest.mark.parametrize("progress_enabled", [False, True])
 def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_boundary(
@@ -292,7 +307,9 @@ def test_primary_failure_delivers_its_reason_and_done_through_the_real_sse_bound
     assert sum(isinstance(event, StartEvent) for event in delivered) == 1
     assert isinstance(delivered[-1], DoneEvent)
     assert next(event for event in delivered if isinstance(event, RouteEvent)).reason == error.code
-    assert any(isinstance(event, AnswerDeltaEvent) and event.content for event in delivered)
+    assert "业务表结构与已发布的版本不一致" in "".join(
+        event.content for event in delivered if isinstance(event, AnswerDeltaEvent)
+    )
     assert legacy.calls == 0
 
 

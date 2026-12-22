@@ -33,6 +33,25 @@ def request():
 def wire(event):return 'data: '+json.dumps(event)+'\n\n'
 
 
+@pytest.mark.parametrize('reason,expected', [
+    ('LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE', 'LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE'),
+    ('LF_ANALYTICS_PREFLIGHT_TIMEOUT', 'LF_ANALYTICS_PREFLIGHT_TIMEOUT'),
+    ('unregistered', 'AGENT_DELIVERY_NOT_COMPLETED'),
+])
+def test_failed_agent_retains_registered_execution_reason(harness, reason, expected):
+    settings, principal, sessions = harness
+    store = online.store_for(settings)
+    state, _ = store.bind(principal.user_id, request(), 300)
+    run = state['run_id']
+    store.append(run, {'type': 'start', 'request_id': 'one'})
+    store.append(run, {'type': 'route', 'terminal_stage': 'execution', 'reason': reason,
+                       'flags': {'route_plan_disposition': 'reject'}})
+    online.finalize(store, run, state, sessions, status='failed', done=None,
+                    error='AGENT_DELIVERY_NOT_COMPLETED')
+    final = store.read(run)
+    assert final['error'] == final['events'][-2]['code'] == expected
+
+
 @pytest.mark.anyio
 async def test_quiet_active_observer_sends_transport_comments_and_rechecks_access(monkeypatch):
     run='synthetic-quiet'
@@ -319,6 +338,63 @@ def test_run_view_never_exposes_sources_or_snapshots(harness):
     assert public['status']=='interrupted'
     assert public['deadline'] is None
     assert not {'payload','sources','rules','transcript','files'} & public.keys()
+
+
+def test_knowledge_receipt_uses_bound_execution_and_committed_citations(monkeypatch):
+    from datetime import UTC, datetime
+    from app.domain.agent_run.goal_execution_result import GoalToolResultV1
+    from app.domain.agent_run.supervisor_progress import SupervisorTaskStateProjectionV1, SupervisorGoalStateProjectionV1
+    from app.schemas.bounded_agent import KnowledgeExecutionReceipt
+
+    now = datetime.now(UTC)
+    result = GoalToolResultV1.build(
+        node_id="node", goal_id="goal", requirement_id="r", request_id="req", trace_id="trace",
+        actor_id="owner", release_id="runtime", parent_grant_hash="a"*64, node_scope_hash="b"*64,
+        capability_id="knowledge_search", tool_name="knowledge_search", status="ok",
+        started_at=now, completed_at=now, duration_ms=0,
+        source_versions={"kb:one": "private-hash", "kb:two": "private-hash"},
+        typed_payload=dict(payload_kind="document_excerpts.v1", excerpts=[dict(
+            excerpt_id="excerpt", source_type="chunk", text="private", knowledge_base_id="one",
+            file_id="doc", knowledge_base_lineage=dict(
+                source_kind="chunk", kb_id="one", kb_release_id="private-release",
+                content_version_id="private-content", document_index_version_id="private-index",
+                document_id="doc", document_revision_id="private-revision", chunk_id="private-chunk",
+                content_hash="a"*64,
+            ),
+        )]),
+    )
+    supervisor = SupervisorTaskStateProjectionV1.build(
+        request_id="req", agent_run_id="a"*64, attempt=1, plan_hash="d"*64,
+        evidence_status="completed", analysis_status="completed", delivery_status="completed",
+        goals=(SupervisorGoalStateProjectionV1(
+            ordinal=1, goal_id="goal", requirement_id="r", goal_type="knowledge.question_answer",
+            status="completed", result_hash=result.content_hash,
+        ),),
+    )
+    state = dict(
+        status="completed", actor_id="owner", run_id="a"*64, attempt=1, attempt_start=1,
+        events=[dict(type="citations", items=[]), dict(type="start", request_id="req"),
+                dict(type="citations", items=[dict(citation_id="c", file_id="doc", source_type="chunk")])],
+        knowledge_scope=dict(kb_ids=["one","two","unused"], releases={"one":"private-release","two":"b"}),
+        knowledge_documents=[dict(kb_id="one", document_id="doc")],
+        supervisor_goal_execution=dict(grant_hash="a"*64, results={"node": result.model_dump(mode="json")}),
+    )
+    monkeypatch.setattr(api, "owned", lambda run_id, principal: (None, None, state))
+    monkeypatch.setattr(api, "view", lambda state: {"supervisor_state":supervisor})
+    receipt = api.get_run(state["run_id"], "owner")["knowledge_receipt"]
+    assert KnowledgeExecutionReceipt.model_validate(receipt).model_dump() == {
+        "selected_kb_ids": ["one","two"],
+        "citations": [{"citation_id":"c","file_id":"doc","kb_id":"one"}],
+    }
+    for change in (
+        dict(actor_id="other"), dict(attempt=2), dict(status="failed"), dict(knowledge_documents=[]),
+        dict(knowledge_documents=state["knowledge_documents"] + [dict(kb_id="two", document_id="doc")]),
+        dict(knowledge_scope=dict(kb_ids=["one","two"], releases={"one":"changed","two":"b"})),
+        dict(knowledge_scope=dict(kb_ids=["one"], releases={"one":"private-release","two":"b"})),
+    ):
+        assert online.knowledge_execution_receipt(state | change, supervisor) is None
+    state["supervisor_goal_execution"]["results"]["node"]["source_versions"].pop("kb:two")
+    assert online.knowledge_execution_receipt(state, supervisor) is None
 
 
 def test_run_view_exposes_only_public_supervisor_plan_progress():

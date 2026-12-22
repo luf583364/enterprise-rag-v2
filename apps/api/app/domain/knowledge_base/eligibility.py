@@ -10,6 +10,16 @@ from app.domain.query_routing.query_envelope import ContractModel, NonEmptyStr
 
 MAX_RETRIEVAL_TARGETS = 10
 
+
+def readable_document_count(record) -> int:
+    """Unknown exclusions cannot turn a broken binding into an available library."""
+    excluded = set(record.tombstoned_manifest_documents)
+    enabled = [item for item in record.content_version.manifest if item.enabled]
+    if excluded and not excluded.issubset(item.document_id for item in enabled):
+        return 0
+    return len(enabled) - len(excluded)
+
+
 KnowledgeBaseEligibilityExclusionReason = Literal[
     "NOT_FOUND",
     "DELETED",
@@ -17,6 +27,7 @@ KnowledgeBaseEligibilityExclusionReason = Literal[
     "EMERGENCY",
     "NO_ACTIVE_RELEASE",
     "RELEASE_NOT_READY",
+    "RELEASE_CONTAINS_DELETED_DOCUMENTS",
     "ARTIFACT_NOT_REOPENABLE",
 ]
 

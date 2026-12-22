@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.domain.agent_run.analysis import AnalysisBudget
-from app.domain.agent_run.claims import ClaimRejectionV2, VerifiedClaimV2
+from app.domain.agent_run.claims import CalculationLineageV2, ClaimRejectionV2, VerifiedClaimV2
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractId, ContractModel, NonEmptyStr
 from app.domain.query_routing.goal_registry import GoalOutputIntent
@@ -50,6 +50,7 @@ class GoalAnalysisResultV1(ContractModel):
     allocated_budget: AnalysisBudget | None = None
     candidate_set_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
     verified_claims: tuple[VerifiedClaimV2, ...] = ()
+    calculations: tuple[CalculationLineageV2, ...] = Field(default=(), exclude_if=lambda v: not v)
     rejected_claims: tuple[ClaimRejectionV2, ...] = ()
     evidence_ids: tuple[ContractId, ...] = ()
     citation_ids: tuple[ContractId, ...] = ()
@@ -59,6 +60,13 @@ class GoalAnalysisResultV1(ContractModel):
 
     @model_validator(mode="after")
     def _closed(self):
+        calculations = {c.calculation_id: c.input_evidence_ids for c in self.calculations}
+        used = [claim for claim in self.verified_claims if claim.calculation_ref is not None]
+        if (len(calculations) != len(self.calculations)
+                or set(calculations) != {c.calculation_ref for c in used}
+                or any(calculations[c.calculation_ref] != tuple(r.evidence_id for r in c.evidence_refs)
+                       for c in used)):
+            raise ValueError("Goal Analysis calculation must bind its exact input evidence")
         refs = {ref.evidence_id for claim in self.verified_claims for ref in claim.evidence_refs}
         rejected_refs = {
             evidence_id for claim in self.rejected_claims for evidence_id in claim.evidence_ids

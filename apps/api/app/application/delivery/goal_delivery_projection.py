@@ -30,6 +30,7 @@ from app.domain.agent_run.goal_delivery import (
     fact_delivery_outcome,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV3
+from app.domain.query_routing.knowledge_overview import OverviewPoint
 from app.domain.agent_run.goal_revision_analysis_request import GoalAnalysisRequestV4
 from app.domain.agent_run.goal_catalog_analysis_request import (
     GoalAnalysisRequestV5,
@@ -43,12 +44,19 @@ from app.domain.agent_run.answer_view_model import (
     AnswerViewModelV1,
     CitationItemV2,
     ContentBindingV1,
+    LimitationItemV1,
+    LimitationsBlockV1,
     RefusalBlockV1,
     SummaryBlockV1,
+)
+from app.application.delivery.knowledge_answer_blocks import (
+    SHORT_FACT_LENGTH, claim_with_references, fact_paragraphs, knowledge_answer_blocks, knowledge_answer_text,
+    preserve_reading_order, reading_groups, reading_preference, statement_key,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.analytics.data_profile import LfPeriodCoverageV1
 from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
+from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
 
 DOCUMENT_DATE_NOTICE = "业务日期未审核：仅描述所引文档内容，不代表当前状态或政策有效性。"
 LEGACY_DOCUMENT_DATE_NOTICE = "业务日期未审核：以下仅描述所引文档内容，不代表当前状态或政策有效性。"
@@ -264,10 +272,7 @@ def _build_goal_delivery_request(
         or not grant.issued_at <= requested_at < deadline
     ):
         raise ValueError("GOAL_DELIVERY_HANDOFF_NOT_READY")
-    from app.domain.evidence.freshness import (
-        DOCUMENT_CONTENT_DATE_UNREVIEWED,
-        is_undated_document_content,
-    )
+    from app.domain.evidence.freshness import is_undated_document_content
 
     undated_goals = {
         item.goal_id
@@ -371,7 +376,7 @@ def project_goal_delivery(
 
     statuses = {entry.goal_id: outcome(entry.goal_id) for entry in request.analysis_batch.entries}
     request_refused = "refused" in statuses.values()
-    fact_mode = type(request) is GoalDeliveryRequestV3
+    fact_mode = type(request.analysis_batch) is GoalAnalysisBatchV3
     request_blocked = request_refused or fact_mode and request.analysis_batch.outcome == "failed"
     citations = {item.evidence_id: item for item in request.citation_catalog}
     entries = []
@@ -381,17 +386,12 @@ def project_goal_delivery(
             status = "withheld"
         claims = ()
         if status in {"ready", "partial"}:
-            order = {subject_id: index for index, subject_id in enumerate(source.subject_ids)}
-            sorted_claims = sorted(
-                enumerate(source.verified_claims),
-                key=lambda pair: (
-                    min(
-                        (order[item] for item in pair[1].scope.subject_refs if item in order),
-                        default=len(order),
-                    ),
-                    pair[0],
-                ),
-            )
+            verified = source.verified_claims
+            if len(request.analysis_batch.entries) > 1 or len(source.subject_ids) > 1 or source.output_intent == "comparison":
+                order = {subject_id: index for index, subject_id in enumerate(source.subject_ids)}
+                verified = sorted(verified, key=lambda claim: min(
+                    (order[item] for item in claim.scope.subject_refs if item in order), default=len(order),
+                ))
             claims = tuple(
                 GoalDeliveryClaimV1(
                     claim_id=claim.claim_id,
@@ -403,7 +403,7 @@ def project_goal_delivery(
                         citations[ref.evidence_id].citation_id for ref in claim.evidence_refs
                     ),
                 )
-                for _, claim in sorted_claims
+                for claim in verified
             )
         reason_codes = {
             "ready": ("GOAL_DELIVERY_READY",),
@@ -489,10 +489,29 @@ def project_goal_delivery(
     )
 
 
+def _only_document_date_limited(projection: GoalDeliveryProjectionV1) -> bool:
+    return (
+        projection.outcome == "partial"
+        and all(entry.outcome == "ready" for entry in projection.entries)
+        and {code for entry in projection.entries for code in entry.limitation_codes}
+        == {DOCUMENT_CONTENT_DATE_UNREVIEWED}
+    )
+
+
 def render_goal_delivery_text(
     projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2,
     *,
     document_narrative: bool = False,
+) -> str:
+    body = render_goal_claim_text(projection, document_narrative=document_narrative)
+    return knowledge_answer_text(body, projection.entries, projection.citation_catalog)
+
+
+def render_goal_claim_text(
+    projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2,
+    *,
+    document_narrative: bool = False,
+    canonical: bool = False,
 ) -> str:
     """Present only Delivery-approved claims in Goal order, with stable citation numbers."""
     if type(projection) not in {
@@ -511,6 +530,17 @@ def render_goal_delivery_text(
     if all(
         type(entry) is GoalDeliveryEntryV3 and entry.subject_results for entry in projection.entries
     ):
+        # Composite v2 signs its original representation. Adapt only the public reading copy.
+        if not canonical and _prefer_fact_sections(projection.entries):
+            prefix = (
+                "部分完成：已核实内容与资料缺口分别列出。\n\n"
+                if projection.outcome == "partial" and not _only_document_date_limited(projection)
+                else ""
+            )
+            return prefix + "\n\n".join(
+                _render_fact_sections(entry, citation_numbers, include_query=len(projection.entries) > 1)
+                for entry in projection.entries
+            )
         if _single_subject_narrative(projection.entries):
             return _render_subject_narrative(projection.entries[0], citation_numbers)
         verified = sum(
@@ -526,7 +556,7 @@ def render_goal_delivery_text(
         summary = f"已找到 {verified} 项有资料支持的答案"
         if missing:
             summary += f"，{missing} 项资料不足"
-        prefix = "部分完成：" if projection.outcome == "partial" else ""
+        prefix = "部分完成：" if projection.outcome == "partial" and not _only_document_date_limited(projection) else ""
         title = (
             "查询结果"
             if len(projection.entries) > 1
@@ -538,19 +568,13 @@ def render_goal_delivery_text(
             include_query=len(projection.entries) > 1,
         )
     single_ready = len(projection.entries) == 1 and projection.entries[0].outcome == "ready"
-    from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
-
-    date_only = all(
-        entry.outcome == "ready"
-        and set(entry.limitation_codes) <= {DOCUMENT_CONTENT_DATE_UNREVIEWED}
-        for entry in projection.entries
-    )
     return (
         "部分完成：已核实内容与资料缺口分别列出。\n\n"
-        if projection.outcome == "partial" and not date_only else ""
+        if projection.outcome == "partial" and not _only_document_date_limited(projection) else ""
     ) + "\n\n".join(
         render_goal_delivery_entry(
             entry, citation_numbers, document_narrative=document_narrative, include_heading=not single_ready,
+            canonical=canonical,
         )
         for entry in projection.entries
     )
@@ -566,9 +590,15 @@ def reflow_goal_delivery_history(view: object, content: str) -> AnswerViewModelV
     paragraphs = content.split("\n\n")
     if paragraphs[0] == LEGACY_DATE_ONLY_INTRO:
         paragraphs = paragraphs[1:]
-    if not paragraphs or paragraphs[0] != LEGACY_DOCUMENT_DATE_NOTICE or len(paragraphs) < 2:
+    if len(paragraphs) < 2:
         return None
-    body = "\n\n".join([*paragraphs[1:], "> " + DOCUMENT_DATE_NOTICE])
+    if paragraphs[0] == LEGACY_DOCUMENT_DATE_NOTICE:
+        paragraphs = paragraphs[1:]
+    elif paragraphs[-1] == "> " + DOCUMENT_DATE_NOTICE:
+        paragraphs = paragraphs[:-1]
+    else:
+        return None
+    body = "\n\n".join(["> " + DOCUMENT_DATE_NOTICE, *paragraphs])
     return AnswerViewModelV1.create(
         **view.model_dump(exclude={"blocks", "view_model_id"}),
         view_model_id=view.view_model_id + "-reading",
@@ -651,6 +681,7 @@ GOAL_FAILURE_MESSAGES = {
     "KNOWLEDGE_ANSWER_CONFLICT": "现有结论存在未解决的冲突，无法交付确定答案",
     "KNOWLEDGE_ANSWER_REQUIREMENTS_UNRESOLVED": "所需分析维度尚未完成绑定，无法判断回答是否完整",
     "KNOWLEDGE_ANSWER_COVERAGE_INVALID": "本次回答完整性检查未完成，请重试",
+    "KNOWLEDGE_SEMANTIC_OUTPUT_BUDGET_EXCEEDED": "分析或核验结果超过本次输出上限，无法确认答案完整，请缩小问题范围",
     "KNOWLEDGE_DOCUMENT_SYNTHESIS_DISABLED": "文档内容比较能力尚未启用",
     "KNOWLEDGE_DOCUMENT_SYNTHESIS_FULL_TEXT_REQUIRED": "需要所选文档的完整可用正文，当前证据不足以完成归纳或比较",
     "KNOWLEDGE_DOCUMENT_COMPARISON_NEEDS_MULTIPLE_DOCUMENTS": "请明确选择至少两份文档进行内容比较",
@@ -682,6 +713,7 @@ def render_goal_delivery_entry(
     *,
     document_narrative: bool = False,
     include_heading: bool = True,
+    canonical: bool = False,
 ) -> str:
     """Render a verified Delivery section without rebuilding citation identity."""
     if type(entry) not in {GoalDeliveryEntryV1, GoalDeliveryEntryV2, GoalDeliveryEntryV3}:
@@ -698,6 +730,9 @@ def render_goal_delivery_entry(
         title = "文档归纳" if entry.output_intent == "summary" else "文档比较"
     lines = [f"{'##' if narrative else '###'} {entry.ordinal}. {title}"] if include_heading else []
     if type(entry) is GoalDeliveryEntryV3 and entry.subject_results:
+        if not canonical and _prefer_fact_sections((entry,)):
+            lines.append(_render_fact_sections(entry, citation_numbers, include_query=False))
+            return "\n\n".join(lines)
         lines.extend(
             [
                 "",
@@ -707,30 +742,32 @@ def render_goal_delivery_entry(
             ]
         )
     elif entry.outcome == "ready":
-        from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
-
+        if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
+            lines.append("> " + DOCUMENT_DATE_NOTICE)
         if "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes:
-            lines.append("以下仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。")
+            lines.append(_overview_gap_notice(entry.limitation_codes) or "以下仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。")
         if "RECORD_RETRIEVAL_COVERAGE_LIMITED" in entry.limitation_codes:
             lines.append("以下为本次检索并核验的记录，不代表该时间范围内的全部记录。")
         if "RECORD_SOURCE_UPDATE_TIME_UNKNOWN" in entry.limitation_codes:
             lines.append("记录按行内订单/销售日期筛选；资料更新时间尚未核实。")
         claims = entry.claims
-        if narrative:
+        if narrative and include_heading:
             groups: dict[tuple[str, str], list[GoalDeliveryClaimV1]] = {}
             for claim in claims:
-                key = (
-                    ("dimension", claim.dimension_id)
-                    if claim.dimension_id
-                    else ("claim", claim.claim_id)
-                )
+                key = ("dimension", claim.dimension_id) if claim.dimension_id else ("claim", claim.claim_id)
                 groups.setdefault(key, []).append(claim)
             claims = tuple(claim for group in groups.values() for claim in group)
-        for claim in claims:
-            text = _claim_with_references(claim, citation_numbers)
-            lines.append(text if narrative or not include_heading or "\n" in claim.text else f"- {text}")
-        if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
-            lines.append("> " + DOCUMENT_DATE_NOTICE)
+        adaptive = (
+            not canonical and entry.output_intent in {"answer", "summary", "comparison"}
+            and "RECORD_RETRIEVAL_COVERAGE_LIMITED" not in entry.limitation_codes
+        )
+        if adaptive and not include_heading:
+            lines.extend(fact_paragraphs(claims, entry.standalone_query, citation_numbers))
+        else:
+            display = reading_groups(claims, entry.standalone_query) if adaptive else [[c] for c in claims]
+            for claim, *repeats in display:
+                text = claim_with_references(claim, citation_numbers, repeats=repeats)
+                lines.append(text if narrative or not include_heading or "\n" in claim.text else f"- {text}")
     else:
         reason = next(
             (
@@ -789,7 +826,7 @@ def render_goal_delivery_entry(
                 )
             )
         )
-        lines.append(f"- {reason}，暂无可交付的事实回答。")
+        lines.append(f"- {reason}，暂无可交付的事实回答。" if include_heading else f"{reason}。")
     return ("\n\n" if narrative or not include_heading or any("\n" in line for line in lines) else "\n").join(lines)
 
 
@@ -801,18 +838,116 @@ def _single_subject_narrative(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
     )
 
 
-def _subject_limitation(entry: GoalDeliveryEntryV3, *, insufficient: bool) -> str:
-    from app.domain.evidence.freshness import DOCUMENT_CONTENT_DATE_UNREVIEWED
+def _shared_statement(entry: GoalDeliveryEntryV3) -> tuple[GoalDeliveryClaimV1, ...]:
+    """Only share an independently verified closing statement, preserving prior facts."""
+    subjects = entry.subject_results
+    if (
+        entry.output_intent != "answer" or entry.outcome != "ready" or len(subjects) < 2
+        or "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes
+        or preserve_reading_order(entry.standalone_query)
+        or any(not s.verified_claim_ids for s in subjects)
+        or any(s.reason_codes != subjects[0].reason_codes for s in subjects)
+    ):
+        return ()
+    by_id = {c.claim_id: c for c in entry.claims}
+    closing = tuple(by_id[s.verified_claim_ids[-1]] for s in subjects)
+    first = closing[0]
+    key = statement_key(first.text)
+    if not key or any(
+        c.dimension_id != first.dimension_id or statement_key(c.text) != key
+        for c in closing[1:]
+    ):
+        return ()
+    # An unlabelled continuation could inherit a different preceding section.
+    if "\n" not in key and any(
+        "\n" in by_id[cid].text for s in subjects for cid in s.verified_claim_ids[:-1]
+    ):
+        return ()
+    # A label inside another label or a heading alone does not bind the statement.
+    body = key.splitlines()[-1]
+    labels = [s.display_label for s in subjects]
+    if len(set(labels)) == len(labels) and all(
+        label in body and not any(label in other for other in labels if other != label)
+        for label in labels
+    ):
+        return closing
+    return ()
 
-    if insufficient:
+
+def _prefer_fact_sections(entries: tuple[GoalDeliveryEntryV3, ...]) -> bool:
+    """A compact subject comparison fits in cells. Independent topics and nested blocks do not."""
+    return (
+        _single_subject_narrative(entries)
+        or any(
+            reading_preference(entry.standalone_query) != "auto"
+            or _shared_statement(entry)
+            or any(len(s.verified_claim_ids) > 1 for s in entry.subject_results)
+            or any("\n" in c.text or len(c.text) > SHORT_FACT_LENGTH for c in entry.claims)
+            for entry in entries
+        )
+    )
+
+
+def _render_fact_sections(
+    entry: GoalDeliveryEntryV3, numbers: dict[str, int], *, include_query: bool
+) -> str:
+    by_id = {c.claim_id: c for c in entry.claims}
+    lines = []
+    if include_query:
+        query = " ".join(entry.standalone_query.splitlines())
+        lines.append(f"# {entry.ordinal}. {query}")
+
+    # A shared notice is safe only when all verified subjects have the same limitations.
+    notices = {
+        _subject_limitation(entry, s) for s in entry.subject_results if s.outcome == "verified"
+    }
+    common = next(iter(notices)) if len(notices) == 1 else None
+    date_first = DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes
+    if common and date_first:
+        lines.append("> " + common)
+    shared = _shared_statement(entry) if common else ()
+    multiple = len(entry.subject_results) > 1
+    if shared:
+        multiple = sum(len(s.verified_claim_ids) > 1 for s in entry.subject_results) > 1
+    for subject in entry.subject_results:
+        ids = subject.verified_claim_ids[:-1] if shared else subject.verified_claim_ids
+        if shared and not ids:
+            continue
+        if multiple:
+            lines.append("## " + " ".join(subject.display_label.splitlines()))
+        if not ids:
+            label = "" if multiple else subject.display_label + "："
+            lines.append(label + "暂无可核验答案。")
+        else:
+            lines.extend(fact_paragraphs([by_id[cid] for cid in ids], entry.standalone_query, numbers))
+        if not common or not ids:
+            lines.append("> " + _subject_limitation(entry, subject))
+    if shared:
+        lines.append(claim_with_references(shared[0], numbers, repeats=shared[1:]))
+    if common and not date_first:
+        lines.append("> " + common)
+    return "\n\n".join(lines)
+
+
+def _overview_gap_notice(codes: tuple[str, ...]) -> str:
+    missing = [point.value for point in OverviewPoint if point.missing_code in codes]
+    return "本次回答尚未核实" + "、".join(missing) + "。" if missing else ""
+
+
+def _subject_limitation(entry: GoalDeliveryEntryV3, subject) -> str:
+    if subject.outcome == "insufficient":
         if "KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED" in entry.reason_codes:
             return GOAL_FAILURE_MESSAGES["KNOWLEDGE_SEMANTIC_SOURCE_EGRESS_DENIED"] + "。"
         return "现有获准资料不足以证明该主体所问事实，请补充相关文档；暂无可核验的适用时间。"
-    coverage = (
+    coverage = _overview_gap_notice(subject.reason_codes) or (
         "仅为已核验的部分回答，尚未覆盖本次问题的全部必要内容。"
         if "KNOWLEDGE_ANSWER_INCOMPLETE" in entry.limitation_codes
         else ""
     )
+    if "DOCUMENT_EXCERPT_FIELDS_VERIFIED" in subject.reason_codes:
+        coverage += "仅核对两份资料所引片段中的指定字段，未作全文比较。"
+    if "DOCUMENT_MEASUREMENT_UNCONFIRMED" in subject.reason_codes:
+        coverage += "仅凭这些记载不能直接认定任一数值为最终实测值。"
     if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes:
         return coverage + DOCUMENT_DATE_NOTICE
     return coverage + "时间范围以所引资料明确记载为限；未记载的时间不作推定。"
@@ -820,21 +955,19 @@ def _subject_limitation(entry: GoalDeliveryEntryV3, *, insufficient: bool) -> st
 
 def _render_subject_narrative(entry: GoalDeliveryEntryV3, citation_numbers: dict[str, int]) -> str:
     subject = entry.subject_results[0]
-    by_id = {claim.claim_id: claim for claim in entry.claims}
+    allowed = set(subject.verified_claim_ids)
     lines = [
-        _claim_with_references(by_id[cid], citation_numbers)
-        for cid in subject.verified_claim_ids
+        claim_with_references(claim, citation_numbers)
+        for claim in entry.claims if claim.claim_id in allowed
     ]
     if not lines:
         lines.append(f"{subject.display_label}：暂无可核验答案。")
-    lines.append("> " + _subject_limitation(entry, insufficient=subject.outcome == "insufficient"))
+    notice = "> " + _subject_limitation(entry, subject)
+    if DOCUMENT_CONTENT_DATE_UNREVIEWED in entry.limitation_codes and subject.outcome == "verified":
+        lines.insert(0, notice)
+    else:
+        lines.append(notice)
     return "\n\n".join(lines)
-
-
-def _claim_with_references(claim: GoalDeliveryClaimV1, citation_numbers: dict[str, int]) -> str:
-    references = "".join(f"〔{citation_numbers[item]}〕" for item in claim.citation_ids)
-    # A reference beside a closing fence or delimiter would change the Markdown block.
-    return claim.text + ("\n\n" if references and "\n" in claim.text else "") + references
 
 
 def _render_subject_table(
@@ -865,7 +998,7 @@ def _render_subject_table(
                     + "".join(f"〔{citation_numbers[item]}〕" for item in by_id[cid].citation_ids)
                     for cid in subject.verified_claim_ids
                 )
-            status = _subject_limitation(entry, insufficient=subject.outcome == "insufficient")
+            status = _subject_limitation(entry, subject)
             lines.append(
                 "| "
                 + " | ".join(_markdown_table_cell(value) for value in (label, answer, status))
@@ -898,43 +1031,49 @@ def project_goal_delivery_answer_view(
         )
         for item in projection.citation_catalog
     )
-    evidence_ids = tuple(item.evidence_id for item in citations)
-    citation_ids = tuple(item.citation_id for item in citations)
     delivery_ref = ArtifactRef(
         artifact_id=f"goal-delivery-{projection.content_hash[:24]}",
         revision=1,
         artifact_hash=projection.content_hash,
     )
-    if projection.outcome in {"refused", "failed"}:
+    if projection.outcome == "refused":
         blocks = (
             RefusalBlockV1(
                 block_id=f"goal-refusal-{projection.content_hash[:24]}",
-                label=None,
                 order=0,
                 binding=ContentBindingV1(),
-                citation_ids=(),
                 title="当前结果无法交付",
                 message="\n\n".join(
-                    render_goal_delivery_entry(entry, {})
+                    render_goal_delivery_entry(entry, {}, include_heading=len(projection.entries) > 1)
                     for entry in projection.entries
                 ),
                 reason_code=projection.reason_codes[0],
                 recoverable=True,
             ),
         )
-    else:
+    elif projection.outcome == "failed":
+        # Failed execution carries no refusal and must not be presented as an access denial.
+        items = tuple(
+            LimitationItemV1(
+                limitation_id=f"goal-failure-{entry.ordinal}",
+                code=entry.reason_codes[0],
+                message=render_goal_delivery_entry(entry, {}, include_heading=False),
+                severity="blocking",
+            )
+            for entry in projection.entries
+        )
         blocks = (
-            SummaryBlockV1(
-                block_id=f"goal-summary-{projection.content_hash[:24]}",
-                label=None,
+            LimitationsBlockV1(
+                block_id=f"goal-failure-{projection.content_hash[:24]}",
                 order=0,
-                binding=ContentBindingV1(evidence_ids=evidence_ids),
-                citation_ids=citation_ids,
-                headline=None,
-                body=render_goal_delivery_text(
-                    projection, document_narrative=document_narrative
-                ),
+                binding=ContentBindingV1(limitation_ids=tuple(item.limitation_id for item in items)),
+                items=items,
             ),
+        )
+    else:
+        blocks = knowledge_answer_blocks(
+            render_goal_claim_text(projection, document_narrative=document_narrative),
+            projection.entries, citations, projection.content_hash,
         )
     status = (
         "ready"
@@ -955,6 +1094,7 @@ def project_goal_delivery_answer_view(
         timezone=timezone,
         blocks=blocks,
         citations=citations,
-        reason_codes=projection.reason_codes,
+        reason_codes=(*projection.reason_codes, "GOAL_DELIVERY_DOCUMENT_DATE_ONLY")
+        if _only_document_date_limited(projection) else projection.reason_codes,
         created_at=projection.projected_at,
     )

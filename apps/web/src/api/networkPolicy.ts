@@ -18,22 +18,30 @@ export async function fetchNetworkAvailability(sessionId?: string): Promise<Netw
     ].includes(detail)) return null;
     throw new NetworkPolicyApiError(response.status, detail?.code ?? "network_policy_unavailable");
   }
-  if (body?.contract_version !== "model-access.v1" || !body.availability_revision ||
-      !Array.isArray(body.methods) || body.methods.length !== 3) {
+  return parseNetworkAvailability(body);
+}
+
+export function parseNetworkAvailability(body: NetworkAvailabilityV1): NetworkAvailabilityV1 {
+  if (body?.contract_version !== "model-access.v1" || typeof body.availability_revision !== "string" ||
+      !body.availability_revision || !Array.isArray(body.methods) || body.methods.length !== 3 ||
+      !["intranet", "cloud", "web_search"].every(name => body.methods.some(item =>
+        item?.answer_method === name && typeof item.available === "boolean" &&
+        (!item.available || (Array.isArray(item.recipients) && Array.isArray(item.model_summary)))
+      ))) {
     throw new NetworkPolicyApiError(503, "network_policy_unavailable");
   }
   const policy = body.attachment_preauthorization;
   if (policy != null && (policy.schema_version !== "attachment-model-preauthorization.v1" ||
       typeof policy.policy_hash !== "string" || !/^[a-f0-9]{64}$/.test(policy.policy_hash) ||
       !Array.isArray(policy.recipients) || policy.recipients.length > 100 ||
-      policy.recipients.some((recipient: Record<string, unknown>) => !recipient ||
+      policy.recipients.some(recipient => !recipient ||
         typeof recipient.destination_id !== "string" || !recipient.destination_id ||
         !Number.isSafeInteger(recipient.destination_revision) || Number(recipient.destination_revision) < 1 ||
         !Array.isArray(recipient.purposes) || !recipient.purposes.length ||
         recipient.purposes.some(purpose => typeof purpose !== "string" || !purpose)))) {
     throw new NetworkPolicyApiError(503, "network_policy_unavailable");
   }
-  return body as NetworkAvailabilityV1;
+  return body;
 }
 
 export function isAttachmentPurposePreauthorized(

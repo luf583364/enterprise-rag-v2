@@ -168,6 +168,22 @@ SALES_CUSTOMER_V1 = DimensionDefinitionV2(
     limitation_codes=(),
 )
 
+CUSTOMER_SALES_REGION_V1 = DimensionDefinitionV2(
+    dimension_id="customer_sales_region",
+    definition_version="v1",
+    display_name="客户所属销售区域",
+    description="按销售订单对应客户的有效销售区域归属统计，历史归属需要对应期间的来源绑定。",
+    source_entity="sales_order",
+    fact_grain="sales_order_head",
+    logical_source_field=_field("sales_order", "customer_sales_region"),
+    normalization="exact",
+    semantic_role="customer_sales_region",
+    cross_domain_resolution="not_applicable",
+    availability="disabled",
+    owner_decision_ref="2026-12-09-report-agent-work-modes",
+    limitation_codes=("CUSTOMER_SALES_REGION_BINDING_UNPUBLISHED",),
+)
+
 LOGISTICS_CUSTOMER_V1 = DimensionDefinitionV2(
     dimension_id="logistics_customer",
     definition_version="v1",
@@ -384,6 +400,7 @@ GOVERNED_DIMENSION_DEFINITIONS_V2 = (
     SHIPMENT_LEAVE_OUT_QUARTER_V1,
     SHIPMENT_LEAVE_OUT_MONTH_V1,
     SALES_CUSTOMER_V1,
+    CUSTOMER_SALES_REGION_V1,
     LOGISTICS_CUSTOMER_V1,
     PRODUCT_V1,
     SELLER_V1,
@@ -415,6 +432,8 @@ _DIMENSION_ALIASES = {
     "配送出库年": ("shipment_leave_out_year",),
     "配送出库季度": ("shipment_leave_out_quarter",),
     "销售客户": ("sales_customer",),
+    "客户所属销售区域": ("customer_sales_region",),
+    "客户销售区域": ("customer_sales_region",),
     "物流客户": ("logistics_customer",),
     "客户": ("sales_customer", "logistics_customer"),
     "销售方": ("seller",),

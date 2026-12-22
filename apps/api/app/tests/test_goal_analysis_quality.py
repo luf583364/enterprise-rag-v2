@@ -237,7 +237,7 @@ def test_coverage_feedback_does_not_reclassify_rejected_claims_as_missing_eviden
     "foreign", "unchecked", "unfounded_support", "complete",
 ])
 def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverage(
-    request_case, assessment,
+    request_case, assessment, caplog,
 ):
     request = rebuild(request_case)
     coverage_feedback, evidence_feedback = [], []
@@ -245,6 +245,8 @@ def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverag
     def coverage(call):
         payload = json.loads(call.prompt.splitlines()[-1])
         evidence_ids = [item["evidence_id"] for item in payload["RETAINED_EVIDENCE"]]
+        assert evidence_ids == [f"E{i + 1}" for i in range(len(evidence_ids))]
+        assert 512 < call.max_output_tokens <= min(2048, request.budget.max_output_tokens)
         assert "not proof about the entire" in call.prompt
         return json.dumps({
             "outcome": "complete" if assessment == "complete" else "incomplete",
@@ -283,6 +285,18 @@ def test_retained_evidence_assessment_is_scoped_and_separate_from_answer_coverag
     else:
         assert not coverage_feedback and not evidence_feedback
         assert "KNOWLEDGE_ANSWER_COVERAGE_INVALID" in result.reason_codes
+        expected = {"foreign": "assessment_references", "unchecked": "assessment_scope"}
+        assert "reason=" + expected.get(assessment, "response_schema") in caplog.text
+        assert "checked_evidence_ids" not in caplog.text
+
+
+def test_coverage_length_failure_is_not_provider_outage(request_case):
+    completion = Completion(respond(), respond(), RuntimeError("MODEL_OUTPUT_TRUNCATED"))
+    result = analyze(request_case, completion, quality_v1=True)
+    assert len(completion.requests) == 3
+    assert result.outcome == "failed" and not result.verified_claims
+    assert "KNOWLEDGE_SEMANTIC_OUTPUT_BUDGET_EXCEEDED" in result.reason_codes
+    assert "KNOWLEDGE_SEMANTIC_PROVIDER_UNAVAILABLE" not in result.reason_codes
 
 
 def test_coverage_checks_facts_without_requiring_delivery_citation_markup(request_case):

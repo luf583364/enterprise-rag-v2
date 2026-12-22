@@ -1,4 +1,5 @@
-import { citationSourceTitle, citationWebUrl, type SourceCitation } from "./citationSources";
+import type { AnswerBlockV1, AnswerBlockV2 } from "@shared/answer-view-model";
+import { citationSourceLabel, citationWebUrl, type SourceCitation } from "./citationSources";
 
 const renderedMarkdown = new WeakMap<HTMLElement, string>();
 
@@ -18,8 +19,18 @@ export interface ClipboardFallbackDocument {
   execCommand(commandId: string): boolean;
 }
 
-/** Read the existing render, including collapsed limitations, without changing its layout. */
-export function renderedAnswerText(element: HTMLElement | null, citations: SourceCitation[] = []): string {
+interface AnswerCopyContext {
+  viewId: string;
+  citations: SourceCitation[];
+  blocks: Pick<AnswerBlockV1 | AnswerBlockV2, "block_id" | "kind" | "citation_ids">[];
+  hasFinalReportSummary: boolean;
+}
+
+/** Only copy delivered blocks. Expand limitations on the clone, never on the reader's page. */
+export function renderedAnswerText(
+  element: HTMLElement | null,
+  { viewId, citations, blocks, hasFinalReportSummary }: AnswerCopyContext,
+): string {
   if (!element) return "";
   const clone = element.cloneNode(true) as HTMLElement;
   clone.setAttribute("aria-hidden", "true");
@@ -32,12 +43,39 @@ export function renderedAnswerText(element: HTMLElement | null, citations: Sourc
     target.textContent = source;
     target.style.whiteSpace = "pre-wrap";
   });
-  clone.querySelectorAll("details").forEach(details => { details.open = true; });
-  clone.querySelectorAll("button, [role='dialog'], [role='status'], [data-copy-omit]").forEach(control => control.remove());
+  clone.querySelectorAll("button, [role='dialog'], [role='status']:not([data-copy-keep]), [data-copy-omit]").forEach(control => control.remove());
+  const byId = new Map(blocks.map(block => [block.block_id, block]));
+  clone.querySelectorAll<HTMLDetailsElement>("details:not([open])").forEach(details => {
+    const id = details.closest<HTMLElement>("[data-copy-block]")?.dataset.copyBlock;
+    if (id && byId.get(id)?.kind === "limitations") details.open = true;
+    else if (details.hasAttribute("data-copy-block")) details.remove();
+  });
+  const cited = new Set<string>();
+  clone.querySelectorAll<HTMLElement>("[data-copy-block]").forEach(node => {
+    const block = byId.get(node.dataset.copyBlock!);
+    if (!block) return;
+    if (node.querySelector("[data-copy-cell-sources]")) {
+      // Table filtering and masking have already selected the visible cell references.
+      const cells = new Set(Array.from(node.querySelectorAll<HTMLElement>("[data-copy-citation]"),
+        cell => cell.dataset.copyCitation));
+      for (const id of block.citation_ids) if (cells.has(id)) cited.add(id);
+    } else if (!node.hasAttribute("data-copy-incomplete")) {
+      // An unfinished block header may announce sources of content not yet received.
+      for (const id of block.citation_ids) cited.add(id);
+    }
+  });
   clone.querySelectorAll<HTMLElement>("[data-copy-value]").forEach(node => { node.textContent = node.dataset.copyValue ?? node.textContent; });
   element.ownerDocument.body.appendChild(clone);
   try {
-    const sources = citations.map(citation => `[${citation.citation_id}] ${citationSourceTitle(citation)}${citationWebUrl(citation) ? ` ${citationWebUrl(citation)}` : ""}`);
+    // A standalone report summary carries its sources at view level only.
+    const reportOnly = hasFinalReportSummary && !blocks.some(block =>
+      block.kind !== "citations" && block.kind !== "actions" && block.citation_ids.length);
+    const numbered = viewId.startsWith("goal-answer-");
+    const sources = citations.flatMap((citation, index) => {
+      if (!reportOnly && !cited.has(citation.citation_id)) return [];
+      const url = citationWebUrl(citation);
+      return [`[${numbered ? index + 1 : citation.citation_id}] ${citationSourceLabel(citation)}${url ? ` ${url}` : ""}`];
+    });
     return [clone.innerText, ...(sources.length ? ["依据", ...sources] : [])].join("\n");
   } finally {
     clone.remove();

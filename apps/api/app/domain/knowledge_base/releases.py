@@ -202,6 +202,15 @@ class ProfileIndexMember(ContractModel):
     profile_version_id: ContractId
 
 
+class ProfileIndexUpdatePrecondition(ContractModel):
+    """Compare with the active release only. Never select content from the request."""
+
+    expected_active_release_id: ContractId
+    expected_row_version: int = Field(ge=0)
+    expected_content_version_id: ContractId
+    expected_content_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
+
+
 class ProfileIndexFirstReleaseSource(ContractModel):
     """Server-owned source closure for the publish workflow's first ProfileIndex.
 

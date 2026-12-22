@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { Copy, Maximize2, X } from "@lucide/vue";
+import { X } from "@lucide/vue";
 import { copyPlainText } from "@/utils/copyPlainText";
 
 const props = withDefaults(defineProps<{
@@ -25,6 +25,13 @@ const atLastColumn = ref(false);
 const copyNotice = ref("");
 const tableDialog = ref<HTMLDialogElement | null>(null);
 const expanded = ref(false);
+defineSlots<{
+  filter?(): unknown;
+  cellSuffix?(props: { rowIndex: number; columnIndex: number; closeExpanded?: () => void }): unknown;
+}>();
+function closeExpanded(): void {
+  tableDialog.value?.close();
+}
 let resizeObserver: ResizeObserver | undefined;
 function updateOverflow(): void {
   const element = scrollElement.value;
@@ -60,9 +67,16 @@ async function copyTable(): Promise<void> {
     .map(row => row.map(field).join("\t")).join("\n");
   copyNotice.value = await copyPlainText(text) ? "表格已复制" : "复制失败，请重试";
 }
-function numericCell(value: unknown): boolean {
-  return typeof value === "number" || (typeof value === "string" && /^[-+]?\d[\d,]*(?:\.\d+)?%?$/.test(value));
-}
+const numericColumns = computed(() => props.columns.map((_, index) => {
+  let found = false;
+  for (const row of props.rows) {
+    const value = row[index];
+    if (value == null || value === "" || value === "-" || value === "—") continue;
+    if (typeof value !== "number" && !(typeof value === "string" && /^[-+]?\d[\d,]*(?:\.\d+)?%?$/.test(value))) return false;
+    found = true;
+  }
+  return found;
+}));
 
 const visibleRowCount = ref(props.progressive ? 0 : props.rows.length);
 let revealTimer: ReturnType<typeof setTimeout> | null = null;
@@ -124,10 +138,11 @@ function cellText(value: unknown): string {
   <section class="result-table" :class="{ 'result-table--document': layout === 'document' }" :aria-label="props.title || '结构化查询结果'" :aria-busy="isRevealing">
     <header class="result-table__head">
       <strong v-if="layout !== 'document'">{{ props.title || '数据明细' }}</strong>
+      <slot name="filter" />
       <div class="result-table__actions" data-copy-omit>
         <span v-if="layout !== 'document'">{{ isRevealing ? `${visibleRowCount}/${props.rows.length}` : props.rows.length }} 行</span>
-        <button v-if="expandable" type="button" aria-label="展开表格" @click="expandTable"><Maximize2 :size="14" aria-hidden="true" /><span>展开</span></button>
-        <button type="button" aria-label="复制表格" :title="copyNotice || '复制表格'" :disabled="isRevealing || !props.rows.length" @click="copyTable"><Copy :size="14" aria-hidden="true" /><span>{{ copyNotice ? (copyNotice === '表格已复制' ? '已复制' : '重试复制') : '复制' }}</span></button>
+        <button v-if="expandable" type="button" aria-label="展开表格" @click="expandTable"><span>展开</span></button>
+        <button type="button" aria-label="复制表格" :title="copyNotice || '复制表格'" :disabled="isRevealing || !props.rows.length" @click="copyTable"><span>{{ copyNotice ? (copyNotice === '表格已复制' ? '已复制' : '重试复制') : '复制' }}</span></button>
       </div>
     </header>
     <div
@@ -145,7 +160,13 @@ function cellText(value: unknown): string {
         </colgroup>
         <thead>
           <tr>
-            <th v-for="(column, columnIndex) in props.columns" :key="`${columnIndex}-${column}`" :title="column" scope="col">
+            <th
+              v-for="(column, columnIndex) in props.columns"
+              :key="`${columnIndex}-${column}`"
+              :title="column"
+              :class="{ 'is-numeric': numericColumns[columnIndex] }"
+              scope="col"
+            >
               {{ column }}
             </th>
           </tr>
@@ -164,9 +185,9 @@ function cellText(value: unknown): string {
               v-for="(column, columnIndex) in props.columns"
               :key="`${rowIndex}-${columnIndex}`"
               :title="cellText(row[columnIndex])"
-              :class="{ 'is-numeric': numericCell(row[columnIndex]) }"
+              :class="{ 'is-numeric': numericColumns[columnIndex] }"
             >
-              {{ cellText(row[columnIndex]) }}
+              {{ cellText(row[columnIndex]) }}<span v-if="$slots.cellSuffix" class="cell-suffix"><slot name="cellSuffix" :row-index="rowIndex" :column-index="columnIndex" /></span>
             </td>
           </tr>
         </tbody>
@@ -180,7 +201,11 @@ function cellText(value: unknown): string {
     <Teleport to="body">
       <dialog v-if="expanded" ref="tableDialog" class="result-table-dialog" :aria-label="props.title || '表格详情'" @close="expanded = false">
         <header><strong>{{ props.title || '表格详情' }}</strong><button type="button" aria-label="关闭表格" @click="tableDialog?.close()"><X :size="18" aria-hidden="true" /></button></header>
-        <DynamicResultTable :title="props.title" :columns="props.columns" :rows="props.rows" :layout="layout" :expandable="false" />
+        <DynamicResultTable :title="props.title" :columns="props.columns" :rows="props.rows" :layout="layout" :expandable="false">
+          <template v-if="$slots.cellSuffix" #cellSuffix="cell">
+            <slot name="cellSuffix" v-bind="cell" :close-expanded="closeExpanded" />
+          </template>
+        </DynamicResultTable>
       </dialog>
     </Teleport>
   </section>
@@ -303,7 +328,8 @@ td {
   line-height: 1.55;
   white-space: pre-wrap;
 }
-td.is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.is-numeric { text-align: right; font-variant-numeric: tabular-nums; }
+.is-numeric .cell-suffix:not(:empty) { display: block; line-height: 1; }
 
 tbody tr:hover td {
   background: var(--c-brand-soft);

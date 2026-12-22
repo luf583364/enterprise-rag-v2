@@ -92,6 +92,7 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
     StructuredDataQueryEnvelopeV1,
+    PeriodDataQueryV1,
     has_historical_analysis_ref,
 )
 from app.domain.query_routing.route_plan import RoutePlan, RoutePlanV2
@@ -103,6 +104,7 @@ from app.domain.reporting.snapshot_v3 import (
 )
 
 if TYPE_CHECKING:
+    from app.schemas.data_platform import PeriodDataResultV1
     from app.application.reporting.governed_ad_hoc_report_coordinator import (
         GovernedAdHocReportCoordinator,
     )
@@ -216,12 +218,16 @@ class GovernedAnalyticsChatPrimary:
         )
         self._clock = clock or (lambda: datetime.now(UTC))
         self._closure_workers = BoundedSemaphore(4)
+        self._period_query = None
         self._query_access_guard = query_access_guard
         self._dynamic_execution_enabled = dynamic_execution_enabled
         self._dynamic_request_admission = dynamic_request_admission
         self._dynamic_request_scope_factory = dynamic_request_scope_factory
         if query_access_guard is not None:
             self.attach_query_access_guard(query_access_guard)
+
+    def attach_period_query(self, query):
+        self._period_query = query
 
     def attach_query_access_guard(
         self,
@@ -259,8 +265,16 @@ class GovernedAnalyticsChatPrimary:
         context_packet: ContextPacket,
         route_plan: RoutePlan,
         grant,
-    ) -> AnswerViewModelV2:
+    ) -> "AnswerViewModelV2 | PeriodDataResultV1":
         guard = self._query_access_guard
+        if isinstance(query_envelope, StructuredDataQueryEnvelopeV1) and isinstance(query_envelope.data_query, PeriodDataQueryV1):
+            from app.application.analysis.period_analytics import analyze_period
+            from app.application.delivery.period_data_view import period_data_view
+            if self._period_query is None or guard is None:
+                raise GovernedAnalyticsChatPrimaryError("PERIOD_PROVIDER_UNAVAILABLE")
+            snapshot, receipt, state = await self._period_query.execute(query_envelope, route_plan, grant)
+            analysis = analyze_period(query_envelope.data_query, snapshot.data)
+            return period_data_view(query_envelope, snapshot, receipt, state, analysis)
         rule_ids: tuple[str, ...] = ()
         if guard is not None:
             if isinstance(query_envelope, StructuredDataQueryEnvelopeV1):
@@ -475,11 +489,13 @@ class GovernedAnalyticsChatPrimary:
         if directive_result.directive is None or directive_result.decision.outcome != "ready":
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_DIRECTIVE_NOT_READY")
         directive = directive_result.directive
+        start, end_exclusive = _whole_month_bounds(route_plan)
         closure = await self._resolve_closure(
             query_id=selection.query_id,
             scope_grant=grant,
             request_id=query_envelope.request_context.request_id,
             now=now,
+            period_bounds=((start, end_exclusive),),
         )
         catalog = build_lf_request_analytics_catalog(
             query_id=selection.query_id,
@@ -487,7 +503,6 @@ class GovernedAnalyticsChatPrimary:
             data_quality_gate=closure.data_quality_gate,
             grant=grant,
         )
-        start, end_exclusive = _whole_month_bounds(route_plan)
         calendar_halves = directive.period_comparison == "calendar_halves"
         if calendar_halves and (start.month != 1 or end_exclusive != date(start.year + 1, 1, 1)):
             raise GovernedAnalyticsChatPrimaryError("LF_ANALYTICS_CALENDAR_HALVES_WINDOW_REQUIRED")
@@ -683,6 +698,10 @@ class GovernedAnalyticsChatPrimary:
                         expected_kind=EXECUTION_BATCH_ARTIFACT_KIND,
                         expected_type=ExecutionResultBatchV2,
                     )
+                    from app.domain.analytics.sales_provider import PROVIDER_ERROR_MESSAGES
+                    causes = {item.error.code for item in batch.results if item.error}
+                    if len(causes) == 1 and causes.issubset(PROVIDER_ERROR_MESSAGES):
+                        raise GovernedAnalyticsChatPrimaryError(causes.pop())
                     error.add_note(
                         "internal_execution="
                         + ";".join(

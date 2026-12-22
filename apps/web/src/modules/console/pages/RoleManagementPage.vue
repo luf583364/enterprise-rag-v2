@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ConsoleDialog from "../components/ConsoleDialog.vue";
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { Archive, Check, Info, LockKeyhole, Plus, Search, ShieldCheck, UserPlus, X } from "@lucide/vue";
 import { useRoute } from "vue-router";
@@ -72,6 +73,7 @@ const assignmentOpen = ref(false);
 const revokeTarget = ref<RoleMember | null>(null);
 const assignment = reactive({ user_id: "", valid_from: "", valid_until: "", reason: "" });
 
+const previewLoading = ref(false);
 const previewOpen = ref(false);
 const previewTitle = ref("");
 const preview = ref<RoleChangePreview | null>(null);
@@ -292,6 +294,7 @@ async function saveCapabilities(): Promise<void> {
       reason: `更新角色 ${role.key} 的权限能力`,
       capability_keys: payload.capability_keys,
     });
+    capabilityEditorOpen.value = false;
     notice.value = "角色权限能力已更新。";
   });
 }
@@ -350,15 +353,6 @@ async function submitLifecycle(): Promise<void> {
     selectedRoleId.value = "";
     clearRoleDetail();
   });
-}
-
-function keepLifecycleFocus(event: KeyboardEvent): void {
-  const controls = (event.currentTarget as HTMLElement).querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled)");
-  const edge = controls[event.shiftKey ? 0 : controls.length - 1];
-  if (edge && document.activeElement === edge) {
-    event.preventDefault();
-    controls[event.shiftKey ? controls.length - 1 : 0]?.focus();
-  }
 }
 
 async function prepareStatusChange(operation: "activate" | "deactivate"): Promise<void> {
@@ -436,6 +430,7 @@ async function submitAssignment(): Promise<void> {
     await runMutation(commit);
     return;
   }
+  previewLoading.value = true;
   try {
     const result = await authorizationApi.previewUserRoleChange(targetUserId, role.id, {
       action: "REVOKE",
@@ -443,6 +438,8 @@ async function submitAssignment(): Promise<void> {
     openPreview(result, "确认撤销角色", commit);
   } catch (caught) {
     error.value = messageFor(caught);
+  } finally {
+    previewLoading.value = false;
   }
 }
 
@@ -452,12 +449,16 @@ async function prepareRolePreview(
   payload: Parameters<typeof authorizationApi.previewRoleChange>[1],
   commit: () => Promise<void>,
 ): Promise<void> {
-  if (!canManageRoles.value) return;
+  if (!canManageRoles.value || previewLoading.value) return;
+  previewLoading.value = true;
+  error.value = "";
   try {
     const result = await authorizationApi.previewRoleChange(role.id, payload);
-    openPreview(result, title, commit);
+    if (selectedRole.value?.id === role.id) openPreview(result, title, commit);
   } catch (caught) {
     error.value = messageFor(caught);
+  } finally {
+    previewLoading.value = false;
   }
 }
 
@@ -470,7 +471,7 @@ function openPreview(result: RoleChangePreview, title: string, commit: () => Pro
 }
 
 async function confirmPreview(): Promise<void> {
-  if (!preview.value?.allowed || !previewCommit) return;
+  if (saving.value || !preview.value?.allowed || !previewCommit) return;
   const commit = previewCommit;
   saving.value = true;
   error.value = "";
@@ -569,11 +570,7 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
 
 <template>
   <section class="role-page">
-    <ConsolePageHeader
-      crumb="组织与权限 / 角色管理"
-      title="角色管理"
-      subtitle="角色决定操作能力，资源访问范围由授权策略控制。"
-    >
+    <ConsolePageHeader title="角色管理">
       <template #actions>
         <ConsoleRefreshButton :loading="loading" @refresh="loadWorkspace" />
         <button v-if="archiveEnabled" ref="archiveViewButton" class="ghost" type="button" :aria-pressed="archivedView" @click="archivedView = !archivedView"><Archive :size="16" aria-hidden="true" />{{ archivedView ? "返回角色列表" : "归档角色" }}</button>
@@ -639,17 +636,12 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
         </div>
 
         <section v-if="activeTab === 'capabilities'" id="role-panel-capabilities" class="capability-panel" role="tabpanel" aria-labelledby="role-tab-capabilities">
-          <template v-if="capabilityEditorOpen">
-            <header><div><h3>权限能力目录</h3><p>从系统能力目录选择权限，保存前核对影响预览。</p></div><button class="ghost" type="button" :disabled="saving" @click="capabilityEditorOpen = false">取消配置</button></header>
-            <CapabilityCatalogPicker v-model="selectedCapabilities" :catalog="catalog" :disabled="!isActionAllowed(selectedRole, 'set_capabilities') || saving" />
-            <button class="primary save-capabilities" type="button" :disabled="!isActionAllowed(selectedRole, 'set_capabilities') || saving" @click="saveCapabilities">预览并保存</button>
-          </template>
-          <RoleCapabilityList v-else :key="selectedRole.id" :capabilities="roleCapabilities" />
+          <RoleCapabilityList :key="selectedRole.id" :capabilities="roleCapabilities" />
           <p v-if="!isActionAllowed(selectedRole, 'set_capabilities')" class="role-readonly"><LockKeyhole :size="16" aria-hidden="true" />{{ selectedRole.type === "BUILTIN" ? "内置角色的权限由系统维护。" : actionReason(selectedRole, "set_capabilities") }}</p>
         </section>
 
         <section v-else id="role-panel-members" class="members-panel" role="tabpanel" aria-labelledby="role-tab-members">
-          <header><p>分配状态和有效期以系统记录为准。</p><button v-if="canAssignRoles && !selectedRole.archived_at" class="primary" type="button" :disabled="saving" @click="openAssignment"><UserPlus :size="15" aria-hidden="true" />分配成员</button></header>
+          <header><strong>角色成员</strong><button v-if="canAssignRoles && !selectedRole.archived_at" class="primary" type="button" :disabled="saving" @click="openAssignment"><UserPlus :size="15" aria-hidden="true" />分配成员</button></header>
           <p v-if="!members.length" class="member-empty" role="status">此角色暂无成员。</p>
           <div v-else class="member-table-scroll" tabindex="0" role="region" aria-label="角色成员列表">
             <table class="member-table">
@@ -676,55 +668,77 @@ function navigateTab(event: KeyboardEvent, tab: DetailTab): void {
       </main>
     </div>
 
-    <Teleport to="body">
-      <div v-if="lifecycleTarget" class="ai-console modal-backdrop" @click.self="!saving && (lifecycleTarget = null)">
-        <form class="modal compact" role="dialog" aria-modal="true" :aria-label="lifecycleLabel" @keydown.tab="keepLifecycleFocus" @keydown.esc.prevent.stop="!saving && (lifecycleTarget = null)" @submit.prevent="submitLifecycle">
-          <header><h2>{{ lifecycleLabel }}</h2><button type="button" :disabled="saving" aria-label="关闭角色操作" @click="lifecycleTarget = null"><X :size="18" /></button></header>
-          <p>{{ lifecycleTarget.name }} · {{ lifecycleTarget.key }}</p>
-          <p v-if="error" class="error" role="alert">{{ error }}</p>
-          <p>{{ lifecycle.operation === 'delete' ? '删除后不可恢复，历史审计仍会保留。请先确认没有成员分配。' : lifecycle.operation === 'restore' ? '恢复到角色列表后仍为停用状态，不会自动恢复成员权限。' : '归档后从常用列表移除，角色保持停用；原成员分配和审计保留。' }}</p>
-          <label><span>操作原因</span><input ref="lifecycleReasonInput" v-model="lifecycle.reason" required minlength="3" maxlength="256"></label>
-          <label v-if="lifecycle.operation === 'delete'"><span>输入角色 key 确认删除</span><input v-model="lifecycle.confirmKey" required autocomplete="off" :placeholder="lifecycleTarget.key"></label>
-          <footer><button class="ghost" type="button" :disabled="saving" @click="lifecycleTarget = null">取消</button><button class="primary" type="submit" :disabled="saving || lifecycle.reason.trim().length < 3 || (lifecycle.operation === 'delete' && lifecycle.confirmKey !== lifecycleTarget.key)">{{ saving ? '提交中…' : lifecycleLabel }}</button></footer>
-        </form>
+    <ConsoleDialog
+      v-if="capabilityEditorOpen && selectedRole && !previewOpen" title="权限能力目录" size="wide"
+      :busy="previewLoading || saving" @close="capabilityEditorOpen = false"
+    >
+      <div class="modal">
+        <strong>{{ selectedRole.name }} · {{ selectedRole.key }}</strong>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <CapabilityCatalogPicker v-model="selectedCapabilities" :catalog="catalog" :disabled="!isActionAllowed(selectedRole, 'set_capabilities') || previewLoading || saving" />
       </div>
-    </Teleport>
+      <template #footer>
+        <button type="button" :disabled="previewLoading || saving" @click="capabilityEditorOpen = false">取消配置</button>
+        <button class="primary" type="button" :disabled="!isActionAllowed(selectedRole, 'set_capabilities') || previewLoading || saving" @click="saveCapabilities">预览并保存</button>
+      </template>
+    </ConsoleDialog>
 
-    <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
-      <form class="modal" role="dialog" aria-modal="true" :aria-label="editorMode === 'create' ? '创建自定义角色' : '编辑角色'" @submit.prevent="submitRoleEditor">
-        <header><h2>{{ editorMode === "create" ? "创建自定义角色" : "编辑角色" }}</h2><button type="button" aria-label="关闭角色编辑" @click="editorOpen = false"><X :size="18" /></button></header>
+    <ConsoleDialog
+      v-if="lifecycleTarget" :title="lifecycleLabel" close-label="关闭角色操作"
+      :busy="saving || previewLoading" @close="lifecycleTarget = null"
+    >
+      <form id="submitLifecycle" class="modal" @submit.prevent="submitLifecycle">
+        <p>{{ lifecycleTarget.name }} · {{ lifecycleTarget.key }}</p>
+        <p v-if="error" class="error" role="alert">{{ error }}</p>
+        <p>{{ lifecycle.operation === 'delete' ? '删除后不可恢复，历史审计仍会保留。请先确认没有成员分配。' : lifecycle.operation === 'restore' ? '恢复到角色列表后仍为停用状态，不会自动恢复成员权限。' : '归档后从常用列表移除，角色保持停用；原成员分配和审计保留。' }}</p>
+        <label><span>操作原因</span><input ref="lifecycleReasonInput" v-model="lifecycle.reason" required minlength="3" maxlength="256"></label>
+        <label v-if="lifecycle.operation === 'delete'"><span>输入角色 key 确认删除</span><input v-model="lifecycle.confirmKey" required autocomplete="off" :placeholder="lifecycleTarget.key"></label>
+      </form>
+      <template #footer><button class="ghost" type="button" :disabled="saving" @click="lifecycleTarget = null">取消</button><button class="primary" type="submit" form="submitLifecycle" :disabled="saving || lifecycle.reason.trim().length < 3 || (lifecycle.operation === 'delete' && lifecycle.confirmKey !== lifecycleTarget.key)">{{ saving ? '提交中…' : lifecycleLabel }}</button></template>
+    </ConsoleDialog>
+
+
+    <ConsoleDialog
+      v-if="editorOpen" :title="editorMode === 'create' ? '创建自定义角色' : '编辑角色'" close-label="关闭角色编辑"
+      :busy="saving || previewLoading" :size="editorMode === 'create' ? 'wide' : undefined" @close="editorOpen = false"
+    >
+      <form id="submitRoleEditor" class="modal" @submit.prevent="submitRoleEditor">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <label><span>角色 key</span><input v-model="editor.key" :disabled="editorMode === 'edit'" maxlength="64" placeholder="例如 sales_analyst"></label>
         <label><span>角色名称</span><input v-model="editor.name" maxlength="128"></label>
         <label><span>说明</span><textarea v-model="editor.description" rows="3" /></label>
         <label><span>变更原因</span><input v-model="editor.reason" maxlength="256"></label>
         <CapabilityCatalogPicker v-if="editorMode === 'create'" v-model="editor.capabilities" :catalog="catalog" />
-        <footer><button class="ghost" type="button" @click="editorOpen = false">取消</button><button class="primary" type="submit" :disabled="saving">{{ editorMode === "create" ? "创建" : "预览变更" }}</button></footer>
       </form>
-    </div>
+      <template #footer><button class="ghost" type="button" :disabled="saving || previewLoading" @click="editorOpen = false">取消</button><button class="primary" type="submit" form="submitRoleEditor" :disabled="saving">{{ editorMode === "create" ? "创建" : "预览变更" }}</button></template>
+    </ConsoleDialog>
 
-    <div v-if="assignmentOpen" class="modal-backdrop" @click.self="assignmentOpen = false">
-      <form class="modal compact" role="dialog" aria-modal="true" :aria-label="revokeTarget ? '撤销角色' : '分配角色'" @submit.prevent="submitAssignment">
-        <header><h2>{{ revokeTarget ? "撤销角色" : "分配角色" }}</h2><button type="button" aria-label="关闭成员分配" @click="assignmentOpen = false"><X :size="18" /></button></header>
+    <ConsoleDialog
+      v-if="assignmentOpen && !previewOpen" :title="revokeTarget ? '撤销角色' : '分配角色'" close-label="关闭成员分配"
+      :busy="saving || previewLoading" @close="assignmentOpen = false"
+    >
+      <form id="submitAssignment" class="modal" @submit.prevent="submitAssignment">
         <p v-if="error" class="error" role="alert">{{ error }}</p>
         <p v-if="revokeTarget">确认从 {{ revokeTarget.display_name }} 撤销 {{ selectedRole?.name }}。</p>
-        <AppSelect v-else v-model="assignment.user_id" :options="userOptions" aria-label="选择人员" placeholder="选择 ACTIVE 人员" />
+        <AppSelect v-else v-model="assignment.user_id" :options="userOptions" aria-label="选择人员" placeholder="选择已启用的账号" />
         <div v-if="!revokeTarget" class="date-grid"><label><span>生效时间</span><AppDatePicker v-model="assignment.valid_from" with-time aria-label="生效时间" /></label><label><span>失效时间</span><AppDatePicker v-model="assignment.valid_until" with-time aria-label="失效时间" /></label></div>
         <label><span>操作原因</span><input v-model="assignment.reason" maxlength="256"></label>
-        <footer><button class="ghost" type="button" @click="assignmentOpen = false">取消</button><button class="primary" type="submit" :disabled="!canSubmitAssignment">{{ revokeTarget ? "影响预览" : "确认分配" }}</button></footer>
       </form>
-    </div>
+      <template #footer><button class="ghost" type="button" :disabled="saving || previewLoading" @click="assignmentOpen = false">取消</button><button class="primary" type="submit" form="submitAssignment" :disabled="previewLoading || !canSubmitAssignment">{{ revokeTarget ? "影响预览" : "确认分配" }}</button></template>
+    </ConsoleDialog>
 
-    <div v-if="previewOpen && preview" class="modal-backdrop" @click.self="!saving && (previewOpen = false)">
-      <section class="modal compact preview-modal" role="dialog" aria-modal="true" :aria-label="previewTitle">
-        <header><h2>{{ previewTitle }}</h2><button type="button" :disabled="saving" aria-label="关闭变更预览" @click="previewOpen = false"><X :size="18" /></button></header>
+    <ConsoleDialog
+      v-if="previewOpen && preview" :title="previewTitle" close-label="关闭变更预览"
+      :busy="saving || previewLoading" @close="previewOpen = false"
+    >
+      <section class="modal preview-modal">
         <p :class="preview.allowed ? 'preview-allow' : 'preview-deny'">{{ preview.allowed ? "预览允许提交；服务端仍会在写入事务中重新校验。" : "预览拒绝，不能提交此变更。" }}</p>
         <ul v-if="preview.blockers.length"><li v-for="blocker in preview.blockers" :key="blocker.code"><b>{{ blocker.code }}</b> · {{ previewBlockerMessage(blocker) }}</li></ul>
         <p v-if="previewError" class="error preview-error" role="alert">{{ previewError }}</p>
         <dl><dt>受影响用户</dt><dd>{{ preview.affected_users }}（其中有效用户 {{ preview.active_users }}）</dd><dt>平台管理能力受影响</dt><dd>{{ preview.affects_platform_manager ? "是" : "否" }}</dd><dt>新增权限能力</dt><dd>{{ displayCapabilityList(preview.added_capabilities) || "无" }}</dd><dt>移除权限能力</dt><dd>{{ displayCapabilityList(preview.removed_capabilities) || "无" }}</dd></dl>
-        <footer><button class="ghost" type="button" :disabled="saving" @click="previewOpen = false">取消</button><button class="primary" type="button" :disabled="!preview.allowed || saving" @click="confirmPreview">{{ saving ? "提交中…" : "确认提交" }}</button></footer>
       </section>
-    </div>
+      <template #footer><button class="ghost" type="button" :disabled="saving" @click="previewOpen = false">取消</button><button class="primary" type="button" :disabled="!preview.allowed || saving" @click="confirmPreview">{{ saving ? "提交中…" : "确认提交" }}</button></template>
+    </ConsoleDialog>
   </section>
 </template>
 
@@ -813,10 +827,9 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .error { background: var(--console-danger-soft); color: var(--console-danger); }
 .notice button, .error button { flex: none; margin-left: auto; border: 0; background: transparent; color: currentColor; cursor: pointer; }
 .role-page button:focus-visible, .member-table-scroll:focus-visible { outline: var(--focus-outline); outline-offset: 2px; }
-.modal-backdrop { position: fixed; z-index: 70; inset: 0; display: grid; place-items: center; padding: 22px; background: rgba(25,27,24,.4); }
-.modal { display: grid; gap: 14px; width: min(720px,100%); max-height: calc(100vh - 44px); overflow: auto; padding: 22px; border-radius: 14px; background: var(--c-surface); box-shadow: 0 28px 80px rgba(23,24,22,.24); }
-.modal.compact { width: min(520px,100%); }.modal header { display: flex; justify-content: space-between; gap: 12px; }.modal header h2 { margin: 3px 0 0; }.modal header > button { width: 30px; height: 30px; border: 0; border-radius: 7px; }
-.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }.modal footer { display: flex; justify-content: flex-end; gap: 8px; }
+.modal { display:grid; gap:14px; min-width:0; }
+.modal p { margin:0; }
+.modal label { display: grid; gap: 6px; color: var(--console-text-secondary); font-size: var(--text-label); font-weight: var(--weight-semibold); }
 .date-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .preview-allow, .preview-deny { padding: 10px; border-radius: 8px; }.preview-allow { background: var(--console-success-soft); color: var(--console-success); }.preview-deny { background: var(--console-danger-soft); color: var(--console-danger); }.preview-modal ul { margin: 0; padding-left: 20px; color: var(--console-danger); }
 .preview-modal dl { display: grid; grid-template-columns: 130px minmax(0,1fr); gap: 10px; margin: 0; padding: 14px; border: var(--border-width) solid var(--console-border); border-radius: 8px; }.preview-modal dt { color: var(--console-text-muted); }.preview-modal dd { margin: 0; overflow-wrap: anywhere; }

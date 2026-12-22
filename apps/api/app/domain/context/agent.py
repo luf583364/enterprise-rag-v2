@@ -6,6 +6,7 @@ import re
 from typing import Any, Callable
 
 from app.domain.context.query_plan import (
+    CONTEXT_DEPENDENT_FALLBACK,
     EXPLICIT_CONDITION_EDIT, QueryPlan, has_explicit_referent, history_recall_plan, preserves_rewrite_query,
 )
 from app.domain.context.resolver import (
@@ -113,6 +114,8 @@ class ConversationQueryAgent:
         selected_memory = recent_memory if resolver_memory is None else resolver_memory
         resolution = self._resolver(raw_query, selected_memory)
         if resolution.dialogue_act == "clarify":
+            if not selected_memory and has_explicit_referent(raw_query):
+                return self._clarify(raw_query, rule_hit="ambiguous_pronoun")
             if slots.query_type != "unknown":
                 return self._pass_through(raw_query, rule_hit="db_intent")
             # A short feedback turn (for example, "答案不正确") is not a
@@ -196,7 +199,7 @@ class ConversationQueryAgent:
         if context_dependent:
             return self._clarify(
                 raw_query,
-                rule_hit="llm_fallback_context_dependent",
+                rule_hit=CONTEXT_DEPENDENT_FALLBACK,
                 reason_tags=fallback_tags,
             )
         return self._pass_through(

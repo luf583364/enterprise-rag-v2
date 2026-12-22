@@ -111,7 +111,7 @@ describe("AnalysisMessageCard", () => {
     expect(html).toContain("导出正式 XLSX");
     expect(html).toContain("导出正式 PDF");
     expect(html).toContain("查看明细");
-    expect(html).toContain("7 条 · 仅显示权限允许字段");
+    expect(html).toContain("7 条");
   });
 
   it("delegates loading presentation to ChartPanel", async () => {

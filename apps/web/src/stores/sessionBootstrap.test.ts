@@ -77,7 +77,7 @@ describe("authenticated session bootstrap", () => {
     listMessages.mockReset();
     listMessages.mockResolvedValue([]);
     rename.mockReset();
-    rename.mockResolvedValue({});
+    rename.mockImplementation(async (sessionId, input) => ({ session_id: sessionId, title: input.title }));
     generateTitle.mockReset();
     generateTitle.mockResolvedValue({ title: "考勤文件要点", source: "model" });
   });
@@ -189,6 +189,22 @@ describe("authenticated session bootstrap", () => {
     expect(reloaded.activeSessionFor("dialogue").title).toBe("考勤文件要点");
   });
 
+  it("waits for session creation and keeps the old title until a rename succeeds", async () => {
+    useAuthStore().user = admin;
+    const sessions = useSessionsStore();
+    const created = sessions.createSession("dialogue");
+    const original = created.title;
+    rename.mockRejectedValueOnce(new Error("save failed"));
+
+    const pending = sessions.renameSession(created.id, "新名称");
+    expect(rename).not.toHaveBeenCalled();
+    expect(await pending).toBe(false);
+    expect(rename).toHaveBeenCalledTimes(1);
+    expect(created.title).toBe(original);
+    expect(await sessions.renameSession(created.id, "  新名称  ")).toBe(true);
+    expect(created.title).toBe("新名称");
+  });
+
   it("does not overwrite a manual rename while the model title is pending", async () => {
     const auth = useAuthStore();
     auth.user = admin;
@@ -208,7 +224,7 @@ describe("authenticated session bootstrap", () => {
     );
     await vi.waitFor(() => expect(generateTitle).toHaveBeenCalled());
 
-    sessions.renameSession(created.id, "我手动设置的标题");
+    expect(await sessions.renameSession(created.id, "我手动设置的标题")).toBe(true);
     resolveSuggestion({ title: "人事制度总结", source: "model" });
 
     expect(await generated).toBe(false);

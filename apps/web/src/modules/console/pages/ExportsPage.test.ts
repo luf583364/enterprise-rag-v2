@@ -28,7 +28,7 @@ describe("ExportsPage", () => {
     expect(source).toContain("report_profile_id");
     expect(source).toContain("material_limitations");
     expect(source).toContain("data_as_of");
-    expect(source).toContain("查看不可变版本历史");
+    expect(source).toContain("版本历史");
     expect(source).toContain("setReportArchived");
     expect(source).toContain('path: "/dialogue"');
     expect(source).not.toContain('/api/reports/generate');

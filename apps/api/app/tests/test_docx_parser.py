@@ -7,6 +7,7 @@ from app.application.data_services.mapping_resolution_service import MappingReso
 from app.domain.ingestion.models import IngestionJob, IngestionStatus
 from app.domain.ingestion.parsers.docx_parser import DocxParserReal
 from app.domain.ingestion.parsers.router import ParserRouter
+from app.domain.retrieval.table_text_renderer import render_table_text_records
 from app.domain.table_facts.registry import InMemoryMappingRegistry
 from app.domain.table_facts.preprocess import preprocess_table
 from app.domain.table_facts.repository import InMemoryTableFactRepository
@@ -91,6 +92,32 @@ def test_docx_preserves_vertical_and_horizontal_header_merges(tmp_path: Path):
     assert normalized.rows[0].cells == {
         "型号": "X1", "物理性能 / 强度(MPa)": "3500", "物理性能 / 模量(GPa)": "230",
     }
+
+
+def test_docx_list_tail_does_not_label_unrelated_table_rows(tmp_path: Path):
+    document = Document()
+    document.add_heading("样品", level=1)
+    document.add_paragraph("-甲系列 A11")
+    document.add_paragraph("-乙系列 B22")
+    document.add_paragraph("")
+    for i in range(2):
+        if i:
+            document.add_paragraph("材料明细")
+        table = document.add_table(rows=3, cols=2)
+        for row, values in zip(table.rows, (("牌号", "数量（件）"), ("A11", "0"), ("B22", "4")), strict=True):
+            for cell, text in zip(row.cells, values, strict=True):
+                cell.text = text
+    path = tmp_path / "sample.docx"
+    document.save(path)
+    parsed = DocxParserReal().parse(str(path), file_id="f", file_name=path.name, content_type=DOCX_TYPE)
+    assert parsed.blocks[2].text == "-乙系列 B22"
+    assert parsed.tables[1].title_candidates == ["材料明细"]
+    records = render_table_text_records(
+        preprocess_table(parsed.tables[0]), kb_id="kb", file_id="f", file_name=path.name
+    )
+    assert "B22" not in records[0].text
+    assert "A11" in records[0].text and "数量(件)=0" in records[0].text
+    assert "B22" in records[1].text
 
 
 def _company_docx(tmp_path: Path) -> Path:

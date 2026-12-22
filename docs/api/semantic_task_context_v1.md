@@ -20,6 +20,8 @@
 | goal_type | 当前语义目录中 Goal，或 null（须有 unmapped_reason） |
 | span | 当前有效输入的 Unicode start/end，服务端验边界与原有覆盖规则 |
 | objective | 可选摘要；不代替原文 |
+| order_intent | 单附件全文分析可选。开启逐单核算时提供 roles、row_scope 和 semantics，约束见 [RoutePlan](route_plan_v1.md#optional-order-calculation-intent)。模型无权单独确认全量范围。 |
+| overview_points | 开放式主体介绍可选最多三个互补的核验要点，来自服务端枚举。具体事实和限定方面的提问沿用原问题。 |
 | output_intent | 原有 answer/list/summary/comparison/export/report/document_catalog |
 | document_answer_purpose | 可选 document_content / business_validity / null；复述文档内容与判断业务时效分离，不明确时 null |
 | subjects / constraints | 原 SubjectMentionV1 / GoalConstraintCandidateV1 候选，不授权 |

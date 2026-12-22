@@ -22,7 +22,7 @@ from app.domain.agent_run.attachment_document_proposal import (
 )
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.analysis_output import AnalysisOutputEnvelopeV1
-from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort
+from app.domain.agent_run.analysis_strategy_ports import AnalysisStrategyPort, CalculationVerifierPort
 from app.domain.agent_run.analysis_verification import (
     AnalysisSnapshotBuildResultV2,
     AnalysisVerificationResultV2,
@@ -83,6 +83,7 @@ class AttachmentFullTextAnalysisCoordinator:
         *,
         produced_at: datetime,
         strategy: AnalysisStrategyPort | None = None,
+        calculation_verifier: CalculationVerifierPort | None = None,
     ) -> AttachmentFullTextAnalysisRunResult:
         started_ns = self._clock()
         attachment_refs = _validate_attachment_request(request)
@@ -114,7 +115,8 @@ class AttachmentFullTextAnalysisCoordinator:
             if document_proposal
             else strategy.propose(analysis_input)
         )
-        verification = self._verifier.verify(
+        verifier = ClaimVerifierV2(calculation_verifier=calculation_verifier) if calculation_verifier else self._verifier
+        verification = verifier.verify(
             analysis_input,
             candidates,
             attachment_records=document_proposal.records if document_proposal else (),

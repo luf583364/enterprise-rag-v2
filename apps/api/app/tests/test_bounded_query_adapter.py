@@ -80,7 +80,7 @@ async def test_production_adapter_recovers_only_query_transport_failure(tmp_path
     identities = SimpleNamespace(authorization=SimpleNamespace(resolve=lambda _: actor))
     rules = SimpleNamespace(list_rules=lambda **_: [rule], require_query=lambda **_: rule)
     monkeypatch.setattr(api, 'get_identity_service', lambda _: identities)
-    monkeypatch.setattr(api, 'guard', lambda *_: None)
+    monkeypatch.setattr(api, 'guard', lambda store, run_id, *_: store.read(run_id))
 
     async def query(*_):
         raise HTTPException(status, detail)
@@ -113,7 +113,7 @@ async def test_production_query_adapter_keeps_full_view_and_rule_pin(tmp_path,mo
     identities=SimpleNamespace(authorization=SimpleNamespace(resolve=lambda principal:actor))
     rules=SimpleNamespace(list_rules=lambda **kwargs:[rule],require_query=lambda **kwargs:rule)
     monkeypatch.setattr(api,'get_identity_service',lambda settings:identities)
-    monkeypatch.setattr(api,'guard',lambda *args:None)
+    monkeypatch.setattr(api,'guard',lambda store, run_id, *_: store.read(run_id))
     monkeypatch.setattr(api,'get_app_config',lambda:SimpleNamespace(analytics={'source_profile':'synthetic'}))
     async def query(*args):return SimpleNamespace(request_id='query-result',answer_view=view)
     monkeypatch.setattr(data,'_query',query)
@@ -134,7 +134,7 @@ def test_only_knowledge_citations_bind_kb_documents_and_empty_events_keep_pins(t
     actor=SimpleNamespace(has_capability=lambda capability:False)
     identities=SimpleNamespace(authorization=SimpleNamespace(resolve=lambda principal:actor))
     monkeypatch.setattr(api,'get_identity_service',lambda settings:identities)
-    monkeypatch.setattr(api,'guard',lambda *args:None)
+    monkeypatch.setattr(api,'guard',lambda store, run_id, *_: store.read(run_id))
     store,run=setup(tmp_path)
     store.update(run,knowledge_scope={'kb_ids':['kb']})
     looked_up=[]

@@ -76,10 +76,14 @@ def goal_execution(result: GoalExecutionBatchV1) -> OperationStageV1:
 
 
 def goal_evidence(result: GoalDocumentGovernanceV1) -> OperationStageV1:
+    # V2 splits some requirements by subject. Unmapped requirements have no coverage row.
+    requirements = {item.requirement_id for item in result.requirement_coverage}
+    requirements.update(item.requirement_id for item in getattr(result, "subject_coverage", ()))
+    unresolved = set(result.unresolved_requirement_ids)
     return stage_result("evidence", result.sufficiency, (
         ("evidence.item_count", len(result.retained_evidence_ids)),
-        ("evidence.requirement_count", len(result.requirement_coverage)),
-        ("evidence.covered_requirement_count", len(result.requirement_coverage) - len(result.unresolved_requirement_ids)),
+        ("evidence.requirement_count", len(requirements | unresolved)),
+        ("evidence.covered_requirement_count", len(requirements - unresolved)),
         ("evidence.conflict_count", len(result.conflicts)),
     ))
 

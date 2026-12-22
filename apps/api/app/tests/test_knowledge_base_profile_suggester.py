@@ -9,7 +9,9 @@ import pytest
 from app.application.knowledge_base.knowledge_base_profile_suggester import (
     KnowledgeBaseProfileSuggester,
     VectorStoreProfileEvidenceReader,
+    suggest_document_topics,
 )
+from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
     KnowledgeBaseContentVersion,
@@ -20,6 +22,22 @@ from app.application.model_access.model_profile_source_scope import current_mode
 from app.infrastructure.llm.model_runtime_scope import PurposeModelProxy, published_model_scope
 
 NOW = datetime(2026, 8, 28, tzinfo=UTC)
+
+
+def test_full_text_topics_include_entire_revision_and_use_model_result():
+    source = "# 总则\n" + "业务范围\n" * 6000 + "附录：受理流程"
+    body = candidate_topic_full_text(
+        source.encode(), file_id="candidate", file_name="rules.md", content_type="text/markdown", local_router=None,
+    )
+
+    class CheckingGenerator:
+        def generate(self, prompt, _evidence, *, max_tokens):
+            assert json.loads(prompt.split("\n正文：", 1)[1]) == {"candidate": [source]}
+            return '{"candidate":["受理流程"]}'
+
+    assert suggest_document_topics(CheckingGenerator(), {"candidate": [body]}, full_text=True) == {
+        "candidate": ("受理流程",),
+    }
 
 
 def test_profile_policy_denial_never_returns_local_suggestion() -> None:
@@ -88,6 +106,48 @@ class _Evidence:
                 metadata=metadata,
             ),
         )
+
+
+def test_topic_excerpts_can_reuse_only_the_same_revision_from_active_index() -> None:
+    active = _content("考勤.png", "出差.png")
+    first, second = active.manifest
+    pending = active.model_copy(update={
+        "content_version_id": "candidate-2",
+        "manifest": (first, second.model_copy(update={"revision_id": "replaced", "revision_number": 2})),
+    })
+
+    class ActiveVectors:
+        def list_by_file(self, collection, document_id, *, kb_id):
+            return _Evidence(active).records_for_document(kb_id, document_id) if collection == "sealed" else ()
+
+    reader = VectorStoreProfileEvidenceReader(
+        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
+        query_collection_for_kb=lambda _: "legacy",
+    )
+    excerpts = reader.topic_excerpts(
+        pending, pending.manifest, active_content=active, release_collection="sealed",
+    )
+    assert tuple(excerpts) == (first.document_id,)
+    assert excerpts[first.document_id]
+
+    calls = []
+
+    def local_records(content, item):
+        calls.append(item.revision_id)
+        stale = _Evidence(active).records_for_document(content.kb_id, item.document_id)
+        current = _Evidence(content).records_for_document(content.kb_id, item.document_id)
+        return (VectorRecord(id="stale", text="旧版资料", metadata=stale[0].metadata), *current)
+
+    reader = VectorStoreProfileEvidenceReader(
+        ActiveVectors(), ingestion_collection_for_kb=lambda _: "ingestion",
+        query_collection_for_kb=lambda _: "legacy", local_candidate_records=local_records,
+    )
+    excerpts = reader.topic_excerpts(
+        pending, pending.manifest, active_content=active, release_collection="sealed",
+    )
+    assert calls == ["replaced"]
+    assert tuple(excerpts) == (first.document_id, second.document_id)
+    assert excerpts[second.document_id] and "旧版资料" not in excerpts[second.document_id]
 
 
 class _Generator:
@@ -217,6 +277,37 @@ class _Records:
 
     def records_for_document(self, _kb_id, _document_id):
         return self.records
+
+
+def test_draft_covers_table_models_without_changing_scope_or_approving_terms():
+    content = _content("选型资料.docx")
+    item = content.manifest[0]
+    template, _ = _Evidence(content).records_for_document("kb-a", item.document_id)
+    texts = ["型号 AB100", "AB100、XY500、XY600", "型号 XY500", "说明文字",
+             "型号 XY600", "型号 ZX300", "型号 JK400"]
+    records = [
+        VectorRecord(id=f"r{i}", text=text, metadata=template.metadata | {
+            "chunk_type": "prose" if i in (1, 3) else "table_text"
+        })
+        for i, text in enumerate(texts)
+    ]
+    stale = VectorRecord(id="old", text="ZX300 JK400 AB100 XY500 XY600",
+                         metadata=template.metadata | {"revision_id": "stale"})
+    generator = _Generator({"name": "业务资料", "description": "设备选型说明", "confidence": "high"})
+    result = KnowledgeBaseProfileSuggester(
+        evidence_reader=_Records([*records, stale]), generator=generator,
+    ).suggest(kb_id="kb-a", kb_name="设备", content_version=content)
+    assert "AB100、XY500、XY600" in generator.prompt
+    assert "JK400" in generator.prompt
+    assert {e.record_id for e in generator.sources.documents[0].excerpts} == {"r1", "r5", "r6"}
+    assert result.routing_terms == ()
+
+    records[1] = VectorRecord(id="r1", text="说明", metadata=template.metadata)
+    limited = KnowledgeBaseProfileSuggester(
+        evidence_reader=_Records(records), generator=generator,
+    ).suggest(kb_id="kb-a", kb_name="设备", content_version=content)
+    assert limited.confidence != "high"
+    assert any("型号" in warning and "XY500" not in warning for warning in limited.warnings)
 
 
 @pytest.mark.parametrize(

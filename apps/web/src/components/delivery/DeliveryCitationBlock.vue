@@ -1,7 +1,7 @@
 ﻿<script setup lang="ts">
 import { computed } from "vue";
 import CitationBadges from "@/components/CitationBadges.vue";
-import { citationPreview, citationSourceTitle, citationWebUrl, type SourceCitation } from "@/utils/citationSources";
+import { citationPreview, citationSourceLabel, citationWebUrl, type SourceCitation } from "@/utils/citationSources";
 import type { AnswerBlockV1, CitationsBlockV1 } from "@shared/answer-view-model";
 import { selectBlockCitations } from "./citationPresentation";
 
@@ -18,10 +18,6 @@ const emit = defineEmits<{ openSource: [citation: SourceCitation] }>();
 const citationBlock = computed(() => props.block.kind === "citations" ? props.block as CitationsBlockV1 : null);
 const visibleCitations = computed(() => selectBlockCitations(props.citations ?? [], props.block.citation_ids));
 const numbered = computed(() => citationBlock.value?.display === "numbered_list" && !props.compact);
-function sourceLabel(citation: SourceCitation): string {
-  const page = "page" in citation && citation.page ? ` · p.${citation.page}` : "";
-  return citationSourceTitle(citation) + page;
-}
 </script>
 
 <template>
@@ -30,7 +26,7 @@ function sourceLabel(citation: SourceCitation): string {
       <h2 :id="`${block.block_id}-title`">{{ block.label || "引用来源" }}</h2>
       <ol class="citation-list">
         <li v-for="citation in visibleCitations" :key="citation.citation_id">
-          <strong>{{ sourceLabel(citation) }}</strong>
+          <strong>{{ citationSourceLabel(citation) }}</strong>
           <p v-if="citationPreview(citation)">{{ citationPreview(citation) }}</p>
           <a v-if="citationWebUrl(citation)" :href="citationWebUrl(citation) ?? undefined" target="_blank" rel="noopener noreferrer">打开网页</a>
         </li>

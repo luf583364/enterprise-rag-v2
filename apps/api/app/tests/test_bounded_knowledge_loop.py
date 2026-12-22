@@ -121,18 +121,23 @@ async def test_missing_built_route_plan_cannot_fall_back_to_capability_io(monkey
 @pytest.mark.anyio
 @pytest.mark.parametrize("selection", ["skill_selection", "instruction_skill_selection"])
 async def test_knowledge_selection_cannot_enter_a_skill_before_routing(selection):
+    from fastapi import HTTPException
+
+    from app.api.chat import chat
     from app.domain.skill_runtime.manifest import SkillPinV1
     from app.schemas.chat import OfficeSkillSelectionV1, InstructionSkillSelectionV1
 
     pin = SkillPinV1(skill_id="synthetic.skill", revision=1, skill_version="1.0.0", content_hash="a"*64)
     selected = OfficeSkillSelectionV1(pin=pin) if selection == "skill_selection" else InstructionSkillSelectionV1(pin=pin)
     forbidden = Forbidden()
-    _, envelope, result = business_plan()
-    with pytest.raises(ValueError, match="GOAL_SELECTION_ROUTING_PREREQUISITE_MISSING"):
-        [event async for event in run_chat_stream(request().model_copy(update={selection:selected}),
-            query_envelope=envelope, route_plan_service=SimpleNamespace(plan=lambda **kwargs:result),
-            office_skill_chat=forbidden, instruction_skill_runtime=forbidden,
-            goal_selection_parent_consumer=lambda *_: None)]
+    settings = SimpleNamespace(flags=SimpleNamespace(
+        bounded_chat_agent_v1=True, attachment_shipment_continuation_v1=False, query_envelope_v1=True,
+    ))
+    with pytest.raises(HTTPException) as error:
+        await chat(request(**{selection: selected}), role="user", container=forbidden,
+                   settings=settings, principal=None)
+    assert error.value.status_code == 410
+    assert error.value.detail == {"code": "chat_skill_retired"}
     assert not forbidden.calls
 
 
@@ -308,6 +313,8 @@ async def test_cancel_after_knowledge_verification_cannot_execute_next_query(tmp
     assert not queries and not store.read(run).get("capability_results")
     assert not store.read(run)["files"] and not any(event.type == "answer_delta" for event in events)
     assert any(event.type == "error" and event.code == "AGENT_CANCELLED" for event in events)
+    assert store.read(run)["error"] == "AGENT_CANCELLED"
+    assert [event.type for event in events[-2:]] == ["error", "done"]
 
 
 @pytest.mark.parametrize("change", ["release", "removed_kb", "legacy", "unbound"])

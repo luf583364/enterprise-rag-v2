@@ -8,55 +8,43 @@ import { businessDisplayLabel } from "@/components/delivery/businessDisplay";
 import { rememberRenderedMarkdown } from "@/utils/copyPlainText";
 import { topicParagraphs, parseSafeMarkdown, type SafeMarkdownBlock } from "@/utils/safeMarkdown";
 
-const props = withDefaults(defineProps<{ content: string; allowTables?: boolean; streaming?: boolean; topicLayout?: boolean; readingLayout?: boolean }>(), { allowTables: true, streaming: false });
+const props = withDefaults(defineProps<{ content: string; allowTables?: boolean; streaming?: boolean; topicLayout?: boolean; verifiedSource?: boolean }>(), { allowTables: true, streaming: false });
 const root = ref<HTMLElement | null>(null);
 watchEffect(() => {
   if (root.value) rememberRenderedMarkdown(root.value, props.content);
 });
 const blocks = computed(() => {
-  const parsed = parseSafeMarkdown(props.content, props.streaming);
+  const parsed = parseSafeMarkdown(props.content, props.streaming, props.verifiedSource);
   if (!props.topicLayout) return parsed;
   return parsed.flatMap<SafeMarkdownBlock>(block => block.type === "paragraph"
     ? topicParagraphs(block.text).map(text => ({ ...block, text })) : [block]);
 });
 const SafeMath = defineAsyncComponent(() => import("./SafeMath.vue"));
 const SafeDiagram = defineAsyncComponent(() => import("./SafeDiagram.vue"));
-const sectionBlocks = computed(() => blocks.value.map(block => {
-  if (props.readingLayout && block.type === "list" && !block.ordered && block.items.length >= 2
-      && block.items.every(item => item.children?.length === 1 && !item.children[0].ordered
-        && item.children[0].items.length === 1 && !item.children[0].items[0].children)) {
-    return { type: "pairs" as const, rows: block.items
-      .map(item => ({ label: item.text, body: item.children![0].items[0].text })) };
-  }
-  return block;
-}));
 </script>
 
 <template>
-  <div ref="root" class="safe-markdown" :class="{ 'topic-prose': topicLayout }">
-    <template v-for="(block, index) in sectionBlocks" :key="`${block.type}-${index}`">
+  <div ref="root" class="safe-markdown" :class="{ 'topic-prose': topicLayout, 'is-streaming': streaming }">
+    <template v-for="(block, index) in blocks" :key="`${block.type}-${index}`">
       <SafeMath v-if="block.type === 'math'" :text="block.text" :source="block.source" display />
       <SafeDiagram v-else-if="block.type === 'diagram'" :source="block.text" />
       <pre v-else-if="block.type === 'code'" class="safe-markdown__code"><code>{{ block.text }}</code></pre>
-      <h2 v-else-if="block.type === 'heading' && block.level === 2">
+      <component :is="'h' + block.level" v-else-if="block.type === 'heading'">
         <SafeInlineText :text="block.text" />
-      </h2>
-      <h3 v-else-if="block.type === 'heading'">
-        <SafeInlineText :text="block.text" />
-      </h3>
+      </component>
       <p v-else-if="block.type === 'paragraph'">
         <SafeInlineText :text="block.text" />
       </p>
       <blockquote v-else-if="block.type === 'blockquote'">
         <SafeInlineText :text="block.text" />
       </blockquote>
-      <dl v-else-if="block.type === 'pairs'" class="reading-pairs">
-        <div v-for="(row, i) in block.rows" :key="i">
-          <dt><SafeInlineText :text="row.label" /></dt>
-          <dd><SafeInlineText :text="row.body" /></dd>
-        </div>
-      </dl>
       <SafeMarkdownList v-else-if="block.type === 'list'" :block="block" />
+      <div v-else-if="block.type === 'table' && allowTables && verifiedSource" class="verified-table">
+        <table>
+          <thead><tr><th v-for="(cell, i) in block.columns" :key="i" scope="col"><SafeInlineText :text="cell" /></th></tr></thead>
+          <tbody><tr v-for="(row, i) in block.rows" :key="i"><td v-for="(cell, j) in row" :key="j"><SafeInlineText :text="cell" /></td></tr></tbody>
+        </table>
+      </div>
       <DynamicResultTable
         v-else-if="block.type === 'table' && allowTables"
         :layout="block.columns.length <= 3 ? 'document' : 'data'"
@@ -101,13 +89,9 @@ const sectionBlocks = computed(() => blocks.value.map(block => {
 .safe-markdown h2:first-child {
   margin-top: 0;
 }
-.reading-pairs { margin: 0; border-bottom: var(--border-width) solid var(--c-border); }
-.reading-pairs > div { display: grid; gap: .25rem; border-top: var(--border-width) solid var(--c-border); padding: .68rem 0; }
-.reading-pairs dt { color: var(--c-brand-deep); font-weight: var(--weight-semibold); }
-.reading-pairs dd { margin: 0; }
-@container (min-width: 680px) {
-  .reading-pairs > div { grid-template-columns: minmax(10rem, 1fr) minmax(0, 4fr); gap: 1.25rem; }
-}
+.verified-table { overflow-x: auto; }
+.verified-table table { width: 100%; border-collapse: collapse; }
+.verified-table :is(th, td) { padding: .45em .7em; text-align: start; border-bottom: 1px solid var(--c-border); }
 
 .safe-markdown h3 {
   margin-top: 12px;

@@ -19,7 +19,7 @@ from app.domain.db.lf_order_detail import (
 from app.schemas.data_query_rules import DataQueryRuleDefinition
 
 
-def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, ...]:
+def published_sales_query_rules(profile=None, *, provider=False) -> tuple[DataQueryRuleDefinition, ...]:
     from app.application.data_services.lf_runtime_closure import (
         LF_SALES_BINDING_REF,
         LF_SALES_GATE_REF,
@@ -32,6 +32,7 @@ def published_sales_query_rules(profile=None) -> tuple[DataQueryRuleDefinition, 
         LF_SALES_PROFILE_REF,
         LF_SALES_BINDING_REF,
         LF_SALES_GATE_REF,
+        provider=provider,
     )
 
 
@@ -51,12 +52,17 @@ def published_logistics_query_rules(profile=None) -> tuple[DataQueryRuleDefiniti
     )
 
 
-def _published_query_rules(metric_ids, profile, profile_ref, binding_ref, gate_ref):
+def _published_query_rules(metric_ids, profile, profile_ref, binding_ref, gate_ref, *, provider=False):
     rules = []
     for metric_id in metric_ids:
         selection = select_lf_metric_request(metric_id)
         metric = lf_governed_metric_by_id(metric_id)
         sql_template, database_slot = lf_acceptance_execution_shape(selection.query_id)
+        shape = {"sql_template": sql_template, "database_slot": database_slot}
+        if provider and metric_id == "sales_amount_total":
+            from app.domain.analytics.sales_provider import ADAPTER_ID, PATH
+            shape = {"adapter": ADAPTER_ID, "operation": PATH, "version": "1",
+                     "approved_query_hash": canonical_sha256(sql_template)}
         rules.append(
             DataQueryRuleDefinition(
                 rule_id=metric_id,
@@ -71,9 +77,7 @@ def _published_query_rules(metric_ids, profile, profile_ref, binding_ref, gate_r
                         "metric": metric.model_dump(mode="json"),
                         "query_id": selection.query_id,
                         "query_version": "v1",
-                        "execution_shape_hash": canonical_sha256(
-                            {"sql_template": sql_template, "database_slot": database_slot}
-                        ),
+                        "execution_shape_hash": canonical_sha256(shape),
                         "profile": profile_ref.model_dump(mode="json"),
                         "binding": binding_ref.model_dump(mode="json"),
                         "quality_gate": gate_ref.model_dump(mode="json"),
@@ -111,6 +115,12 @@ class CurrentDataQueryRuleAccess:
         if not rule_ids:
             return
         self._check_session_rules(envelope, rule_ids, stage)
+
+    def require_period(self, envelope, rule_id):
+        from app.domain.analytics.period_dataset import PERIOD_RULES
+        if rule_id not in PERIOD_RULES:
+            raise PermissionError("period_rule_unknown")
+        return self._check_session_rules(envelope, (rule_id,), "tool")[0]
 
     def require_detail(self, envelope, rule_id: str, *, stage: str):
         if rule_id not in PROTECTED_DETAIL_RULES:
@@ -260,7 +270,8 @@ def configure_data_platform(container, settings, app_config) -> None:
         except Exception:
             # Missing optional source metadata must not stop unrelated RAG capabilities.
             profiles[source_id] = None
-    rules = published_sales_query_rules(profiles[LF_SALES_SOURCE_ID])
+    provider_enabled = getattr(settings.flags, "sales_provider_v1", False)
+    rules = published_sales_query_rules(profiles[LF_SALES_SOURCE_ID], provider=provider_enabled)
     if logistics_managed:
         rules += published_logistics_query_rules(
             profiles[LF_LOGISTICS_SOURCE_ID],
@@ -304,6 +315,28 @@ def configure_data_platform(container, settings, app_config) -> None:
         ),)
         container.driver_contact_executor = build_sql_executor(settings, app_config, query_catalog=contact_catalog)
         container.driver_contact_closure = closure
+    period_provider = None
+    period_ready = {}
+    if getattr(settings.flags, "period_data_snapshots_v1", False):
+        from app.domain.analytics.period_dataset import PERIOD_RULES
+        from app.infrastructure.db.period_metrics_provider import PeriodMetricsProvider
+        try:
+            period_provider = PeriodMetricsProvider(settings)
+        except (ValueError, TypeError, OSError):
+            import logging
+            logging.getLogger(__name__).warning("Period business endpoint configuration is unavailable")
+        for rule_id, (title, source, subject, unit) in PERIOD_RULES.items():
+            if source == LF_LOGISTICS_SOURCE_ID and not logistics_enabled:
+                continue
+            period_ready[rule_id] = period_provider is not None
+            rules += (DataQueryRuleDefinition(
+                rule_id=rule_id, source_id=source, display_name=title, metric_id=rule_id, query_id=rule_id,
+                source_version=settings.period_provider_binding,
+                definition_version_hash=canonical_sha256({
+                    "contract": "period-query.v1", "binding": settings.period_provider_binding,
+                    "endpoint": settings.period_provider_url, "rule": rule_id, "subject": subject, "unit": unit,
+                }),
+            ),)
     rule_ids = tuple(rule.rule_id for rule in rules)
     source_ids = tuple(
         source.source_id
@@ -326,6 +359,9 @@ def configure_data_platform(container, settings, app_config) -> None:
 
     def source_ready(source_id):
         query_id, slot_name = source_queries[source_id]
+        if provider_enabled and source_id == LF_SALES_SOURCE_ID:
+            return bool(source_id in source_ids and profiles[source_id] is not None
+                        and getattr(container, "sales_provider_client", None) is not None)
         slot = app_config.databases.get(slot_name)
         if slot_name == "express_db" and not logistics_enabled:
             return False
@@ -353,6 +389,12 @@ def configure_data_platform(container, settings, app_config) -> None:
         resolver,
         rules=rules,
         source_ready=source_ready,
+        rule_readiness={
+            **{r.rule_id: False for r in rules
+               if provider_enabled and r.source_id == LF_SALES_SOURCE_ID and r.rule_id != "sales_amount_total"},
+            **{r.rule_id: period_ready[r.rule_id] and r.source_id in source_ids
+               and container.governed_analytics_chat_primary is not None for r in rules if r.rule_id in period_ready},
+        },
     )
     container.data_query_audit = rule_store.record_access
     identities = IdentityStore(sessions)
@@ -364,6 +406,13 @@ def configure_data_platform(container, settings, app_config) -> None:
         logistics_managed=logistics_managed,
     )
     container.data_query_model_access = access
+    if period_provider is not None and container.governed_analytics_chat_primary is not None:
+        from app.application.execution.period_snapshot_query import PeriodSnapshotQuery
+        from app.infrastructure.persistence.period_snapshot_store import PeriodSnapshotStore
+        container.governed_analytics_chat_primary.attach_period_query(PeriodSnapshotQuery(
+            period_provider, PeriodSnapshotStore(sessions), settings.canonical_organization_id,
+            lambda: datetime.now(UTC), access.require_period,
+        ))
     if detail_enabled:
         from app.application.execution.lf_order_detail_execution import LfOrderDetailExecution
         from app.infrastructure.db.factory import build_sql_executor
@@ -385,6 +434,8 @@ def configure_data_platform(container, settings, app_config) -> None:
     ):
         container.governed_analytics_chat_primary.attach_query_access_guard(access)
         container.governed_analytics_tool.attach_query_access_guard(access.require_tool_input)
+        if getattr(container, "goal_descriptive_analytics_tool", None) is not None:
+            container.goal_descriptive_analytics_tool.attach_query_access_guard(access)
     if settings.flags.data_query_rule_access_v1 or history:
         routing = getattr(container, "goal_routing_service", None)
         if routing is not None:
@@ -395,6 +446,7 @@ def configure_data_platform(container, settings, app_config) -> None:
                     and settings.flags.sales_logistics_analytics_v1
                 ),
                 enable_logistics_projection=logistics_enabled,
+                goal_analytics_available=getattr(container, "goal_descriptive_analytics_tool", None) is not None,
             )
         historical = getattr(container, "historical_analysis_scope_revalidator", None)
         if historical is not None:

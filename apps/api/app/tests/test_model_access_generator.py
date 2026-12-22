@@ -240,7 +240,7 @@ def test_empty_structured_response_preserves_provider_finish_reason(text, reason
         model.complete(AttachmentSemanticCompletionRequest("proposal_map", "Return JSON", 64, 1000))
 
 
-@pytest.mark.parametrize("model_id", ["glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
+@pytest.mark.parametrize("model_id", ["glm-5.4", "glm-5.3", "glm-5.2", "glm-5.1", "future-model"])
 @pytest.mark.parametrize("method", ["generate", "stream_generate", "complete"])
 def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id, method):
     response = full_reply(text='{"ok":true}')
@@ -260,8 +260,12 @@ def test_model_protocol_is_shared_across_calls_without_changing_budget(model_id,
     assert result == '{"ok":true}'
     payload = client.calls[0][1]["payload"]
     assert payload["max_tokens"] == 64
-    assert payload["thinking"] == {"type": "enabled" if model_id == "glm-5.3" else "disabled"}
-    assert payload.get("reasoning_effort") == ("low" if model_id == "glm-5.3" else None)
+    thinking_only = model_id in {"glm-5.3", "glm-5.4"}
+    if model_id == "future-model":
+        assert "thinking" not in payload
+    else:
+        assert payload["thinking"] == {"type": "enabled" if thinking_only else "disabled"}
+    assert payload.get("reasoning_effort") == ("low" if thinking_only else None)
     assert len(client.calls) == 1
 
 

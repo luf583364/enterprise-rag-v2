@@ -31,11 +31,7 @@ async function loadPage(): Promise<void> {
 
 <template>
   <div>
-    <ConsolePageHeader
-      crumb="治理"
-      title="Query Catalog"
-      subtitle="受管查询白名单：意图识别命中后只能选用这里已审核的查询，参数由槽位绑定，不接受自由拼接的 SQL。"
-    >
+    <ConsolePageHeader title="Query Catalog">
       <template #actions>
         <StatusBadge tone="info">已发布查询</StatusBadge>
         <ConsoleRefreshButton :loading="pageState === 'loading'" @refresh="loadPage" />
@@ -60,10 +56,10 @@ async function loadPage(): Promise<void> {
         <table>
           <thead>
             <tr>
-              <th>Query ID</th>
-              <th>Type</th>
+              <th>查询 ID</th>
+              <th>类型</th>
               <th>说明</th>
-              <th>必填槽位</th>
+              <th>必填参数</th>
               <th>允许角色</th>
               <th>数据源</th>
             </tr>

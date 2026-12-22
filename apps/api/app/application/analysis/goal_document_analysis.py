@@ -1,6 +1,8 @@
 """Request-scoped knowledge Analysis for the new Goal path."""
 
 import time
+import re
+from decimal import Decimal
 from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_analysis
 from app.domain.evidence.freshness import (
@@ -11,6 +13,7 @@ from collections.abc import Callable
 
 from app.application.analysis.claim_verifier_v2 import SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
 from app.application.analysis.goal_analysis_handoff import verify_goal_exact_excerpt_claim
+from app.application.analysis.document_lookup import document_lookup, lookup_row_matches, metric_observations
 from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
@@ -21,9 +24,12 @@ from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.knowledge_coverage_feedback import KnowledgeCoverageFeedbackV1
 from app.domain.agent_run.knowledge_evidence_gap import RetainedEvidenceAssessmentV1
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.intent_taxonomy import bound_point_difference, document_field_lookup
 from app.domain.agent_run.analysis_candidates import CandidateClaimV1
 from app.domain.agent_run.analysis_verification import SemanticVerificationDecisionV1
 from app.domain.agent_run.claims import (
+    CalculationLineageV2,
+    ClaimScopeV2,
     ClaimRejectionV2,
     EvidenceReferenceV2,
     VerifiedClaimV2,
@@ -144,6 +150,13 @@ def analyze_goal_documents(
 
     results = []
     for entry, budget in zip(ready_entries, budgets, strict=True):
+        metric = bound_point_difference(entry.goal)
+        paired_fields = (
+            entry.goal.goal_type == "knowledge.question_answer"
+            and entry.goal.output_intent == "answer"
+            and entry.goal.document_answer_purpose == "document_content"
+            and document_field_lookup(entry.goal.standalone_query)
+        )
         if quality_v1:
             (check_active or _check_worker_active)()
             if _elapsed_ms(started, monotonic_clock_ns) >= request.budget.max_duration_ms:
@@ -163,18 +176,28 @@ def analyze_goal_documents(
                     elapsed_ms=0,
                 )
             )
-        elif entry.goal.output_intent == "comparison" and not document_synthesis_v1:
+        elif (
+            (entry.goal.output_intent == "comparison" or metric or paired_fields) and not document_synthesis_v1
+            or paired_fields and not fact_partial_delivery_v1
+        ):
             results.append(
                 _terminal_entry(
                     request,
                     entry,
-                    budget,
+                    None,
                     None,
                     outcome="failed",
                     reason_codes=("KNOWLEDGE_DOCUMENT_SYNTHESIS_DISABLED",),
                     elapsed_ms=0,
                 )
             )
+        elif metric:
+            results.append(_analyze_point_difference(request, entry, budget, metric))
+        elif paired_fields and not _has_distinct_field_sources(request, entry.goal):
+            results.append(_terminal_entry(
+                request, entry, None, None, outcome="refused",
+                reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",), elapsed_ms=0,
+            ))
         elif (
             fact_partial_delivery_v1
             and entry.goal.subjects
@@ -189,6 +212,7 @@ def analyze_goal_documents(
                     budget,
                     strategy,
                     verifier,
+                    paired_fields=paired_fields,
                     monotonic_clock_ns=monotonic_clock_ns,
                     quality_v1=quality_v1,
                     check_active=check_active,
@@ -226,10 +250,63 @@ def analyze_goal_documents(
     )
 
 
+def _metric_operand(items, subject, metric):
+    """Accept a single explicit observation, never a chart axis, range or forecast."""
+    values = {}
+    for item in items:
+        if (item.subject_refs != (subject.subject_id,)
+                or item.content.file_name != subject.display_label):
+            continue
+        for observation in metric_observations(item.content.text, metric):
+            value = re.search(r"([+-]?\d+(?:\.\d+)?)\s*[%％]$", observation)[1]
+            values.setdefault(Decimal(value), item)
+    return next(iter(values.items())) if len(values) == 1 else None
+
+
+def _analyze_point_difference(request, entry, budget, metric):
+    goal = entry.goal
+    items = tuple(i for i in request.evidence_view.items if i.goal_id == goal.goal_id)
+    inputs = tuple(_metric_operand(items, subject, metric) for subject in goal.subjects)
+    digest = canonical_sha256({"goal": canonical_sha256(goal), "evidence": [i.evidence_hash for i in items]})
+    if not all(inputs) or inputs[0][1].content.file_id == inputs[1][1].content.file_id:
+        return _terminal_entry(
+            request, entry, budget, digest, outcome="refused",
+            reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",), elapsed_ms=0,
+        )
+    (first, left), (second, right) = inputs
+    delta = second - first
+    direction = "高" if delta > 0 else "低"
+    difference = (
+        f"后者的{metric}比前者{direction} {abs(delta):f} 个百分点"
+        if delta else f"两份文档的{metric}相同，差值为 0 个百分点"
+    )
+    text = f"{difference}。前一份文档为 {first:f}%，后一份文档为 {second:f}%。"
+    if budget.max_comparison_cells < 2 or len(text.encode("utf-8")) > budget.max_output_tokens:
+        return _budget_failed_entry(request, entry)
+    calculation = CalculationLineageV2(
+        calculation_id="point-difference:" + digest[:24], formula_id="second_minus_first_percentage_points",
+        input_evidence_ids=(left.evidence_id, right.evidence_id), result=format(delta, "f"), unit="百分点",
+    )
+    claim = VerifiedClaimV2(
+        claim_id="calculated-claim:" + digest[:24], statement_kind="calculation", text=text,
+        calculation_ref=calculation.calculation_id,
+        scope=ClaimScopeV2(subject_refs=tuple(s.subject_id for s in goal.subjects)),
+        evidence_refs=tuple(EvidenceReferenceV2(
+            evidence_id=i.evidence_id, evidence_hash=i.evidence_hash, requirement_id=goal.requirement_id,
+        ) for i in (left, right)),
+        verification_reason_code="ANALYSIS_PERCENTAGE_POINT_DIFFERENCE_VERIFIED",
+    )
+    limited = any(is_undated_document_content(i.freshness, i.temporal_scope) for i in items)
+    return _result_entry(
+        request, entry, budget, digest, outcome="verified", verified_claims=(claim,),
+        calculations=(calculation,), limitation_codes=(DOCUMENT_CONTENT_DATE_UNREVIEWED,) if limited else (),
+        reason_codes=("GOAL_ANALYSIS_VERIFIED",), elapsed_ms=0,
+    )
+
+
 def _analyze_record_rows(request, entry, budget):
     """Verify exact cell projections from admitted rows, without another model."""
     from datetime import date
-    from app.domain.agent_run.claims import ClaimScopeV2
     from app.domain.generation.evidence_table import project_evidence_table
     from app.domain.retrieval.record_query import filter_record_rows, RecordQueryUnavailable
 
@@ -348,6 +425,59 @@ def _analyze_goal_entry(
         )
 
 
+def _verify_lookup(request, entry, budget, facts, started, clock):
+    """Verify literal spans or exact projections of admitted canonical row cells."""
+    claims = []
+    cells = 0
+    for item, value in facts:
+        scope = ClaimScopeV2(
+            subject_refs=item.subject_refs, entity_refs=item.entity_refs,
+            period_start=item.temporal_scope.period_start, period_end=item.temporal_scope.period_end,
+            data_as_of=item.freshness.data_as_of,
+        )
+        text = value if isinstance(value, str) else value.text
+        claim_id = "lookup:" + canonical_sha256((item.evidence_hash, text))[:24]
+        if isinstance(value, str):
+            claim = verify_goal_exact_excerpt_claim(
+                request, entry.goal.requirement_id, CandidateClaimV1(
+                    claim_id=claim_id, statement_kind="fact", text=text, scope=scope,
+                    verification_mode="exact_excerpt", evidence_ids=(item.evidence_id,),
+                ),
+            )
+        else:
+            cells += len(value.cells)
+            if not lookup_row_matches(item, value):
+                break
+            claim = VerifiedClaimV2(
+                claim_id=claim_id, statement_kind="fact", text=text, scope=scope,
+                evidence_refs=(EvidenceReferenceV2(
+                    evidence_id=item.evidence_id, evidence_hash=item.evidence_hash,
+                    requirement_id=item.requirement_id,
+                ),),
+                verification_reason_code="ANALYSIS_RECORD_ROW_VERIFIED",
+            )
+        if isinstance(claim, ClaimRejectionV2):
+            break
+        claims.append(claim)
+    elapsed = _elapsed_ms(started, clock)
+    if (len(claims) > budget.max_claims or cells > budget.max_comparison_cells
+            or sum(len(c.text.encode("utf-8")) for c in claims) > budget.max_output_tokens
+            or elapsed >= budget.max_duration_ms):
+        return _budget_failed_entry(request, entry)
+    if len(claims) != len(facts):
+        return _terminal_entry(
+            request, entry, budget, None, outcome="refused",
+            reason_codes=("ANALYSIS_EXCERPT_OR_SCOPE_NOT_BACKED",), elapsed_ms=elapsed,
+        )
+    limited = any(is_undated_document_content(i.freshness, i.temporal_scope) for i, _ in facts)
+    return _result_entry(
+        request, entry, budget, canonical_sha256([c.claim_id for c in claims]),
+        outcome="verified", verified_claims=tuple(claims),
+        limitation_codes=(DOCUMENT_CONTENT_DATE_UNREVIEWED,) if limited else (),
+        reason_codes=("GOAL_ANALYSIS_VERIFIED",), elapsed_ms=elapsed,
+    )
+
+
 def _analyze_goal_entry_impl(
     request,
     entry,
@@ -357,6 +487,7 @@ def _analyze_goal_entry_impl(
     *,
     subject_clarification_v1=True,
     subject_id=None,
+    paired_prior: tuple[VerifiedClaimV2, ...] | None = None,
     quality_v1=False,
     document_synthesis=False,
     coverage_consumer=None,
@@ -365,6 +496,9 @@ def _analyze_goal_entry_impl(
 ):
     results = []
     goal_started = monotonic_clock_ns()
+    if subject_id is not None and (facts := document_lookup(request)):
+        facts = tuple(pair for pair in facts if pair[0].subject_refs == (subject_id,))
+        return _verify_lookup(request, entry, budget, facts, goal_started, monotonic_clock_ns)
     candidates = strategy.propose_goal(
         request,
         entry.goal.requirement_id,
@@ -448,17 +582,35 @@ def _analyze_goal_entry_impl(
         verified = []
         reasons = (*reasons, "KNOWLEDGE_SUBJECT_ANSWER_INCOMPLETE")
     coverage_limitations = ()
-    if quality_v1 and verified:
+    if quality_v1 and verified and paired_prior is not None:
+        # The first document contributes verified facts only. Use the second
+        # document's existing coverage slot for the complete, source-bound pair.
+        if paired_prior and not rejected:
+            coverage_reason = verifier.assess_paired_coverage(
+                request, entry, paired_prior, tuple(verified)
+            )
+            if coverage_reason:
+                reasons = (coverage_reason,)
+                verified = []
+    elif quality_v1 and verified:
+        missing_codes = []
+
+        def report_coverage(feedback):
+            missing_codes.extend(point.missing_code for point in entry.goal.overview_points
+                                 if point in feedback.missing_dimension_ids)
+            if coverage_consumer is not None:
+                coverage_consumer(feedback)
+
         coverage_reason = verifier.assess_goal_coverage(
             request,
             entry,
             tuple(verified),
             subject_id=subject_id,
             **({"document_synthesis": True} if document_synthesis else {}),
-            **({"feedback_consumer": coverage_consumer}
-               if coverage_consumer is not None and not rejected else {}),
+            **({"feedback_consumer": report_coverage}
+               if entry.goal.overview_points or (coverage_consumer is not None and not rejected) else {}),
             **({"evidence_gap_consumer": evidence_gap_consumer}
-               if evidence_gap_consumer is not None and not rejected else {}),
+               if evidence_gap_consumer is not None and (not rejected or entry.goal.overview_points) else {}),
         )
         if coverage_reason:
             reasons = tuple(dict.fromkeys((*reasons, coverage_reason)))
@@ -466,7 +618,8 @@ def _analyze_goal_entry_impl(
                 coverage_reason == "KNOWLEDGE_ANSWER_INCOMPLETE"
                 and entry.directive.completeness_policy == "allow_limited"
             ):
-                coverage_limitations = (coverage_reason,)
+                coverage_limitations = (coverage_reason, *missing_codes)
+                reasons = (*reasons, *missing_codes)
             else:
                 verified = []
     if verified:
@@ -521,6 +674,23 @@ def _analyze_goal_entry_impl(
     return results[0]
 
 
+def _has_distinct_field_sources(request, goal) -> bool:
+    """Each subject must map to exactly one separately admitted document."""
+    if len(goal.subjects) != 2 or goal.depends_on_goal_ids:
+        return False
+    labels = {(subject.subject_id,): subject.display_label for subject in goal.subjects}
+    files = {}
+    for item in request.evidence_view.items:
+        if item.goal_id != goal.goal_id:
+            continue
+        file_id = item.content.file_id
+        if (not file_id or item.subject_refs not in labels
+                or labels[item.subject_refs] != item.content.file_name
+                or files.setdefault(item.subject_refs, file_id) != file_id):
+            return False
+    return len(set(files.values())) == 2
+
+
 def _analyze_subjects(
     request,
     entry,
@@ -529,6 +699,7 @@ def _analyze_subjects(
     verifier,
     *,
     monotonic_clock_ns,
+    paired_fields=None,
     quality_v1=False,
     check_active=None,
     coverage_consumer=None,
@@ -541,6 +712,10 @@ def _analyze_subjects(
     except ValueError:
         return _budget_failed_entry(request, entry)
     parts, subjects = [], []
+    scope_codes = {
+        "fields": ("DOCUMENT_EXCERPT_FIELDS_VERIFIED",),
+        "measurement": ("DOCUMENT_EXCERPT_FIELDS_VERIFIED", "DOCUMENT_MEASUREMENT_UNCONFIRMED"),
+    }.get(paired_fields, ())
     for subject, subject_budget in zip(entry.goal.subjects, budgets, strict=True):
         part = _analyze_goal_entry(
             request,
@@ -549,6 +724,7 @@ def _analyze_subjects(
             strategy,
             verifier,
             subject_id=subject.subject_id,
+            paired_prior=(parts[0].verified_claims if parts else ()) if paired_fields else None,
             monotonic_clock_ns=monotonic_clock_ns,
             quality_v1=quality_v1,
             check_active=check_active,
@@ -559,6 +735,12 @@ def _analyze_subjects(
         # Only the explicit no-fact result is insufficiency. A rejected Claim,
         # malformed model output, scope mismatch or timeout is never relabelled.
         missing = part.reason_codes == ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",)
+        if paired_fields and (missing or "KNOWLEDGE_ANSWER_INCOMPLETE" in part.limitation_codes):
+            return _terminal_entry(
+                request, entry, budget, canonical_sha256([p.candidate_set_hash for p in parts]),
+                outcome="refused", reason_codes=("KNOWLEDGE_ANSWER_INCOMPLETE",),
+                elapsed_ms=_elapsed_ms(started, monotonic_clock_ns),
+            )
         if not missing and (part.outcome != "verified" or part.rejected_claims):
             return GoalAnalysisResultV3(
                 **{
@@ -576,7 +758,7 @@ def _analyze_subjects(
                 display_label=subject.display_label,
                 outcome="insufficient" if missing else "verified",
                 verified_claim_ids=tuple(c.claim_id for c in part.verified_claims),
-                reason_codes=part.reason_codes,
+                reason_codes=part.reason_codes + scope_codes,
             )
         )
     values = parts[0].model_dump()

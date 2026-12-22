@@ -12,6 +12,7 @@ import UserRoleAssignmentsDialog from "@/modules/console/components/authorizatio
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 import type { AuthorizationRoleReference } from "@/types/authorization";
 import type {
   CapabilityKey,
@@ -63,6 +64,7 @@ interface DepartmentTreeItem {
 type LifecycleAction = "deactivate" | "reactivate" | "archive" | "restore";
 
 const auth = useAuthStore();
+const ask = useAppDialog();
 const router = useRouter();
 
 const emptyDirectory = (): UserDirectoryResponse => ({
@@ -331,7 +333,11 @@ async function saveDepartment(): Promise<void> {
 
 async function deactivateDepartment(department: Department): Promise<void> {
   if (!canManageDepartments.value) return;
-  if (!window.confirm(`确认停用部门“${department.display_name}”吗？这会停用组织目录节点，并保留既有关系记录。`)) return;
+  const confirmed = await ask({
+    title: "停用部门", message: `确定停用“${department.display_name}”吗？已有关系记录将保留。`,
+    danger: true, confirmLabel: "停用部门",
+  });
+  if (!confirmed || !canManageDepartments.value) return;
   savingDepartment.value = true;
   departmentError.value = "";
   try {
@@ -640,7 +646,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
 <template>
   <section class="user-page">
-    <ConsolePageHeader crumb="组织与权限 / 人员管理" title="人员管理" subtitle="维护人员档案、角色与账号状态。">
+    <ConsolePageHeader title="人员管理">
       <template #actions>
         <button v-if="canReadDepartments" class="ghost" type="button" @click="openDepartmentManager"><Building2 :size="16" />部门目录</button>
         <button v-if="auth.hasCapability('identity.user.create')" class="primary" type="button" @click="openCreate"><Plus :size="16" />新增人员</button>
@@ -672,7 +678,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
         </button>
       </div>
 
-      <p class="table-hint">左右滑动查看完整人员信息与操作</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="人员列表">
         <table aria-label="人员目录" :aria-busy="loading">
           <colgroup><col class="person-col"><col class="roles-col"><col class="department-col"><col class="email-col"><col class="status-col"><col class="login-col"><col class="actions-col"></colgroup>
@@ -710,12 +715,11 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
       </footer>
     </section>
 
-    <p class="access-hint"><ShieldCheck :size="16" aria-hidden="true" />操作范围以当前权限为准；部门归属不等于资源访问授权。</p>
     <UserRoleAssignmentsDialog v-if="roleTarget" :key="roleTarget.user_id" :user="roleTarget" @close="closeRoleManagement" @changed="roleAssignmentsChanged" />
 
     <div v-if="lifecycleTarget && lifecycleAction" class="modal-backdrop" @click.self="lifecycleTarget = null">
       <form class="modal compact" @submit.prevent="submitLifecycle">
-        <header><div><p class="eyebrow">ACCOUNT LIFECYCLE</p><h2>{{ lifecycleLabels[lifecycleAction] }}</h2></div><button type="button" @click="lifecycleTarget = null"><X :size="18" /></button></header>
+        <header><div><h2>{{ lifecycleLabels[lifecycleAction] }}</h2></div><button type="button" @click="lifecycleTarget = null"><X :size="18" /></button></header>
         <p class="modal-copy">
           目标账号：<strong>@{{ lifecycleTarget.username }}</strong>。停用和归档会立即撤销现有会话；恢复只回到“已停用”，不会直接启用。
         </p>
@@ -728,9 +732,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
       <form class="modal compact purge-modal" @submit.prevent="submitPurge">
         <header>
           <div>
-            <p class="eyebrow" :class="{ 'danger-copy': purgeEligibility?.eligible }">
-              {{ purgeEligibility?.eligible ? "PERMANENT PURGE" : "ACCOUNT RETENTION" }}
-            </p>
             <h2>{{ purgeChecking ? "检查清除资格" : purgeEligibility?.eligible ? "永久清除账号" : "此账号需要保留" }}</h2>
           </div>
           <button type="button" aria-label="关闭" @click="purgeTarget = null"><X :size="18" /></button>
@@ -772,7 +773,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
     <div v-if="editorOpen" class="modal-backdrop" @click.self="editorOpen = false">
       <form class="modal" @submit.prevent="saveUser">
-        <header><div><p class="eyebrow">{{ editing ? "EDIT MEMBER" : "NEW MEMBER" }}</p><h2>{{ editing ? "编辑人员" : "新增人员" }}</h2></div><button type="button" @click="editorOpen = false"><X :size="18" /></button></header>
+        <header><div><h2>{{ editing ? "编辑人员" : "新增人员" }}</h2></div><button type="button" @click="editorOpen = false"><X :size="18" /></button></header>
         <div class="form-grid">
           <label><span>登录账号</span><input v-model="form.username" :disabled="Boolean(editing)" autocomplete="off" placeholder="例如 zhangsan"></label>
           <label><span>显示姓名</span><input v-model="form.display_name" placeholder="人员真实姓名"></label>
@@ -798,11 +799,9 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
             <small v-if="selectedDepartment" class="field-help">
               {{ selectedDepartment.department_code }} · {{ departmentStatusLabels[selectedDepartment.status] }}
             </small>
-            <small v-else class="field-help">未分配主部门时，不会建立 V1 主部门绑定。</small>
           </label>
           <label class="wide"><span>邮箱</span><input v-model="form.email" type="email" placeholder="选填"></label>
         </div>
-        <aside><ShieldCheck :size="16" /><span>PRIMARY 仅保留现有 V1 主部门绑定。部门关系本身不会自动产生知识库访问权限。</span></aside>
         <footer><button type="button" class="ghost" @click="editorOpen = false">取消</button><button type="submit" class="primary" :disabled="!canSave">{{ saving ? "正在保存…" : "保存" }}</button></footer>
       </form>
     </div>
@@ -810,7 +809,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     <div v-if="departmentManagerOpen" class="modal-backdrop" @click.self="departmentManagerOpen = false">
       <section class="modal department-modal" aria-label="规范部门目录">
         <header>
-          <div><p class="eyebrow">CANONICAL DEPARTMENTS</p><h2>规范部门目录</h2></div>
+          <div><h2>规范部门目录</h2></div>
           <button type="button" @click="departmentManagerOpen = false"><X :size="18" /></button>
         </header>
 
@@ -842,9 +841,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 
           <form v-if="canManageDepartments" class="department-editor" @submit.prevent="saveDepartment">
             <div>
-              <p class="eyebrow">{{ departmentEditing ? "EDIT DEPARTMENT" : "NEW DEPARTMENT" }}</p>
               <h3>{{ departmentEditing ? "编辑部门" : "创建部门" }}</h3>
-              <p>部门编码是稳定业务标识，名称用于界面展示。</p>
             </div>
             <label><span>部门编码</span><input v-model="departmentForm.department_code" maxlength="64" placeholder="例如 HR" autocomplete="off"></label>
             <label><span>部门名称</span><input v-model="departmentForm.display_name" maxlength="128" placeholder="例如 人力资源部"></label>
@@ -865,7 +862,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
               />
             </label>
             <p v-if="departmentError" class="department-form-error" role="alert">{{ departmentError }}</p>
-            <aside><ShieldCheck :size="16" /><span>只有使用中的部门可以被选为主部门或登记组织关系；资源授权仍由现有 V1 授予链独立决定。</span></aside>
             <footer>
               <button
                 v-if="departmentEditing?.status === 'ACTIVE'"
@@ -883,7 +879,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           </form>
           <section v-else class="department-editor" aria-label="部门目录只读说明">
             <div>
-              <p class="eyebrow">READ ONLY</p>
               <h3>部门目录为只读</h3>
               <p>当前账号可以查看规范部门，但没有维护部门的功能权限。</p>
             </div>
@@ -895,14 +890,13 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
     <div v-if="membershipTarget" class="modal-backdrop" @click.self="membershipTarget = null">
       <section class="modal membership-modal" aria-label="组织关系管理">
         <header>
-          <div><p class="eyebrow">ORGANIZATION MEMBERSHIPS</p><h2>{{ membershipTarget.display_name }} 的组织关系</h2></div>
+          <div><h2>{{ membershipTarget.display_name }} 的组织关系</h2></div>
           <button type="button" @click="membershipTarget = null"><X :size="18" /></button>
         </header>
-        <aside class="membership-boundary"><ShieldCheck :size="16" /><span>这里仅维护部门关系、有效期和生命周期。PRIMARY 保留现有 V1 部门绑定；PRIMARY、SECONDARY 和 access_enabled 都不会自动授予知识库访问权限。</span></aside>
         <p v-if="membershipError" class="department-form-error" role="alert">{{ membershipError }}</p>
         <div class="membership-workspace">
           <section class="membership-list" aria-label="当前组织关系">
-            <div class="department-list-head"><div><strong>已登记关系</strong><small>{{ memberships.length }} 条记录 · 停用关系保留审计轨迹</small></div></div>
+            <div class="department-list-head"><div><strong>已登记关系</strong><small>{{ memberships.length }} 条记录</small></div></div>
             <p v-if="membershipLoading" class="department-empty">正在加载组织关系…</p>
             <button
               v-for="membership in memberships"
@@ -925,9 +919,7 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
           </section>
           <form v-if="canManageMemberships" class="department-editor membership-editor" @submit.prevent="saveMembership">
             <div>
-              <p class="eyebrow">{{ membershipEditing ? "EDIT MEMBERSHIP" : "NEW MEMBERSHIP" }}</p>
               <h3>{{ membershipEditing ? "编辑组织关系" : "新增组织关系" }}</h3>
-              <p>停用关系用于生命周期留痕，不删除既有记录。</p>
             </div>
             <label><span>部门</span><AppSelect v-model="membershipForm.department_id" :options="departmentOptions.filter((option) => option.value)" :disabled="Boolean(membershipEditing)" aria-label="关系部门" /></label>
             <label>
@@ -938,21 +930,20 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
               <span>生命周期</span>
               <AppSelect v-model="membershipForm.status" :options="[{ value: 'ACTIVE', label: '使用中' }, { value: 'INACTIVE', label: '已停用' }]" aria-label="关系状态" />
             </label>
-            <label class="toggle-label"><input v-model="membershipForm.access_enabled" type="checkbox"><span>记录 access_enabled 组织标记</span></label>
-            <small class="field-help wide-help">此标记仅由后端记录；本界面不将它解释为任何资源、知识库或 ScopeGrant 权限。</small>
+            <label class="toggle-label"><input v-model="membershipForm.access_enabled" type="checkbox"><span>组织访问标记（不授予资源权限）</span></label>
             <label><span>有效开始</span><AppDatePicker v-model="membershipForm.valid_from" with-time aria-label="有效开始" /></label>
             <label><span>有效结束</span><AppDatePicker v-model="membershipForm.valid_until" with-time aria-label="有效结束" /></label>
             <label class="wide"><span>变更原因</span><input v-model="membershipForm.assign_reason" maxlength="256" placeholder="至少 3 个字符，用于审计"></label>
             <footer><button v-if="membershipEditing" class="ghost" type="button" @click="resetMembershipForm">新建关系</button><button class="primary" type="submit" :disabled="!canSaveMembership">{{ membershipSaving ? "保存中…" : membershipEditing ? "保存关系" : "创建关系" }}</button></footer>
           </form>
-          <section v-else class="department-editor" aria-label="组织关系只读说明"><div><p class="eyebrow">READ ONLY</p><h3>组织关系为只读</h3><p>当前账号可查看组织关系，但没有分配或修改组织关系的功能权限。</p></div></section>
+          <section v-else class="department-editor" aria-label="组织关系只读说明"><div><h3>组织关系为只读</h3><p>当前账号可查看组织关系，但没有分配或修改组织关系的功能权限。</p></div></section>
         </div>
       </section>
     </div>
 
     <div v-if="resetTarget" class="modal-backdrop" @click.self="resetTarget = null">
       <form class="modal compact" @submit.prevent="submitReset">
-        <header><div><p class="eyebrow">PASSWORD RESET</p><h2>重置 {{ resetTarget.display_name }} 的密码</h2></div><button type="button" @click="resetTarget = null"><X :size="18" /></button></header>
+        <header><div><h2>重置 {{ resetTarget.display_name }} 的密码</h2></div><button type="button" @click="resetTarget = null"><X :size="18" /></button></header>
         <p class="modal-copy">提交后，该账号的所有现有登录会话会立即失效，并在下次登录时要求修改临时密码。</p>
         <label><span>新临时密码</span><input v-model="resetPassword" type="password" autocomplete="new-password" placeholder="至少 10 位"></label>
         <footer><button type="button" class="ghost" @click="resetTarget = null">取消</button><button type="submit" class="primary" :disabled="resetPassword.length < 10 || saving">确认重置</button></footer>
@@ -964,7 +955,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 <style scoped>
 
 .user-page { display: grid; width: 100%; min-width: 0; margin-inline: auto; gap: var(--console-section-gap); }
-.eyebrow { color: var(--console-primary-ink) !important; font-size: 10px !important; font-weight: 800; letter-spacing: .12em; }
 .primary,.ghost { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 38px; padding: 0 14px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
 .primary { border: 1px solid transparent; background: var(--console-primary); color: var(--c-on-brand); }
 .primary:hover:not(:disabled) { background: var(--console-primary-active); }
@@ -1032,8 +1022,6 @@ function messageFor(caught: unknown): string { return caught instanceof Identity
 .pagination div { display: flex; gap: 6px; }
 .pagination button { min-height: 30px; padding: 0 10px; border: var(--border-width) solid var(--console-border); border-radius: 7px; background: var(--console-card-bg); color: var(--console-text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
 .pagination button:disabled { opacity: .4; cursor: not-allowed; }
-.access-hint { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 0 4px; color: var(--console-text-secondary); font-size: 12px; line-height: 1.6; }
-.access-hint svg { flex: none; margin-top: 2px; }
 .modal-backdrop { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; background: rgba(26,28,25,.36);  }.modal { display: grid; gap: 18px; width: min(620px,100%); max-height: calc(100vh - 48px); overflow: auto; padding: 25px; border: 1px solid rgba(255,255,255,.8); border-radius: 14px; background: var(--console-card-bg); box-shadow: 0 28px 80px rgba(23,24,22,.24); }.modal.compact { width: min(470px,100%); }.modal header { display: flex; justify-content: space-between; align-items: start; }.modal h2 { margin: 3px 0 0; font-family: var(--font-display); font-size: 22px; }.modal header > button { display: grid; place-items: center; width: 30px; height: 30px; border: 0; border-radius: 7px; background: var(--console-page-bg); color: var(--console-text-secondary); }.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }.form-grid .wide { grid-column: 1 / -1; }.modal label { display: grid; gap: 7px; color: var(--console-text-secondary); font-size: 12px; font-weight: 650; }.modal input { height: 39px; }.modal select:focus { border-color: var(--console-primary-ink); box-shadow: 0 0 0 3px rgba(var(--c-brand-rgb), .1); }.modal aside { display: flex; gap: 8px; padding: 10px; border-radius: 8px; background: var(--console-primary-soft); color: var(--console-primary-ink); font-size: 11px; line-height: 1.6; }.modal aside svg { flex: none; }.modal footer { display: flex; justify-content: flex-end; gap: 8px; padding-top: 3px; }.modal-copy { margin: 0; color: var(--console-text-secondary); font-size: 12px; line-height: 1.7; }
 .department-cell.unassigned > span { color: var(--console-warning); }
 .field-help { color: var(--console-text-muted); font-size: 10px; font-weight: 500; line-height: 1.45; }

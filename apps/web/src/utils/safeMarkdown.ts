@@ -14,7 +14,7 @@ export interface MarkdownListItem {
 export type MarkdownListBlock = { type: "list"; ordered: boolean; start?: number; items: MarkdownListItem[] };
 
 export type SafeMarkdownBlock =
-  | { type: "heading"; level: 2 | 3; text: string }
+  | { type: "heading"; level: number; text: string }
   | { type: "paragraph"; text: string }
   | { type: "blockquote"; text: string }
   | MarkdownListBlock
@@ -26,14 +26,16 @@ export type SafeMarkdownBlock =
 
 const LIST_RE = /^(\s*)([-+*]|\d{1,9}[.)])\s+(.+)$/;
 const HEADING_RE = /^(#{1,3})\s+(.+)$/;
+const SOURCE_HEADING_RE = /^(#{1,6})\s+(.+)$/;
 const STANDALONE_STRONG_RE = /^\*\*(.+?)\*\*\s*[:：]?$/;
 const RULE_RE = /^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/;
 const MATH_START_RE = /^\s*(\$\$|\\\[)/;
 const FENCE_RE = /^\s{0,3}(`{3,}|~{3,})/;
+const CITATION_TAIL_RE = /^(?:〔\d{1,3}〕\s*)+$/;
 const REPORT_ARTIFACT_LINK_RE = /^\/api\/reports\/goal-artifacts\/goal-report-[0-9a-f]{32}\/(?:preview|export\?format=html)$/;
 const AGENT_ARTIFACT_LINK_RE = /^\/api\/chat\/agent-runs\/[0-9a-f]{64}\/files\/(?:analysis|extracted|query-[0-9a-f]{24})$/;
 
-export function parseSafeMarkdown(content: string, streaming = false): SafeMarkdownBlock[] {
+export function parseSafeMarkdown(content: string, streaming = false, verifiedSource = false): SafeMarkdownBlock[] {
   const lines = String(content || "").split(/\r?\n/);
   const blocks: SafeMarkdownBlock[] = [];
   let index = 0;
@@ -47,6 +49,13 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
 
     // A partial marker must not create a paragraph that disappears on the next tick.
     if (streaming && index === lines.length - 1 && isPendingBlockLine(line)) break;
+
+    const trimmed = line.trim();
+    if (verifiedSource && CITATION_TAIL_RE.test(trimmed)
+      && attachCitationTail(blocks.at(-1), trimmed)) {
+      index += 1;
+      continue;
+    }
 
     const fence = line.match(FENCE_RE);
     if (fence) {
@@ -83,7 +92,8 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
     }
 
     if (isMarkdownTableStart(lines, index)) {
-      const columns = splitTableRow(line).map(plainTextFromMarkdown);
+      const cells = (row: string) => verifiedSource ? splitTableRow(row) : splitTableRow(row).map(plainTextFromMarkdown);
+      const columns = cells(line);
       index += 2;
       const rows: string[][] = [];
       while (index < lines.length && isPipeRow(lines[index])) {
@@ -91,7 +101,7 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
           index += 1;
           break;
         }
-        rows.push(splitTableRow(lines[index]).map(plainTextFromMarkdown));
+        rows.push(cells(lines[index]));
         index += 1;
       }
       blocks.push({ type: "table", columns, rows });
@@ -102,18 +112,18 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
       break;
     }
 
-    const heading = line.trim().match(HEADING_RE);
+    const heading = line.trim().match(verifiedSource ? SOURCE_HEADING_RE : HEADING_RE);
     if (heading) {
       blocks.push({
         type: "heading",
-        level: heading[1].length <= 2 ? 2 : 3,
-        text: normalizeHeading(heading[2]),
+        level: verifiedSource ? heading[1].length : Math.max(2, heading[1].length),
+        text: verifiedSource ? heading[2] : normalizeHeading(heading[2]),
       });
       index += 1;
       continue;
     }
 
-    const standaloneStrong = line.trim().match(STANDALONE_STRONG_RE);
+    const standaloneStrong = !verifiedSource && line.trim().match(STANDALONE_STRONG_RE);
     if (standaloneStrong) {
       blocks.push({ type: "heading", level: 2, text: normalizeHeading(standaloneStrong[1]) });
       index += 1;
@@ -146,7 +156,7 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
 
     const paragraph: string[] = [line.trim()];
     index += 1;
-    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index)
+    while (index < lines.length && lines[index].trim() && !startsBlock(lines, index, verifiedSource)
       && !(streaming && index === lines.length - 1 && isPendingBlockLine(lines[index]))) {
       paragraph.push(lines[index].trim());
       index += 1;
@@ -155,6 +165,30 @@ export function parseSafeMarkdown(content: string, streaming = false): SafeMarkd
   }
 
   return blocks;
+}
+
+function attachCitationTail(block: SafeMarkdownBlock | undefined, refs: string): boolean {
+  // Keep the reference with the preceding text when the line wraps.
+  const tail = "\u2060" + refs.replace(/〕\s*〔/g, "〕\u2060〔");
+  if (block?.type === "paragraph" || block?.type === "blockquote") {
+    block.text += tail;
+    return true;
+  }
+  if (block?.type === "table") {
+    const cells = block.rows.at(-1) ?? block.columns;
+    if (!cells.length) return false;
+    cells[cells.length - 1] += tail;
+    return true;
+  }
+  if (block?.type === "list") {
+    const item = block.items.at(-1);
+    if (!item) return false;
+    const nested = item.children?.at(-1);
+    if (nested) return attachCitationTail(nested, refs);
+    item.text += tail;
+    return true;
+  }
+  return false;
 }
 
 function parseList(lines: string[], index: number, first: RegExpMatchArray, depth = 0): [MarkdownListBlock, number] {
@@ -247,12 +281,13 @@ export function plainTextFromMarkdown(content: string): string {
     .trim();
 }
 
-function startsBlock(lines: string[], index: number): boolean {
+function startsBlock(lines: string[], index: number, verifiedSource: boolean): boolean {
   const value = lines[index];
   return (
+    (verifiedSource && CITATION_TAIL_RE.test(value.trim())) ||
     isMarkdownTableStart(lines, index) ||
-    HEADING_RE.test(value.trim()) ||
-    STANDALONE_STRONG_RE.test(value.trim()) ||
+    (verifiedSource ? SOURCE_HEADING_RE : HEADING_RE).test(value.trim()) ||
+    (!verifiedSource && STANDALONE_STRONG_RE.test(value.trim())) ||
     RULE_RE.test(value) ||
     value.trimStart().startsWith(">") ||
     LIST_RE.test(value) ||

@@ -15,7 +15,9 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from app.domain.retrieval.business_terms import mask_distinct_terms, matches_term, query_qualifiers
+from app.domain.retrieval.business_terms import (
+    mask_distinct_terms, matches_term, qualifier_pairs, query_qualifiers, question_qualifiers,
+)
 from app.domain.retrieval.request_context import RetrievalRequestContext
 
 
@@ -60,16 +62,36 @@ def term_candidates(
     records: Iterable[VectorRecord], query: str, terms: tuple[str, ...], top_k: int
 ) -> list[ScoredRecord]:
     qualifiers = query_qualifiers(query, terms).casefold()
-    pairs = {pair for a, b in zip(qualifiers, qualifiers[1:]) if (pair := a + b).isalnum()}
+    pairs = qualifier_pairs(qualifiers)
+    matched = {}
     scored = []
     for record in records:
         text = mask_distinct_terms(record.text, record.metadata.get("kb_id", "")).casefold()
         if matches_term(text, terms):
             heading = text.partition("\n")[0]
-            overlap = sum(pair in text for pair in pairs) / max(1, len(pairs))
+            matched[record.id] = {pair for pair in pairs if pair in text}
+            overlap = len(matched[record.id]) / max(1, len(pairs))
             score = overlap + (0.1 if matches_term(heading, terms) else 0.0)
             scored.append(ScoredRecord(record=record, score=score))
     scored.sort(key=lambda hit: (-hit.score, hit.record.id))
+    # Keep the best overall term hit. Use remaining slots for explicit
+    # questions whose qualifiers it missed, without changing any scores.
+    parts = question_qualifiers(qualifiers)
+    if len(parts) > 1 and top_k > 1 and len(scored) > 1:
+        selected = [scored[0]]
+        covered = matched[scored[0].record.id].copy()
+        while len(selected) < min(top_k, len(parts)):
+            def gain(hit: ScoredRecord) -> float:
+                extra = matched[hit.record.id] - covered
+                return max(len(extra & part) / max(1, len(part)) for part in parts)
+
+            best = max(scored, key=gain)
+            if not gain(best):
+                break
+            selected.append(best)
+            covered.update(matched[best.record.id])
+        chosen = {hit.record.id for hit in selected}
+        scored = selected + [hit for hit in scored if hit.record.id not in chosen]
     return scored[:top_k]
 
 

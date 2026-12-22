@@ -811,9 +811,11 @@ def test_chat_multi_document_goal_refuses_unknown_freshness(tmp_path, monkeypatc
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
 
 
+@pytest.mark.parametrize("structured", [False, True])
 def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
     tmp_path,
     monkeypatch,
+    structured,
 ):
     import app.application.conversation.chat_service as chat_service
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -907,11 +909,13 @@ def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
 
     monkeypatch.setattr(chat_service, "datetime", _FixtureDateTime)
     completion = _Completion()
+    views = []
     events = _collect(
         ChatRequest(message=envelope.query_input.raw_query, kb_id="kb-a"),
         query_envelope=envelope,
         route_plan_service=routing,
         goal_orchestration_runtime=_KnownSourceRuntime(),
+        delivery_view_consumer=views.append if structured else None,
         goal_evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
         goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(completion),
         goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(completion),
@@ -923,6 +927,8 @@ def test_chat_multi_document_goal_delivers_only_with_synthetic_known_freshness(
     )
     route = next(event for event in events if isinstance(event, RouteEvent))
     assert route.reason == "multi_goal_delivery_v1"
+    assert route.flags["answer_view_expected"] is structured
+    assert len(views) == int(structured)
     assert len(retrieval.calls) == 2
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     assert {item.file_id for item in citations.items} == {"doc-a", "doc-b"}
@@ -1011,6 +1017,27 @@ async def test_formal_handoff_uses_real_adapter_and_exact_document_scopes(tmp_pa
     assert replay == result and len(retrieval.calls) == 2
     runtime.release(handoff.grant.request_id)
     assert not runtime._goal_replay
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("nested", [False, True])
+async def test_knowledge_denial_retains_safe_operator_reason(tmp_path, monkeypatch, caplog, nested):
+    from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+
+    handoff, runtime, _, tool = _handoff_runtime(tmp_path)
+    reason = "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+
+    async def refused(**kwargs):
+        if nested:
+            raise ExceptionGroup("hidden", [ValueError("private payload"), KnowledgeBaseSnapshotError(reason)])
+        raise KnowledgeBaseSnapshotError("private payload")
+
+    monkeypatch.setattr(tool._tool, "retrieve_scoped", refused)
+    with pytest.raises(ExecutionScopeViolation):
+        await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
+    assert f"request_id={handoff.grant.request_id}" in caplog.text
+    assert "reason=" + (reason if nested else "snapshot_error") in caplog.text
+    assert "private payload" not in caplog.text
 
 
 @pytest.mark.anyio
@@ -1150,7 +1177,10 @@ def test_chat_dispatches_handoff_but_does_not_present_unverified_tool_payload(
         assert progress[-1].status == "failed"
 
 
-def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeypatch, caplog):
+@pytest.mark.parametrize("with_subject_gaps", [False, True])
+def test_chat_evidence_gate_refuses_unknown_business_freshness(
+    tmp_path, monkeypatch, caplog, with_subject_gaps
+):
     import app.application.conversation.chat_service as chat_service
     from app.tests import test_multi_goal_route_entry_v1 as route_fixture
     from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -1170,7 +1200,26 @@ def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeyp
     )
     monkeypatch.setattr(route_fixture, "_GOAL_REGISTRY", registry)
     monkeypatch.setattr("app.tests.test_multi_goal_runtime_handoff._GOAL_REGISTRY", registry)
-    handoff, runtime, retrieval, _ = _handoff_runtime(tmp_path)
+    if with_subject_gaps:
+        from app.domain.query_routing.query_envelope import RequestedResources
+        from app.tests.test_multi_goal_scope_issuance import _query_context
+
+        def current_and_content():
+            candidate, envelope, packet = _query_context((
+                ("聚丙烯在产装置总数能否确认", "knowledge.question_answer"),
+                ("查找碳纤维资料", "knowledge.question_answer"),
+            ))
+            first, second = candidate.goal_candidates
+            first = first.model_copy(update={"document_answer_purpose": "business_validity"})
+            scoped = RequestedResources(selection_mode="scoped", knowledge_base_ids=("kb-a",))
+            return (
+                candidate.model_copy(update={"goal_candidates": (first, second)}),
+                envelope.model_copy(update={"requested_resources": scoped}),
+                packet,
+            )
+
+        monkeypatch.setattr(route_fixture, "_case", current_and_content)
+    handoff, runtime, retrieval, _ = _handoff_runtime(tmp_path, topic_subjects=with_subject_gaps)
 
     class _FixtureDateTime(chat_service.datetime):
         @classmethod
@@ -1193,8 +1242,15 @@ def test_chat_evidence_gate_refuses_unknown_business_freshness(tmp_path, monkeyp
     route = next(event for event in events if isinstance(event, RouteEvent))
     assert route.reason == "GOAL_EVIDENCE_INSUFFICIENT"
     assert route.terminal_stage == "evidence" and len(retrieval.calls) == 2
-    assert "1. 资料业务日期尚未审核，无法核验该目标" in _answer_text(events)
-    assert "2. 资料业务日期尚未审核，无法核验该目标" in _answer_text(events)
+    if with_subject_gaps:
+        first, second = _answer_text(events).splitlines()[-2:]
+        assert "主体" in first and "业务日期尚未审核" in first
+        assert "总数" in first and "完整清单" in first and "实际状态" in first
+        assert "请补充完整公司或主体名称" in second and "完整清单" not in second
+        assert "GOAL_EVIDENCE_SUBJECT_UNVERIFIED" in caplog.text
+    else:
+        assert "1. 资料业务日期尚未审核，无法核验该目标" in _answer_text(events)
+        assert "2. 资料业务日期尚未审核，无法核验该目标" in _answer_text(events)
     assert "governed excerpt" not in _answer_text(events)
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
     assert not runtime._goal_replay
@@ -1276,6 +1332,22 @@ def test_chat_explains_independent_failure_without_exposing_sibling_payload(tmp_
     assert "governed excerpt" not in _answer_text(events)
     assert all(not event.items for event in events if isinstance(event, CitationsEvent))
     assert len(retrieval.calls) == 2 and not runtime._goal_replay
+
+
+@pytest.mark.parametrize("action, expected", [("rewrite", "follow_up"), ("pass_through", "new_question")])
+def test_projected_context_reflects_resolved_query_plan(action, expected):
+    from app.application.conversation.chat_service import _packet_context_event
+    from app.domain.context.query_plan import QueryPlan
+
+    query = "甲公司何时成立？"
+    plan = QueryPlan(
+        raw_query="它何时成立？" if action == "rewrite" else query,
+        action=action, effective_query=query, history_scope="recent" if action == "rewrite" else "none",
+        relation_type="recent_context_followup" if action == "rewrite" else "standalone",
+    )
+    event = _packet_context_event(SimpleNamespace(query_plan=plan, effective_query=query))
+    assert event.dialogue_act == expected and event.standalone_query == query
+    assert event.inherits_previous_turn is (action == "rewrite")
 
 
 @pytest.mark.parametrize("progress_enabled", [False, True])

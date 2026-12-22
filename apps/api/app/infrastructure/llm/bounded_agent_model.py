@@ -199,7 +199,7 @@ class BoundedAgentModel(BaseChatModel):
                         or _argument_literals(message['tool_calls'][0]['function']['arguments']) != literals):
                     # Discard altered syntax repairs; the existing loop may propose afresh under its budget.
                     raise InvalidToolArgumentsError(ToolArgumentSyntaxDiagnosticV1(
-                        name=invalid['name'], id=invalid['id'], arguments=invalid['args'],
+                        name=invalid['name'], id=calls[0]['id'], arguments=invalid['args'],
                         error='Syntax-only repair changed content and was discarded without execution. '
                               'Generate a fresh valid proposal from the original task and authorized sources.',
                     ))
@@ -231,12 +231,13 @@ class BoundedAgentModel(BaseChatModel):
                     additional_kwargs={'reasoning_content': exc.reasoning_content} if exc.reasoning_content is not None else {}))])
             invalid_tool_arguments = True
             # This is content describing a failed attempt, not tool execution.
-            # Standard conversion keeps content and drops these internal fields.
+            # Preserve the provider ID in the diagnostic only. LangChain synthesizes
+            # an orphan ToolMessage for every invalid proposal with a call ID.
             content = canonical_tool_json({'status': 'invalid_tool_arguments',
                 'executed': False, 'untrusted': True, **diagnostic.model_dump(mode='json')})
             return ChatResult(generations=[ChatGeneration(message=AIMessage(
                 content=content, response_metadata=step_metadata, tool_calls=[], invalid_tool_calls=[{
-                    'name': diagnostic.name, 'id': diagnostic.id, 'args': diagnostic.arguments,
+                    'name': diagnostic.name, 'id': None, 'args': diagnostic.arguments,
                     'error': diagnostic.error, 'type': 'invalid_tool_call',
                 }], additional_kwargs={'bounded_tool_arguments_invalid': True, **({'reasoning_content': exc.reasoning_content} if exc.reasoning_content is not None else {})}))])
         except BaseException as exc:

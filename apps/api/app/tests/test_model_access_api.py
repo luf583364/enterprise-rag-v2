@@ -418,6 +418,71 @@ def test_published_flash_attachment_reasoning_preserves_basic_probe_and_draft_is
     ], ensure_ascii=False))
 
 
+def test_new_cloud_model_from_account_catalog_to_published_answer(harness):
+    from app.application.model_access.model_access_runtime import ModelAccessRuntime
+    from app.domain.retrieval.evidence import EvidencePack
+    from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
+    from app.infrastructure.llm.model_access_probe import ModelAccessProbe
+
+    h = harness
+    model_id = "synthetic-unregistered-next"
+    requests = []
+
+    class Transport:
+        def request_json(self, policy, url, *, authorize, **kwargs):
+            authorize()
+            requests.append(url)
+            if url.startswith("https://models.dev/"):
+                assert "headers" not in kwargs and "payload" not in kwargs
+                return {"id": "openai", "models": {model_id: {
+                    "id": model_id, "type": "chat", "limit": {"context": 50000, "output": 8192},
+                    "modalities": {"input": ["text", "image/png"], "output": ["text"]},
+                    "capabilities": {"tools": {"supported": True}, "structured_output": True},
+                }}}
+            assert kwargs["headers"] == {"Authorization": f"Bearer {SECRET}"}
+            if url.endswith("/models"):
+                return {"data": [{"id": model_id, "context_window": 64000}]}
+            assert url.endswith("/chat/completions") and kwargs["payload"]["model"] == model_id
+            return {"choices": [{"message": {"content": "OK"}, "finish_reason": "stop"}]}
+
+    transport = Transport()
+    h.service.probe = ModelAccessProbe(transport, cloud_catalog_metadata=True)
+    initial = _save(h)
+    connection = initial["connections"][0]
+    result = _ok(h.client.post(PREFIX + "/catalog/refresh", json={
+        **SCHEMA, "connection_id": connection["connection_id"], "connection_revision": connection["revision"],
+    }))
+    entry = next(e for e in result["entries"] if e["model_id"] == model_id)
+    assert entry["account_listed"] and not entry["needs_review"]
+    assert entry["metadata"]["context_tokens"] == 64000 and entry["metadata"]["max_output_tokens"] == 8192
+    assert entry["metadata"]["tool_calls"] and entry["metadata"]["structured_output"] and entry["metadata"]["vision"]
+    assert "models.dev/" in entry["metadata_source_ref"] and "/v1/models" in entry["metadata_source_ref"]
+    assert len(requests) == 2 and _ok(h.client.get(PREFIX + "/draft")) == initial
+    body = _write_back(initial, bind=False)
+    body["connections"][0]["models"].append({
+        "model_id": model_id, "display_name": entry["display_name"], "model_kind": entry["model_kind"],
+        "capabilities": entry["metadata"],
+        "metadata_provenance": {"source": "admin_confirmed", "source_ref": entry["metadata_source_ref"]},
+    })
+    added = _ok(h.client.put(PREFIX + "/draft", json=body))
+    added_model = next(m for m in added["models"] if m["model_id"] == model_id)
+    body["expected_revision"] = added["revision"]
+    body["connections"][0]["models"][1]["model_entry_id"] = added_model["model_entry_id"]
+    body["purpose_bindings"] = [{**_write_back(initial)["purpose_bindings"][0], "model_entry_id": added_model["model_entry_id"]}]
+    saved = _ok(h.client.put(PREFIX + "/draft", json=body))
+    assert _ok(h.client.post(PREFIX + "/connection-tests", json=_saved_test(saved) | {"model_id": model_id}))["status"] == "passed"
+    assert _ok(h.client.post(PREFIX + "/draft/validate", json={**SCHEMA, "expected_revision": saved["revision"]}))["status"] == "ready"
+    published = _ok(_publish(h, saved))
+    runtime = ModelAccessRuntime(h.store, h.scope, tuple(h.service.destinations.values()))
+    snapshot = runtime.freeze()
+    assert snapshot.release.release_id == published["state"]["active_release_id"]
+    conn, model, binding = snapshot.model_binding("answer", "cloud")
+    generator = PublishedModelGenerator(conn, model, binding, runtime.destination(conn),
+                                       secret=lambda: runtime.secret(snapshot, conn), authorize=lambda _: None, client=transport)
+    assert generator.generate("Synthetic question", EvidencePack(query="Synthetic question")) == "OK"
+    assert requests[-2:] == ["https://api.openai.com/v1/chat/completions"] * 2
+
+
 def test_saved_draft_assigns_ids_retains_key_and_reloads_without_secret(harness):
     h = harness
     assert _ok(h.client.get(PREFIX + "/draft"))["revision"] == 0
@@ -732,14 +797,18 @@ def test_compatible_directory_preserves_destination_and_adapter_validation(harne
     assert len(h.probe.calls) == 1
 
 
-def test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publishing(harness):
+@pytest.mark.parametrize("provider,adapter,base_url,builtin_id", [
+    ("moonshot", "openai_compatible", "https://api.moonshot.cn/v1", "kimi-k2.6"),
+    ("glm", "glm", "https://open.bigmodel.cn/api/paas/v4", "glm-5.4"),
+])
+def test_account_catalog_uses_approved_endpoint_without_saving_or_publishing(harness, provider, adapter, base_url, builtin_id):
     from app.infrastructure.llm.model_access_probe import ModelAccessProbe
 
     h = harness
-    h.service.destinations["moonshot-cn-official"] = DestinationPolicy(
-        destination_id="moonshot-cn-official", destination_revision=1,
-        display_name="Kimi 中国站官方 API", network_mode="connected",
-        base_url="https://api.moonshot.cn/v1",
+    destination_id = f"{provider}-official"
+    h.service.destinations[destination_id] = DestinationPolicy(
+        destination_id=destination_id, destination_revision=1,
+        display_name=provider, network_mode="connected", base_url=base_url,
     )
     calls = []
 
@@ -747,15 +816,15 @@ def test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publis
         def request_json(self, policy, url, *, authorize, method, headers):
             authorize()
             policy.check_url(url)
-            assert url == "https://api.moonshot.cn/v1/models" and method == "GET"
+            assert url == base_url + "/models" and method == "GET"
             assert headers == {"Authorization": f"Bearer {SECRET}"}
             calls.append(url)
-            return {"data": [{"id": "synthetic-kimi", "object": "model", "owned_by": "moonshot"}]}
+            return {"data": [{"id": "synthetic-new-model", "object": "model", "owned_by": provider}]}
 
     h.service.probe = ModelAccessProbe(Transport())
     request = {
         **SCHEMA,
-        "connection_input": {**_input(), "provider_key": "moonshot", "destination_id": "moonshot-cn-official", "base_url": "https://api.moonshot.cn/v1"},
+        "connection_input": {**_input(), "provider_key": provider, "adapter_id": adapter, "destination_id": destination_id, "base_url": base_url},
         "credential": {"action": "replace", "value": SECRET},
     }
     denied = deepcopy(request)
@@ -767,9 +836,11 @@ def test_kimi_account_catalog_uses_approved_v1_endpoint_without_saving_or_publis
     assert calls == []
     result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
     assert result["refresh_state"] == "fresh"
-    assert [(entry["provider_key"], entry["model_id"]) for entry in result["entries"] if entry["account_listed"]] == [("moonshot", "synthetic-kimi")]
+    assert [(entry["provider_key"], entry["model_id"]) for entry in result["entries"] if entry["account_listed"]] == [(provider, "synthetic-new-model")]
+    fallback = next(entry for entry in result["entries"] if entry["model_id"] == builtin_id)
+    assert fallback["source"] == "builtin" and fallback["needs_review"] and not fallback["account_listed"]
     assert result["entries"][0]["metadata"] is None
-    assert calls == ["https://api.moonshot.cn/v1/models"]
+    assert calls == [base_url + "/models"]
     assert h.store.get_draft(h.scope) is None
     assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
 
@@ -862,6 +933,7 @@ def test_catalog_refresh_updates_same_id_name_through_real_probe_without_changin
     assert "quick_start/pricing" in refreshed["entries"][0]["metadata_source_ref"]
     assert first["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1017"
     assert refreshed["entries"][0]["display_name"] == "DeepSeek-V4.1-Flash-1103"
+    assert refreshed["entries"][0]["previous_display_name"] == "DeepSeek-V4.1-Flash-1017"
     assert refreshed["entries"][0]["model_id"] == first["entries"][0]["model_id"] == "deepseek-flash"
     assert refreshed["catalog_version"] != first["catalog_version"]
     assert _ok(h.client.get(PREFIX + "/catalog", params={"provider_key": "deepseek", "connection_id": draft["connections"][0]["connection_id"]})) == refreshed
@@ -872,6 +944,56 @@ def test_catalog_refresh_updates_same_id_name_through_real_probe_without_changin
     assert transport.calls == 3
     assert _ok(h.client.get(PREFIX + "/draft")) == draft
     assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
+def test_catalog_version_record_requires_current_observation_and_preserves_alias(harness):
+    h = harness
+    saved = _save(h)
+    request = _saved_test(saved)
+    request.pop("model_id")
+    request.pop("purpose_id")
+    current = CatalogEntryV1(provider_key=saved["connections"][0]["provider_key"], model_id="synthetic-model",
+                             source="discovered", display_name="Remote", model_version="v1",
+                             account_listed=True, version_source="account", needs_review=False)
+    h.service.probe.discover = lambda *args: [current]
+    _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    current = current.model_copy(update={"model_version": "v2"})
+    refreshed = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    assert refreshed["entries"][0]["previous_version"] == "v1"
+    payload = _write_back(saved, bind=False)
+    model = payload["connections"][0]["models"][0]
+    model["recorded_version"] = "v1"
+    assert h.client.put(PREFIX + "/draft", json=payload).status_code == 409
+    model["recorded_version"] = "v2"
+    updated = _ok(h.client.put(PREFIX + "/draft", json=payload))
+    assert updated["models"][0]["recorded_version"] == "v2"
+    assert updated["models"][0]["display_name"] == "Synthetic model"
+    legacy = _ok(h.client.put(PREFIX + "/draft", json=_write_back(updated, bind=False)))
+    assert legacy["models"][0]["recorded_version"] == "v2"
+    assert _ok(h.client.get(PREFIX + "/state"))["active_release_id"] is None
+
+
+def test_catalog_documentation_outage_only_returns_a_dated_reference(harness):
+    h = harness
+    saved = _save(h)
+    request = _saved_test(saved)
+    request.pop("model_id")
+    request.pop("purpose_id")
+    current = CatalogEntryV1(provider_key=saved["connections"][0]["provider_key"], model_id="synthetic-model",
+                             source="discovered", display_name="Remote", model_version="release-10",
+                             account_listed=True, version_source="deepseek_official", needs_review=False)
+    h.service.probe.discover = lambda *args: [current]
+    first = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+    current = current.model_copy(update={"model_version": None, "version_source": None, "documentation_unavailable": True})
+    for _ in range(2):
+        result = _ok(h.client.post(PREFIX + "/catalog/refresh", json=request))
+        entry = result["entries"][0]
+        assert result["refresh_state"] == "fresh" and entry["account_listed"]
+        assert entry["version_source"] == "reference" and entry["model_version"] == "release-10"
+        assert entry["reference_date"] == first["last_success_at"][:10]
+    payload = _write_back(saved, bind=False)
+    payload["connections"][0]["models"][0]["recorded_version"] = "release-10"
+    assert h.client.put(PREFIX + "/draft", json=payload).status_code == 409
 
 
 def test_failed_or_changed_model_requires_new_test_and_never_activates(harness):

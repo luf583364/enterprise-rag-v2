@@ -15,6 +15,7 @@ from app.domain.knowledge_base.eligibility import (
     KnowledgeBaseEligibilityExclusion,
     KnowledgeBaseEligibilityExclusionReason,
     KnowledgeBaseRetrievalTargets,
+    readable_document_count,
 )
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.registry import (
@@ -72,6 +73,13 @@ class EligibleKnowledgeBaseResolver:
                 snapshot_ref, _metadata = validate_authorized_knowledge_base_snapshot_record(
                     records[0]
                 )
+                excluded = snapshot_ref.excluded_document_ids
+                if (excluded or records[0].content_version.manifest) and (
+                    not set(excluded).isdisjoint(grant.document_ids)
+                    if grant.document_ids else not readable_document_count(records[0])
+                ):
+                    exclusions.append(_exclusion(kb_id, "RELEASE_CONTAINS_DELETED_DOCUMENTS"))
+                    continue
             except KnowledgeBaseSnapshotError as exc:
                 if exc.code == "KNOWLEDGE_BASE_SNAPSHOT_RELEASE_NOT_READY":
                     exclusions.append(_exclusion(kb_id, "RELEASE_NOT_READY"))

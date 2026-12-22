@@ -58,7 +58,7 @@ from app.domain.retrieval.request_context import (
     RetrievalRequestContext,
     normalize_retrieval_query,
 )
-from app.domain.retrieval.lexical import lexical_scores
+from app.domain.retrieval.lexical import lexical_scores, limit_recall_candidates
 from app.infrastructure.vector.memory_store import _matches
 from app.infrastructure.vector.memory_store import _validate_file_replacement
 
@@ -211,6 +211,7 @@ class SqliteVectorStore(VectorStore):
             return self._query_by_embedding_vector(
                 collection,
                 context.query_vector,
+                query="" if context.vector_only else text,
                 embedding_space=context.embedding_fingerprint,
                 top_k=top_k,
                 where=where,
@@ -428,9 +429,7 @@ class SqliteVectorStore(VectorStore):
         scored = [ScoredRecord(record=_to_record(row), score=score) for row, score in zip(
             rows, lexical_scores(text, [row.text for row in rows]), strict=True,
         )]
-        scored = [item for item in scored if item.score > 0]
-        scored.sort(key=lambda item: item.score, reverse=True)
-        return scored[:top_k]
+        return limit_recall_candidates(scored, text, top_k)
 
     def _query_by_embedding(
         self,
@@ -446,7 +445,7 @@ class SqliteVectorStore(VectorStore):
         embedding_space = embedding_fingerprint(self._embedder)
         ensure_embedding_space(embedding_space, (row.embedding_fingerprint for row in rows))
         query_vector = tuple(self._embedder.embed_query(text)) if self._embedder else ()
-        return _score_embedding_rows(rows, query_vector, top_k=top_k)
+        return _score_embedding_rows(rows, query_vector, query=text, top_k=top_k)
 
     def _embedding_rows(
         self,
@@ -471,6 +470,7 @@ class SqliteVectorStore(VectorStore):
         collection: str,
         query_vector: tuple[float, ...],
         *,
+        query: str,
         embedding_space: str,
         top_k: int,
         where: dict[str, Any] | None,
@@ -479,13 +479,14 @@ class SqliteVectorStore(VectorStore):
         if not rows:
             return []
         ensure_embedding_space(embedding_space, (row.embedding_fingerprint for row in rows))
-        return _score_embedding_rows(rows, query_vector, top_k=top_k)
+        return _score_embedding_rows(rows, query_vector, query=query, top_k=top_k)
 
 
 def _score_embedding_rows(
     rows: list[VectorRecordRow],
     query_vector: tuple[float, ...],
     *,
+    query: str,
     top_k: int,
 ) -> list[ScoredRecord]:
     scored = [
@@ -495,9 +496,7 @@ def _score_embedding_rows(
         )
         for row in rows
     ]
-    scored = [item for item in scored if item.score > 0]
-    scored.sort(key=lambda item: item.score, reverse=True)
-    return scored[:top_k]
+    return limit_recall_candidates(scored, query, top_k)
 
 
 def _file_id(metadata: dict[str, Any]) -> str | None:

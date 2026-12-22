@@ -47,6 +47,7 @@ from app.infrastructure.persistence.sqlite_report_store import SqliteReportStore
 from app.infrastructure.persistence.tables import HistoricalAnalysisArtifactRow
 from app.main import create_app
 from app.tests._report_export_fixtures import report_authorization, report_principal
+from app.tests.test_dynamic_adaptive_delivery_shapes import _chat
 from app.tests.test_goal_routing_service import _envelope, _packet
 from app.tests.test_governed_sales_delivery import _analysis_output, _catalog, _deliver
 from app.tests.test_report_snapshot_v4_projection import _v4
@@ -90,10 +91,13 @@ class _ApiAuthorization:
         return context
 
 
-def _artifact() -> HistoricalAnalysisArtifactV1:
+def _artifact(*, chat_composition: bool | None = None) -> HistoricalAnalysisArtifactV1:
     output = _analysis_output()
     catalog = _catalog(output)
-    result, _, _ = _deliver(output, catalog=catalog)
+    if chat_composition is None:
+        result, _, _ = _deliver(output, catalog=catalog)
+    else:
+        result, _, _ = _chat(output, catalog, compose=chat_composition)
     assert result.plan is not None
     return HistoricalAnalysisArtifactV1.create(
         organization_id="org-1",
@@ -379,8 +383,11 @@ def _generate_ad_hoc_report(artifact, tmp_path):
     return generated
 
 
-def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) -> None:
-    artifact = _artifact()
+@pytest.mark.parametrize("chat_composition", [None, False, True])
+def test_ad_hoc_coordinator_uses_historical_closure_without_execution(
+    tmp_path, chat_composition
+) -> None:
+    artifact = _artifact(chat_composition=chat_composition)
     generated = _generate_ad_hoc_report(artifact, tmp_path)
     assert generated.report_request_plan.request.authorized_analysis_output_ref
     assert generated.report_snapshot.report_family == "ad_hoc"
@@ -388,6 +395,9 @@ def test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path) 
         mode="json"
     ) == artifact.analysis_output.to_ref().model_dump(mode="json")
     assert generated.answer_view.delivery_plan_ref == artifact.delivery_plan.to_ref()
+    assert [b.block_id for b in generated.answer_view.blocks] == [
+        s.section_id for s in artifact.delivery_plan.sections
+    ]
 
 
 @pytest.mark.parametrize(

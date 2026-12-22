@@ -443,7 +443,11 @@ async def _chat(request, role, container, settings, principal, http_request):
             and not request.kb_id
         ):
             state = owned_sessions.turn_state(request.session_id)
-            reuse_key = attachment_reuse_key(query_envelope, container.chat_attachment_store)
+            reuse_key = attachment_reuse_key(
+                query_envelope,
+                container.chat_attachment_store,
+                sales_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
+            )
             retry_cached = (
                 owned_sessions.find_attachment_analysis(
                     request.session_id,
@@ -849,6 +853,11 @@ async def _chat(request, role, container, settings, principal, http_request):
         request_id_override=request_id_override,
         root_span_id=root_span_id,
         route_plan_service=getattr(container, "route_plan_service", None),
+        **({"material_lookup_runtime": getattr(container, "material_lookup_runtime", None)}
+           if (getattr(settings.flags, "material_lookup_v1", False)
+               and not request.resource_ids and not request.kb_id and not request.collection_name
+               and not request.attachment_refs and not request.skill_selection
+               and not request.instruction_skill_selection and not request.clarification_resume) else {}),
         legacy_execution_intent_adapter=getattr(
             container,
             "legacy_execution_intent_adapter",

@@ -10,6 +10,7 @@ vi.mock("vue", async (original) => ({
   },
   useSSRContext: () => ({ modules: new Set() }),
 }));
+vi.mock("@/composables/useAppDialog", () => ({ useAppDialog: () => async () => [] }));
 vi.mock("@/stores/auth", () => ({ useAuthStore: () => deps.auth }));
 vi.mock("@/api/attachmentAssets", () => ({
   listAttachmentAssets: vi.fn(),
@@ -75,7 +76,7 @@ beforeEach(() => {
   vi.mocked(listAttachmentAssets).mockResolvedValue(page());
   vi.stubGlobal("document", { activeElement: null, createElement: () => ({ click: vi.fn() }) });
   vi.stubGlobal("HTMLElement", class {});
-  vi.stubGlobal("window", { confirm: () => true });
+  vi.stubGlobal("window", {});
   vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:test");
   vi.spyOn(URL, "revokeObjectURL").mockImplementation(() => {});
 });
@@ -162,7 +163,7 @@ describe("MyAttachmentsView lifecycle", () => {
 
   it("opens PDF in an isolated native viewer and closes it on account change", async () => {
     const popup = { opener: {}, location: { replace: vi.fn() }, close: vi.fn() };
-    vi.stubGlobal("window", { open: vi.fn(() => popup), confirm: () => true });
+    vi.stubGlobal("window", { open: vi.fn(() => popup) });
     const view = setup();
     await flush();
     vi.mocked(fetchAttachmentAsset).mockResolvedValueOnce(

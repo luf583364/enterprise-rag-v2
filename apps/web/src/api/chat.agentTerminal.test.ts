@@ -54,3 +54,20 @@ it("keeps strict rejection of business events after done in a received block", a
   await expect(streamChat({ message: "查看结果", session_id: "owned-session" }, { onEvent: () => {} }))
     .rejects.toMatchObject({ code: "sse_contract_invalid" });
 });
+
+it.each(["missing explanation", "foreign completion", "missing completion"])(
+  "keeps an incomplete rejection distinguishable from a business failure: %s", async scenario => {
+    const events: ChatEvent[] = [
+      start,
+      { type: "task_progress", progress: { schema_version: "execution-task-progress.v2", request_id: start.request_id,
+        agent_run_id: null, sequence: 1, plan_revision: 0, phase: "execution", status: "failed", nodes: [] } },
+      { type: "route", route: "clarify", reason: "TOOL_TIMEOUT", terminal_stage: "execution",
+        flags: { route_plan_disposition: "reject" } },
+    ];
+    if (scenario !== "missing explanation") events.push(answer);
+    if (scenario !== "missing completion") events.push({ ...done, request_id: scenario === "foreign completion" ? "another" : start.request_id });
+    vi.stubGlobal("fetch", vi.fn(async () => response(events, "event")));
+    const result = await runBusinessTurn({ message: "查看结果", sessionId: start.session_id, history: [] });
+    expect(result.diagnostics.error_code).toBe("stream_incomplete");
+  },
+);

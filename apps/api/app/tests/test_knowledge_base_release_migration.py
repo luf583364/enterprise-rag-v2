@@ -70,6 +70,23 @@ def test_empty_database_upgrade_creates_release_schema(tmp_path: Path) -> None:
     assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
 
 
+def test_purge_migration_preserves_archived_ids_and_refuses_unsafe_downgrade(tmp_path: Path) -> None:
+    db_path = tmp_path / "archive.db"
+    cfg = _alembic_config(db_path)
+    command.upgrade(cfg, "20261209_0062")
+    engine = make_engine(f"sqlite:///{db_path}")
+    registry = SqliteKnowledgeRegistry(make_session_factory(engine))
+    registry.create("reserved", "Reserved")
+    assert registry.delete("reserved")
+    command.upgrade(cfg, "head")
+    assert "knowledge_base_purges" in inspect(engine).get_table_names()
+    with pytest.raises(RuntimeError, match="reserved knowledge base IDs"):
+        command.downgrade(cfg, "20261209_0062")
+    assert registry.archived()[0][0].kb_id == "reserved"
+    assert "knowledge_base_purges" in inspect(engine).get_table_names()
+    engine.dispose()
+
+
 def test_existing_0021_upgrade_preserves_legacy_rows_without_baseline(tmp_path: Path) -> None:
     db_path = tmp_path / "from-0021.db"
     cfg = _alembic_config(db_path)

@@ -37,6 +37,7 @@ _AMOUNT_COLUMN_TOKENS = (
     "cost",
     "金额",
     "销售额",
+    "销售总额",
     "单价",
 )
 _INTEGER_COLUMN_TOKENS = (

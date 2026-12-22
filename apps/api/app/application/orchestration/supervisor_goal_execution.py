@@ -1,10 +1,12 @@
 """Request-local rendezvous with the shared scheduler; never a second scheduler."""
 
 import asyncio
-from datetime import datetime
+from datetime import UTC, datetime
+from collections.abc import Callable
 
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.execution.goal_execution_control import GoalExecutionResume
+from app.application.execution.execution_progress import TRACE_QUERIES, query_activity
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
 from app.domain.agent_run.goal_membership import GoalMembershipReceiptV1
 from app.domain.db.lf_order_detail import SALES_DETAIL, SHIPMENT_DETAIL
@@ -17,7 +19,8 @@ _SPECIALISTS = {
 
 
 class SupervisorGoalExecution:
-    def __init__(self, *, store, run_id, check):
+    def __init__(self, *, store, run_id, check, on_activity: Callable[[dict], None] | None = None):
+        self.on_activity = on_activity
         self.store, self.run_id, self.check = store, run_id, check
         self.attempt = store.read(run_id).get("attempt", 0)
         self._changed = asyncio.Event()
@@ -123,6 +126,10 @@ class SupervisorGoalExecution:
             saved["dispatch_batches"] += 1
 
         self.store.change(self.run_id, reserve)
+        if self.on_activity:
+            for node in nodes:
+                if node.capability_id in TRACE_QUERIES:
+                    self.on_activity(query_activity(self.run_id, self.attempt, node))
 
     def record_results(self, context, results, *, budget, membership_receipts):
         self.check()
@@ -161,6 +168,15 @@ class SupervisorGoalExecution:
             saved["calls_by_tool"] = budget.calls_by_tool
 
         self.store.change(self.run_id, retain)
+        if self.on_activity:
+            nodes = {node.node_id: node for node in context.compilation.plan.nodes}
+            for result in results:
+                node = nodes[result.node_id]
+                if (node.capability_id in TRACE_QUERIES and result.capability_id == node.capability_id
+                        and result.request_id == context.grant.request_id
+                        and result.actor_id == context.grant.actor_id and result.release_id == context.grant.release_id
+                        and result.parent_grant_hash == context.grant.grant_hash):
+                    self.on_activity(query_activity(self.run_id, self.attempt, node, result))
         self._completed = tuple(self._result_projection(result) for result in results)
 
     @staticmethod

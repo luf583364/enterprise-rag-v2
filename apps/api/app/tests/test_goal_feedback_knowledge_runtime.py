@@ -245,7 +245,7 @@ class _Completion:
         )
 
 
-def _chat(handoff, runtime, completion, *, request=None, entry=_collect, **kwargs):
+def _chat(handoff, runtime, completion, *, request=None, entry=_collect, subject_clarification=False, **kwargs):
     return entry(
         request or ChatRequest(message=handoff.envelope.query_input.raw_query),
         query_envelope=handoff.envelope,
@@ -256,8 +256,8 @@ def _chat(handoff, runtime, completion, *, request=None, entry=_collect, **kwarg
         ),
         goal_orchestration_runtime=runtime,
         goal_evidence_assembler=EvidenceAssembler(default_normalizer_registry()),
-        goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(completion),
-        goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(completion),
+        goal_knowledge_strategy=KnowledgeQuestionAnswerStrategy(completion, subject_clarification_v1=subject_clarification),
+        goal_knowledge_verifier=KnowledgeSemanticEntailmentVerifier(completion, subject_clarification_v1=subject_clarification),
         goal_analysis_budget=AnalysisBudget(
             max_claims=8, max_comparison_cells=8, max_output_tokens=2048, max_duration_ms=10_000
         ),
@@ -297,13 +297,17 @@ def test_company_questions_use_one_knowledge_goal_and_verified_delivery(
     assert not runtime._goal_replay
 
 
-@pytest.mark.parametrize(("query", "subject", "has_source"), [
-    ("介绍一下东华能源", "东华能源", True),
-    ("请简要介绍青栖设备集团。", "青栖设备集团", True),
-    ("介绍一下松丘设备集团", "松丘设备集团", False),
+@pytest.mark.parametrize(("query", "subject", "source"), [
+    ("介绍一下东华能源", "东华能源", "东华能源的合成资料介绍了清洁能源业务。"),
+    ("介绍一下东华能源的碳纤维产业", "东华能源", "合成资料记载，东华能源的碳纤维产业覆盖原丝制备与碳化工序。"),
+    ("从知识库资料介绍下青栖集团的新材料产业", "青栖集团", "青栖集团的合成资料将特种树脂列为新材料业务。"),
+    ("介绍一下公司的合同管理制度", "合同管理制度", "合成资料规定，公司的合同管理制度要求签署前完成法务审核。"),
+    ("青栖设备集团的储能业务有哪些特点？", "储能业务", "合成资料记载，青栖设备集团的储能业务采用模块化电池系统。"),
+    ("请简要介绍青栖设备集团。", "青栖设备集团", "青栖设备集团的合成资料记载了设备制造业务。"),
+    ("介绍一下松丘设备集团", "松丘设备集团", ""),
 ])
 def test_company_introduction_uses_verified_retrieval_when_model_requests_summary(
-    tmp_path, monkeypatch, query, subject, has_source,
+    tmp_path, monkeypatch, query, subject, source,
 ):
     from app.tests.test_semantic_task_context import proposal
 
@@ -312,7 +316,6 @@ def test_company_introduction_uses_verified_retrieval_when_model_requests_summar
         document_answer_purpose="document_content",
         subjects=[{"subject_id": "company", "label": subject, "needs_identity_confirmation": False}],
     )
-    source = f"{subject}的合成介绍记载了设备制造业务。" if has_source else ""
     handoff, runtime, retrieval = _setup(
         tmp_path, monkeypatch, query, source, compact_candidates=[candidate],
         workspace="auto", full_text_enabled=True,
@@ -327,7 +330,7 @@ def test_company_introduction_uses_verified_retrieval_when_model_requests_summar
     completion = _Completion(source)
     events = _chat(handoff, runtime, completion)
     assert retrieval.attempts == 1
-    if not has_source:
+    if not source:
         assert "未检索到证据" in _answer_text(events)
         assert not completion.operations
         return

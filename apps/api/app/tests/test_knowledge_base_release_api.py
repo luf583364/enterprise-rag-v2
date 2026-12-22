@@ -1209,6 +1209,22 @@ def test_api_maps_only_allowlisted_operation_errors() -> None:
     assert "kb-secret" not in response.text
 
 
+def test_profile_update_requires_one_member_and_exact_active_content():
+    service = _ApiService()
+    client = _client(service)
+    path = "/api/admin/knowledge-base-operations/profile-indexes/build"
+    expected = dict(expected_active_release_id="release-1", expected_row_version=3,
+                    expected_content_version_id="content-1", expected_content_manifest_hash="a" * 64)
+    body = dict(members=[dict(kb_id="kb-a", profile_version_id="profile-2")],
+                model_access_snapshot_id="snapshot-1", network_mode="connected", profile_update=expected)
+    assert client.post(path, json=body).status_code == 200
+    assert service.profile_builds[0].profile_update.model_dump() == expected
+    assert client.post(path, json=body | {"profile_update": {}}).status_code == 422
+    body["members"].append(dict(kb_id="kb-b", profile_version_id="profile-3"))
+    assert client.post(path, json=body).status_code == 422
+    assert len(service.profile_builds) == 1
+
+
 def test_profile_build_api_returns_503_when_flag_bound_builder_is_unavailable(
     tmp_path: Path,
 ) -> None:

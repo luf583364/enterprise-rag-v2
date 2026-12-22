@@ -10,12 +10,16 @@ from app.application.analysis.attachment_semantic_analysis_strategy import Attac
 from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1, attachment_compatibility_text
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
+from app.application.delivery.delivery_planner_v1 import _attachment_finding_groups
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
 from app.domain.agent_run.attachment_request_coverage import (
     AttachmentRequestCoverageV1, AttachmentRequirementCoverageV1, request_coverage_units,
 )
-from app.domain.agent_run.attachment_document_template import ATTACHMENT_OUTPUT_POLICY_VERSION
+from app.domain.agent_run.attachment_document_template import (
+    ATTACHMENT_OUTPUT_POLICY_VERSION, AttachmentDocumentContentV2, document_content,
+)
+from app.domain.agent_run.claims import ClaimScopeV2, EvidenceReferenceV2, VerifiedClaimV2
 from app.tests._evidence_ingress_fixtures import NOW
 from app.tests.test_attachment_document_template import Verifier
 from app.tests.test_attachment_full_text_analysis import _request
@@ -51,7 +55,7 @@ def case(query, shape, material=MATERIALS[0], *, reject=False, coverage_missing=
         "directive_decision": original.directive_decision.model_copy(update={"directive_ref": directive.to_ref()}),
     })
     eid = request.evidence.items[0].evidence_id
-    first, second, _ = material[1].split("。")
+    first, second = material[1].split("。")[:2]
 
     def document(role, slot, body, title="", audience=""):
         return {"role": role, "evidence_ids": [eid], "document": {
@@ -59,6 +63,8 @@ def case(query, shape, material=MATERIALS[0], *, reject=False, coverage_missing=
         }}
 
     facts = [document("finding", "finding", first + "。")]
+    if shape == "parallel":
+        facts = [document("finding", "finding", part + "。") for part in material[1].split("。") if part]
     if shape in {"summary", "diagnosis", "report"}:
         facts.append(document("finding", "finding", second + "。"))
     if shape == "summary":
@@ -139,6 +145,55 @@ def test_user_task_survives_candidate_verification_delivery_stream_and_history(q
     assert chunks[0].payload.capabilities == view.capabilities
     whole = [e.payload.block for e in chunks if e.payload.operation == "block"]
     assert whole == [b for b in view.blocks if b.kind in {"key_findings", "limitations", "citations", "refusal"}]
+
+
+def test_parallel_attachment_facts_keep_individual_bindings_in_one_list():
+    values = ["阅览室八点开放。", "访客可借两本。", "电子资料免费。"]
+    analysis, view = case("说明阅览室的规定", "parallel", ("摘录.txt", "".join(values)))
+    (group,) = [b for b in view.blocks if b.kind == "key_findings"]
+    assert group.label is None
+    assert [i.text for i in group.items] == values
+    assert group.binding.claim_ids == tuple(i.claim_id for i in group.items)
+    # Original excerpts also appear in the snapshot as coverage evidence, not findings.
+    verified = analysis.artifact.snapshot_result.snapshot.verified_claims
+    assert group.binding.claim_ids == tuple(c.claim_id for c in verified if document_content(c.text))
+    assert len(verified) > len(group.items)
+    assert all(i.citation_ids == group.citation_ids and i.evidence_ids for i in group.items)
+    assert "\n".join("- " + v for v in values) in attachment_compatibility_text(view)
+    assert type(view).model_validate_json(view.model_dump_json()) == view
+    assert group in [
+        e.payload.block for e in delivery_chunks(view, version="delivery-stream.v2")
+        if e.payload.operation == "block"
+    ]
+
+
+def test_numbered_steps_in_attachments_are_not_turned_into_another_list():
+    values = ["1. 取件。", "2. 检查包装。", "3. 签字。"]
+    _, view = case("说明收件流程", "parallel", ("手册.txt", "".join(values)))
+    assert [b.items[0].text for b in view.blocks if b.kind == "key_findings"] == values
+    assert "- 1." not in attachment_compatibility_text(view)
+
+
+def test_attachment_lists_do_not_bridge_other_sections_scopes_or_sources():
+    def fact(index, *, source="a", subject="area", title=""):
+        return VerifiedClaimV2(
+            claim_id=f"c{index}", statement_kind="fact",
+            text=AttachmentDocumentContentV2(slot="finding", title=title, body=f"开放时间为{index}点。").claim_text,
+            scope=ClaimScopeV2(subject_refs=(subject,)),
+            evidence_refs=(EvidenceReferenceV2(evidence_id=source, evidence_hash="a" * 64, requirement_id="r"),),
+        )
+
+    def groups(claims, *, chat=True, exclude=None):
+        profiles = {c.claim_id: document_content(c.text) for c in claims}
+        selected = tuple(c for c in claims if c.claim_id != exclude)
+        return list(_attachment_finding_groups(claims, selected, profiles, chat=chat))
+
+    claims = tuple(fact(i) for i in range(13))
+    assert groups(claims) == [claims[:12], claims[12:]]
+    assert groups(claims[:3], chat=False) == [(c,) for c in claims[:3]]
+    assert groups(claims[:4], exclude="c1") == [(claims[0],), (claims[2],), (claims[3],)]
+    for middle in (fact(1, subject="other"), fact(1, source="b"), fact(1, title="其他条件")):
+        assert groups((claims[0], middle, claims[2])) == [(claims[0],), (middle,), (claims[2],)]
 
 
 def test_missing_required_content_and_rejected_fact_cannot_become_ready():

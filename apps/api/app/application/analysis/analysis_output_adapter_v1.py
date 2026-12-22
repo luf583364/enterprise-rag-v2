@@ -43,6 +43,7 @@ def _attachment_check_summary(snapshot: VerifiedAnalysisSnapshotV2) -> str | Non
     return "；".join(f"{count} 项{label}" for label, count in groups if count) + "。相关内容未交付。"
 
 _LIMITATION_MESSAGES = {
+    "SALES_REPORT_EVIDENCE_LIMITED": "当前销售记录仅支持正文所列结论，待核对项见正文。",
     'ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE': '本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。',
     'ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE': '本次仅交付已核验的部分内容，尚未完成的请求列在下方。',
     ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE: "当前已核验材料不足以回答该问题。",

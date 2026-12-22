@@ -97,6 +97,50 @@ def test_manifest_template_version_change_and_deleted_attachment_invalidate(monk
         attachment_reuse_key(envelope(), store)
 
 
+def test_same_name_sales_replacement_preserves_scoped_original_and_separate_analysis(tmp_path):
+    from app.application.conversation.chat_attachment_service import ChatAttachmentService
+    from app.domain.context.attachment_analysis import AttachmentAnalysisManifestV1
+    from app.domain.ingestion.parsers.router import ParserRouter
+    from app.infrastructure.storage.chat_attachment_store import FileChatAttachmentStore
+    from app.tests.test_attachment_sales_report import FIXTURE
+
+    owner = dict(actor_id="actor-a", session_id="session-1")
+    root = tmp_path / "attachments"
+    service = ChatAttachmentService(
+        store=FileChatAttachmentStore(root), parser_router=ParserRouter(allow_csv=True), allow_csv=True
+    )
+    paths = (FIXTURE, FIXTURE.parent / "revised" / FIXTURE.name)
+    refs = [
+        service.upload(
+            **owner, file_name=path.name, data=path.read_bytes(), content_type="text/csv"
+        ).attachment_ref
+        for path in paths
+    ]
+    assert refs[0] != refs[1]
+    store = FileChatAttachmentStore(root)
+    keys = []
+    for ref, path, sales in zip(refs, paths, (2100000, 2200000), strict=True):
+        assert store.read_owned_original(ref, **owner)[1] == path.read_bytes()
+        manifest = AttachmentAnalysisManifestV1.model_validate_json(
+            store.read_owned_analysis_manifest(ref, **owner)[1]
+        )
+        assert manifest.attachment_ref == ref
+        july = [s.text.split("|") for s in manifest.segments if "2026-07-" in s.text]
+        assert len(july) == 3
+        assert sum(int(row[-2]) for row in july) == sales
+        assert sum(int(row[-1]) for row in july) == 2050000
+        scope = envelope().model_copy(
+            update={"requested_resources": RequestedResources(attachment_refs=(ref,))}
+        )
+        keys.append(attachment_reuse_key(scope, store))
+        for change in ({"actor_id": "actor-b"}, {"session_id": "session-2"}):
+            with pytest.raises(ChatAttachmentNotFound):
+                store.read_owned_original(ref, **(owner | change))
+            with pytest.raises(ChatAttachmentNotFound):
+                store.read_owned_analysis_manifest(ref, **(owner | change))
+    assert keys[0] != keys[1]
+
+
 def test_request_id_clock_and_transcript_revision_do_not_change_analysis_identity():
     first = envelope()
     second = first.model_copy(
@@ -127,6 +171,13 @@ def test_coverage_contract_change_invalidates_existing_answer_reuse(monkeypatch)
     monkeypatch.setattr(reuse, 'canonical_sha256', pre_coverage_key)
     assert attachment_reuse_key(scope, store) != current_key
     assert old_payload['query'] == scope.query_input.model_dump(mode='json')
+
+
+def test_sales_specialist_toggle_separates_generic_and_verified_attachment_results():
+    scope, store = envelope(), Attachments()
+    generic = attachment_reuse_key(scope, store)
+    assert attachment_reuse_key(scope, store, sales_specialist_enabled=True) != generic
+    assert attachment_reuse_key(scope, store, sales_specialist_enabled=False) == generic
 
 
 def test_presentation_policy_change_invalidates_reuse_without_changing_scope(monkeypatch):

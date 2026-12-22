@@ -193,11 +193,13 @@ def test_typed_projectors_count_real_results():
     execution = goal_execution(SimpleNamespace(disposition="partial", used_calls=2,
         results=[SimpleNamespace(status="ok"), SimpleNamespace(status="timeout")]))
     evidence = goal_evidence(SimpleNamespace(sufficiency="refused", retained_evidence_ids=(1,),
-        requirement_coverage=(1,2), unresolved_requirement_ids=(2,), conflicts=()))
+        requirement_coverage=(SimpleNamespace(requirement_id="a"), SimpleNamespace(requirement_id="b")),
+        unresolved_requirement_ids=("b",), conflicts=()))
     analysis = goal_analysis(SimpleNamespace(outcome="partial", entries=[
         SimpleNamespace(verified_claims=(1,), rejected_claims=(2,))]))
     assert execution.status == analysis.status == "limited"
     assert evidence.status == "rejected"
+    assert {m.name:m.value for m in evidence.metrics}["evidence.covered_requirement_count"] == 1
     assert {m.name:m.value for m in analysis.metrics}["analysis.candidate_claim_count"] == 2
 
 

@@ -7,14 +7,155 @@ from decimal import Decimal
 import pytest
 
 from app.application.analysis.analytics_explanation import AnalyticsExplanationService
-from app.application.delivery.governed_sales_delivery import GovernedSalesDeliveryCoordinator
+from app.application.delivery.governed_sales_delivery import (
+    GovernedSalesDeliveryCoordinator,
+    project_governed_answer_blocks_v2,
+)
 from app.application.model_access.model_evidence_scope import current_model_evidence
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.query_routing.analysis_directive_v2 import AnalysisDirectiveV2
 from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes
 from app.tests import test_governed_query_candidate_v1 as candidate_fixtures
 from app.tests.test_execution_loop_delivery_compat_v3 import _closed
-from app.tests.test_governed_sales_delivery import _request
+from app.tests.test_governed_sales_delivery import _analysis_output, _catalog, _request
+
+
+def _chat(output, catalog, *, compose=True, **options):
+    return GovernedSalesDeliveryCoordinator(compose_chat=compose).deliver(
+        output,
+        delivery_request=_request(output).model_copy(update={"surface": "chat", **options}),
+        citation_catalog=catalog,
+        analysis_directive=output.verified_snapshot.analysis_input.directive,
+        frozen_at=output.produced_at,
+    )
+
+
+def test_chat_without_calculations_keeps_the_only_fact_surface_open():
+    output = _analysis_output(months=1)
+    catalog = _catalog(output)
+    assert not output.verified_snapshot.calculations
+    _, answer, _ = _chat(output, catalog)
+    assert not any(block.kind == "chart" for block in answer.blocks)
+    (table,) = (block for block in answer.blocks if block.kind == "data_table")
+    assert table.visibility == "primary" and len(table.rows) == 1
+    assert answer.citations == catalog.citations
+    _, legacy, _ = _chat(output, catalog, compose=False)
+    assert any(block.kind == "chart" for block in legacy.blocks)
+
+
+@pytest.mark.parametrize("shapes", [("answer", "table"), ("answer", "table", "chart")])
+def test_requested_visual_precedes_supplementary_metrics(monkeypatch, shapes):
+    output, catalog, plan, answer = _closed(monkeypatch, output_shapes=shapes)
+    blocks = answer.blocks
+    visual = next(block for block in blocks if block.kind in {"data_table", "chart"})
+    assert visual.kind == ("chart" if "chart" in shapes else "data_table")
+    assert blocks[0].kind == "summary"
+    assert visual.visibility == "primary"
+    assert visual.order < next(b.order for b in blocks if b.visibility == "details")
+    if "chart" not in shapes:
+        assert not any(b.kind == "chart" for b in blocks)
+        assert visual.order < next(b.order for b in blocks if b.kind == "metric_grid")
+    else:
+        _, detailed, _ = _chat(output, catalog, detail_level="detailed")
+        assert next(b for b in detailed.blocks if b.kind == "data_table").visibility == "primary"
+    assert [s.section_id for s in plan.sections] == [b.block_id for b in blocks]
+    assert _chat(output, catalog)[1] == answer
+
+
+def test_optional_chart_yields_to_complete_table_and_evidence(monkeypatch):
+    output, catalog, plan, original = _closed(
+        monkeypatch,
+        output_shapes=("answer", "table", "chart"),
+        windows=((1, 13), (10, 11)),
+        alias_warning=True,
+    )
+    budget = len(plan.sections) - 1
+    result, answer, report = _chat(output, catalog, max_inline_blocks=budget)
+    assert result.outcome == "planned_degraded"
+    assert "DELIVERY_OPTIONAL_CHART_BUDGET_EXCEEDED" in result.reason_codes
+    assert report is not None and answer.citations == catalog.citations
+    assert any(b.kind == "limitations" for b in answer.blocks)
+    assert {b.block_id: b.binding for b in answer.blocks} == {
+        b.block_id: b.binding for b in original.blocks if b.kind != "chart"
+    }
+    table = next(b for b in answer.blocks if b.kind == "data_table")
+    assert table.visibility == "primary" and len(table.rows) == 12
+    assert answer.blocks[table.order + 1].label == "月度走势说明"
+    assert [b.order for b in answer.blocks] == list(range(budget))
+    assert AnswerViewModelV2.model_validate_json(answer.model_dump_json()) == answer
+    sections, replay, reasons = project_governed_answer_blocks_v2(
+        output,
+        delivery_request=_request(output).model_copy(
+            update={"surface": "chat", "max_inline_blocks": budget}
+        ),
+        citation_catalog=catalog,
+        compose_chat=True,
+        frozen_sections=result.plan.sections,
+    )
+    assert sections == result.plan.sections and replay == answer.blocks
+    assert "DELIVERY_OPTIONAL_CHART_BUDGET_EXCEEDED" in reasons
+    refused, no_answer, no_report = _chat(output, catalog, max_inline_blocks=budget - 1)
+    assert refused.outcome == "refused" and no_answer is no_report is None
+
+
+def test_reprojection_recognizes_the_previous_order_but_not_arbitrary_reordering(monkeypatch):
+    output, catalog, plan, _ = _closed(monkeypatch, output_shapes=("answer", "table", "chart"))
+    # Previously, findings and both supplementary groups preceded the monthly chart.
+    by_label = {section.label_key: section for section in plan.sections if section.kind != "chart"}
+    chart = next(s for s in plan.sections if s.kind == "chart")
+    table = next(s for s in plan.sections if s.kind == "data_table")
+    previous = (
+        by_label["一句话结论"],
+        by_label["业务提醒"],
+        by_label["核心发现"],
+        by_label["delivery.metrics.primary"],
+        by_label["delivery.metrics.supplementary"],
+        by_label["补充指标说明"],
+        by_label["delivery.metrics.quarters"],
+        by_label["季度对照说明"],
+        chart,
+        by_label["月度走势说明"],
+        table,
+        by_label["delivery.citations"],
+    )
+
+    def matches(saved):
+        frozen = tuple(s.model_copy(update={"order": i}) for i, s in enumerate(saved))
+        sections, blocks, _ = project_governed_answer_blocks_v2(
+            output,
+            delivery_request=_request(output).model_copy(update={"surface": "chat"}),
+            citation_catalog=catalog,
+            compose_chat=True,
+            frozen_sections=frozen,
+        )
+        assert [s.section_id for s in sections] == [b.block_id for b in blocks]
+        return sections == frozen
+
+    assert matches(previous)
+    assert not matches((*previous[1:], previous[0]))
+
+
+def test_chart_uses_verified_periods_not_just_row_count(monkeypatch):
+    output, catalog, _, _ = _closed(monkeypatch, output_shapes=("answer", "table", "chart"))
+    series = next(v for v in output.verified_data_views if v.kind == "time_series")
+    # Isolate projection from upstream validation. Keep the same directive and cell values.
+    for indices in ((0,), (1, 0), (0, 2), (0, 1)):
+        views = tuple(
+            v.model_copy(update={"rows": tuple(v.rows[i] for i in indices)}) if v is series else v
+            for v in output.verified_data_views
+        )
+        _, blocks, reasons = project_governed_answer_blocks_v2(
+            output.model_copy(update={"verified_data_views": views}),
+            delivery_request=_request(output).model_copy(update={"surface": "chat"}),
+            citation_catalog=catalog,
+            compose_chat=True,
+        )
+        expected_chart = indices == (0, 1)
+        assert any(b.kind == "chart" for b in blocks) == expected_chart
+        assert ("DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE" in reasons) != expected_chart
+        table = next(b for b in blocks if b.kind == "data_table")
+        assert table.visibility == ("details" if expected_chart else "primary")
+        assert [r.row_id for r in table.rows] == [series.rows[i].row_id for i in indices]
 
 
 def _question(monkeypatch, question, *, halves=False, **updates):
@@ -83,6 +224,8 @@ def test_v3_calendar_halves_compare_selected_original_months_once(monkeypatch):
     )
     snapshot = output.verified_snapshot
     assert snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+    _assert_comparison_leads(answer)
+    assert not any(b.label == "业务提醒" for b in answer.blocks)
     primary = next(block for block in answer.blocks if block.label == "delivery.metrics.primary")
     assert {item.metric_id: item.value for item in primary.items} == {
         "calendar_half.baseline": Decimal(21),
@@ -91,6 +234,12 @@ def test_v3_calendar_halves_compare_selected_original_months_once(monkeypatch):
         "calendar_half.rate": Decimal("171.4286"),
     }
     findings = next(block for block in answer.blocks if block.kind == "key_findings")
+    assert findings.visibility == "details"
+    assert findings.binding.calculation_ids == primary.binding.calculation_ids
+    assert findings.binding.evidence_ids == primary.binding.evidence_ids
+    _, detailed, _ = _chat(output, catalog, detail_level="detailed")
+    expanded = next(block for block in detailed.blocks if block.kind == "key_findings")
+    assert expanded.visibility == "primary" and expanded.items == findings.items
     assert tuple(item.claim_id for item in findings.items) == tuple(
         item.claim_id for item in output.findings
     )
@@ -100,6 +249,63 @@ def test_v3_calendar_halves_compare_selected_original_months_once(monkeypatch):
     assert all(set(item.input_evidence_ids) <= original_ids for item in snapshot.calculations)
     assert set(plan.content_inventory.evidence_ids) == original_ids
     assert answer.citations == catalog.citations
+
+
+def _assert_comparison_leads(answer):
+    lead = answer.blocks[0]
+    assert lead.kind == "summary"
+    assert lead.label == lead.headline == "2024年销售订单数 · 上下半年对比"
+    assert "上半年合计 21 单" in lead.body and "下半年合计 57 单" in lead.body
+    assert "不代表同比" in lead.body
+    assert all(b.label != "月度走势说明" for b in answer.blocks)
+    assert sum(b.kind == "summary" and "下半年合计" in b.body for b in answer.blocks) == 1
+
+
+def test_concise_comparison_preserves_the_requested_result_without_annual_detail(monkeypatch):
+    output, catalog, plan, answer = _question(
+        monkeypatch, "简短回答，比较2024年上半年和下半年的销售订单数", halves=True
+    )
+    snapshot = output.verified_snapshot
+    assert snapshot.analysis_input.directive.requested_output_shapes == ("answer",)
+    _assert_comparison_leads(answer)
+    expected = {
+        c.calculation_id: c.result_decimal
+        for c in snapshot.calculations
+        if c.formula_id.startswith("calendar_half.")
+    }
+    assert len(expected) == 4
+    primary = [b for b in answer.blocks if b.visibility == "primary"]
+    verified = {
+        item.calculation_id: item.value
+        for b in primary
+        if b.kind == "metric_grid"
+        for item in b.items
+    }
+    assert verified == expected
+    headline = next(b.body for b in primary if b.kind == "summary")
+    assert "上半年" in headline and "下半年" in headline and "不代表同比" in headline
+    assert "月均" not in headline and "78 单" not in headline
+    assert not any(b.kind in {"data_table", "chart"} for b in answer.blocks)
+    assert all(b.visibility == "primary" for b in answer.blocks if b.kind == "metric_grid")
+    assert answer.citations == catalog.citations
+    lead = answer.blocks[0]
+    for change in (
+        {"label": "2026年销售额 · 上下半年对比", "headline": "2026年销售额 · 上下半年对比"},
+        {"body": lead.body.replace("21 单", "210 单")},
+    ):
+        with pytest.raises(ValueError, match="factual narrative"):
+            AnswerViewModelV2.create_from_plan(
+                view_model_id=answer.view_model_id,
+                delivery_plan=plan,
+                content_inventory=plan.content_inventory,
+                analysis_output=output,
+                verified_snapshot=snapshot,
+                citation_catalog=catalog,
+                status=answer.status,
+                blocks=(lead.model_copy(update=change), *answer.blocks[1:]),
+                reason_codes=answer.reason_codes,
+                created_at=answer.created_at,
+            )
 
 
 @pytest.mark.parametrize("question", [

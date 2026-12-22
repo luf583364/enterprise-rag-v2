@@ -32,11 +32,11 @@ function chooseMapping(id: string): void { selection.value = { kind: "mapping", 
 
 <template>
   <div class="relationship-example">
-    <div class="example-notice"><Info :size="17" /><div><strong>演示数据 · 6 类实体 / 6 项待确认关联</strong><p>所有关系均未获业务批准。连线动效只表示选中关系，不表示真实数据流转。</p></div><StatusBadge tone="warning">仅供界面评审</StatusBadge></div>
+    <div class="example-notice"><Info :size="17" /><div><strong>演示数据 · 6 类实体 / 6 项待确认关联</strong><p>未获业务批准</p></div><StatusBadge tone="warning">仅供界面评审</StatusBadge></div>
     <div class="example-layout">
       <div class="example-main">
         <section class="hub-panel example-graph" aria-label="示例实体关系图">
-          <header class="hub-panel-header"><div><h2><GitBranch :size="18" />核心业务对象</h2><p>点击节点、连线或列表，查看同页示例详情。</p></div><span class="graph-legend"><i />待确认关系</span></header>
+          <header class="hub-panel-header"><div><h2><GitBranch :size="18" />核心业务对象</h2></div><span class="graph-legend"><i />待确认关系</span></header>
           <div class="graph-scroll" tabindex="0" role="region" aria-label="示例关系图，可横向滚动">
             <div class="graph-canvas">
               <svg class="relationship-lines" viewBox="0 0 1000 264" preserveAspectRatio="none" aria-label="待确认示例关联">
@@ -65,7 +65,7 @@ function chooseMapping(id: string): void { selection.value = { kind: "mapping", 
           </div>
         </section>
         <section class="hub-panel example-field-panel" aria-label="示例字段映射关系">
-          <header class="hub-panel-header"><div><h2><ListChecks :size="18" />字段映射关系</h2><p>拟议关联用于布局评审，不代表实际业务映射已建立。</p></div><span class="hub-muted">{{ mappings.length }} 项示例</span></header>
+          <header class="hub-panel-header"><div><h2><ListChecks :size="18" />字段映射关系</h2></div><span class="hub-muted">{{ mappings.length }} 项示例</span></header>
           <div class="hub-table-scroll" tabindex="0" role="region" aria-label="示例字段映射表，可横向滚动">
             <table class="hub-table example-field-table"><thead><tr><th scope="col">来源 / 实体</th><th scope="col">关联字段</th><th scope="col">目标实体</th><th scope="col">映射方式</th><th scope="col">状态</th><th scope="col">详情</th></tr></thead>
               <tbody><tr v-for="mapping in mappings" :key="mapping.id" :class="{ selected: selectedMapping?.id === mapping.id }" @click="chooseMapping(mapping.id)">

@@ -9,6 +9,11 @@ from typing import Protocol
 
 from pydantic import Field
 
+from app.domain.knowledge_base.business_date_review import (
+    ReleaseBusinessDateReviewV1,
+    ReleaseDocumentReviewV2,
+    ReleaseDocumentReviewV4,
+)
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.errors import (
     KnowledgeBaseSnapshotError,
@@ -46,6 +51,7 @@ class AuthorizedKnowledgeBaseSnapshotRecord:
     table_fact_index_version: KnowledgeBaseTableFactIndexVersion
     profile_version: KnowledgeBaseProfileVersion
     profile_index_version: KnowledgeBaseProfileIndexVersion
+    tombstoned_manifest_documents: tuple[str, ...] = ()
 
 
 class AuthorizedKnowledgeBaseSnapshotSource(Protocol):
@@ -95,9 +101,13 @@ class AuthorizedKnowledgeBaseSnapshotService:
         self,
         source: AuthorizedKnowledgeBaseSnapshotSource,
         *,
+        review_reader: Callable[
+            [str, str, str, str, str], ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2 | None
+        ] | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._source = source
+        self._review_reader = review_reader
         self._clock = clock or (lambda: datetime.now(UTC))
 
     def capture(
@@ -153,8 +163,19 @@ class AuthorizedKnowledgeBaseSnapshotService:
             refs.append(ref)
             metadata.append(routing)
             if include_document_identities:
+                aliases = {}
+                if self._review_reader is not None:
+                    review = self._review_reader(
+                        kb_id, ref.release_id, ref.release_manifest_hash,
+                        ref.content_version_id, record.content_version.manifest_hash,
+                    )
+                    if isinstance(review, ReleaseDocumentReviewV4):
+                        aliases = {
+                            (entry.document_id, entry.revision_id, entry.content_hash): entry.alias
+                            for entry in review.title_entries
+                        }
                 for item in record.content_version.manifest:
-                    if not item.enabled or (
+                    if not item.enabled or item.document_id in ref.excluded_document_ids or (
                         grant.document_ids and item.document_id not in grant.document_ids
                     ):
                         continue
@@ -166,6 +187,7 @@ class AuthorizedKnowledgeBaseSnapshotService:
                             revision_id=item.revision_id,
                             content_hash=item.content_hash,
                             display_name=item.display_name,
+                            reviewed_title=aliases.get((item.document_id, item.revision_id, item.content_hash)),
                         )
                     )
 
@@ -265,6 +287,7 @@ def validate_authorized_knowledge_base_snapshot_record(
         profile_index_version_id=release.profile_index_version_id,
         release_manifest_hash=release.manifest_hash,
         captured_row_version=kb.row_version,
+        excluded_document_ids=record.tombstoned_manifest_documents,
     )
     profile = record.profile_version
     routing = AuthorizedKnowledgeBaseRoutingMetadata(

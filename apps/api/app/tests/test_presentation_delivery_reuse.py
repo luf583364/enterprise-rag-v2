@@ -69,9 +69,9 @@ def test_history_filters_internal_presentation_binding_without_changing_saved_re
     assert record.structured_result["presentation_access_binding"] == binding
 
 
-@pytest.mark.parametrize("intro", [True, False])
+@pytest.mark.parametrize("layout", ["intro", "leading", "trailing"])
 @pytest.mark.parametrize("delivery_status", ["complete", "failed"])
-def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage(intro, delivery_status):
+def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage(layout, delivery_status):
     from app.api.sessions import _to_message_dto
     from app.application.delivery.goal_delivery_projection import (
         DOCUMENT_DATE_NOTICE, LEGACY_DATE_ONLY_INTRO, LEGACY_DOCUMENT_DATE_NOTICE,
@@ -83,7 +83,9 @@ def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage
 
     original = _view()
     summary = next(block for block in original.blocks if isinstance(block, SummaryBlockV1))
-    body = (LEGACY_DATE_ONLY_INTRO + "\n\n" if intro else "") + LEGACY_DOCUMENT_DATE_NOTICE + "\n\n" + summary.body
+    body = (LEGACY_DATE_ONLY_INTRO + "\n\n" if layout == "intro" else "") + LEGACY_DOCUMENT_DATE_NOTICE + "\n\n" + summary.body
+    if layout == "trailing":
+        body = summary.body + "\n\n> " + DOCUMENT_DATE_NOTICE
     view = AnswerViewModelV1.create(
         **original.model_dump(exclude={"blocks", "view_model_id", "status"}),
         view_model_id="goal-answer-synthetic", status="partial",
@@ -104,7 +106,8 @@ def test_goal_history_moves_only_its_own_legacy_notice_without_rewriting_storage
     assert reading.status == view.status
     assert reading.blocks[0].binding == view.blocks[0].binding
     if delivery_status == "complete":
-        assert public.content == summary.body + "\n\n> " + DOCUMENT_DATE_NOTICE
+        assert public.content == "> " + DOCUMENT_DATE_NOTICE + "\n\n" + summary.body
+        assert reading.reason_codes == view.reason_codes
         assert reading.blocks[0].body == public.content
         assert reading.content_hash != view.content_hash
         assert reading.view_model_id != view.view_model_id

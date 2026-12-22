@@ -440,7 +440,9 @@ class GoalDocumentAdmissionContextV3(GoalDocumentAdmissionContextV1):
             raise ValueError("Goal topic proofs must be sorted, unique, and candidate-bound")
         return self
 
-    def _document_identity_matches(self, item, goal, instance, lineage) -> bool:
+    def _document_identity_matches(
+        self, item, goal, instance, lineage, *, content_refs: tuple[str, ...] = ()
+    ) -> bool:
         binding = item.exact_document_binding
         proof = next(
             (part for part in self.topic_proofs if part.candidate_id == item.candidate_id), None
@@ -452,6 +454,7 @@ class GoalDocumentAdmissionContextV3(GoalDocumentAdmissionContextV1):
         ):
             return False
         observed = set(exact_document_subject_refs(goal, binding))
+        observed.update(content_refs)
         if proof is not None:
             observed.update(
                 subject.subject_id
@@ -573,16 +576,15 @@ class GoalDocumentAdmissionContextV5(GoalDocumentAdmissionContextV3):
         super().require_processing(processing, batch=batch, grant=grant, route=route, scopes=scopes)
 
     def _document_identity_matches(self, item, goal, instance, lineage):
-        matches = [
-            part for part in self.content_subject_matches if part.candidate_id == item.candidate_id
-        ]
-        if matches:
-            return (
-                not instance.document_ids
-                and item.exact_document_binding is None
-                and item.observed_subject_refs == tuple(sorted(m.subject_id for m in matches))
-            )
-        return super()._document_identity_matches(item, goal, instance, lineage)
+        refs = tuple(
+            part.subject_id for part in self.content_subject_matches
+            if part.candidate_id == item.candidate_id
+        )
+        if refs and (instance.document_ids or item.exact_document_binding is not None):
+            return False
+        return super()._document_identity_matches(
+            item, goal, instance, lineage, content_refs=refs
+        )
 
 
 class GoalDocumentAdmissionContextV6(GoalDocumentAdmissionContextV5):

@@ -17,7 +17,9 @@ from app.domain.analytics.time_model import TimeRange
 from app.domain.context.query_plan import QueryPlan
 from app.domain.identity.models import IdentityPrincipal, UserStatus
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.query_envelope import RuntimeSnapshot
+from app.domain.analytics.period_dataset import PERIOD_RULES
+from app.domain.query_routing.query_envelope import PeriodDataQueryV1, RuntimeSnapshot
+from app.schemas.data_platform import PeriodDataResultV1
 from app.domain.query_routing.route_plan import (
     EvidenceRequirement,
     GoalSpec,
@@ -47,7 +49,7 @@ class ControlledDataQueryConflict(ValueError):
 
 
 def require_query_definition(
-    request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1,
+    request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1 | PeriodDataQueryV1,
     definition: DataQueryRuleResponse,
 ) -> None:
     if (
@@ -80,15 +82,16 @@ class ControlledDataQueryService:
 
     async def query(
         self,
-        request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1,
+        request: SalesDataQueryRequestV1 | LogisticsDataQueryRequestV1 | PeriodDataQueryV1,
         *,
         principal: IdentityPrincipal,
         authorization_context: AuthorizationContext,
         runtime_snapshot: RuntimeSnapshot,
         request_id: str,
         root_span_id: str,
-    ) -> SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1:
-        request_type = (
+    ) -> SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1 | PeriodDataResultV1:
+        period_query = isinstance(request, PeriodDataQueryV1)
+        request_type = PeriodDataQueryV1 if period_query else (
             LogisticsDataQueryRequestV1
             if isinstance(request, LogisticsDataQueryRequestV1)
             else SalesDataQueryRequestV1
@@ -129,12 +132,16 @@ class ControlledDataQueryService:
             relevance_reason="STRUCTURED_DATA_QUERY_NO_MEMORY",
         )
         time_scope = f"{request.period_start}/{request.period_end_exclusive - timedelta(days=1)}"
-        selection = select_lf_metric_request(request.rule_id)
+        if period_query:
+            _, source_id, subject_ref, _ = PERIOD_RULES[request.rule_id]
+        else:
+            selection = select_lf_metric_request(request.rule_id)
+            source_id, subject_ref = selection.source_id, selection.subject_ref
         slot_ref = f"slot:time_scope:{canonical_sha256(time_scope)[:24]}"
         resolved = ResolvedGoalV1(
             candidate_id="structured-sales",
             resolved_slot_refs=(slot_ref,),
-            source_binding=SourceBindingReference(binding_id=selection.source_id, status="enabled"),
+            source_binding=SourceBindingReference(binding_id=source_id, status="enabled"),
             time_scope=TimeRange(
                 period_type="custom",
                 start=request.period_start,
@@ -147,7 +154,7 @@ class ControlledDataQueryService:
             resolved=resolved,
             grant_id=f"data-query-grant:{request_id}",
             issued_at=now,
-            lf_subject_ref=selection.subject_ref,
+            lf_subject_ref=subject_ref,
         )
         grant = self._resource_authorization.decorate(
             envelope=envelope,
@@ -156,7 +163,7 @@ class ControlledDataQueryService:
         ).grant
         if (
             grant.scope_outcome != "full"
-            or selection.source_id not in grant.authorized_source_ids
+            or source_id not in grant.authorized_source_ids
             or "business.descriptive_analysis" not in grant.authorized_goal_types
         ):
             raise ControlledDataQueryDenied("DATA_QUERY_SCOPE_DENIED")
@@ -191,9 +198,9 @@ class ControlledDataQueryService:
                         EvidenceRequirement(
                             requirement_id=f"data-query-evidence:{request_id}",
                             evidence_kind="aggregate_metric",
-                            subject_refs=(selection.subject_ref,),
+                            subject_refs=(subject_ref,),
                             time_scope=time_scope,
-                            granularity="month",
+                            granularity=request.granularity,
                         ),
                     ),
                 ),
@@ -224,6 +231,8 @@ class ControlledDataQueryService:
             grant=grant,
         )
         require_query_definition(request, self._rule_access(authorization_context, request.rule_id))
+        if period_query:
+            return PeriodDataResultV1.model_validate(answer)
         response_type = (
             LogisticsDataQueryResponseV1
             if isinstance(request, LogisticsDataQueryRequestV1)
@@ -236,6 +245,6 @@ class ControlledDataQueryService:
             definition_hash=request.definition_hash,
             period_start=request.period_start,
             period_end_exclusive=request.period_end_exclusive,
-            source_id=selection.source_id,
+            source_id=source_id,
             answer_view=answer,
         )

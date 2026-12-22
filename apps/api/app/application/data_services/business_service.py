@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import re
 import sqlite3
 import threading
 import time
@@ -74,6 +73,7 @@ from app.domain.observability.sink import NullSink, ObservabilitySink
 from app.domain.generation.answer_presentation import CHAT_PRESENTATION_GUIDANCE
 from app.domain.network_policy.errors import EgressPolicyDenied
 from app.domain.retrieval.evidence import EvidencePack
+from app.domain.workspace.intent_router import REPORT_ACTION_TOKENS, WORKSPACE_ORDER_ID_RE
 from app.domain.workspace.models import BusinessCapability
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.schemas.events import (
@@ -96,17 +96,7 @@ _UNBOUND_LEGACY_SOURCE = "legacy_business_source_unbound"
 _UNBOUND_LEGACY_SOURCE_TEXT = (
     "此历史分析入口尚未接入当前数据授权，暂时无法返回业务数据。请通过智能对话使用已授权的数据来源。"
 )
-_ORDER_ID_RE = re.compile(r"\b(?:SM\d{10,}|RD\d{8,16})\b", re.IGNORECASE)
 _READABLE_REPORT_TOKENS = ("\u6708\u62a5", "\u5468\u62a5", "\u62a5\u8868", "\u62a5\u544a", "report")
-_READABLE_REPORT_ACTION_TOKENS = (
-    "\u751f\u6210",
-    "\u5236\u4f5c",
-    "\u7f16\u5236",
-    "\u5bfc\u51fa",
-    "\u51fa\u5177",
-    "\u505a\u4e00\u4efd",
-    "\u6574\u7406\u6210",
-)
 _READABLE_ANALYTICS_TOKENS = (
     "\u9500\u552e\u989d",
     "\u9500\u91cf",
@@ -256,12 +246,12 @@ class BusinessCapabilityRouter:
         if len(normalized) <= 1:
             return "clarify"
         if any(token in normalized for token in _READABLE_REPORT_TOKENS) and any(
-            token in normalized for token in _READABLE_REPORT_ACTION_TOKENS
+            token in normalized for token in REPORT_ACTION_TOKENS
         ):
             return "report_generation"
         if any(token in normalized for token in _READABLE_ANALYTICS_TOKENS):
             return "descriptive_analytics"
-        if _ORDER_ID_RE.search(message) or any(
+        if WORKSPACE_ORDER_ID_RE.search(message) or any(
             token in normalized for token in _READABLE_LOOKUP_TOKENS
         ):
             return "business_lookup"
@@ -963,7 +953,7 @@ class BusinessService:
             yield WarningEvent(code="access_denied", message=_UNBOUND_LEGACY_SOURCE_TEXT)
             yield AnswerDeltaEvent(content=_UNBOUND_LEGACY_SOURCE_TEXT)
             return
-        match = _ORDER_ID_RE.search(message)
+        match = WORKSPACE_ORDER_ID_RE.search(message)
         if match is None:
             yield AnswerDeltaEvent(content="请提供完整订单号后再查询。")
             return

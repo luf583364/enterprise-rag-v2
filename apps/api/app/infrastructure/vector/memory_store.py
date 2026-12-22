@@ -31,7 +31,7 @@ from app.infrastructure.vector.base import (
 )
 from app.domain.retrieval.metadata_filter import matches_vector_metadata as _matches
 from app.domain.retrieval.identifiers import identifier_match_fraction
-from app.domain.retrieval.lexical import lexical_scores
+from app.domain.retrieval.lexical import lexical_scores, limit_recall_candidates
 from app.domain.retrieval.request_context import (
     RetrievalRequestContext,
     normalize_retrieval_query,
@@ -169,6 +169,7 @@ class InMemoryVectorStore(VectorStore):
         return self._query_by_embedding_vector(
             collection,
             context.query_vector,
+            query="" if context.vector_only else text,
             embedding_space=context.embedding_fingerprint,
             top_k=top_k,
             where=where,
@@ -326,9 +327,7 @@ class InMemoryVectorStore(VectorStore):
         scored = [ScoredRecord(record=record, score=score) for record, score in zip(
             records, lexical_scores(text, [record.text for record in records]), strict=True,
         )]
-        scored = [item for item in scored if item.score > 0]
-        scored.sort(key=lambda item: item.score, reverse=True)
-        return scored[:top_k]
+        return limit_recall_candidates(scored, text, top_k)
 
     def _query_by_embedding(
         self,
@@ -348,13 +347,14 @@ class InMemoryVectorStore(VectorStore):
             embedding_space=embedding_space,
         )
         query_vector = tuple(self._embedder.embed_query(text)) if self._embedder else ()
-        return _score_embedding_records(records, embedding_bucket, query_vector, top_k=top_k)
+        return _score_embedding_records(records, embedding_bucket, query_vector, query=text, top_k=top_k)
 
     def _query_by_embedding_vector(
         self,
         collection: str,
         query_vector: tuple[float, ...],
         *,
+        query: str,
         embedding_space: str,
         top_k: int,
         where: dict[str, Any] | None,
@@ -367,7 +367,7 @@ class InMemoryVectorStore(VectorStore):
             records,
             embedding_space=embedding_space,
         )
-        return _score_embedding_records(records, embedding_bucket, query_vector, top_k=top_k)
+        return _score_embedding_records(records, embedding_bucket, query_vector, query=query, top_k=top_k)
 
     def _embedding_inputs(
         self,
@@ -402,6 +402,7 @@ def _score_embedding_records(
     embedding_bucket: dict[tuple[str, str], list[float]],
     query_vector: tuple[float, ...],
     *,
+    query: str,
     top_k: int,
 ) -> list[ScoredRecord]:
     scored = [
@@ -411,9 +412,7 @@ def _score_embedding_records(
         )
         for record in records
     ]
-    scored = [item for item in scored if item.score > 0]
-    scored.sort(key=lambda item: item.score, reverse=True)
-    return scored[:top_k]
+    return limit_recall_candidates(scored, query, top_k)
 
 
 def _validate_file_replacement(file_id: str, records: list[VectorRecord]) -> None:

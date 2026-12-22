@@ -97,13 +97,15 @@ GRADE_SQL = """SELECT MIN(TRIM(ORDER_NUM)) order_num, MIN(TRIM(PRODUCT_NAME)) pr
     CASE WHEN COUNT(DISTINCT TRIM(PRODUCT_NAME)) > 1 THEN 1 ELSE 0 END bad_count
 FROM DISSUSER.LF_CESHI WHERE TRIM(ORDER_NUM)=:order_num"""
 
-PRODUCT_TREND_SQL = """WITH product_rows AS (
+LF_PRODUCT_FACT_CTES = """WITH product_rows AS (
     SELECT DISTINCT TRIM(ORDER_NUM) order_num, ORDER_DATE order_date, STATE_NAME state_name,
         TRIM(PRODUCT_NAME) product_name, UPPER(TRIM(CATEGORY_NAME)) category_name, SALE_COUNT sale_count
     FROM DISSUSER.LF_CESHI
 ), variants AS (
     SELECT order_num, COUNT(*) variant_count FROM product_rows GROUP BY order_num
-), selected AS (
+)"""
+
+PRODUCT_TREND_SQL = f"""{LF_PRODUCT_FACT_CTES}, selected AS (
     SELECT p.*, v.variant_count FROM product_rows p LEFT JOIN variants v ON v.order_num=p.order_num
     WHERE p.product_name=:product_name AND p.state_name IN ('已定流向', '已完结')
       AND (p.order_date IS NULL OR (p.order_date>=TO_DATE(:start_day,'YYYY-MM-DD')

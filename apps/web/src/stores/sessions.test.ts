@@ -101,13 +101,13 @@ describe("sessions store", () => {
     expect(store.activeSessionId).toBe("default");
   });
 
-  it("renames and deletes sessions inside their own type", () => {
+  it("renames and deletes sessions inside their own type", async () => {
     const store = useSessionsStore();
     const qa = store.createSession("qa");
     const dialogue = store.createSession("dialogue");
 
-    expect(store.renameSession(qa.id, "QA renamed")).toBe(true);
-    expect(store.renameSession(dialogue.id, "Dialogue renamed")).toBe(true);
+    expect(await store.renameSession(qa.id, "QA renamed")).toBe(true);
+    expect(await store.renameSession(dialogue.id, "Dialogue renamed")).toBe(true);
     expect(store.sessionsByType("qa").some((session) => session.title === "QA renamed")).toBe(true);
     expect(store.sessionsByType("dialogue").some((session) => session.title === "Dialogue renamed")).toBe(true);
 

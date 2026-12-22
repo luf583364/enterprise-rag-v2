@@ -70,8 +70,9 @@ async def test_selected_steps_reuse_receipts_and_keep_one_full_batch(tmp_path):
     context = _context(tool)
     store = AgentRunStore(tmp_path / "r")
     state, _ = store.bind("owner", request(), 300, runner_id=SUPERVISOR_RUNNER)
+    activity = []
     control = SupervisorGoalExecution(store=store, run_id=state["run_id"],
-                                      check=lambda: store.require_live(store.read(state["run_id"])))
+                                      on_activity=activity.append, check=lambda: store.require_live(store.read(state["run_id"])))
     batches = []
 
     async def invoke():
@@ -86,6 +87,9 @@ async def test_selected_steps_reuse_receipts_and_keep_one_full_batch(tmp_path):
         assert rejected["status"] == "invalid_parameters" and not tool.calls
         after_first = await control.advance([first], invoke)
         assert len(tool.calls) == 1 and after_first["used_calls"] == 1
+        assert [op["status"] for op in activity] == ["running", "completed"]
+        assert activity[0]["operation_id"] == activity[1]["operation_id"]
+        assert activity[1]["observation"]["kind"] == "excerpts"
         fingerprint = execution_progress_fingerprint(store.read(state["run_id"]))
         reused = await control.advance([first], invoke)
         assert reused["reused"][0]["goal_id"] == first and len(tool.calls) == 1

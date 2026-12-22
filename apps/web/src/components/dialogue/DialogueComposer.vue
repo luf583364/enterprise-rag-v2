@@ -12,7 +12,7 @@ import type {
 } from "@/types/chatAttachments";
 import { UPLOAD_FILE_ACCEPT } from "@/utils/uploadFileValidation";
 import { chatAttachmentStageLabel } from "@/utils/chatAttachmentJobPresentation";
-import { Cloud, CornerDownRight, FileText, Globe, LockKeyhole, Paperclip, Pencil, Square, Trash2 } from "@lucide/vue";
+import { Cloud, CornerDownRight, Globe, LockKeyhole, Paperclip, Pencil, Square, Trash2 } from "@lucide/vue";
 import { networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, AnswerMethodAvailabilityV1, AnswerModelOptionV1 } from "@shared/networkPolicy";
 import type { QueuedDialogueMessage } from "@/stores/dialogue";
@@ -40,6 +40,7 @@ const props = withDefaults(
     attachments?: ChatAttachmentDraft[];
     networkVisible?: boolean;
     answerMethod?: AnswerMethod | null;
+    pendingAnswerMethod?: AnswerMethod | null;
     answerMethods?: AnswerMethodAvailabilityV1[];
     answerModelId?: string | null;
     reasoningEffort?: import("@shared/modelAccess").ReasoningEffort | null;
@@ -127,23 +128,15 @@ function submitClarification(): void {
 const fallbackModelLabel = computed(() => selectedMethod.value?.model_summary.find(item => item.purpose_id === "answer")?.display_name ?? "暂无可用模型");
 const methodMenu = ref<HTMLDetailsElement | null>(null);
 const methodLabels: Record<AnswerMethod, string> = { intranet: "内网问答", cloud: "云端问答", web_search: "联网搜索" };
-const methodHints: Record<AnswerMethod, string> = {
-  intranet: "内部知识与文件分析", cloud: "使用获准的外部模型", web_search: "查询公开网页与最新资料",
-};
 const selectedMethod = computed(() =>
   props.answerMethods.find((method) => method.answer_method === props.answerMethod),
 );
 const recipientCount = computed(() => new Set(selectedMethod.value?.recipients.map(item => item.destination_id)).size);
-const selectedMethodScope = computed(() => {
-  if (!selectedMethod.value?.available) return "";
-  if (selectedMethod.value.answer_method === "intranet") return "仅使用内网服务";
-  const names = [...new Set(selectedMethod.value.recipients.map((item) => item.display_name))];
-  return names.length ? `将发送至 ${names.join("、")}` : "";
-});
 const canOpenMethodMenu = computed(() => !props.networkBusy && !props.busy && props.answerMethods.length > 0);
 const methodSwitchUnavailable = computed(() => !props.networkError && props.answerMethods.length > 0 &&
   props.answerMethods.every(method => !method.available && method.reason_code === "network_modes_unavailable"));
 const answerMethodLabel = computed(() => {
+  if (props.pendingAnswerMethod) return `正在切换至${methodLabels[props.pendingAnswerMethod]}…`;
   if (props.answerMethod) {
     if (props.answerMethod === 'intranet') return '内网';
     const label = props.answerMethod === 'cloud' ? '云端' : '联网搜索';
@@ -272,12 +265,10 @@ function stopIfRunning(event: MouseEvent): void {
   emit("stop");
 }
 
-function onKeydown(event: KeyboardEvent): void {
-  if (event.isComposing) return;
-  if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
-    event.preventDefault();
-    submit();
-  }
+function onEnter(event: KeyboardEvent, send: () => void): void {
+  if (event.shiftKey || event.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  send();
 }
 
 function openFilePicker(): void {
@@ -381,7 +372,7 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
         <textarea ref="clarificationInput" v-model="clarificationAnswer" rows="2" maxlength="16000"
           aria-label="你的补充" aria-describedby="composer-clarification-question"
           :placeholder="subjectChoice ? '或填写完整公司名称…' : '在这里补充信息…'" :disabled="clarificationLocked"
-          @keydown.ctrl.enter.prevent="!$event.isComposing && submitClarification()" />
+          @keydown.enter="onEnter($event, submitClarification)" />
         <p v-if="clarificationError" class="composer-clarification__error" role="alert">{{ clarificationError }}</p>
         <div class="composer-clarification__actions">
           <span>已确认的条件会保留</span>
@@ -459,16 +450,16 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
         class="composer-input"
         rows="1"
         :value="modelValue"
-        :disabled="disabled"
+        :disabled="disabled && !pendingAnswerMethod"
         :placeholder="placeholder"
         aria-label="输入对话问题"
         aria-describedby="dialogue-composer-hint"
         @input="updateDraft(($event.target as HTMLTextAreaElement).value)"
-        @keydown="onKeydown"
+        @keydown.enter="onEnter($event, submit)"
         @paste="onPaste"
       />
 
-      <p v-if="readyAttachments.length && !modelValue.trim()" role="status" class="attachment-status">文件已就绪，请说明希望如何处理，或选择下方操作。</p>
+      <p v-if="readyAttachments.length && !modelValue.trim()" role="status" class="attachment-status">文件已就绪</p>
       <div v-if="readyAttachments.length && !modelValue.trim()" class="attachment-actions" aria-label="文件分析快捷操作">
         <span>基于文件提问</span>
         <button type="button" @click="applyAttachmentAction('summary')">总结文件</button>
@@ -510,19 +501,13 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
             <summary
               aria-label="回答方式"
               :aria-disabled="!canOpenMethodMenu"
-              :title="selectedMethodScope"
               @click="guardMethodMenu"
             >
               <component :is="answerMethod === 'cloud' ? Cloud : answerMethod === 'web_search' ? Globe : LockKeyhole" :size="16" />
-              {{ answerMethodLabel }}
+              <span role="status">{{ answerMethodLabel }}</span>
               <AppIcon name="chevronDown" :size="14" />
             </summary>
             <div class="answer-method-menu" aria-label="选择回答方式">
-              <div v-if="selectedMethodScope" class="method-recipients">
-                <strong>{{ selectedMethodScope }}</strong>
-                <p>{{ answerMethod ? methodHints[answerMethod] : '' }}</p>
-                <p v-for="recipient in selectedMethod?.recipients" :key="recipient.destination_id">{{ recipient.display_name }} · {{ recipient.service_host }}</p>
-              </div>
               <strong>回答方式</strong>
               <p v-if="methodSwitchUnavailable">回答方式切换未开放。</p>
               <button
@@ -533,11 +518,18 @@ function applyAttachmentAction(action: "summary" | "key-points" | "risks"): void
               >
                 <component :is="method.answer_method === 'cloud' ? Cloud : method.answer_method === 'web_search' ? Globe : LockKeyhole" :size="19" />
                 <span><b>{{ methodLabels[method.answer_method] }}</b>
-                  <small>{{ method.available ? methodHints[method.answer_method] : networkReason(method.reason_code) }}</small>
+                  <small v-if="!method.available">{{ networkReason(method.reason_code) }}</small>
                 </span>
                 <AppIcon v-if="answerMethod === method.answer_method" name="check" :size="16" />
               </button>
-              <p>{{ answerModels.length > 1 ? "已选择的回答模型从下一次发送开始生效。" : "模型由管理员配置，按任务自动选择。" }}</p>
+              <details v-if="selectedMethod?.available && recipientCount" class="method-recipients">
+                <summary>查看接收方</summary>
+                <ul>
+                  <li v-for="recipient in selectedMethod.recipients" :key="recipient.destination_id">
+                    {{ recipient.display_name }} · {{ recipient.service_host }}
+                  </li>
+                </ul>
+              </details>
             </div>
           </details>
         </div>
@@ -771,9 +763,9 @@ textarea {
 
 .paperclip-btn:has(span) { display: flex; width: auto; gap: 7px; white-space: nowrap; font-size: var(--text-caption); }
 .answer-method-picker { position: relative; }
-.answer-method-picker summary { display: flex; align-items: center; gap: 7px; height: 36px; list-style: none; cursor: pointer; border: var(--border-width) solid var(--c-border); border-radius: 8px; padding: 5px 8px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
-.answer-method-picker summary::-webkit-details-marker { display: none; }
-.answer-method-picker.disabled summary { cursor: default; color: var(--c-text-muted); }
+.answer-method-picker > summary { display: flex; align-items: center; gap: 7px; height: 36px; list-style: none; cursor: pointer; border: var(--border-width) solid var(--c-border); border-radius: 8px; padding: 5px 8px; color: var(--c-text); font-size: var(--text-caption); white-space: nowrap; }
+.answer-method-picker > summary::-webkit-details-marker { display: none; }
+.answer-method-picker.disabled > summary { cursor: default; color: var(--c-text-muted); }
 .answer-method-menu { position: absolute; z-index: 25; bottom: calc(100% + 14px); left: 0; width: min(350px, 70vw); max-height: 65vh; overflow-y: auto; padding: 12px; border: var(--border-width) solid var(--c-border); border-radius: 16px; background: var(--c-surface); box-shadow: var(--elevation-panel); }
 .answer-method-menu > strong { display: block; margin: 0 7px 9px; font-size: var(--text-label); }
 .answer-method-option { display: flex; align-items: start; text-align: left; width: 100%; gap: 10px; padding: 11px 8px; border: 0; border-radius: 10px; background: transparent; color: var(--c-text); }
@@ -784,9 +776,9 @@ textarea {
 .answer-method-option b { font-size: var(--text-label); }
 .answer-method-option small { font-size: var(--text-caption); line-height: 1.5; color: var(--c-text-sub); }
 .answer-method-menu p { border-top: var(--border-width) solid var(--c-border); padding-top: 9px; margin: 8px 0; font-size: var(--text-caption); line-height: 1.6; color: var(--c-text-muted); }
-.method-recipients { padding: 4px 7px 12px; overflow-wrap: anywhere; }
-.method-recipients strong { font-size: var(--text-label); }
-.answer-method-menu .method-recipients p { border: 0; padding: 0; margin: 5px 0; }
+.method-recipients { font-size: var(--text-caption); color: var(--c-text-sub); overflow-wrap: anywhere; }
+.method-recipients summary { cursor: pointer; padding: 4px 0; }
+.method-recipients ul { padding-inline-start: 20px; margin-block: 4px 0; }
 .network-error { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; color: var(--c-danger); font-size: var(--text-caption); }
 
 .remove-attachment {

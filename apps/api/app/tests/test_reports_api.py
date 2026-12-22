@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from urllib.parse import unquote
 
 from fastapi.testclient import TestClient
 
@@ -279,8 +280,13 @@ def test_v4_exports_recover_from_persisted_jobs_after_refresh(tmp_path):
     assert set(by_format) == {"html", "pdf", "xlsx", "csv"}
     assert all(item["status"] == "ready" for item in by_format.values())
     assert all(item["report_revision"] == 1 for item in by_format.values())
+    assert all(item["report_title"] == "2022年6月销售经营月报" for item in by_format.values())
     assert status_response.json()["status"] == "ready"
     assert all(item.status_code == 200 for item in downloaded.values())
+    for fmt, response in downloaded.items():
+        filename = f"2022年6月销售经营月报_r1.{fmt}"
+        assert unquote(response.headers["content-disposition"]).endswith(filename)
+        assert (container.report_export_dir / f"{by_format[fmt]['artifact_id']}-{filename}").is_file()
     assert downloaded["html"].content == b"<html><body>durable canonical</body></html>"
     assert downloaded["pdf"].content.startswith(b"%PDF-1.7")
     assert downloaded["xlsx"].content.startswith(b"PK")

@@ -2,6 +2,7 @@ import type { ChatEvent, EventType, RouteTerminalStage } from "@/types/events";
 import { safeCitationHttpsUrl, isDeliveryCitation } from "@/utils/citationSources";
 import { applyDeliveryChunk, requireDeliveryFinal, isGovernedDeliveryValue, type DeliveryDraft } from "./deliveryStream";
 import { appendVerifiedSection } from "./verifiedSections";
+import { isRouteFailure } from "./chatHistory";
 import { executionOperationActors, type VerifiedSectionEvent } from "@shared/events";
 
 // Network-policy preferences are validated by HTTP ingress. An SSE payload
@@ -56,6 +57,7 @@ export class SseParser {
   private seenAnswerView = false;
   private seenReportSummary = false;
   private terminalTaskStatus: "limited" | "refused" | "failed" | null = null;
+  private refusalExplanation: "pending" | "received" | null = null;
   private requestId: string | null = null;
   private sessionId: string | null = null;
   private agentFiles: Extract<ChatEvent, { type: "agent_files" }> | null = null;
@@ -173,10 +175,17 @@ export class SseParser {
     if (event.type === "delivery_chunk" && this.seenAnswerView) throw new SseContractError("Delivery draft emitted after final view");
     if (event.type === "verified_section" && this.seenAnswerView) throw new SseContractError("Section emitted after final view");
     if (event.type === "verified_section") this.sectionFinalTextReceived = false;
+    if (event.type === "route") {
+      this.refusalExplanation = event.terminal_stage && isRouteFailure(event) ? "pending" : null;
+    }
+    if (event.type === "answer_delta" && this.refusalExplanation === "pending" && event.content.trim()) {
+      this.refusalExplanation = "received";
+    }
     if (event.type === "answer_delta" && this.verifiedSections.length && event.content.trim()) this.sectionFinalTextReceived = true;
     if (event.type === "done" && this.verifiedSections.length && (!this.seenAnswerView && !this.sectionFinalTextReceived && !this.seenError || event.request_id !== this.requestId)) throw new SseContractError("Verified sections ended without a bound final result", "stream_incomplete");
     if (event.type === "done" && this.deliveryDraft && !this.seenAnswerView && !this.seenError) throw new SseContractError("Delivery draft ended without final view", "stream_incomplete");
-    if (event.type === "done" && this.terminalTaskStatus && !this.seenAnswerView && !this.seenError) {
+    if (event.type === "done" && this.terminalTaskStatus && !this.seenAnswerView && !this.seenError
+      && !(this.refusalExplanation === "received" && event.request_id === this.requestId)) {
       throw new SseContractError("Terminal Supervisor progress ended without a final result", "stream_incomplete");
     }
     if (event.type === "done" && this.deliveryDraft && event.request_id !== this.requestId) throw new SseContractError("Delivery completion request identity changed");
@@ -331,6 +340,14 @@ export function validateTaskProgress(event: Extract<ChatEvent, { type: "task_pro
     !Array.isArray(operations) || operations.length > 128 || operations.length > 0 && !p.agent_run_id ||
     new Set(operations.map(op => op?.operation_id)).size !== operations.length ||
     operations.some((op, index) => !op || !operationId(op.operation_id) || op.ordinal !== index + 1 ||
+      (op.record_only !== undefined && typeof op.record_only !== "boolean") ||
+      (op.observation != null && (op.status !== "completed" ||
+        !["orders", "shipments", "matches", "excerpts", "metrics", "monthly_rows"].includes(op.observation.kind) ||
+        !Number.isSafeInteger(op.observation.count) || op.observation.count < 0 ||
+        (op.observation.kind === "matches"
+          ? !Number.isSafeInteger(op.observation.unmatched) || op.observation.unmatched < 0 ||
+            !Number.isSafeInteger(op.observation.count + op.observation.unmatched)
+          : op.observation.unmatched != null))) ||
       (op.actor != null && !executionOperationActors.includes(op.actor)) ||
       (op.parent_operation_id != null && !operationId(op.parent_operation_id)) ||
       (op.tool_name != null && (typeof op.tool_name !== "string" || !/^[a-z][a-z0-9_]{0,63}$/.test(op.tool_name))) ||

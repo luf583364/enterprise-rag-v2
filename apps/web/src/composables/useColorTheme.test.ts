@@ -184,9 +184,6 @@ describe("evidence and report surface palette regression", () => {
   });
 
   it("preserves status semantics separately from brand accents", () => {
-    const evidence = css("../components/chat-home/ChatEvidencePanel.vue");
-    expect(evidence).toMatch(/\.step-row\.done\s*\{[^}]*color: var\(--c-success\)/s);
-    expect(evidence).toMatch(/\.step-row\.failed\s*\{[^}]*color: var\(--c-danger\)/s);
     const report = css("../components/business/ReportPreviewDrawer.vue");
     expect(report).toMatch(/\.report-preview-drawer__quality\.is-complete\s*\{[^}]*color: var\(--c-success\)/s);
     expect(report).toMatch(/\.report-preview-drawer__limitation\s*\{[^}]*color: var\(--c-warning\)/s);

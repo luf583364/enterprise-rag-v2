@@ -85,6 +85,82 @@ def test_document_scope_filters_recall_before_rerank_and_preserves_top_k(raw):
         method("差旅制度", "kb1", metadata_filter={"file_id": "unrelated"}, **kwargs)
 
 
+@pytest.mark.parametrize("raw", [False, True])
+def test_two_bound_documents_share_recall_and_rerank_budgets(raw):
+    from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+    from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+    from app.domain.retrieval.policy import RetrievalProfile
+
+    reads, reranks = [], []
+
+    class Store(InMemoryVectorStore):
+        def query_prepared(self, collection, text, context, **kwargs):
+            reads.append((kwargs["where"]["file_id"], kwargs["top_k"], context))
+            return super().query_prepared(collection, text, context, **kwargs)
+
+    class Reranker:
+        def rerank(self, query, items):
+            reranks.append(items)
+            return sorted(items, key=lambda item: item.file_id)
+
+    store = Store()
+    store.upsert(_COLLECTION, [
+        VectorRecord(id=f"{doc}-{i}", text=f"数据 {i}", metadata={
+            "kb_id": "kb1", "file_id": doc, "source_span": f"r{i}",
+        }) for doc in ("a", "b", "c") for i in range(5)
+    ])
+    service = RetrievalService(
+        RetrievalPlanner(InMemoryTableFactRepository(), store, collection=_COLLECTION),
+        reranker=Reranker(), multi_kb_profile=RetrievalProfile(per_resource_recall_top_k=5),
+    )
+    kwargs = dict(source_bindings=(KnowledgeBaseSourceBinding("source", "kb1", ("a", "b")),))
+    if raw:
+        initial = service.retrieve_raw("数据", "kb1", **kwargs)
+        pack = service.finalize_multi_kb("数据", (initial,), searched_resource_ids=("kb1",))
+    else:
+        pack = service.retrieve("数据", "kb1", **kwargs)
+    assert [(doc, k) for doc, k, _ in reads] == [("a", 3), ("b", 2)]
+    assert reads[0][2] is reads[1][2]
+    assert len(reranks) == 1 and {i.file_id for i in reranks[0]} == {"a", "b"}
+    assert [item.file_id for item in pack.items[:2]] == ["a", "b"]
+    with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"):
+        service.retrieve("数据", "kb1", top_k=1, **kwargs)
+    for bad in ({"file_id": "c"}, {"file_id_in": ("c",)}):
+        with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_CONFLICT"):
+            service.retrieve("数据", "kb1", metadata_filter=bad, **kwargs)
+    assert len(reads) == 2
+
+
+def test_multi_document_rejects_wrong_scope_before_reranking():
+    from types import SimpleNamespace
+    from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
+    from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
+    from app.domain.retrieval.evidence import EvidenceItem, EvidencePack
+    from app.domain.retrieval.metadata_filter import matches_vector_metadata
+
+    class Planner:
+        def plan(self, query, kb_id, **kwargs):
+            assert kwargs["metadata_filter"] == {"file_id": "a"}
+            return EvidencePack(query=query, items=[
+                EvidenceItem(text="wrong document", kb_id=kb_id, file_id="b", source_type="chunk"),
+            ])
+
+    class Reranker:
+        def rerank(self, *args):
+            pytest.fail("wrong document must not enter reranking")
+
+    service = RetrievalService(Planner(), reranker=Reranker())
+    kwargs = dict(source_bindings=(KnowledgeBaseSourceBinding("source", "kb1", ("a", "b")),))
+    with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_UNAVAILABLE"):
+        service.retrieve("资料", "kb1", scope_grant=SimpleNamespace(document_ids=("a",)), **kwargs)
+    with pytest.raises(KnowledgeBaseSnapshotError, match="DOCUMENT_SCOPE_VIOLATION"):
+        service.retrieve("资料", "kb1", request_context=object(), **kwargs)
+    where = {"file_id_in": ("a", "b")}
+    assert matches_vector_metadata({"file_id": "a"}, where)
+    assert not matches_vector_metadata({"file_id": "c"}, where)
+    assert not matches_vector_metadata({}, where)
+
+
 def _fact(row_id: str, company: str, model: str) -> TableFact:
     return TableFact(
         fact_id=f"f1:t1:{row_id}",

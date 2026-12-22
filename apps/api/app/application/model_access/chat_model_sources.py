@@ -8,7 +8,9 @@ from typing import TypeVar
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.application.query_routing.attachment_followup import delivered_output_view, typed_output_target
+from app.application.query_routing.attachment_followup import (
+    delivered_output_view, references_foreign_attachment, replacement_month_plan, typed_output_target,
+)
 from app.application.model_access.model_evidence_scope import current_model_evidence, ModelEvidence
 from app.application.analysis.analytics_summary_scope import current_analytics_summary
 from app.domain.agent_run.evidence_v2 import GovernedEvidenceBundleV2
@@ -19,7 +21,10 @@ from app.application.access.conversation_knowledge_access import conversation_hi
 from app.application.access.network_source_service import NetworkSourceService
 from app.application.conversation.server_memory_service import PreparedServerMemory
 from app.domain.context.session_store import StoredConversationMessage
-from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT, HistorySelectionUnavailable, QueryPlan
+from app.domain.context.query_plan import (
+    ATTACHMENT_MONTH_RECALCULATION, CROSS_SESSION_ATTACHMENT, EXPLICIT_CONDITION_EDIT,
+    HistorySelectionUnavailable, QueryPlan,
+)
 from app.domain.context.resolver import (
     has_independent_subject_after_cue, previous_output_kind,
     references_previous_answer, references_previous_output,
@@ -126,6 +131,14 @@ class ChatModelSources:
         excluded_summaries = set()
         history_start = 0
         history_messages = prepared.history_messages
+        if references_foreign_attachment(self._current_query):
+            # No history selection, prior file binding or model call can resolve this reference.
+            history_messages = ()
+            self.query_plan_override = QueryPlan(
+                raw_query=self._current_query, action="clarify", relation_type="ambiguous",
+                history_scope="none", router_required=False, execution_mode="clarification",
+                rule_hit=CROSS_SESSION_ATTACHMENT,
+            )
         self._order_grade_turn = (
             order_grade_enabled and context.answer_method != "web_search"
             and not (attachments or prepared.request.kb_id or prepared.request.collection_name
@@ -252,6 +265,21 @@ class ChatModelSources:
         self._transformation_target_turn = next((turn for message, turn in zip(history, self.safe_history, strict=True)
                                                   if anchor is not None and message is anchor[1]), None)
         messages = (*history, prepared.user_message)
+        if attachments and not self._inherited_attachments and self.query_plan_override is None:
+            eligible = history_messages[history_start:]
+            saved = saved_by_message.get(eligible[-1].message_id) if len(eligible) >= 2 else None
+            self.query_plan_override = replacement_month_plan(
+                prepared, attachments, eligible,
+                prior_user_verified=(
+                    saved is not None
+                    and saved.context.authorization_revision == context.authorization_revision
+                    and message_source(eligible[-2]) in saved.sources.input_sources
+                ),
+            )
+            if self.query_plan_override is not None and self.query_plan_override.action == "rewrite":
+                # The earlier user turn is a source of the three conditions only. No old
+                # assistant source, file permit, file bytes or history text can enter the call.
+                messages = (eligible[-2], prepared.user_message)
         roots, facts, inherited = [], [], []
         for message in messages:
             if (
@@ -345,6 +373,10 @@ class ChatModelSources:
     ) -> list[ChatTurn]:
         """Select prompt text and its source closure together, before routing."""
         eligible_turns = len(self.safe_history)
+        if (self.query_plan_override is not None
+                and self.query_plan_override.rule_hit in {ATTACHMENT_MONTH_RECALCULATION, CROSS_SESSION_ATTACHMENT}):
+            self.require_owned()
+            return []
         if self._order_grade_turn and prepare_subject_reply is None:
             self.require_owned()
             self.query_plan_override = QueryPlan(
@@ -553,7 +585,7 @@ class ChatModelSources:
         bundle = current_model_evidence()
         if scoped is not None:
             bundle = scoped.snapshot.analysis_input.evidence
-        if purpose in {"knowledge_base_rerank", "knowledge_base_profile"}:
+        if purpose in {"knowledge_base_rerank", "knowledge_base_profile", "document_topics"}:
             raise NetworkPolicyError("source_lineage_unresolved")
         selected = self._evidence(evidence, bundle)
         with self._lock:

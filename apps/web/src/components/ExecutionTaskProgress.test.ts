@@ -13,6 +13,109 @@ const progress: ExecutionTaskProgressV2 = {
 const render = (value: ExecutionTaskProgressV2 | null = progress, extra = {}) => renderToString(createSSRApp(ExecutionTaskProgress, { progress: value, ...extra }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
+describe("desktop business trace", () => {
+  const op = progress.operations![0]!;
+  const open = () => vi.stubGlobal("sessionStorage", { getItem: () => '{"all":true}' });
+
+  it("keeps real counts above the answer and never interprets free text as a number", async () => {
+    const html = await render({ ...progress, status: "limited", operations: [
+      { ...op, kind: "query", status: "completed", detail: "另有 328 笔", observation: { kind: "orders", count: 8 } },
+      { ...op, operation_id: "op-0000000000000002", ordinal: 2, kind: "verify", status: "completed",
+        observation: { kind: "matches", count: 5, unmatched: 3 } },
+    ] }, { compact: true });
+    expect(html).toContain("已核对 8 笔订单");
+    expect(html).toContain("查到 8 笔销售订单");
+    expect(html).toContain("已匹配 5 笔订单，另有 3 笔待核实");
+    expect(html).not.toContain("328");
+  });
+
+  it("only displays same-request Delivery fields and preserves the formatted metric", async () => {
+    const answerView = { request_id: "r1", status: "partial", citations: [{ file_name: "测试手册", citation_id: "a" }],
+      blocks: [
+        { kind: "metric_grid", block_id: "grid", items: [{ label: "销量", formatted_value: "1,270.50 吨", value: "1270.50", claim_id: "m" }] },
+        { kind: "limitations", block_id: "gap", items: [{ message: "缺少登记信息", severity: "warning" }] },
+      ] };
+    const props = { compact: true, resultStatus: "partial", answerView };
+    const html = await render({ ...progress, status: "limited" }, props);
+    expect(html).toContain("已查阅《测试手册》");
+    expect(html).toContain("销量 1,270.50 吨");
+    expect(html).toContain("缺少登记信息");
+    expect(await render(progress, { ...props, answerView: { ...answerView, request_id: "other" } })).not.toContain("测试手册");
+  });
+
+  it("keeps coordination in the log while still surfacing an interrupted operation", async () => {
+    const operations = [
+      { ...op, kind: "verify" as const, record_only: true, status: "completed" as const,
+        source_name: null, label: "整理获准交付的回答" },
+      { ...op, operation_id: "op-0000000000000002", ordinal: 2, record_only: true,
+        source_name: null, status: "blocked" as const, label: "物流受限" },
+    ];
+    const html = await render({ ...progress, operations }, { compact: true });
+    expect(html).not.toContain("整理获准交付的回答");
+    expect(html).toContain("物流受限");
+    expect(await render({ ...progress, operations }, { recordOnly: true })).toContain("整理获准交付的回答");
+  });
+
+  it("draws only recorded timing ranges and preserves subsecond durations in the drawer", async () => {
+    const html = await render({ ...progress, started_at: "2026-12-17T00:00:00Z", elapsed_ms: 2000, operations: [
+      { ...op, status: "completed", started_at: "2026-12-17T00:00:00.500Z", finished_at: "2026-12-17T00:00:00.900Z" },
+      { ...op, operation_id: "op-0000000000000002", ordinal: 2 },
+      { ...op, operation_id: "op-0000000000000003", ordinal: 3, started_at: "2026-12-17T00:00:02.050Z" },
+    ] }, { recordOnly: true });
+    expect(html).toContain("400 毫秒");
+    expect(html.match(/class="operation-track"/g)).toHaveLength(1);
+    expect(html).toContain("margin-inline-start:25%;width:20%");
+  });
+
+  it("keeps coordination out of the reading view and available in the original record", async () => {
+    const message = { ...progress, operations: [
+      { ...op, actor: "supervisor" as const, tool_name: "execute_plan_goals", label: "查看原计划的就绪目标", source_name: null },
+      { ...op, ordinal: 2, operation_id: "op-0000000000000002", parent_operation_id: op.operation_id,
+        tool_name: "read_attachment", source_ref: "att_" + "a".repeat(32) },
+    ] };
+    const html = await render(message, { compact: true, sessionId: "a/b" });
+    expect(html).toContain("查阅附件");
+    expect(html).toContain("交接记录.docx");
+    expect(html).toContain("session_id=a%2Fb");
+    expect(html).toContain("查看完整执行记录");
+    expect(html).not.toMatch(/查看原计划|主助手|技术详情|execute_plan_goals/);
+    const full = await render(message, { recordOnly: true, requestId: "r1" });
+    expect(full).toContain("查看原计划的就绪目标");
+    expect(full).not.toContain("查看本次请求的执行明细");
+    expect(await render(message, { recordOnly: true, requestId: "r1", auditScope: "a/1" })).toContain("查看本次请求的执行明细");
+  });
+
+  it("preserves a date-limited answer and a blocked step without reporting a failed answer", async () => {
+    open();
+    const html = await render({ ...progress, status: "limited", operations: [
+      { ...op, status: "blocked", tool_name: "existing_runtime", reason_code: "LIMITED", elapsed_ms: 0 },
+    ] }, { compact: true, resultStatus: "partial", resultReasons: ["GOAL_DELIVERY_DOCUMENT_DATE_ONLY"] });
+    expect(html).toContain("有效性待确认");
+    expect(html).toContain("本步受限");
+    expect(html).not.toMatch(/暂不可执行|处理失败|LIMITED|0 秒|thinking-orb/);
+  });
+
+  it("keeps legacy operations and does not manufacture a branch for a missing parent", async () => {
+    open();
+    const html = await render({ ...progress, omitted_operation_count: 7, operations: [
+      { ...op, parent_operation_id: "op-0000000000000010", source_ref: "https://example.invalid/unsafe" },
+    ] }, { compact: true, interrupted: true, sessionId: "session" });
+    expect(html).toContain("读取交接记录");
+    expect(html).toContain("最后记录为处理中");
+    expect(html).toContain("7 项较早的操作");
+    expect(html).not.toMatch(/class="branch|href=|execution-progress__spinner/);
+  });
+
+  it("omits a completed direct reply but preserves a refusal", async () => {
+    const simple = { ...progress, status: "completed" as const, operations: [],
+      supervisor_plan: { schema_version: "supervisor-task-plan-projection.v1" as const, plan_hash: "a".repeat(64), plan_revision: 1 as const,
+        goals: [{ schema_version: "supervisor-goal-projection.v1" as const, ordinal: 1, goal_id: "g", requirement_id: "r",
+          goal_type: "conversation.social_reply", depends_on_goal_ids: [] }] } };
+    expect(await render(simple, { compact: true })).not.toContain("任务处理进度");
+    expect(await render(simple, { compact: true, resultStatus: "refused" })).toContain("已拒绝");
+  });
+});
+
 describe("lightweight execution record", () => {
   it("keeps live disclosures collapsed until the user opens them", async () => {
     const saved = new Map<string, string>();

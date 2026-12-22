@@ -8,7 +8,7 @@ from datetime import datetime
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, func, inspect, select
 from sqlalchemy.exc import IntegrityError, OperationalError
 
 from app.domain.knowledge_base.change_jobs import (
@@ -18,11 +18,13 @@ from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJobLease,
     RenameDocumentChange,
     ReplaceDocumentChange,
+    RestoreDocumentChange,
     SafeChangeJobError,
     SetDocumentEnabledChange,
 )
 from app.domain.knowledge_base.documents import (
     ContentVersionManifestItem,
+    DeletedKnowledgeBaseFile,
     DocumentRevision,
     KnowledgeBaseContentVersion,
     KnowledgeBaseDocument,
@@ -53,6 +55,7 @@ from app.infrastructure.persistence.tables import (
     KnowledgeBaseContentManifestItemRow,
     KnowledgeBaseContentVersionRow,
     KnowledgeBaseDocumentRow,
+    KnowledgeBaseFilePurgeRow,
     KnowledgeBaseReleaseRow,
     KnowledgeBaseRow,
     OutboxRow,
@@ -79,6 +82,20 @@ def _translate_operational_failure(
             raise KnowledgeBaseChangeTemporaryError() from exc
 
     return wrapped
+
+
+def disabled_document_ids(kb_id: str):
+    """A completed disable narrows an older active release pending publication."""
+    version = KnowledgeBaseContentVersionRow
+    item = KnowledgeBaseContentManifestItemRow
+    head = (
+        select(version.content_version_id)
+        .where(version.kb_id == kb_id, version.status == "ready")
+        .order_by(version.version.desc()).limit(1).scalar_subquery()
+    )
+    return select(item.document_id).where(
+        item.kb_id == kb_id, item.content_version_id == head, item.enabled.is_(False)
+    )
 
 
 class SqliteKnowledgeBaseChangeStore:
@@ -239,12 +256,45 @@ class SqliteKnowledgeBaseChangeStore:
                     if document is None
                     else "tombstoned"
                     if document.tombstoned_at is not None
+                    else "disabled"
+                    if kb.migration_state == "release_v1" and session.scalar(
+                        disabled_document_ids(kb_id).where(
+                            KnowledgeBaseContentManifestItemRow.document_id == document_id
+                        )
+                    ) is not None
                     else "active"
                 ),
                 document_emergency_disabled=(
                     bool(document.emergency_disabled) if document is not None else False
                 ),
             )
+
+    @_translate_operational_failure
+    def list_deleted_files(
+        self, kb_id: str, *, offset: int, limit: int,
+    ) -> tuple[DeletedKnowledgeBaseFile, ...]:
+        with self._sessions() as session:
+            query = _deleted_files_query(kb_id)
+            receipt = KnowledgeBaseFilePurgeRow
+            if inspect(session.connection()).has_table(receipt.__tablename__):
+                query = (
+                    query.outerjoin(receipt, and_(
+                        receipt.kb_id == kb_id,
+                        receipt.document_id == query.selected_columns.document_id,
+                    ))
+                    .where(receipt.completed_at.is_(None))
+                    .add_columns(receipt.document_id.is_not(None).label("purging"))
+                )
+            rows = session.execute(query.offset(offset).limit(limit)).mappings()
+            return tuple(DeletedKnowledgeBaseFile.model_validate(row) for row in rows)
+
+    @_translate_operational_failure
+    def get_deleted_file(self, kb_id: str, document_id: str) -> DeletedKnowledgeBaseFile | None:
+        with self._sessions() as session:
+            if _file_purge_started(session, kb_id, document_id):
+                return None
+            row = session.execute(_deleted_files_query(kb_id, document_id)).mappings().one_or_none()
+            return DeletedKnowledgeBaseFile.model_validate(row) if row is not None else None
 
     @_translate_operational_failure
     def get_document(self, kb_id: str, document_id: str) -> KnowledgeBaseDocument | None:
@@ -724,6 +774,24 @@ class SqliteKnowledgeBaseChangeStore:
                 session.rollback()
                 raise KnowledgeBaseChangeConflict()
             persisted_job = _to_job(job)
+            if isinstance(persisted_job.change, RestoreDocumentChange):
+                request = persisted_job.change
+                deleted = session.execute(_deleted_files_query(change.kb_id, request.document_id)).mappings().one_or_none()
+                document = session.get(KnowledgeBaseDocumentRow, (change.kb_id, request.document_id))
+                if (deleted is None or deleted["source_content_version_id"] != request.source_content_version_id
+                        or document is None or document.emergency_disabled
+                        or _file_purge_started(session, change.kb_id, request.document_id)):
+                    raise KnowledgeBaseChangeConflict()
+                previous = session.get(KnowledgeBaseContentManifestItemRow, (
+                    change.kb_id, request.source_content_version_id, request.document_id,
+                ))
+                restored = next(item for item in change.content_version.manifest if item.document_id == request.document_id)
+                if (previous is None or restored != ContentVersionManifestItem.model_validate(previous, from_attributes=True)
+                        or current_head is None
+                        or tuple(item for item in change.content_version.manifest if item != restored)
+                        != _to_content_version(session, current_head).manifest):
+                    raise KnowledgeBaseChangeConflict()
+                document.tombstoned_at = None
             if isinstance(persisted_job.change, AddDocumentChange) and current_head is not None:
                 duplicate = session.scalars(
                     select(KnowledgeBaseContentManifestItemRow)
@@ -907,6 +975,32 @@ class SqliteKnowledgeBaseChangeStore:
         """Deterministic fault seam used only by transaction rollback tests."""
 
 
+def _file_purge_started(session, kb_id, document_id):
+    receipt = KnowledgeBaseFilePurgeRow
+    return inspect(session.connection()).has_table(receipt.__tablename__) and session.get(
+        receipt, (kb_id, document_id)
+    ) is not None
+
+
+def _deleted_files_query(kb_id: str, document_id: str | None = None):
+    doc, item, version = KnowledgeBaseDocumentRow, KnowledgeBaseContentManifestItemRow, KnowledgeBaseContentVersionRow
+    candidates = (
+        select(doc.document_id, doc.tombstoned_at.label("deleted_at"), item.display_name,
+               item.content_version_id.label("source_content_version_id"),
+               func.row_number().over(partition_by=doc.document_id, order_by=version.version.desc()).label("rank"))
+        .select_from(doc)
+        .join(item, and_(item.kb_id == doc.kb_id, item.document_id == doc.document_id))
+        .join(version, and_(version.kb_id == item.kb_id, version.content_version_id == item.content_version_id))
+        .where(doc.kb_id == kb_id, doc.tombstoned_at.is_not(None), version.status == "ready")
+    )
+    if document_id is not None:
+        candidates = candidates.where(doc.document_id == document_id)
+    latest = candidates.subquery().c
+    return select(latest.document_id, latest.display_name, latest.deleted_at, latest.source_content_version_id).where(
+        latest.rank == 1
+    ).order_by(latest.deleted_at.desc(), latest.document_id)
+
+
 def _commit_envelope_matches_job(
     change: KnowledgeBaseChangeCommit,
     job: KnowledgeBaseChangeJob,
@@ -991,6 +1085,12 @@ def _commit_envelope_matches_job(
             and change.tombstoned_at is None
             and item is not None
             and item.enabled is request.enabled
+        )
+    if isinstance(request, RestoreDocumentChange):
+        return (
+            job.base_content_version_id == change.expected_head_content_version_id
+            and change.document is None and change.revision is None and change.tombstoned_at is None
+            and any(item.document_id == request.document_id for item in change.content_version.manifest)
         )
     if isinstance(request, DeleteDocumentChange):
         return bool(

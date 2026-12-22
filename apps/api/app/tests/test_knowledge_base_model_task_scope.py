@@ -226,6 +226,41 @@ def test_candidate_embedding_scope_authorizes_exact_document_without_chat_sessio
     assert store.decisions[0].reason_code == "egress_allowed"
 
 
+def test_topic_model_uses_its_own_document_grant() -> None:
+    task = _task()
+    binding = _binding().model_copy(update={"purpose": "document_topics"})
+    factory, _ = _factory(task=task)
+    with pytest.raises(EgressPolicyDenied, match="egress_source_denied"):
+        factory.authorize_profile(task, "suggest topics", binding)
+    assert factory.profile_tasks_with_grant((task,), binding) == ()
+
+    topic_grant = _grant().model_copy(update={"purpose": "document_topics"})
+    factory, store = _factory(task=task, grant=topic_grant)
+    assert factory.profile_tasks_with_grant((task,), binding) == (task,)
+    factory.authorize_profile(task, "suggest topics", binding)
+    assert store.decisions[0].outcome == "allow"
+
+
+def test_one_document_topic_consent_checks_privileges_and_actual_send():
+    task = _task()
+    binding = _binding().model_copy(update={"purpose": "document_topics"})
+    factory, store = _factory()
+    with pytest.raises(EgressPolicyDenied, match="network_permission_denied"):
+        factory.review_topic_send(task, "excerpt", binding, None)
+    actor = _actor(capability_keys=_actor().capability_keys | {"network.egress_grant.manage"})
+    factory, store = _factory(actor=actor)
+    store.topic_confirmation = lambda *args, **kwargs: "confirmed"
+    assert factory.review_topic_send(task, "excerpt", binding, None)[1] is None
+    _, send = factory.review_topic_send(task, "excerpt", binding, "a" * 32)
+    with pytest.raises(EgressPolicyDenied, match="egress_source_denied"):
+        send("other excerpt")
+    store.record_decision = lambda scope, decision, **meta: decision
+    send("excerpt")
+    factory._current_actor = lambda _: _actor()
+    with pytest.raises(EgressPolicyDenied, match="network_permission_denied"):
+        send("excerpt")
+
+
 def test_intranet_candidate_embedding_checks_source_without_requesting_external_grants() -> None:
     task = _task()
     factory, store = _factory(

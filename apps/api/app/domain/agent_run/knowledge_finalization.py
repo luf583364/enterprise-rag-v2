@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from app.domain.agent_run.goal_delivery import (
     GoalDeliveryProjectionV1,
     GoalDeliveryProjectionV2,
+    GoalDeliveryProjectionV3,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
@@ -21,7 +22,9 @@ class KnowledgeAgentFinalizationV1(ContractModel):
     evidence_view_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     analysis_request_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     delivery_request_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
-    delivery_projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2
+    delivery_projection: GoalDeliveryProjectionV1 | GoalDeliveryProjectionV2 | GoalDeliveryProjectionV3 = Field(
+        discriminator="schema_version",
+    )
     knowledge_scopes: tuple[GoalKnowledgeScopeV1, ...] = Field(
         min_length=1,
         max_length=64,

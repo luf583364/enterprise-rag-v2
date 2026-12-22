@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
-from app.domain.network_policy.contracts import NetworkPreferenceV1, SessionNetworkBindingV1
+from app.domain.network_policy.contracts import NetworkAvailabilityV1, NetworkPreferenceV1, SessionNetworkBindingV1
 from app.schemas.events import AgentFilesEvent, OfficeSkillRunEventV1
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 from app.domain.agent_run.supervisor_progress import (
@@ -31,6 +31,10 @@ class SessionDTO(BaseModel):
     created_at: str
     updated_at: str
     network_binding: SessionNetworkBindingV1 | None = None
+
+
+class SessionNetworkUpdateDTO(SessionDTO):
+    network_availability: NetworkAvailabilityV1 | None = None
 
 
 class CreateSessionRequest(BaseModel):

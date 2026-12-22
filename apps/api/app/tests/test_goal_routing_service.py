@@ -188,6 +188,8 @@ def _service(
     relative_time_enabled: bool = False,
     attachment_full_text_analysis_enabled: bool = False,
     attachment_targeted_retrieval_enabled: bool = False,
+    sales_report_specialist_enabled: bool = False,
+    order_calculation_enabled: bool = False,
     temporary_attachment_scope_resolver: _TemporaryAttachmentScopeResolver | None = None,
     governed_standard_reports_v1_enabled: bool = False,
     understanding_version: Literal["v1", "v2"] = "v1",
@@ -202,6 +204,8 @@ def _service(
         relative_time_enabled=relative_time_enabled,
         attachment_full_text_analysis_enabled=attachment_full_text_analysis_enabled,
         attachment_targeted_retrieval_enabled=attachment_targeted_retrieval_enabled,
+        sales_report_specialist_enabled=sales_report_specialist_enabled,
+        order_calculation_enabled=order_calculation_enabled,
         goal_routing_enabled=goal_enabled,
         authorized_scope_enabled=scope_enabled,
         clock=lambda: NOW,
@@ -303,6 +307,20 @@ def test_report_goal_declares_only_the_governed_report_scope_blocker() -> None:
     report_goal = goal_registry.require("delivery.report_request")
 
     assert report_goal.blocking_slot_types == ("report_scope",)
+
+
+def test_unbound_company_reference_asks_for_entity_before_issuing_a_grant():
+    from app.domain.context.agent import ConversationQueryAgent
+
+    query = "那它什么时候成立的？"
+    plan = ConversationQueryAgent().plan(query, [], [])
+    model = _Model(AssertionError("unexpected model call"))
+    result = _service(model).route(
+        packet=_packet(query).model_copy(update={"query_plan": plan}),
+        envelope=_envelope(query),
+    )
+    assert result.status == "clarify" and result.missing_requirements == ("entity",)
+    assert result.grant is None and not model.calls
 
 
 def test_model_report_candidates_cannot_materialize_governed_report_scope() -> None:

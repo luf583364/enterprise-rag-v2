@@ -26,7 +26,7 @@ describe("ThemePicker", () => {
     expect(source).toContain("theme.description");
     expect(source).toContain("默认配色");
     expect(source).toContain("使用中");
-    expect(source).toContain("偏好保存在当前浏览器");
+    expect(source).toContain("colorTheme === theme.id");
   });
 
   it("supports keyboard traversal, native activation and focus-safe dismissal", () => {

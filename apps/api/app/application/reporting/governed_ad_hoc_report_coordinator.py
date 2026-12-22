@@ -400,15 +400,23 @@ def _answer_view(
         locale=plan.locale,
         timezone=plan.timezone,
         max_inline_rows=max_inline_rows,
+        # Frozen plans store the selected sections, not the original block budget.
+        max_inline_blocks=len(plan.sections),
         requested_at=plan.created_at,
     )
     sections, blocks, degraded = project_governed_answer_blocks_v2(
         output,
         delivery_request=request,
         citation_catalog=artifact.citation_catalog,
-        compose_chat=plan.surface == "chat" and any(
-            section.label_key == "一句话结论" for section in plan.sections
+        compose_chat=plan.surface == "chat"
+        and (
+            not snapshot.calculations
+            or any(
+                section.label_key in {"一句话结论", "delivery.metrics.primary"}
+                for section in plan.sections
+            )
         ),
+        frozen_sections=plan.sections,
     )
     if sections != plan.sections:
         raise GovernedAdHocReportError("AD_HOC_DELIVERY_PROJECTION_CHANGED")

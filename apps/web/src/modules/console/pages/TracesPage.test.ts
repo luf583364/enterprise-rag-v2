@@ -50,7 +50,7 @@ describe("TracesPage capability navigation", () => {
     expect(source).toContain('class="reason-code-more"');
     expect(source).toContain("selectedRecord.reason_codes.slice(1)");
     expect(source).toContain("其他 reason codes");
-    expect(source).toContain("再次点击 +N 收起");
+    expect(source).not.toContain("再次点击 +N 收起");
     expect(source).toContain('class="technical-details"');
     expect(source).toMatch(/\.reason-codes > code\s*\{[^}]*text-overflow:\s*ellipsis/s);
     expect(source).toContain(".summary > div");

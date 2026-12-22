@@ -24,7 +24,7 @@ describe("AuthorizationOperationsPage", () => {
   it("renders readiness, review, decision layers and an expandable technical evidence view", () => {
     for (const text of [
       "切换就绪状态",
-      "有效访问解释",
+      "决策解释",
       "访问审查",
       "资源授权 / V1",
       "资源授权 / V2",

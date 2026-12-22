@@ -49,6 +49,26 @@ async function mockClarificationTurns(page: Page, failureCode?: string) {
   }, { failureCode });
 }
 
+test("Enter sends the clarification and Shift+Enter keeps editing", async ({ page }) => {
+  await mockClarificationTurns(page);
+  await page.goto('/dialogue');
+  const question = page.getByLabel('输入对话问题', { exact: true });
+  await question.fill('查询销售记录');
+  await question.press('Enter');
+  const answer = page.getByRole('textbox', { name: '你的补充', exact: true });
+  await answer.fill('销售额');
+  await answer.dispatchEvent('keydown', { key: 'Enter', isComposing: true });
+  await answer.press('Shift+Enter');
+  await expect(answer).toHaveValue('销售额\n');
+  await answer.press('Enter');
+  await expect.poll(() => page.evaluate(() =>
+    (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests,
+  )).toEqual([
+    expect.objectContaining({ message: '查询销售记录' }),
+    expect.objectContaining({ message: '销售额', clarification_resume: expect.objectContaining({ pending_route_state_id: 'pending-1' }) }),
+  ]);
+});
+
 for (const [width, grade] of [[1440, 'T03'], [1680, 'PV20']] as const) {
   test(`clarification keeps the current task and focuses the draft at ${width}px`, async ({ page }, testInfo) => {
     await mockClarificationTurns(page);
@@ -105,6 +125,12 @@ for (const [code, expected] of [
     expect(await page.evaluate(() => (window as unknown as { usabilityRequests: unknown[] }).usabilityRequests.length)).toBe(1);
     await page.screenshot({ path: testInfo.outputPath('recovery.png') });
   });
+}
+
+async function openHistory(page: Page): Promise<void> {
+  const toggle = page.getByRole("button", { name: "历史记录", exact: true });
+  await expect(toggle).toBeVisible();
+  if (await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
 }
 
 async function mockAuthenticatedUser(page: Page): Promise<void> {
@@ -272,7 +298,7 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await expect(stop).toBeVisible();
   await expect(elapsed).toContainText("已用时");
   await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
-  const records = page.getByRole("list", { name: "操作记录" });
+  const records = page.locator(".business-trace").getByRole("list", { name: "操作记录" });
   await expect(records.getByRole("button", { name: "理解请求与选择操作" })).toBeVisible();
   await page.evaluate(() => (window as unknown as { nextOperation(): void }).nextOperation());
   await expect(records.getByText("已完成", { exact: true })).toBeVisible();
@@ -285,13 +311,18 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await page.locator(".execution-progress").screenshot({ path: testInfo.outputPath("running.png") });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(spinner).toHaveCSS("animation-name", "none");
-  await expect(records.getByText("运行中", { exact: true })).toBeVisible();
+  await expect(records.getByText("处理中", { exact: true })).toBeVisible();
   const operation = records.getByRole("button", { name: "查询样本资料" });
   await operation.press("Enter");
-  await expect(records.getByText("核对测试目录中的样本记录")).toBeHidden();
-  await operation.press("Enter");
   await expect(records.getByText("核对测试目录中的样本记录")).toBeVisible();
+  await operation.press("Enter");
+  await expect(records.getByText("核对测试目录中的样本记录")).toBeHidden();
+  await page.getByRole("button", { name: "查看完整执行记录" }).click();
+  await expect(page.getByRole("heading", { name: "完整执行记录" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "处理过程" }).locator(".operation-track")).toHaveCount(1);
+  await expect(page.getByRole("dialog", { name: "处理过程" })).toContainText("800 毫秒");
   expect(stepReads).toBe(0);
+  await page.getByRole("button", { name: "技术详情", exact: true }).click();
   await page.getByText("查看本次请求的执行明细", { exact: true }).click();
   const steps = page.getByRole("list", { name: "服务端执行明细" });
   await expect(steps).toContainText("选中 4 个知识库 · 查询向量调用 1 次");
@@ -301,21 +332,23 @@ test("a failed bounded chat stops the timer and sends the same question again af
   await page.getByRole("button", { name: "刷新执行明细" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "步骤记录暂不可读" })).toBeVisible();
   await expect(steps).toHaveCount(0);
+  await page.keyboard.press("Escape");
   await page.evaluate(() => (window as unknown as { failBoundedChat(): void }).failBoundedChat());
   await expect(stop).toHaveCount(0);
-  await expect(elapsed).toHaveText("用时 2.0 秒");
+  await expect(elapsed).toHaveText("用时 2 秒");
   await expect(spinner).toHaveCount(0);
   await send();
   await expect(page.getByText("新回答 2", { exact: true })).toBeVisible();
 
   reopened = true;
   await page.reload();
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.locator("#dialogue-history").getByText("回流管线说明", { exact: true }).click();
   await expect(page.locator(".conversation-title")).toHaveText("回流管线说明");
   await expect(page.getByText("这条提问未完成", { exact: true })).toBeVisible();
   const historyProgress = page.getByRole("article", { name: "未完成的处理记录" });
-  await historyProgress.getByRole("button", { name: /进度已停止更新/ }).click();
+  const historyToggle = historyProgress.getByRole("button", { name: /进度已停止更新/ });
+  if (await historyToggle.getAttribute("aria-expanded") === "false") await historyToggle.click();
   await expect(historyProgress.getByText("最后记录为处理中")).toBeVisible();
   await historyProgress.getByText("查看本次请求的执行明细", { exact: true }).click();
   await expect(historyProgress.getByRole("list", { name: "服务端执行明细" })).toContainText("合并各库候选 · 已开始，未记录结束");
@@ -340,13 +373,150 @@ test("a failed bounded chat stops the timer and sends the same question again af
   expect(oldTaskRequests).toEqual([]);
 });
 
-test("conversation directory keeps fixed dimensions and scrolls its questions internally", async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 1080 });
+for (const width of [1440, 390]) {
+  test(`new chat has a single entry as history opens and closes at ${width}px`, async ({ page }) => {
+    await mockConcurrentDialogue(page);
+    await page.setViewportSize({ width, height: 860 });
+    const compact = width === 390;
+    await page.goto(compact ? "/dialogue" : "/");
+    if (!compact) await page.getByRole("link", { name: "智能对话", exact: true }).click();
+    const card = page.locator(".main-panel.is-dialogue");
+    await expect(card).toHaveCSS("border-top-left-radius", compact ? "12px" : "20px");
+    await expect(card).toHaveCSS("border-bottom-right-radius", "0px");
+    const frame = await card.boundingBox();
+    expect(frame!.y).toBeGreaterThan(0);
+    expect(frame!.x + frame!.width).toBeCloseTo(width, 0);
+    expect(frame!.y + frame!.height).toBeCloseTo(860, 0);
+    await expect(card.locator(".app-topbar")).toBeVisible();
+    await expect(card.locator(".dialogue-main")).toBeVisible();
+    const header = page.locator("#dialogue-header-start");
+    const history = header.getByRole("button", { name: "历史记录" });
+    const create = page.getByRole("button", { name: "新建对话", exact: true });
+    const primaryToggle = page.getByRole("button", { name: "折叠侧边栏", exact: true });
+    await expect(create).toHaveCount(1);
+    await expect(history).toHaveAttribute("aria-expanded", String(!compact));
+    if (!compact) await expect(primaryToggle).toHaveAttribute("aria-expanded", "true");
+    if (compact) await expect(header.getByRole("button", { name: "新建对话" })).toBeEnabled();
+    await openHistory(page);
+    const panel = page.locator("#dialogue-history");
+    await expect(history).toHaveAttribute("aria-expanded", "true");
+    await expect(create).toHaveCount(1);
+    await expect(panel.getByRole("button", { name: "新建对话" })).toBeEnabled();
+    await expect(create.locator("svg.lucide-message-circle-plus")).toBeVisible();
+    if (!compact) {
+      await page.mouse.move(900, 500);
+      const normalColor = await create.evaluate(el => getComputedStyle(el).backgroundColor);
+      await create.hover();
+      await expect(create).not.toHaveCSS("background-color", normalColor);
+    }
+    await expect(panel.locator(".rail-head button")).toHaveCount(0);
+    await create.press("Escape");
+    await expect(history).toBeFocused();
+    await expect(panel).toBeHidden();
+    await expect(header.getByRole("button", { name: "新建对话" }).locator("svg.lucide-message-circle-plus")).toBeVisible();
+    await openHistory(page);
+    const created = page.waitForResponse(r => new URL(r.url()).pathname === "/api/sessions" && r.request().method() === "POST");
+    await create.click();
+    expect((await created).ok()).toBeTruthy();
+    await expect(history).toHaveAttribute("aria-expanded", String(!compact));
+    if (!compact) await expect(primaryToggle).toHaveAttribute("aria-expanded", "true");
+    await expect(create).toHaveCount(1);
+    await expect(page.locator(".welcome-title")).toBeFocused();
+    await expect(page.getByLabel("输入对话问题", { exact: true })).toBeEnabled();
+  });
+}
+
+test("rename a different conversation, retry a failed save and reload history", async ({ page }) => {
+  const titles: Record<string, string> = {};
+  await mockConcurrentDialogue(page, titles);
+  const writes: string[] = [];
+  await page.route("**/api/sessions/B", route => {
+    const request = route.request();
+    if (request.method() !== "PATCH") return route.fallback();
+    writes.push(request.postDataJSON().title);
+    if (writes.length === 1) return route.fulfill({ status: 503, json: {} });
+    titles.B = request.postDataJSON().title;
+    return route.fulfill({ json: { session_id: "B", title: titles.B } });
+  });
+  await page.goto("/dialogue");
+  await openHistory(page);
+  const history = page.locator("#dialogue-history");
+  const active = history.locator(".session-main[aria-current='true'] .session-title");
+  const original = await active.innerText();
+  const row = history.locator(".session-item").filter({ hasText: "会话 B" });
+  const dialog = page.getByRole("dialog", { name: "重命名会话" });
+  const input = dialog.getByRole("textbox", { name: "会话名称" });
+  const save = dialog.getByRole("button", { name: "保存" });
+  async function openRename() {
+    await row.hover();
+    await row.getByRole("button", { name: "更多会话操作" }).click();
+    await page.getByRole("button", { name: "重命名会话" }).click();
+    await expect(input).toBeFocused();
+  }
+  await openRename();
+  await expect(input).toHaveValue("会话 B");
+  await input.fill("   ");
+  await expect(save).toBeDisabled();
+  await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  expect(writes).toHaveLength(0);
+
+  await openRename();
+  await input.fill("  请假制度  ");
+  await input.press("Enter");
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(input).toHaveValue("  请假制度  ");
+  await expect(row).toBeVisible();
+  await save.click();
+  await expect(dialog).toBeHidden();
+  expect(writes).toEqual(["请假制度", "请假制度"]);
+  await expect(active).toHaveText(original);
+  await expect(history.getByText("请假制度", { exact: true })).toBeVisible();
+  await page.reload();
+  await openHistory(page);
+  await expect(history.getByText("请假制度", { exact: true })).toBeVisible();
+});
+
+test("history emphasizes the hovered or focused row without moving the current selection", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  await page.addInitScript(() => localStorage.setItem("dhe.color-theme", "apricot"));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/dialogue");
+  await openHistory(page);
+
+  const rows = page.locator("#dialogue-history .session-item");
+  const selected = rows.filter({ has: page.locator(".session-main[aria-current='true']") });
+  const row = rows.filter({ has: page.getByText("会话 B", { exact: true }) });
+  const target = row.locator(".session-main");
+  const menu = row.getByRole("button", { name: "更多会话操作" });
+  await expect(selected).toHaveCount(1);
+  await expect(row).not.toHaveClass(/\bactive\b/);
+  const selectedColor = await selected.evaluate(el => getComputedStyle(el).backgroundColor);
+  const restingColor = await row.evaluate(el => getComputedStyle(el).backgroundColor);
+
+  await row.hover();
+  await expect(row).not.toHaveCSS("background-color", restingColor);
+  await expect(row).not.toHaveCSS("background-color", selectedColor);
+  await expect(menu).toHaveCSS("opacity", "1");
+  await expect(selected).toHaveCSS("background-color", selectedColor);
+  await expect(row).not.toHaveClass(/\bactive\b/);
+
+  await page.mouse.move(1000, 400);
+  await expect(row).toHaveCSS("background-color", restingColor);
+  await target.press("Shift+Tab");
+  await page.keyboard.press("Tab");
+  await expect(target).toBeFocused();
+  await expect(row).not.toHaveCSS("background-color", restingColor);
+  await expect(menu).toHaveCSS("opacity", "1");
+});
+
+test("conversation marks preview and jump to questions with history manually collapsed", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockAuthenticatedUser(page);
-  let questionCount = 1;
+  await page.addInitScript(() => localStorage.setItem("app_workspace_sidebar_width:collapsed", "true"));
   await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json:
-    Array.from({ length: questionCount }, (_, index) => ({
+    Array.from({ length: 32 }, (_, index) => ({
       message_id: `question-${index}`, session_id: "session-e2e", role: "user",
       content: `问题 ${index + 1}：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。`,
       citations: [], request_id: null, ordinal: index + 1, session_revision: index + 1,
@@ -354,51 +524,69 @@ test("conversation directory keeps fixed dimensions and scrolls its questions in
       created_at: "2026-10-16T00:00:00Z",
     })),
   }));
-  const directory = page.getByRole("complementary", { name: "对话目录", exact: true });
-  for (const count of [1, 4, 32]) {
-    questionCount = count;
-    await page.goto("/dialogue");
-    await page.getByText("测试会话", { exact: true }).first().click();
-    await expect(page.locator(".directory-toggle")).toHaveAttribute("aria-expanded", "false");
-    await expect(directory).toHaveCount(0);
-    await page.locator(".directory-toggle").click();
-    await expect(directory.locator(".conversation-navigator__entry")).toHaveCount(count);
-    const bounds = await directory.boundingBox();
-    expect(bounds!.width).toBe(304);
-    expect(bounds!.height).toBe(392);
-  }
-  const list = directory.locator(".conversation-navigator__list");
+  await page.goto("/dialogue?notification_session=session-e2e");
+  const history = page.getByRole("button", { name: "历史记录", exact: true });
+  await expect(history).toHaveAttribute("aria-expanded", "false");
+  await expect(history).toHaveText("");
+  await expect(page.locator("#dialogue-history")).toBeHidden();
+
+  const directory = page.getByRole("navigation", { name: "对话目录", exact: true });
+  const list = directory.getByRole("list");
+  const marks = directory.getByRole("button");
+  await expect(marks).toHaveCount(32);
   expect(await list.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
-  const middle = directory.locator(".conversation-navigator__entry").nth(16);
-  await expect(middle).toHaveAttribute("title", "问题 17：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。");
-  await middle.click();
+  const middle = marks.nth(16);
+  const preview = directory.locator(".conversation-navigator__preview");
+  const content = page.locator(".chat-scroll");
+  await expect(middle).toHaveCSS("height", "16px");
+  await expect(middle).toHaveCSS("width", "28px");
+  await expect(middle.locator("span")).toHaveCSS("width", "8px");
+  const before = await content.evaluate(el => el.scrollTop);
+  await middle.hover();
+  await expect(preview).toHaveText("问题 17：请介绍样本资料，并完整保留查询主体、时间范围、数量及来源信息。");
+  expect(await content.evaluate(el => el.scrollTop)).toBe(before);
+  await expect(middle.locator("span")).toHaveCSS("width", "16px");
+  await expect(marks.nth(15).locator("span")).toHaveCSS("width", "10px");
+  await expect(marks.nth(15).locator("span")).toHaveCSS("transform", "matrix(1, 0, 0, 1, 0, 2)");
+  await middle.press("Enter");
   await expect(middle).toHaveAttribute("aria-current", "location");
-  await expect(directory.locator(".conversation-navigator__footer")).toContainText("当前阅读 17 / 32");
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBeLessThan(before);
   await page.keyboard.press("Escape");
-  await expect(directory).toHaveCount(0);
-  await expect(page.locator(".directory-toggle")).toBeFocused();
-  await page.locator(".directory-toggle").click();
-  await expect(directory).toBeVisible();
-  const close = directory.getByRole("button", { name: "收起对话目录" });
-  const closeBounds = await close.boundingBox();
-  expect(closeBounds!.width).toBeGreaterThanOrEqual(44);
-  expect(closeBounds!.height).toBeGreaterThanOrEqual(44);
-  await close.click();
-  await expect(page.locator(".directory-toggle")).toBeFocused();
+  await expect(preview).toHaveCount(0);
+  await expect(middle).toBeFocused();
+  await page.mouse.move(2, 2);
+  await page.keyboard.press("Tab");
+  await expect(middle.locator("span")).toHaveCSS("width", "12px");
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  await marks.first().click();
+  await expect(marks.first()).toHaveAttribute("aria-current", "location");
+  await expect.poll(() => content.evaluate(el => el.scrollTop)).toBe(0);
 });
 
 test("chat ellipsis is centered and the answer menu opens to the right without moving its trigger", async ({ page }) => {
-  await mockAuthenticatedUser(page);
-  await page.route("**/api/sessions/session-e2e/messages", route => route.fulfill({ json: [{
-    message_id: "menu-answer", session_id: "session-e2e", role: "assistant", content: "用于菜单布局验收的合成回答。",
+  await mockConcurrentDialogue(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: [{
+    message_id: "menu-answer", session_id: "B", role: "assistant", content: "用于菜单布局验收的合成回答。",
     citations: [], request_id: null, ordinal: 1, session_revision: 1, idempotent_replay: false,
-    delivery_status: "complete", error_code: null, created_at: "2026-10-17T08:00:00Z", structured_result: null,
+    delivery_status: "complete", error_code: null, created_at: "2026-10-17T08:00:00Z",
+    structured_result: { version: "message-structured-result.v2",
+      attachment_analysis_request: { message: "整理示例资料", attachment_refs: ["att_" + "a".repeat(32)] },
+      answer_view_model: {
+        schema_version: "answer-view-model.v1", status: "ready", citations: [], capabilities: [], artifacts: [], reason_codes: [],
+        blocks: [{ kind: "summary", block_id: "summary", order: 1, visibility: "primary", citation_ids: [],
+          binding: { claim_ids: [], calculation_ids: [], data_view_ids: [], comparison_matrix_ids: [], evidence_ids: [], limitation_ids: [] },
+          headline: "", body: "用于菜单布局验收的合成回答。" }],
+      },
+    },
   }] }));
   await page.goto("/dialogue");
-  await page.getByText("测试会话", { exact: true }).first().click();
+  await openHistory(page);
+  await page.getByText("会话 B", { exact: true }).first().click();
   const trigger = page.getByRole("button", { name: "更多回答操作", exact: true });
   const menu = page.getByRole("menu", { name: "更多回答操作", exact: true });
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   for (const width of [1440, 1920]) {
     await page.setViewportSize({ width, height: 1080 });
     await page.locator(".session-item").first().hover();
@@ -413,12 +601,13 @@ test("chat ellipsis is centered and the answer menu opens to the right without m
     await page.locator(".message--assistant").hover();
     const anchor = (await trigger.boundingBox())!;
     await trigger.click();
-    await expect(menu).toBeVisible();
-    const popup = (await menu.boundingBox())!;
-    expect(popup.x).toBeCloseTo(anchor.x, 0);
-    expect(popup.y).toBeCloseTo(anchor.y + anchor.height + 6, 0);
-    expect((await trigger.boundingBox())!.x).toBeCloseTo(anchor.x, 0);
     await expect(menu.getByRole("menuitem", { name: "查看处理详情" })).toBeFocused();
+    await expect(menu.getByRole("menuitem", { name: "重新分析" })).toBeVisible();
+    await expect.poll(async () => {
+      const popup = (await menu.boundingBox())!;
+      return Math.max(Math.abs(popup.x - anchor.x), Math.abs(popup.y - anchor.y - anchor.height - 6));
+    }).toBeLessThan(1);
+    expect((await trigger.boundingBox())!.x).toBeCloseTo(anchor.x, 0);
     await page.keyboard.press("Escape");
     await expect(menu).toHaveCount(0);
     await expect(trigger).toBeFocused();
@@ -426,10 +615,12 @@ test("chat ellipsis is centered and the answer menu opens to the right without m
   // A right-opening menu still stays visible when its trigger is near viewport edges.
   await trigger.evaluate(button => { button.style.position = "fixed"; button.style.right = "4px"; button.style.bottom = "4px"; });
   await trigger.press("ArrowDown");
-  await expect(menu).toBeVisible();
-  const popup = (await menu.boundingBox())!, anchor = (await trigger.boundingBox())!;
-  expect(popup.x + popup.width).toBeLessThanOrEqual(1920 - 12);
-  expect(popup.y + popup.height).toBeLessThan(anchor.y);
+  await expect(menu.getByRole("menuitem", { name: "查看处理详情" })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "重新分析" })).toBeVisible();
+  await expect.poll(async () => {
+    const popup = (await menu.boundingBox())!, anchor = (await trigger.boundingBox())!;
+    return Math.abs(popup.x + popup.width - (1920 - 12)) < 1 && popup.y + popup.height < anchor.y;
+  }).toBe(true);
   await page.locator(".rail-head-copy").click();
   await expect(menu).toHaveCount(0);
 });
@@ -530,7 +721,7 @@ test("screenshots and pasted images remain on the user message after transcript 
   await page.route("**/api/sessions/A/messages", route => route.fulfill({ json: history }));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.getByRole("button", { name: "截图", exact: true })).toHaveCount(0);
@@ -628,7 +819,7 @@ test("document card opens the stored attachment excerpt on its user message", as
     request_id: "request-A", delivery_status: "complete", created_at: "2026-10-16T00:00:00Z",
   }] }));
   await page.goto("/dialogue");
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const card = page.locator(".message--user").getByRole("button", { name: `预览文档 ${name}` });
   await expect(card).toContainText("产品说明");
@@ -698,12 +889,12 @@ test("dialogue entry restores history and creates a session only on explicit new
   expect(errors).toEqual([]);
 });
 
-async function mockConcurrentDialogue(page: Page): Promise<void> {
+async function mockConcurrentDialogue(page: Page, titles: Record<string, string> = {}, startWithText = true): Promise<void> {
   await mockAuthenticatedUser(page);
   await mockGovernedAnswerModelBinding(page, [
     { model_entry_id: "model-a", display_name: "测试模型", model_id: "test", is_default: true },
   ]);
-  const session = (id: string) => ({ session_id: id, session_type: "dialogue", title: `会话 ${id}`,
+  const session = (id: string) => ({ session_id: id, session_type: "dialogue", title: titles[id] ?? `会话 ${id}`,
     message_revision: 0, created_at: "2026-10-13T08:00:00Z", updated_at: "2026-10-13T08:00:00Z",
     network_binding: { session_id: id, actor_id: "user-e2e", workspace_id: "workspace-default",
       data_profile_version: "profile-e2e", answer_method: "cloud", revision: 1,
@@ -720,22 +911,23 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
   } }));
   // Real page/store/SSE parser; only the API boundary is simulated, with
   // independently controlled streams. This does not validate server/model concurrency.
-  await page.addInitScript(() => {
+  await page.addInitScript(startWithText => {
     const originalFetch = window.fetch.bind(window);
     const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
     const requests: { session_id: string; message: string; expected_network_binding_revision: number }[] = [];
     const encoder = new TextEncoder();
     const emit = (id: string, event: { type: string; [key: string]: unknown }) =>
       streams.get(id)!.enqueue(encoder.encode(`event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`));
-    Object.assign(window, { dialogueTestRequests: requests, emitDialogueTestEvent: emit,
+    const cancelled: string[] = [];
+    Object.assign(window, { dialogueTestRequests: requests, dialogueTestCancelled: cancelled, emitDialogueTestEvent: emit,
       progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed") {
         emit(id, { type: "task_progress", progress: {
           schema_version: "execution-task-progress.v2", request_id: `request-${id}`, agent_run_id: `run-${id}`,
           sequence, plan_revision: 1, phase: "analysis", status,
           nodes: [{ node_id: "step-0123456789abcdef", ordinal: 1, status: "completed" }],
         } });
-      }, finishDialogueTestStream(id: string) {
-      emit(id, { type: "answer_delta", content: `；${id} 完成` });
+      }, finishDialogueTestStream(id: string, suffix = `；${id} 完成`) {
+      if (suffix) emit(id, { type: "answer_delta", content: suffix });
       emit(id, { type: "done", request_id: `request-${id}`, latency_ms: 100 });
       streams.get(id)!.close(); streams.delete(id);
     } });
@@ -747,11 +939,16 @@ async function mockConcurrentDialogue(page: Page): Promise<void> {
         streams.set(request.session_id, controller);
         emit(request.session_id, { type: "start", request_id: `request-${request.session_id}`,
           session_id: request.session_id, timestamp: new Date().toISOString() });
-        emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
+        if (startWithText) {
+          emit(request.session_id, { type: "answer_delta", content: `${request.session_id} 正在回答` });
+        }
+      }, cancel() {
+        cancelled.push(request.session_id);
+        streams.delete(request.session_id);
       } });
       return new Response(body, { headers: { "Content-Type": "text/event-stream" } });
     };
-  });
+  }, startWithText);
 }
 
 test("PC conversation controls stop the active response and preserve drafts and queued input", async ({ page }, testInfo) => {
@@ -760,12 +957,15 @@ test("PC conversation controls stop the active response and preserve drafts and 
   page.on("pageerror", error => errors.push(error.message));
   await page.setViewportSize({ width: 1440, height: 1080 });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("读取资料并归纳"); await editor.press("Enter");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeVisible();
-  await editor.fill("下一件事"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await editor.fill("下一件事");
+  await expect(page.locator(".keyboard-hint")).toContainText("Enter 暂存提问");
+  await editor.press("Enter");
+  await expect(page.locator(".queued-messages")).toContainText("下一件事");
   await editor.fill("保留这份草稿");
   await page.getByRole("button", { name: "停止回答", exact: true }).click();
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
@@ -773,7 +973,7 @@ test("PC conversation controls stop the active response and preserve drafts and 
   await expect(page.locator(".queued-messages")).toContainText("下一件事");
   await expect(page.locator(".message__stopped-label")).toContainText("已停止");
   await expect(page.locator(".message__failure-help")).toHaveCount(0);
-  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect.poll(() => page.evaluate(() => (window as unknown as { dialogueTestCancelled: string[] }).dialogueTestCancelled)).toEqual(["A"]);
   await expect(page.locator(".message--assistant")).not.toContainText("A 完成");
   expect(await page.evaluate(() => (window as unknown as { dialogueTestRequests: unknown[] }).dialogueTestRequests.length)).toBe(1);
   for (const width of [1440, 1920, 3840]) {
@@ -805,11 +1005,12 @@ test("PC pending-task cancellation uses its credential and leaves the next draft
 test("PC clarification pauses the queue and accepts a supplement through the composer", async ({ page }) => {
   await mockConcurrentDialogue(page);
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const editor = page.getByLabel("输入对话问题", { exact: true });
   await editor.fill("查询资料"); await editor.press("Enter");
-  await editor.fill("另一个问题"); await page.getByRole("button", { name: "暂存提问", exact: true }).click();
+  await expect(page.getByText("A 正在回答", { exact: true })).toBeVisible();
+  await editor.fill("另一个问题"); await editor.press("Enter");
   await page.evaluate(() => {
     const api = window as unknown as { emitDialogueTestEvent(id: string, event: unknown): void; finishDialogueTestStream(id: string): void };
     api.emitDialogueTestEvent("A", { type: "route", route: "clarify", reason: "ROUTE_PLAN_CLARIFY", flags: {},
@@ -845,18 +1046,15 @@ test("an untitled network conversation summarizes its first question and retains
     } else if (created) await route.fulfill({ json: [session] });
     else await route.fallback();
   });
-  await page.route("**/api/sessions/C/title-suggestion", async route => {
+  await page.route("**/api/sessions/C/generated-title?**", async route => {
+    expect(route.request().method()).toBe("POST");
     questions.push(route.request().postDataJSON().first_message);
-    await route.fulfill({ json: { title: "东华能源概况", source: "model" } });
-  });
-  await page.route("**/api/sessions/C", async route => {
-    expect(route.request().method()).toBe("PATCH");
-    session.title = route.request().postDataJSON().title;
+    session.title = "东华能源概况";
     await route.fulfill({ json: session });
   });
   await page.goto("/dialogue");
-  await page.locator("#dialogue-header-start").getByRole("button").click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await openHistory(page);
 
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下东华能源");
@@ -871,6 +1069,7 @@ test("an untitled network conversation summarizes its first question and retains
   expect(questions).toEqual(["介绍一下东华能源"]);
   await expect.poll(() => session.title).toBe("东华能源概况");
   await page.reload();
+  await openHistory(page);
   await expect(titles.filter({ hasText: "东华能源概况" })).toHaveCount(1);
   expect(questions).toHaveLength(1);
 });
@@ -880,12 +1079,13 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const textarea = page.getByLabel("输入对话问题", { exact: true });
   await textarea.fill("介绍一下测试公司");
   await textarea.press("Enter");
   await expect(page.getByText("A 正在回答", { exact: true })).toBeVisible();
+  await expect(page.locator(".message__processing[data-writing]")).toContainText("正在回答");
   await expect(page.locator(".message__processing .thinking-orb")).toBeVisible();
   await page.evaluate(() => (window as unknown as {
     progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
@@ -896,7 +1096,7 @@ test("thinking motion continues in the progress row and stops at a terminal outc
   const frame = () => orb.evaluate(el => (el as HTMLCanvasElement).toDataURL());
   const firstFrame = await frame();
   await expect.poll(frame).not.toBe(firstFrame);
-  await expect(page.locator(".message--assistant .message__duration")).toContainText(/\d+ 秒/);
+  await expect(page.locator(".execution-progress__summary .execution-progress__time")).toContainText(/\d+ 秒/);
   for (const width of [1440]) {
     await page.setViewportSize({ width, height: 900 });
     await expect.poll(async () => (await page.locator(".message--assistant").boundingBox())!.width).toBeGreaterThan(200);
@@ -913,10 +1113,10 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     progressDialogueTestStream(id: string, sequence: number, status: "running" | "failed"): void;
   }).progressDialogueTestStream("A", 2, "failed"));
   await expect(page.locator(".thinking-orb")).toHaveCount(0);
-  await expect(page.getByText("本次处理未完成", { exact: true })).toBeVisible();
-  await expect(page.locator(".message__meta")).not.toContainText("正在生成");
-  await expect(page.locator(".message__failure-help")).toContainText("详细说明尚未返回");
-  const duration = page.locator(".message--assistant .message__duration");
+  await expect(page.locator(".execution-progress__summary")).toContainText("处理未完成");
+  await expect(page.locator(".message--assistant")).not.toContainText("正在生成");
+  await expect(page.locator(".message__failure-help")).toHaveCount(0);
+  const duration = page.locator(".execution-progress__summary .execution-progress__time");
   const frozenDuration = await duration.innerText();
   await page.waitForTimeout(1200);
   expect(await duration.innerText()).toBe(frozenDuration);
@@ -927,8 +1127,8 @@ test("thinking motion continues in the progress row and stops at a terminal outc
     emit("A", { type: "answer_delta", content: "接口一致性校验未通过，请核对接口版本与授权绑定。" });
     emit("A", { type: "done", request_id: "request-A", latency_ms: 13000 });
   });
+  await expect(page.locator(".execution-progress__summary")).toContainText("处理未完成");
   await expect(page.locator(".message__failure-help")).toContainText("业务分析接口校验未通过");
-  await expect(page.locator(".message__meta")).toContainText("处理失败");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toHaveCount(0);
   await expect(page.locator(".message--assistant")).toContainText("接口一致性校验未通过");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -941,7 +1141,7 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   const errors: string[] = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const item = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` });
   const textarea = page.getByLabel("输入对话问题", { exact: true });
@@ -970,9 +1170,9 @@ test("dialogue isolates concurrent sessions, preserves drafts and shows running 
   await expect(item("B").getByLabel("正在处理", { exact: true })).toBeVisible();
   await expect(textarea).toHaveValue("B 下一条草稿");
   await expect(page.getByRole("button", { name: "停止回答", exact: true })).toBeEnabled();
-  await expect(page.locator("#dialogue-header-start").getByRole("button")).toBeEnabled();
-  await page.locator("#dialogue-header-start").getByRole("button").click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await expect(page.getByRole("button", { name: "新建对话", exact: true })).toBeEnabled();
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await openHistory(page);
 
   await expect(textarea).toHaveValue("");
   await textarea.fill("C 的问题");
@@ -1008,7 +1208,7 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/dialogue");
   const textarea = page.getByLabel("输入对话问题", { exact: true });
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const select = (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const finish = (id: string) => page.evaluate(id =>
@@ -1076,6 +1276,257 @@ test("dialogue buffers editable text and dispatches it in its original session",
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+test("desktop trace follows actual branches, retains choices and keeps details in the drawer", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page, { A: "订单交付分析" });
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto("/dialogue");
+  await openHistory(page);
+  await page.getByText("订单交付分析", { exact: true }).first().click();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("请结合销售和物流记录，核对本月的订单交付情况。");
+  await editor.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  const update = async (sequence: number) => page.evaluate(n => {
+    const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void };
+    const parent = "op-0000000000000001";
+    api.emitDialogueTestEvent("A", { type: "task_progress", progress: {
+      schema_version: "execution-task-progress.v2", request_id: "request-A", agent_run_id: "run-A",
+      sequence: n, plan_revision: 1, phase: "execution", status: n === 3 ? "limited" : "running",
+      nodes: [], elapsed_ms: n * 2000, operations: [
+        { operation_id: parent, ordinal: 1, actor: "supervisor", kind: "query", tool_name: "execute_plan_goals",
+          label: "执行原计划就绪任务", status: n === 3 ? "completed" : "running" },
+        { operation_id: "op-0000000000000002", parent_operation_id: parent, ordinal: 2, kind: "query", actor: "sales",
+          tool_name: "lf_customer_order_detail_v1", label: "执行销售目标", detail: "按订单编号核对销售记录",
+          observation: n > 1 ? { kind: "orders", count: 47 } : null, status: n > 1 ? "completed" : "running" },
+        { operation_id: "op-0000000000000003", parent_operation_id: parent, ordinal: 3, kind: "query", actor: "logistics",
+          tool_name: "lf_order_shipment_detail_v1", label: "执行物流目标", status: n === 3 ? "blocked" : "running" },
+      ],
+    } });
+  }, sequence);
+  await update(1);
+  const summary = page.locator(".execution-progress__summary");
+  const trace = page.locator(".business-trace");
+  await expect(summary).toContainText("核对订单交付情况");
+  await expect(trace.locator(".branch.is-running")).toHaveCount(2);
+  await expect(trace).not.toContainText("执行原计划");
+  await trace.getByRole("button", { name: "查询销售订单" }).press("Enter");
+  await update(2);
+  await expect(trace.locator(".is-running")).toHaveCount(1);
+  await expect(trace).toContainText("按订单编号核对销售记录");
+  await expect(trace).toContainText("查到 47 笔销售订单");
+  await expect(trace).not.toContainText("328");
+  await expect(trace.locator(".is-running .shine")).toHaveCSS("animation-duration", "1.8s");
+  await expect(trace).toContainText("查询物流记录");
+  await page.screenshot({ path: testInfo.outputPath("desktop-trace.png"), animations: "disabled" });
+  await summary.click();
+  await update(3);
+  await expect(summary).toContainText("部分完成");
+  await expect(trace).toHaveCount(0);
+  await summary.click();
+  await expect(trace).toContainText("本步受限");
+  await expect(trace).not.toContainText("暂不可执行");
+  await expect(trace.locator(".execution-progress__spinner")).toHaveCount(0);
+  await trace.getByRole("button", { name: "查看完整执行记录" }).click();
+  const drawer = page.getByRole("dialog", { name: "处理过程" });
+  await expect(drawer).toContainText("执行原计划就绪任务");
+  await expect(drawer).toContainText("物流子助手");
+  await expect(drawer.getByRole("button", { name: "执行概览" })).toHaveAttribute("aria-pressed", "true");
+  await drawer.getByRole("button", { name: "调用记录" }).click();
+  await expect(drawer).toContainText("查到 47 笔销售订单");
+  await drawer.getByRole("button", { name: "技术详情", exact: true }).click();
+  await expect(drawer).toContainText("lf_customer_order_detail_v1");
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(trace.getByText("按订单编号核对销售记录")).toBeVisible();
+});
+
+test("recitation completes the trace before the last line and waits to show answer actions", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page, { A: "《出师表》时序复现" }, false);
+  await page.route("**/api/auth/me/access-context", route => route.fulfill({ json: {
+    user_id: "user-e2e", status: "ACTIVE", roles: ["member"],
+    capabilities: ["knowledge.kb.read", "knowledge.query.execute"], authorization_revision: 1,
+  } }));
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("给我背一下，出师表");
+  await editor.press("Enter");
+  const reply = page.locator(".message--assistant");
+  const summary = reply.locator(".execution-progress__summary");
+  const lastLine = "今当远离，临表涕零，不知所言。";
+  await expect(reply).toBeVisible();
+  await page.evaluate(lastLine => {
+    const api = window as unknown as {
+      emitDialogueTestEvent(id: string, event: object): void;
+      finishDialogueTestStream(id: string, suffix?: string): void;
+    };
+    const emit = (event: object) => api.emitDialogueTestEvent("A", event);
+    const progress = {
+      schema_version: "execution-task-progress.v2", request_id: "request-A", agent_run_id: "run-A",
+      plan_revision: 1, phase: "analysis", nodes: [],
+    };
+    const verify = { operation_id: "op-0000000000000001", ordinal: 1, kind: "verify", label: "核对原文与分析结果" };
+    sessionStorage.setItem("execution-progress-view:request-A", JSON.stringify({ all: true }));
+    emit({ type: "task_progress", progress: { ...progress, sequence: 1, status: "running",
+      operations: [{ ...verify, status: "running" }] } });
+    emit({ type: "answer_delta", content: ["", "《出师表》诸葛亮",
+      "先帝创业未半而中道崩殂，今天下三分，益州疲弊，此诚危急存亡之秋也。然侍卫之臣不懈于内，忠志之士忘身于外者，盖追先帝之殊遇，欲报之于陛下也。",
+      "诚宜开张圣听，以光先帝遗德，恢弘志士之气，不宜妄自菲薄，引喻失义，以塞忠谏之路也。",
+      "宫中府中，俱为一体，陟罚臧否，不宜异同。若有作奸犯科及为忠善者，宜付有司论其刑赏，以昭陛下平明之理，不宜偏私，使内外异法也。",
+      "臣本布衣，躬耕于南阳，苟全性命于乱世，不求闻达于诸侯。先帝不以臣卑鄙，猥自枉屈，三顾臣于草庐之中，咨臣以当世之事，由是感激，遂许先帝以驱驰。",
+      lastLine].join("\n\n") });
+    emit({ type: "task_progress", progress: { ...progress, sequence: 2, status: "completed", elapsed_ms: 26000,
+      operations: [{ ...verify, status: "completed", elapsed_ms: 6000 }] } });
+    api.finishDialogueTestStream("A", "");
+  }, lastLine);
+  await expect(summary).toBeVisible();
+  await expect(reply.locator(".safe-markdown.is-streaming")).toBeVisible();
+  await expect(reply.locator(".safe-markdown")).not.toContainText(lastLine);
+  const early = await summary.innerText();
+  await testInfo.attach("status-before-last-line", { body: early, contentType: "text/plain" });
+  await page.screenshot({ path: testInfo.outputPath("recitation-revealing.png") });
+  // Execution can finish before the typewriter has caught up with the received answer.
+  expect(early).toContain("已完成");
+  expect(early).toContain("26 秒");
+  await expect(reply.locator(".answer-footer")).toHaveCount(0);
+  await expect(reply.locator(".safe-markdown")).toContainText(lastLine, { timeout: 10000 });
+  await expect(summary).toContainText("已完成");
+  await expect(summary).toContainText("26 秒");
+  const [status, prose] = await Promise.all([summary.boundingBox(), reply.locator(".safe-markdown").boundingBox()]);
+  expect(status!.y + status!.height).toBeLessThanOrEqual(prose!.y);
+  await expect(summary).toHaveAttribute("aria-expanded", "true");
+  await expect(reply.locator(".business-trace")).toContainText("核对原文与分析结果");
+  await summary.click();
+  await expect(reply.locator(".business-trace")).toHaveCount(0);
+  await expect(reply.locator(".report-source-trigger")).toHaveCount(0);
+  await reply.hover();
+  const more = reply.getByRole("button", { name: "更多回答操作" });
+  await expect(more).toBeVisible();
+  await more.click();
+  await page.getByRole("menuitem", { name: "查看处理详情" }).click();
+  const record = page.getByRole("dialog", { name: "处理过程" });
+  await expect(record).toContainText("核对原文与分析结果");
+  await expect(record.getByText("查看本次请求的执行明细")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("recitation-complete.png") });
+});
+
+test("desktop history keeps compact answer sources linked to the original evidence", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1440, height: 960 });
+  const source = { citation_id: "guide", source_type: "chunk", file_name: "会议室使用指南.pdf",
+    page: 4, preview_text: "预约人可以在「我的预约」里修改会议时间。" };
+  const messages = [
+    { role: "user", content: "怎么预约一间带视频设备的会议室？" },
+    { role: "assistant", content: "在工作台打开「会议室预约」，选好日期和时段，勾选「视频会议」。列表会只显示这个时段空闲、配有视频设备的会议室。\n\n选中房间后，填入会议主题和参会人，点击「确认预约」。" },
+    { role: "user", content: "如果临时换了时间呢？" },
+    { role: "assistant", content: "打开「我的预约」，找到这场会议，点击「修改时间」。保存后，参会人会收到更新通知。\n\n如果原来的房间在新时段已被占用，可以在同一页换一间，保留原有的参会人名单。" },
+  ];
+  await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: messages.map((message, i) => ({
+    ...message, session_id: "B", message_id: `guide-${i}`, ordinal: i + 1, session_revision: i + 1,
+    citations: message.role === "assistant" ? [source] : [], request_id: null, structured_result: null,
+    delivery_status: "complete", error_code: null, created_at: "2026-10-16T00:00:00Z", idempotent_replay: false,
+  })) }));
+  await page.goto("/dialogue");
+  await openHistory(page);
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  const links = page.getByRole("button", { name: "查看 1 项依据，会议室使用指南.pdf" });
+  await expect(links).toHaveCount(2);
+  await expect(page.locator(".message--assistant .safe-markdown.is-streaming")).toHaveCount(0);
+  await page.locator(".message--assistant").last().hover();
+  await expect(page.locator(".answer-footer__right").last()).toHaveCSS("opacity", "1");
+  await page.screenshot({ path: testInfo.outputPath("desktop-conversation.png") });
+  await links.last().click();
+  const drawer = page.getByRole("dialog", { name: "引用详情" });
+  await expect(drawer).toBeVisible();
+  await expect(drawer).toContainText(source.file_name);
+  await expect(drawer.getByText("第 4 页", { exact: true })).toBeVisible();
+  await expect(drawer.locator(".citation-excerpt")).toHaveText(source.preview_text);
+  await drawer.getByText("展开原文", { exact: true }).click();
+  await expect(drawer.locator(".citation-full-text")).toBeVisible();
+  await expect(drawer.locator(".citation-full-text")).toHaveText(source.preview_text);
+  await expect(drawer.getByText("完整执行记录")).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("citation-details.png"), animations: "disabled" });
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+  await expect(links.last()).toBeFocused();
+});
+
+test("a live answer opens both original sources in its processing drawer", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page, { A: "会议室资料问答验收" }, false);
+  await page.setViewportSize({ width: 1440, height: 920 });
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("视频会议室怎么预约，设备坏了找谁？");
+  await editor.press("Enter");
+  await expect(page.getByRole("button", { name: "停止回答" })).toBeVisible();
+  await page.waitForFunction(() => (window as unknown as {
+    dialogueTestRequests: { session_id: string }[];
+  }).dialogueTestRequests.some(request => request.session_id === "A"));
+  await page.evaluate(() => {
+    const api = window as unknown as {
+      emitDialogueTestEvent(id: string, event: object): void;
+      finishDialogueTestStream(id: string, suffix: string): void;
+    };
+    api.emitDialogueTestEvent("A", { type: "answer_delta", content: "在工作台的会议室预约页选择带视频设备的房间。设备故障可联系行政服务台。" });
+    api.emitDialogueTestEvent("A", { type: "citations", items: [
+      { citation_id: "booking", source_type: "chunk", file_name: "会议室使用指南.pdf", page: 4, preview_text: "预约时可筛选带视频设备的房间。" },
+      { citation_id: "support", source_type: "chunk", file_name: "会议设备支持手册.pdf", page: 2, preview_text: "会议室设备故障请联系行政服务台。" },
+    ] });
+    api.finishDialogueTestStream("A", "");
+  });
+  const sources = page.getByRole("button", { name: "查看 2 项依据" });
+  const drawer = page.getByRole("dialog", { name: "处理过程" });
+  await expect(sources).toBeVisible();
+  await expect(drawer).toHaveCount(0);
+  await sources.click();
+  await expect(drawer.getByRole("heading", { name: "引用来源（2）" })).toBeVisible();
+  await expect(drawer.getByText("会议室使用指南.pdf", { exact: true })).toBeVisible();
+  await expect(drawer.getByText("会议设备支持手册.pdf", { exact: true })).toBeVisible();
+  const support = drawer.locator(".citation-detail").filter({ hasText: "第 2 页" });
+  await support.locator("summary").click();
+  await expect(support.locator(".citation-full-text")).toBeVisible();
+  await expect(support.locator(".citation-full-text")).toHaveText("会议室设备故障请联系行政服务台。");
+  await expect(support.locator(".citation-identity")).toContainText("support");
+  await expect(drawer).not.toContainText(/完整执行记录|模型调用/);
+  await page.screenshot({ path: testInfo.outputPath("live-citation-details.png"), animations: "disabled" });
+});
+
+test("desktop pins a new question, gives selection priority and resumes on request", async ({ page }, testInfo) => {
+  await mockConcurrentDialogue(page);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/dialogue");
+  const editor = page.getByLabel("输入对话问题", { exact: true });
+  await editor.fill("上一轮的问题");
+  await editor.press("Enter");
+  await expect(page.locator(".message--assistant")).toContainText("A 正在回答");
+  await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
+  await expect(page.locator(".message--assistant")).toContainText("A 完成");
+  await editor.fill("请继续说明这个问题");
+  await editor.press("Enter");
+  const scroll = page.locator(".chat-scroll");
+  const inset = () => scroll.evaluate(el => el.querySelectorAll(".question-anchor")[1].getBoundingClientRect().top - el.getBoundingClientRect().top);
+  await expect(page.locator(".question-anchor")).toHaveCount(2);
+  await expect.poll(inset).toBeCloseTo(28, 0);
+  const last = page.locator(".message--assistant").last();
+  await expect(last).toContainText("A 正在回答");
+  await last.locator(".safe-markdown").evaluate(el => window.getSelection()!.selectAllChildren(el));
+  await page.evaluate(() => (window as unknown as { emitDialogueTestEvent(id: string, event: object): void })
+    .emitDialogueTestEvent("A", { type: "answer_delta", content: "\n\n" + "资料中的段落。\n\n".repeat(35) }));
+  await expect(page.locator(".scroll-bottom-btn")).toBeVisible();
+  await expect(last).toContainText("资料中的段落。".repeat(35), { timeout: 10000 });
+  expect(await inset()).toBeCloseTo(28, 0);
+  await page.evaluate(() => window.getSelection()?.removeAllRanges());
+  await page.locator(".scroll-bottom-btn").click();
+  await expect.poll(() => scroll.evaluate(el => el.scrollHeight - el.clientHeight - el.scrollTop)).toBeLessThan(2);
+  await page.screenshot({ path: testInfo.outputPath("reading-resumed.png") });
+});
+
 test("typing follows growing lines without scroll animation jitter and respects reading position", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -1102,13 +1553,24 @@ test("typing follows growing lines without scroll animation jitter and respects 
     return result;
   });
   await testInfo.attach("scroll-samples", { body: JSON.stringify(samples), contentType: "application/json" });
-  expect(Math.max(...samples.map(sample => sample.gap))).toBeLessThan(3);
+  // New lines can open a temporary gap. Require intermediate positions, without snapping a whole line.
+  const line = await scroll.locator(".safe-markdown p").last().evaluate(el => parseFloat(getComputedStyle(el).lineHeight));
+  expect(Math.max(...samples.map(sample => sample.gap))).toBeLessThan(3 * line);
+  expect(samples.filter((sample, i) => i && sample.top > samples[i - 1].top && sample.gap > 1).length).toBeGreaterThan(10);
+  expect(Math.max(...samples.slice(1).map((sample, i) => sample.top - samples[i].top))).toBeLessThan(line);
   expect(new Set(samples.map(sample => sample.width)).size).toBe(1);
   for (let i = 1; i < samples.length; i++) expect(samples[i].top).toBeGreaterThanOrEqual(samples[i - 1].top);
   const nonContentHeight = await scroll.evaluate(el => el.scrollHeight - el.querySelector(".message--assistant .safe-markdown")!.getBoundingClientRect().height);
   await scroll.hover();
+  const beforeWheel = await scroll.evaluate(el => el.scrollTop);
   await page.mouse.wheel(0, -500);
   await expect(page.locator(".scroll-bottom-btn")).toBeVisible();
+  await expect.poll(() => scroll.evaluate(el => el.scrollTop)).toBeLessThanOrEqual(Math.max(0, beforeWheel - 500) + 12);
+  await expect.poll(() => scroll.evaluate(async el => {
+    const start = el.scrollTop;
+    await new Promise(resolve => setTimeout(resolve, 120));
+    return el.scrollTop - start;
+  })).toBe(0);
   expect(await scroll.evaluate(el => el.scrollHeight - el.querySelector(".message--assistant .safe-markdown")!.getBoundingClientRect().height)).toBeCloseTo(nonContentHeight, 0);
   const readingTop = await scroll.evaluate(el => el.scrollTop);
   const lengthBefore = await page.locator(".message--assistant .safe-markdown").textContent();
@@ -1147,7 +1609,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
       await new Promise(resolve => setTimeout(resolve, 120));
     }
     emit("A", { type: "task_progress", progress: { ...progress, sequence: 2, status: "completed" } });
-    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("回答已核验"); i++) {
+    for (let i = 0; i < 150 && !el.querySelector(".execution-progress")?.textContent?.includes("已完成"); i++) {
       await new Promise(resolve => setTimeout(resolve, 20));
     }
     await new Promise(requestAnimationFrame);
@@ -1155,7 +1617,7 @@ test("paced SSE keeps the message footer stable between chunks and only emphasiz
     return frames;
   });
   await testInfo.attach("paced-sse-message-frames", { body: JSON.stringify(samples), contentType: "application/json" });
-  await expect(page.locator(".execution-progress")).toContainText("回答已核验");
+  await expect(page.locator(".execution-progress")).toContainText("已完成");
   expect(Math.max(...samples.slice(1).map((frame, i) => samples[i].height - frame.height))).toBeLessThan(1);
   await page.evaluate(() => {
     const api = window as unknown as { emitDialogueTestEvent(id: string, event: object): void; finishDialogueTestStream(id: string): void };
@@ -1191,8 +1653,8 @@ test("verified batches reveal in order and keep a waiting cue until completion",
   await expect(paragraphs.first()).toContainText("第一段");
   expect((await paragraphs.first().innerText()).length).toBeLessThan(first.section.finding.text.length);
   await expect(paragraphs).toHaveCount(1);
-  await expect(section.getByRole("status")).toContainText("正在显示");
-  await expect(section.getByRole("status")).toContainText("正在等待后续内容", { timeout: 10_000 });
+  await expect(section.getByRole("status")).toContainText("正在继续回答");
+  await expect(section.getByRole("status")).toContainText("还在处理中", { timeout: 10_000 });
   const dots = section.locator(".batch-status__dots > span");
   await expect(dots).toHaveCount(3);
   expect(await dots.evaluateAll(items => items.map(dot => getComputedStyle(dot).animationDelay))).toEqual(["0s", "0.18s", "0.36s"]);
@@ -1201,12 +1663,12 @@ test("verified batches reveal in order and keep a waiting cue until completion",
   await expect(paragraphs.last()).toContainText(second.section.finding.text);
   await page.clock.install();
   await page.clock.fastForward(15_000);
-  await expect(section.getByRole("status")).toContainText("正在等待后续内容");
+  await expect(section.getByRole("status")).toContainText("还在处理中");
   await page.screenshot({ path: testInfo.outputPath("between-verified-batches.png") });
   const third = sectionEvent("request-A", 3);
   third.section.finding.text = "下一批到达。".repeat(24);
   await send([third]);
-  await expect(section.getByRole("status")).toContainText("正在显示");
+  await expect(section.getByRole("status")).toContainText("正在继续回答");
   await page.evaluate(() => (window as unknown as { finishDialogueTestStream(id: string): void }).finishDialogueTestStream("A"));
   await expect(section).toHaveCount(0);
   await expect(page.locator(".message--assistant")).toContainText("A 完成");
@@ -1224,7 +1686,7 @@ test("reduced-motion batches appear at once and stop clears the waiting cue", as
   await page.evaluate(event => (window as unknown as { emitDialogueTestEvent(id: string, event: object): void })
     .emitDialogueTestEvent("A", event), item);
   const sections = page.getByLabel("已核验内容");
-  await expect(sections.getByRole("status")).toContainText("正在等待后续内容", { timeout: 1500 });
+  await expect(sections.getByRole("status")).toContainText("还在处理中", { timeout: 1500 });
   expect(await sections.locator(".batch-status__dots").evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(sections.locator(".safe-markdown")).toHaveText(item.section.finding.text);
   await page.getByRole("button", { name: "停止回答", exact: true }).click();
@@ -1324,7 +1786,7 @@ test(`first message keeps its composer and transitions into chat (${reducedMotio
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion });
   await page.goto("/dialogue");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 A", { exact: true }).first().click();
   const input = page.getByLabel("输入对话问题", { exact: true });
   await expect(page.locator(".dialogue-main")).toHaveClass(/is-welcome/);
@@ -1367,6 +1829,74 @@ test(`first message keeps its composer and transitions into chat (${reducedMotio
   await expect(input).toHaveValue("下一条草稿");
 });
 }
+
+test("answer copy keeps the original source number, limits and cutoff for the visible result", async ({ page }) => {
+  await mockConcurrentDialogue(page);
+  const binding = { claim_ids: [], calculation_ids: [], data_view_ids: [], comparison_matrix_ids: [], evidence_ids: [], limitation_ids: [] };
+  const citations = [1, 2].map(page => ({
+    schema_version: "citation-item.v2", citation_id: `src-${page}`, evidence_id: `ev-${page}`,
+    source_type: "chunk", file_name: "物料清单.pdf", file_id: "materials", page,
+  }));
+  await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: [{
+    message_id: "copy-scope", session_id: "B", role: "assistant", content: "", citations: [],
+    request_id: null, ordinal: 1, session_revision: 1, idempotent_replay: false,
+    delivery_status: "complete", error_code: null, created_at: "2026-01-01T00:00:00Z",
+    structured_result: { version: "message-structured-result.v2", answer_view_model: {
+      schema_version: "answer-view-model.v1", view_model_id: "goal-answer-copy", status: "ready",
+      delivery_plan_ref: { artifact_id: "copy-plan", revision: 1, artifact_hash: "a".repeat(64) },
+      request_id: "copy-request", trace_id: "copy-trace", locale: "zh-CN", timezone: "Asia/Shanghai",
+      data_as_of: "2026-01-01T00:00:00Z", citations, capabilities: [], artifacts: [], reason_codes: [],
+      created_at: "2026-01-01T00:00:00Z", content_hash: "a".repeat(64),
+      blocks: [{
+        block_id: "goal-table-copy", kind: "data_table", order: 1, label: "物料", visibility: "primary",
+        binding: { ...binding, evidence_ids: citations.map(c => c.evidence_id), data_view_ids: ["items"] },
+        citation_ids: citations.map(c => c.citation_id), data_view_id: "items",
+        columns: [{ column_id: "item", label: "编号", value_type: "string", width_hint: "normal" }],
+        rows: citations.map(c => ({ row_id: c.evidence_id, cells: [{
+          column_id: "item", value: `样品-${c.page}`, status: "supported", citation_ids: [c.citation_id],
+        }] })),
+        row_count: 2, preview_row_count: 2, overflow: "horizontal_scroll", wrap_cells: true, sticky_header: true,
+      }, {
+        block_id: "extra", kind: "summary", order: 2, visibility: "details", label: "补充资料",
+        binding: { ...binding, claim_ids: ["detail"], evidence_ids: ["ev-1"] }, citation_ids: ["src-1"],
+        body: "未展开的补充信息。",
+      }, {
+        block_id: "limits", kind: "limitations", order: 3, visibility: "secondary", citation_ids: [],
+        binding: { ...binding, limitation_ids: ["scope", "date"] },
+        items: [
+          { limitation_id: "scope", severity: "warning", code: "SCOPE", message: "仅含已盘点样品。" },
+          { limitation_id: "date", severity: "blocking", code: "DATE", message: "请勿按当前库存使用。" },
+        ],
+      }],
+    } },
+  }] }));
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      writeText: async (text: string) => { document.body.dataset.copied = text; },
+    } });
+  });
+  await page.goto("/dialogue");
+  await openHistory(page);
+  await page.getByText("会话 B", { exact: true }).first().click();
+  await page.getByRole("searchbox", { name: "筛选表格" }).fill("样品-2");
+  const copy = page.getByRole("button", { name: "复制助手回答" });
+  await copy.click();
+  const copied = () => page.locator("body").getAttribute("data-copied");
+  await expect.poll(copied).toContain("[2] 物料清单.pdf · p.2");
+  const text = await copied();
+  expect(text).toContain("样品-2[2]");
+  expect(text).toContain("仅含已盘点样品。");
+  expect(text?.match(/请勿按当前库存使用。/g)).toHaveLength(1);
+  expect(text?.match(/数据截止/g)).toHaveLength(1);
+  expect(text).not.toMatch(/样品-1|\[1\]|未展开的补充信息|复制表格|查看详情/);
+  const details = page.locator("details.document-disclosure").first();
+  await expect(details).not.toHaveAttribute("open");
+  await details.locator("summary").click();
+  await copy.click();
+  await expect.poll(copied).toContain("未展开的补充信息。");
+  expect(await copied()).toContain("[1] 物料清单.pdf · p.1");
+  await expect(details).toHaveAttribute("open");
+});
 
 test("chat tables keep bold headers and copy their own displayed cells", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
@@ -1416,9 +1946,9 @@ test("chat tables keep bold headers and copy their own displayed cells", async (
   });
   await page.setViewportSize({ width: 1680, height: 1050 });
   await page.goto("/dialogue");
-  await page.getByRole("button", { name: "历史记录", exact: true }).click();
+  await openHistory(page);
   await page.getByText("会话 B", { exact: true }).first().click();
-  await page.getByRole("button", { name: "收起对话历史", exact: true }).click();
+  await page.getByRole("button", { name: "历史记录", exact: true }).click();
   const tables = page.locator(".message--assistant .result-table");
   await expect(tables).toHaveCount(3);
   const copied = () => page.evaluate(() => (window as unknown as { tableCopyTest: { text: string } }).tableCopyTest.text);
@@ -1451,6 +1981,7 @@ test("chat tables keep bold headers and copy their own displayed cells", async (
   await expect(copyButton).toHaveText("已复制");
   await documentTable.getByRole("button", { name: "展开表格", exact: true }).click();
   const expanded = page.getByRole("dialog");
+  await expanded.locator(".result-table").hover();
   await expect(expanded.getByRole("button", { name: "复制表格", exact: true })).toBeVisible();
   await expanded.getByRole("button", { name: "复制表格", exact: true }).click();
   await expect(expanded.getByRole("button", { name: "复制表格", exact: true })).toHaveText("已复制");
@@ -1489,9 +2020,9 @@ test.describe(`contextual chat controls (touch=${touch})`, () => {
       delivery_status: "complete", error_code: null, created_at: "2026-11-07T00:00:00Z", structured_result: null,
     })) }));
     await page.goto("/dialogue");
-    await page.getByRole("button", { name: "历史记录", exact: true }).click();
+    await openHistory(page);
     await page.getByText("会话 B", { exact: true }).first().click();
-    await page.getByRole("button", { name: "收起对话历史", exact: true }).click();
+    await page.getByRole("button", { name: "历史记录", exact: true }).click();
     const user = page.locator(".message--user");
     const assistant = page.locator(".message--assistant");
     const userActions = user.locator(".message__actions");
@@ -1544,6 +2075,7 @@ test.describe(`contextual chat controls (touch=${touch})`, () => {
 
 test("new and historical conversations share the selected theme canvas", async ({ page }, testInfo) => {
   await mockConcurrentDialogue(page);
+  await page.addInitScript(() => localStorage.setItem("dhe.workspace-background", "gradient"));
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("**/api/sessions/B/messages", route => route.fulfill({ json: [{
@@ -1555,7 +2087,7 @@ test("new and historical conversations share the selected theme canvas", async (
   await page.goto("/dialogue");
   await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; animation: none !important; }" });
   const main = page.locator(".dialogue-main");
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  await openHistory(page);
   const rail = page.getByLabel("会话列表", { exact: true });
   const selectSession = async (id: string) => rail.locator(".session-item").filter({ hasText: `会话 ${id}` }).locator(".session-main").click();
   const canvas = () => page.locator(".main-panel").evaluate(element => {
@@ -1582,9 +2114,9 @@ test("new and historical conversations share the selected theme canvas", async (
     await selectSession("A");
     await expect(main).toHaveClass(/is-welcome/);
   }
-  expect(new Set(backgrounds.map(background => background.backgroundColor)).size).toBe(backgrounds.length);
-  await page.locator("#dialogue-header-start").getByRole("button").click();
-  await page.getByRole('button', { name: '历史记录', exact: true }).click();
+  expect(new Set(backgrounds.map(background => background.backgroundImage)).size).toBe(backgrounds.length);
+  await page.getByRole("button", { name: "新建对话", exact: true }).click();
+  await openHistory(page);
 
   await expect(main).toHaveClass(/is-welcome/);
   await page.reload();
@@ -1733,20 +2265,21 @@ for (const width of [1440, 1920]) {
     await expect(page.getByRole('heading', { name: '今天有什么需要一起完成？' })).toBeVisible();
     await expect(page.getByRole('group', { name: '提问起点' })).toHaveCount(0);
     await expect(page.locator('.attachment-policy-notice')).toHaveCount(0);
-    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('region', { name: '会话列表', exact: true })).toBeVisible();
     await expect(page.getByLabel('回答方式', { exact: true })).toContainText('云端 · 1 个服务');
     await page.screenshot({ path: testInfo.outputPath('welcome.png') });
     await page.getByLabel('回答方式', { exact: true }).click();
-    await expect(page.getByText('将发送至 智谱 GLM', { exact: true })).toBeVisible();
+    await expect(page.getByText('智谱 GLM · open.bigmodel.cn', { exact: true })).toBeHidden();
+    await page.locator('.method-recipients > summary').click();
     await expect(page.getByText('智谱 GLM · open.bigmodel.cn', { exact: true })).toBeVisible();
     await page.screenshot({ path: testInfo.outputPath('recipients.png') });
     await page.getByLabel('回答方式', { exact: true }).press('Escape');
     const history = page.getByRole('button', { name: '历史记录', exact: true });
-    await history.click();
+    await openHistory(page);
     await expect(page.getByRole('region', { name: '会话列表', exact: true })).toBeVisible();
     await expect.poll(async () => (await page.locator('#dialogue-history').boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(244);
     await page.screenshot({ path: testInfo.outputPath('history.png') });
-    await page.keyboard.press('Escape');
+    await page.getByRole('searchbox', { name: '搜索已加载的对话' }).press('Escape');
     await expect(history).toBeFocused();
     await expect(history).toHaveAttribute('aria-expanded', 'false');
     await page.getByLabel('输入对话问题', { exact: true }).fill('保留的草稿');
@@ -1875,9 +2408,9 @@ test("answer method stays independent and a single published model remains visib
   await expect(uploadButton).toBeEnabled();
   await expect(methodPicker).toContainText("云端 · 1 个服务");
   await expect(composer.getByRole("button", { name: "发送消息" })).toBeVisible();
-  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).not.toBeVisible();
   await methodPicker.click();
-  await expect(composer.getByText("将发送至 智谱 GLM", { exact: true })).toBeVisible();
+  await expect(composer.getByText("智谱 GLM · open.bigmodel.cn", { exact: true })).toBeHidden();
+  await expect(composer.getByText("查看接收方", { exact: true })).toBeVisible();
   const menu = composer.getByLabel("选择回答方式");
   await expect(menu.getByRole("button")).toHaveCount(3);
   await expect(menu.getByText("内网问答", { exact: true })).toBeVisible();
@@ -1886,7 +2419,7 @@ test("answer method stays independent and a single published model remains visib
   await expect(menu.getByRole("button", { name: /云端问答/ })).toBeEnabled();
   await expect(menu.getByText("联网搜索", { exact: true })).toBeVisible();
   await expect(menu.getByRole("button", { name: /联网搜索/ })).toBeDisabled();
-  await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toBeVisible();
+  await expect(menu.getByText("模型由管理员配置，按任务自动选择。", { exact: true })).toHaveCount(0);
   await page.screenshot({
     path: testInfo.outputPath('answer-method.png'),
     animations: "disabled",
@@ -2025,6 +2558,10 @@ test("five-layer comparison keeps the selected request and long identifier reada
   await page.route(`**/api/observability/queries/${longRequestId}`, async (route) => {
     await route.fulfill({ json: { query: record, audit: [], conversation: null } });
   });
+  await page.route(`**/api/observability/spans/${longRequestId}`, route => route.fulfill({ json: [
+    { span_id: "routing-step", name: "chat.query_routing", status: "ok", duration_ms: 20, attributes: {} },
+    { span_id: "answer-step", name: "model.provider_call", status: "ok", duration_ms: 420, attributes: {} },
+  ] }));
   await page.route("**/api/admin/operations/requests/**", async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.endsWith("/review")) {
@@ -2036,7 +2573,8 @@ test("five-layer comparison keeps the selected request and long identifier reada
   });
 
   await page.goto("/admin/traces");
-  await page.getByRole("button", { name: /执行链路对比/ }).click();
+  await page.locator(".request-detail").getByText("技术详情", { exact: true }).click();
+  await page.locator(".record-check > summary").click();
   const card = page.locator(".review-card");
   const requestId = card.locator(".request-strip .mono");
   await expect(requestId).toHaveText(longRequestId);
@@ -2062,5 +2600,9 @@ test("five-layer comparison keeps the selected request and long identifier reada
     });
     expect(layout).toEqual({ fullyReadable: true, contained: true, noOverlap: true, whiteSpace: "normal", overflowWrap: "anywhere" });
   }
+  await page.getByText("中间步骤记录", { exact: true }).click();
+  const records = page.getByLabel("中间步骤记录列表");
+  await expect(records).toContainText("chat.query_routing");
+  await expect(records).toContainText("model.provider_call");
   expect(pageErrors).toEqual([]);
 });

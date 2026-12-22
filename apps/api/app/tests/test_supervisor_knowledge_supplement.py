@@ -296,22 +296,14 @@ async def test_supplement_control_and_action_must_be_the_same_checkpointed_actio
 async def test_model_action_is_derived_only_from_persisted_missing_evidence_gap(tmp_path):
     fixture = await prepared(tmp_path)
     tool, context, store, control, executor, versions, action, snapshot = fixture
-    parent_payload = {
-        "handoff": snapshot["planning"]["multi_goal_handoff"],
-        "compilation": context.compilation.model_dump(mode="json"),
-    }
     state = {
         "knowledge_material": snapshot,
-        "knowledge_parent": {
-            **parent_payload,
-            "content_hash": canonical_sha256(parent_payload),
-        },
         "knowledge_coverage_feedback": [action.feedback.model_dump(mode="json")],
         "knowledge_evidence_gaps": [action.gap.model_dump(mode="json")],
     }
 
     derived = build_knowledge_supplement_action(
-        state,
+        state, context.compilation,
         goal_id=action.feedback.goal_id,
         requirement_id=action.feedback.requirement_id,
         subject_id=action.feedback.subject_id,
@@ -327,10 +319,6 @@ async def test_model_action_is_derived_only_from_persisted_missing_evidence_gap(
 async def test_model_action_rejects_non_missing_evidence_gap(tmp_path, classification):
     fixture = await prepared(tmp_path)
     _, context, _, _, _, _, action, snapshot = fixture
-    parent_payload = {
-        "handoff": snapshot["planning"]["multi_goal_handoff"],
-        "compilation": context.compilation.model_dump(mode="json"),
-    }
     changed_gap = KnowledgeEvidenceGapV1.build(
         action.feedback,
         snapshot,
@@ -342,17 +330,13 @@ async def test_model_action_rejects_non_missing_evidence_gap(tmp_path, classific
     )
     state = {
         "knowledge_material": snapshot,
-        "knowledge_parent": {
-            **parent_payload,
-            "content_hash": canonical_sha256(parent_payload),
-        },
         "knowledge_coverage_feedback": [action.feedback.model_dump(mode="json")],
         "knowledge_evidence_gaps": [changed_gap.model_dump(mode="json")],
     }
 
     with pytest.raises(ValueError, match="KNOWLEDGE_SUPPLEMENT_INVALID"):
         build_knowledge_supplement_action(
-            state,
+            state, context.compilation,
             goal_id=action.feedback.goal_id,
             requirement_id=action.feedback.requirement_id,
             subject_id=action.feedback.subject_id,

@@ -57,6 +57,9 @@ feature_flags:
   bounded_chat_agent_v1: false
   # Supervisor 只读协调试点：依赖固定 SDK、有界聊天、多目标执行及知识核验；不扩大权限，关闭只影响新任务运行器选择。
   bounded_supervisor_v1: false
+  supervisor_report_specialist_v1: false
+  # 智能选材仅限已授权物性，依赖受控路由和双向证书，关闭恢复原路由。
+  material_lookup_v1: false
   # Supervisor 紧急停用：阻止已绑定任务继续执行和恢复，保留回执及历史授权检查；本文件仅为审计镜像。
   bounded_supervisor_stop_v1: false
   # 原计划知识节点选择；仅原授权范围，依赖有界Agent/多目标/证据核验，关闭恢复完整委托；仅审计镜像。
@@ -77,6 +80,7 @@ feature_flags:
   mcp_document_operations_v1: false
   # 模型配置管理：依赖迁移、独立加密主密钥和管理权限；不赋予资料外发许可，运行切换由 network_modes_v1 控制；关闭停止管理入口。
   model_access_v1: false
+  cloud_catalog_metadata_v1: false
   # 环境对话模型自动同步：依赖模型管理读取权限及现有模型配置；仅展示脱敏元数据，不测试、不导入密钥或发布；关闭恢复原页面。
   model_environment_sync_v1: false
   # 回答方式与外发控制：依赖接入中心、资料版本许可及所有辅助出口检查；关闭后受控会话仍拒绝不安全兼容路径。
@@ -110,6 +114,8 @@ feature_flags:
   chat_attachment_catalog: false
   # 聊天附件全文分块分析安全模板默认关闭；依赖聊天 API、聊天附件、QueryEnvelope、服务端会话记忆和 SQLite，仅处理当前用户当前会话的私有附件，不访问知识库或客户业务数据；关闭后恢复每文件 20000 字的既有直读路径。
   chat_attachment_full_text_analysis_v1: false
+  # 依赖附件全文分析，仅用本次授权的单份逐单 CSV 核算人民币月额与变化。关闭后恢复普通附件分析。
+  attachment_order_calculation_v1: false
   # 附件文档模板审计镜像；依赖全文主链、GLM、Delivery，仅使用自有会话授权 Evidence；关闭根 .env 开关并重启恢复文本发现。
   attachment_document_template_v1: false
   # 附件重复分析复用：依赖全文分析、固定模板和 primary 会话存储；仅复用同用户会话、当前权限和附件版本的已核验结果；关闭恢复每次重新分析。
@@ -153,8 +159,12 @@ feature_flags:
   db: false
   # 销售物流五层受治理分析；依赖 QuerySpec、ScopeGrant、真实 DataProfile/SourceBinding、Oracle 只读执行与 Evidence/Delivery；安全模板默认关闭，关闭后保留 SQLite/Legacy 兼容路径且不跨 Profile 回退。
   sales_logistics_analytics_v1: false
+  sales_provider_v1: false
+  sales_publication_refresh_v1: false
   # 共享销售API；依赖规则权限、LF只读源及enforce；仅授权聚合，关闭拒绝新入口。
   controlled_data_api_v1: false
+  # 期间快照依赖受控查询和业务端双向 TLS，仅复用同一授权范围的核验数据；关闭后回退月报。
+  period_data_snapshots_v1: false
   # 物流月度票数与配送量；依赖共享 API、规则授权及 LF 只读物流闭包，仅授权聚合；关闭并重启停止新入口，保留历史限制。真实开关来自 .env。
   controlled_logistics_data_v1: false
   # 订单与运单登记明细；依赖 LF 受控物流与 Goal 结果绑定，仅受保护超级管理员使用；关闭并重启停止新明细入口。
@@ -268,6 +278,8 @@ feature_flags:
   kb_business_date_review_v1: false
   # 发布审核逐文档主题标签；依赖 Release 管线、0053 清单及精确版本校验；安全默认关闭，关闭后普通主题归属未知。
   kb_document_topics_v1: false
+  # 依赖文件主题标签及已发布的文档标签生成模型。管理员逐份确认发送完整解析正文，关闭后按原授权处理摘录。
+  kb_topic_send_confirmation_v1: false
   # 普通用户完整文档目录 Goal；依赖多目标执行及审核主题，只读授权活跃 Release；关闭不发布目录工具。
   kb_document_catalog_goal_v1: false
   # 文档全文归纳与请求内范围派生；依赖多目标执行、KB QUERY 权限及日期审核，只绑定授权活跃 Release 的精确文档/版本，不改全局注册表；PDF/Word 还需二进制开关，关闭并重启撤销全文工具与派生入口。

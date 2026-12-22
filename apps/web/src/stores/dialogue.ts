@@ -9,7 +9,7 @@ import { SessionsApiError, sessionsApi } from "@/api/sessions";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { AnswerMethod, NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import { useAuthStore } from "@/stores/auth";
-import { useSessionsStore } from "@/stores/sessions";
+import { useSessionsStore, type ChatSession } from "@/stores/sessions";
 import { revokedChatDelivery, type ChatMessage, type TraceState } from "@/stores/chat";
 import type { ChatEvent, WireCitation } from "@/types/events";
 import type {
@@ -69,6 +69,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
   const networkState = ref<"unknown" | "loading" | "ready" | "off" | "error">("unknown");
   const networkError = ref("");
   const networkChanging = ref(false);
+  const pendingAnswerMethod = ref<AnswerMethod | null>(null);
   const defaultModelSyncSession = ref<string | null>(null);
   const networkBinding = computed(() => sessions.sessions.find(item => item.id === sessionId.value)?.networkBinding ?? null);
   watch(() => [sessionId.value, auth.identityRevision, networkBinding.value?.answer_model_entry_id, networkBinding.value?.answer_method], () => { reasoningEffort.value = null; });
@@ -159,6 +160,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkState.value = "unknown";
     networkError.value = "";
     networkChanging.value = false;
+    pendingAnswerMethod.value = null;
     defaultModelSyncSession.value = null;
     availabilityRequest += 1;
     preparedAvailabilityKey = null;
@@ -295,6 +297,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     const originalSessionId = sessionId.value;
     const binding = networkBinding.value;
     networkChanging.value = true;
+    if (!createNew && binding && method !== binding.answer_method) pendingAnswerMethod.value = method;
     networkError.value = "";
     try {
       const preference = {
@@ -303,10 +306,19 @@ export const useDialogueStore = defineStore("dialogue", () => {
         ...(selectedModelEntryId ? { answer_model_entry_id: selectedModelEntryId } : {}),
         expected_availability_revision: availability.availability_revision,
       };
-      const target = createNew || (!binding && !sessions.isPersistedSession(originalSessionId))
+      const creating = createNew || (!binding && !sessions.isPersistedSession(originalSessionId));
+      const target: ChatSession & { availability?: NetworkAvailabilityV1 } = creating
         ? await sessions.createNetworkSession(preference)
         : await sessions.updateNetworkSession(originalSessionId, preference, binding?.revision ?? 0);
       if (identity !== auth.identityRevision || sessionId.value !== originalSessionId) return false;
+      if (!creating && target.availability &&
+          target.networkBinding?.revision === networkBinding.value?.revision) {
+        availabilityRequest++;
+        networkAvailability.value = target.availability;
+        preparedAvailabilityKey = availabilityKey();
+        networkState.value = "ready";
+        networkError.value = "";
+      }
       if (target.id !== originalSessionId) {
         if (!createNew) {
           draftsBySession.value[target.id] = draftsBySession.value[originalSessionId] ?? "";
@@ -325,7 +337,10 @@ export const useDialogueStore = defineStore("dialogue", () => {
         : "回答方式未能更新，草稿已保留，请重试。";
       return false;
     } finally {
-      if (identity === auth.identityRevision) networkChanging.value = false;
+      if (identity === auth.identityRevision) {
+        networkChanging.value = false;
+        pendingAnswerMethod.value = null;
+      }
     }
   }
 
@@ -1248,6 +1263,14 @@ export const useDialogueStore = defineStore("dialogue", () => {
         const assistant = activeAssistant(run);
         if (run.phase !== "streaming" || assistant?.status !== "streaming" || event.request_id !== assistant.requestId) break;
         const deliveryDraft = applyDeliveryChunk(assistant.deliveryDraft ?? null, event, assistant.requestId);
+        const pending = assistant.answerView;
+        if (event.payload.operation === "begin" && event.payload.view_schema_version === "answer-view-model.v2"
+          && pending?.schema_version === "answer-view-model.v2" && pending.request_id === event.request_id
+          && pending.trace_id === event.trace_id && pending.report_summary
+          && pending.artifacts.some(artifact => artifact.status === "pending"
+            && artifact.artifact_id === pending.report_summary?.snapshot_ref.artifact_id)) {
+          deliveryDraft.pendingReportSummary = pending.report_summary;
+        }
         patchAssistant({ deliveryDraft, answerView: null, activity: undefined }, run);
         break;
       }
@@ -1354,6 +1377,7 @@ export const useDialogueStore = defineStore("dialogue", () => {
     networkState,
     networkError,
     networkChanging,
+    pendingAnswerMethod,
     networkBlocked,
     loadNetworkAvailability,
     prepareNetworkAvailability,
@@ -1432,7 +1456,9 @@ function emptyCompletionText(trace: TraceState): string {
 
 function toChatMessage(dto: MessageDTO): ChatMessage {
   const answerView = answerViewFromStructuredResult(dto.structured_result);
-  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result);
+  const supervisor = supervisorProjectionsFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionProgress = executionProgressFromStructuredResult(dto.structured_result, dto.request_id);
+  const executionStatus = supervisor.supervisorState?.delivery_status ?? executionProgress?.status;
   const officeRun = dto.structured_result?.office_skill_run;
   return {
     id: dto.message_id,
@@ -1441,13 +1467,13 @@ function toChatMessage(dto: MessageDTO): ChatMessage {
     content: dto.content,
     createdAt: dto.created_at,
     requestId: dto.request_id ?? undefined,
-    status: chatMessageStatus(dto.delivery_status, answerView?.status),
+    status: chatMessageStatus(dto.delivery_status, answerView?.status, executionStatus),
     errorCode: dto.delivery_status === "failed" ? dto.error_code ?? undefined : undefined,
     transportError: restoredChatTransportError(dto.delivery_status, dto.error_code),
     citations: dto.citations ?? [],
     answerView,
     shipmentFollowup: dto.structured_result?.version === "message-structured-result.v2" ? dto.structured_result.shipment_followup : null,
-    executionProgress: executionProgressFromStructuredResult(dto.structured_result, dto.request_id),
+    executionProgress,
     supervisorPlan: supervisor.supervisorPlan,
     supervisorState: supervisor.supervisorState,
     agentFiles: dto.role === "assistant" ? agentFilesFromStructuredResult(dto.structured_result, dto.session_id) : undefined,

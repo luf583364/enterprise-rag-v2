@@ -10,7 +10,7 @@ PROVIDERS: Final = (
         provider_key="glm",
         display_name="智谱 AI",
         adapter_ids=("glm",),
-        catalog_discovery="unsupported",
+        catalog_discovery="authenticated",
     ),
     ProviderDescriptorV1(
         provider_key="ollama",
@@ -32,7 +32,7 @@ PROVIDERS: Final = (
             adapter_ids=("openai_compatible",),
             # https://api-docs.deepseek.com/api/list-models/
             # https://platform.kimi.com/docs/api/list-models
-            catalog_discovery="authenticated" if key in {"deepseek", "moonshot"} else "unsupported",
+            catalog_discovery="authenticated" if key in {"deepseek", "moonshot", "gemini", "siliconflow", "openrouter", "doubao"} else "unsupported",
         )
         for key, name in (
             ("deepseek", "DeepSeek"),
@@ -49,7 +49,7 @@ PROVIDERS: Final = (
         provider_key="custom",
         display_name="自定义兼容服务",
         adapter_ids=("openai_compatible", "jina_rerank"),
-        catalog_discovery="unsupported",
+        catalog_discovery="authenticated",
     ),
     ProviderDescriptorV1(
         provider_key="jina",
@@ -85,10 +85,11 @@ _PROTOTYPE_PROVIDERS: Final = (
 
 # Sources checked 2026-09-14. No context/output/capability numbers are inferred.
 BUILTIN_MODELS: Final = {
-    # Official text-model candidates checked 2026-10-22; not account entitlements.
+    # Official text-model candidates; not account entitlements.
     # https://docs.bigmodel.cn/cn/guide/start/model-overview
     "glm": (
-        "glm-5.3", "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
+        "glm-5.4", "glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.3-flashx-legal",
+        "glm-5.2", "glm-5.1", "glm-5", "glm-5-turbo",
         "glm-4.7", "glm-4.7-flashx", "glm-4.7-flash", "glm-4.6",
         "glm-4.5", "glm-4.5-air", "glm-4.5-airx", "glm-4.5-flash",
         "glm-4-long", "glm-4-flashx-250414", "glm-4-flash-250414",
@@ -98,7 +99,7 @@ BUILTIN_MODELS: Final = {
     "deepseek": ("deepseek-flash", "deepseek-v4-pro"),
     "moonshot": ("kimi-k2.6",),
 }
-CATALOG_VERSION = "model-catalog.2026-10-26.v1"
+CATALOG_VERSION = "model-catalog.2026-12-15.v1"
 # Conservative decimal K/M budgets from the official overview above. Other
 # capabilities stay unknown; a catalogue entry never proves a successful call.
 GLM_TEXT_BUDGETS: Final = {
@@ -120,6 +121,11 @@ DEEPSEEK_DEFAULTS: Final = {
 
 
 def documented_model_defaults(provider_key: str, model_id: str) -> dict:
+    if provider_key == "glm" and model_id == "glm-5.4":
+        return {"metadata": {"context_tokens": 1_000_000, "max_output_tokens": 128_000,
+                             "vision": True, "streaming": True, "structured_output": True, "tool_calls": True},
+                "model_kind": "chat",
+                "metadata_source_ref": "https://docs.bigmodel.cn/cn/guide/models/glm-5.4 (checked 2026-12-09)"}
     if provider_key == "moonshot" and model_id == "kimi-k2.6":
         # The documented 32768 default is not a verified maximum output capacity.
         return {"metadata": {"context_tokens": 262144, "streaming": True, "vision": True,
@@ -145,6 +151,7 @@ STRUCTURED_PURPOSES: Final = frozenset(
         "knowledge_analysis",
         "knowledge_base_rerank",
         "knowledge_base_profile",
+        "document_topics",
     }
 )
 PURPOSE_KINDS: Final = {"document_rerank": "rerank", "embedding": "embedding", "ocr": "ocr"}
@@ -179,3 +186,7 @@ def builtin_catalog(provider_key: str) -> dict:
         "last_success_at": None,
         "error_code": None,
     }
+
+
+def supports_catalog(provider: ProviderDescriptorV1, adapter_id: str) -> bool:
+    return provider.catalog_discovery != "unsupported" and adapter_id in {"openai_compatible", "glm", "ollama"}

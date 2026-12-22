@@ -4,6 +4,7 @@ import { nextTick, onBeforeUnmount, ref, watch } from "vue";
 import { RouterLink } from "vue-router";
 import "@/styles/floatingDrawer.css";
 import { useAuthStore } from "@/stores/auth";
+import { useAppDialog } from "@/composables/useAppDialog";
 import { getAttachmentCatalogCapability } from "@/api/attachmentAssets";
 import { canPreviewAttachment as canPreview, formatAttachmentSize as formatSize, formatAttachmentTime as formatUploadedAt } from "@/utils/attachmentPresentation";
 import {
@@ -67,10 +68,11 @@ function containTab(event: KeyboardEvent): void {
   }
 }
 
-function requestDelete(item: ChatAttachmentItem): void {
-  const confirmed = window.confirm(
-    `确定删除附件“${item.file_name}”吗？删除后将无法在本会话中再次使用。`,
-  );
+async function requestDelete(item: ChatAttachmentItem): Promise<void> {
+  const confirmed = await ask({
+    title: "删除附件", message: `删除“${item.file_name}”后，本会话将无法继续使用此附件。`,
+    danger: true, confirmLabel: "删除附件",
+  });
   if (confirmed) emit("remove", item);
 }
 
@@ -81,6 +83,7 @@ function fileIcon(item: ChatAttachmentItem) {
 }
 
 const auth = useAuthStore();
+const ask = useAppDialog();
 const catalogEnabled = ref(false);
 let catalogController: AbortController | undefined;
 watch([() => props.open, () => auth.identityRevision], async ([open]) => {
@@ -122,7 +125,6 @@ onBeforeUnmount(() => catalogController?.abort());
             </span>
             <div>
               <h2 id="session-attachment-title">会话附件</h2>
-              <p>仅显示当前账号在本会话上传的文件</p>
             </div>
           </div>
           <button type="button" class="workspace-drawer-close" aria-label="关闭会话附件" title="关闭会话附件" @click="emit('close')">
@@ -154,7 +156,6 @@ onBeforeUnmount(() => catalogController?.abort());
               <Paperclip :size="22" />
             </span>
             <strong>本会话还没有附件</strong>
-            <span>从输入框左下角上传图片、PDF、Word 或 Excel 文件。</span>
           </div>
 
           <ul v-else class="attachment-list">

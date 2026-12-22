@@ -73,7 +73,7 @@ watch([selected, canReadTrace], async ([item, allowed], _, cleanup) => {
 
 <template>
   <div class="feedback-page">
-    <ConsolePageHeader crumb="运行与质量 / 质量" title="回答反馈">
+    <ConsolePageHeader title="回答反馈">
       <template #actions>
         <AppSelect v-model="days" aria-label="反馈统计周期" size="small" fit
           :options="[7, 30, 90].map(value => ({ value, label: '最近 ' + value + ' 天' }))" />

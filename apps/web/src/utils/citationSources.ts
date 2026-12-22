@@ -65,6 +65,11 @@ export function citationSourceTitle(item: SourceCitation): string {
     analytics_snapshot: "已验证分析数据", temporary_attachment: "上传附件", public_web: "网页来源" }[item.source_type];
 }
 
+export function citationSourceLabel(item: SourceCitation): string {
+  const page = "page" in item && item.page ? ` · p.${item.page}` : "";
+  return citationSourceTitle(item) + page;
+}
+
 export function citationPreview(item: SourceCitation): string {
   return "preview_text" in item ? item.preview_text ?? "" : "";
 }

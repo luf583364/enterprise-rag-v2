@@ -16,6 +16,10 @@ const batchSource = readFileSync(
   ),
   "utf-8",
 );
+const dialogSource = readFileSync(
+  fileURLToPath(new URL("../components/ConsoleDialog.vue", import.meta.url)),
+  "utf-8",
+);
 const refreshButtonSource = readFileSync(
   fileURLToPath(new URL("../components/ConsoleRefreshButton.vue", import.meta.url)),
   "utf-8",
@@ -44,9 +48,9 @@ describe("DataDictionaryPage entity registry runtime", () => {
   });
 
   it("keeps the reviewed-field boundary visible and removes fake examples", () => {
-    expect(source).toContain("仅可选择已批准的逻辑字段");
-    expect(source).toContain("不会显示数据库表、列或 SQL");
-    expect(source).toContain("字段目录保持 fail-closed");
+    expect(editorSource).toContain("仅检索，待字段审批");
+    expect(source).toContain('v-if="!bindingOptions.length"');
+    expect(source).toContain("新增草稿暂不能启用");
     expect(source).not.toContain("CUST_TYPE");
     expect(source).not.toContain("const groups");
     expect(source).not.toContain("const entries");
@@ -74,8 +78,10 @@ describe("DataDictionaryPage entity registry runtime", () => {
     expect(source).toContain("rollbackReason.value.trim()");
     expect(source).toContain("激活原因（进入审计）");
     expect(source).toContain('data-testid="confirm-rollback"');
-    expect(source).toContain('role="dialog"');
-    expect(source).toContain('aria-modal="true"');
+    expect(source).toContain('title="发布历史" size="drawer"');
+    expect(source).toContain('historyOpen && !rollbackTarget');
+    expect(dialogSource).toContain(".showModal()");
+    expect(dialogSource).toContain('aria-modal="true"');
   });
 
   it("limits the editor to governed logical fields and accessible controls", () => {
@@ -92,11 +98,10 @@ describe("DataDictionaryPage entity registry runtime", () => {
     expect(editorSource).toContain("fieldSelectOptionsFor(binding)");
     expect(editorSource).toContain("仅检索，待字段审批");
     expect(editorSource).toContain("optionsFor(binding)");
-    expect(editorSource).toContain("不会接收数据库地址、表名、物理列或");
-    expect(editorSource).toMatch(/SQL[。；]所有绑定仍需通过服务端来源与逻辑字段目录校验/);
-    expect(editorSource).toContain('role="dialog"');
-    expect(editorSource).toContain('aria-label="关闭编辑器"');
-    expect(editorSource).toContain("@keydown.esc");
+    expect(editorSource).toContain("binding.logical_field_ref = String($event)");
+    expect(editorSource).toContain("<ConsoleDialog");
+    expect(editorSource).toContain('close-label="关闭编辑器"');
+    expect(dialogSource).toContain('@cancel.prevent="close"');
     expect(editorSource).toContain('class="dialog-error" role="alert"');
   });
 
@@ -105,11 +110,11 @@ describe("DataDictionaryPage entity registry runtime", () => {
     expect(source).toContain("saveBatchDrafts");
     expect(source).toContain("Promise.allSettled");
     expect(editorSource).toContain("快速新增实体");
-    expect(editorSource).toContain("系统会自动生成标识与主别名");
+    expect(editorSource).toContain("主别名：");
     expect(editorSource).toContain("form.enabled = false");
-    expect(batchSource).toContain("从 Excel 复制一列名称");
-    expect(batchSource).toContain("不会自动发布");
-    expect(batchSource).toContain('role="dialog"');
+    expect(batchSource).toContain("仅导入首列");
+    expect(batchSource).toContain("保存为停用草稿");
+    expect(batchSource).toContain("<ConsoleDialog");
   });
 
   it("provides reduced-motion and desktop window layout boundaries", () => {

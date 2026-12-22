@@ -4,6 +4,7 @@ export type ModelPurposeId =
   | "answer" | "question_decompose" | "query_rewrite" | "conversation_title"
   | "query_understanding" | "workspace_intent" | "attachment_analysis"
   | "knowledge_analysis" | "knowledge_base_rerank" | "knowledge_base_profile"
+  | "document_topics"
   | "document_rerank" | "embedding" | "ocr";
 export type ModelKind = "chat" | "embedding" | "rerank" | "ocr";
 export type ModelNetworkMode = "intranet" | "connected";
@@ -93,6 +94,7 @@ export type ReasoningEffort = "none" | "low" | "high" | "max";
 export const reasoningLabels: Record<ReasoningEffort, string> = { none: "关闭", low: "轻量 Low", high: "增强 High", max: "深度 Max" };
 
 export interface ModelEntryWriteV1 {
+  recorded_version?: string | null;
   reasoning_effort?: ReasoningEffort | null;
   model_entry_id?: string | null;
   model_id: string;
@@ -103,6 +105,7 @@ export interface ModelEntryWriteV1 {
 }
 
 export interface ModelEntryV1 {
+  recorded_version?: string | null;
   reasoning_effort?: ReasoningEffort | null;
   model_entry_id: string;
   revision: number;
@@ -121,7 +124,13 @@ export interface CatalogEntryV1 {
   provider_key: string;
   model_id: string;
   display_name: string;
-  source: "builtin" | "discovered" | "manual";
+  source: "builtin" | "discovered" | "manual" | "official";
+  model_version?: string | null;
+  version_source?: "account" | "deepseek_official" | "reference" | null;
+  reference_date?: string | null;
+  documentation_unavailable?: boolean;
+  previous_version?: string | null;
+  previous_display_name?: string | null;
   metadata?: ModelCapabilitiesV1 | null;
   model_kind?: ModelKind | null;
   metadata_source_ref?: string | null;

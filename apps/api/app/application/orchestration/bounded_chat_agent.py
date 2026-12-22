@@ -27,6 +27,7 @@ from langchain_core.messages import HumanMessage, ToolMessage, SystemMessage
 from app.domain.observability.model_calls import model_call_role
 from langchain_core.messages.utils import convert_to_openai_messages
 from langgraph.checkpoint.sqlite.aio import AsyncSqliteSaver
+from langgraph.errors import NodeCancelledError
 from langgraph.types import Command
 from langsmith import tracing_context
 from openpyxl import load_workbook
@@ -209,11 +210,12 @@ class AttachmentRecordRevision(BaseModel):
 
 
 class BoundedChatAgent:
-    def __init__(self, *, store, run_id, guard, query, read_sources, bind_sources, read_manifest=None, pin_knowledge=lambda:None, pin_citations=lambda items:None,capabilities=lambda:{}, knowledge_exchange_factory=None, knowledge_orchestration_runtime=None, knowledge_selection_enabled=False, relative_time_enabled=False, compact_date_range_enabled=False, attachment_draft_enabled=False, runner_id=LEGACY_RUNNER):
+    def __init__(self, *, store, run_id, guard, query, read_sources, bind_sources, read_manifest=None, pin_knowledge=lambda:None, pin_citations=lambda items:None,capabilities=lambda:{}, knowledge_exchange_factory=None, knowledge_orchestration_runtime=None, knowledge_selection_enabled=False, relative_time_enabled=False, compact_date_range_enabled=False, attachment_draft_enabled=False, runner_id=LEGACY_RUNNER, rule_catalog=None):
         self.runner_id = run_runner({'runner_id': runner_id})
         self.relative_time_enabled = relative_time_enabled
         self.compact_date_range_enabled = compact_date_range_enabled
         self.store, self.run_id, self.guard = store, run_id, guard
+        self._rule_catalog = rule_catalog
         self.query, self.read_sources, self.bind_sources = query, read_sources, bind_sources
         self.pin_knowledge=pin_knowledge
         self.capabilities=capabilities
@@ -234,12 +236,18 @@ class BoundedChatAgent:
             raise ValueError('AGENT_RUNNER_BINDING_CHANGED')
         return self.guard()
 
+    def _current_rules(self):
+        # Older injected guards also supply the catalog. Never cache grants across calls.
+        checked_rules = self.check()
+        return checked_rules if self._rule_catalog is None else self._rule_catalog()
+
+    def _require_attempt_current(self, state, expected_attempt):
+        if state.get('attempt', 0) != expected_attempt or state.get('status') in {'completed', 'failed'}:
+            raise RuntimeError('AGENT_ATTEMPT_CHANGED')
+
     def _require_attempt_live(self, state, expected_attempt):
-        if state.get('attempt', 0) != expected_attempt:
-            raise RuntimeError('AGENT_ATTEMPT_CHANGED')
+        self._require_attempt_current(state, expected_attempt)
         self.store.require_live(state)
-        if state.get('status') in {'completed', 'failed'}:
-            raise RuntimeError('AGENT_ATTEMPT_CHANGED')
 
     def _change_for_attempt(self, function, *, expected_attempt=None):
         bound_attempt = self._active_attempt if expected_attempt is None else expected_attempt
@@ -318,6 +326,15 @@ class BoundedChatAgent:
         started=time.perf_counter()
         request_id=kwargs['request_id_override']
         query_text = resolved_monthly_export or request.message
+        from app.domain.context.query_plan import ATTACHMENT_MONTH_RECALCULATION
+        override = kwargs.get("query_plan_override")
+        recalculation = getattr(override, "rule_hit", None) == ATTACHMENT_MONTH_RECALCULATION
+        if recalculation:
+            if (override.action != "rewrite" or override.raw_query != request.message
+                    or override is not getattr(sources, "query_plan_override", None)
+                    or len(request.attachment_refs) != 1 or request.history):
+                raise PermissionError("SUPERVISOR_PLAN_REQUEST_CHANGED")
+            query_text = override.effective_query
         yield StartEvent(request_id=request_id,session_id=request.session_id,timestamp=datetime.now(UTC).isoformat())
         delegated=False
         attachment_analysis=False
@@ -325,6 +342,7 @@ class BoundedChatAgent:
         goal_control=None
         stream_attempt = self.state().get('attempt', 0)
         self._active_attempt = stream_attempt
+        monthly_observation = ContextVar('monthly_observation', default=None)
         model_operation = ContextVar('bounded_model_operation', default=None)
         action_owner = ContextVar('bounded_action_owner', default=('supervisor', None))
         repair_submitted=False
@@ -334,6 +352,22 @@ class BoundedChatAgent:
         summary_refs = (attachment_refs if self.read_manifest is not None and requests_document_summary(
             request.message, multiple_sources=len(attachment_refs)>1) else ())
         progress=lambda phase,status='running':self.progress(request_id,phase,status) if request.execution_progress_version=='execution-task-progress.v2' else None
+
+        relayed = set()
+
+        def relay_observations(snapshot):
+            notices = []
+            if snapshot.request_id != request_id:
+                return notices
+            for op in snapshot.operations:
+                if op.observation is not None and op.operation_id not in relayed:
+                    item = op.model_dump(mode='json', exclude={'ordinal'})
+                    item['operation_id'] = 'op-' + digest([self.run_id, stream_attempt, op.operation_id])[:16]
+                    notice = self._publish_progress(request_id, 'evidence', operation=item, expected_attempt=stream_attempt)
+                    if notice is not None:
+                        notices.append(notice)
+                        relayed.add(op.operation_id)
+            return notices
 
         def repair_source_refs(state):
             review=AttachmentDraftReviewV1.model_validate(state['draft_review'])
@@ -365,7 +399,7 @@ class BoundedChatAgent:
                                       periods: Annotated[list[MonthlyPeriod], Field(max_length=4)] | None = None) -> str:
             """Query a granted metric for ALL months. Use start/end for one range OR periods for multiple disjoint quarters in ONE call. Optional Excel contains all requested ranges. Never split quarters into parallel calls; not for causal explanations."""
             excel=(excel or resolved_monthly_export is not None) and not file_generation_forbidden(query_text)
-            rule = next((item for item in self.check() if item['rule_id'] == rule_id), None)
+            rule = next((item for item in self._current_rules() if item['rule_id'] == rule_id), None)
             if rule is None:
                 for start, end in ([(p.period_start,p.period_end_exclusive) for p in periods] if periods else [(period_start,period_end_exclusive)]):
                     self.record_tool('fixed_monthly_query',{'rule_id':rule_id,'period_start':start,'period_end_exclusive':end},'unavailable')
@@ -432,11 +466,15 @@ class BoundedChatAgent:
                             origins.setdefault(tuple(row),lineage[index] if lineage is not None else (key,'月度数据',index+1))
                     self.export(key,'月度数据',columns,[list(row) for row in rows],
                                 [origins[row] for row in rows], '\n'.join(dict.fromkeys(limitations)) or None)
+                if monthly_observation.get() is not None:
+                    monthly_observation.get()['count'] = len(rows)
                 return json.dumps({'status':'completed','periods':[p.model_dump() for p in periods],'excel':excel,
                     'next_action':'The server holds the query results and any requested file. Finish if the request is fulfilled; these counts do not establish causes. Do not repeat completed queries or invent values.'})
             result=await query_period(rule_id,period_start,period_end_exclusive,excel)
             if result.get('status') == 'failed':
                 return json.dumps(result)
+            if monthly_observation.get() is not None and isinstance(result.get('rows'), (list, tuple)):
+                monthly_observation.get()['count'] = len(result['rows'])
             return json.dumps({'status':'completed','rule_id':rule_id,'period_start':period_start,
                                'period_end_exclusive':period_end_exclusive,'excel':excel,
                                'next_action':'The server holds the query result and any requested file. Finish if the request is fulfilled; this result does not establish causes. Do not repeat the completed query or invent values.'},ensure_ascii=False)
@@ -835,6 +873,7 @@ class BoundedChatAgent:
                 ):
                     return
                 if isinstance(event, TaskProgressEvent):
+                    relay_observations(event.progress)
                     phase = event.progress.phase
                     label = {
                         'planning': '确认知识问题与范围',
@@ -846,6 +885,7 @@ class BoundedChatAgent:
                     terminal = event.progress.status != 'running'
                     runtime_operation = {
                         'operation_id': runtime_operation_id,
+                        'record_only': execution_control is not None,
                         'actor': 'supervisor',
                         'kind': 'query' if phase == 'execution' else 'verify',
                         'label': label,
@@ -958,13 +998,12 @@ class BoundedChatAgent:
             state = self.state()
             snapshot = state.get('knowledge_material')
             parent = state.get('knowledge_parent')
-            if snapshot is None or parent is None:
+            if snapshot is None:
                 return json.dumps({
                     'status': 'invalid_parameters', 'side_effects': False,
                     'reason_code': 'KNOWLEDGE_SUPPLEMENT_PARENT_REQUIRED',
                 })
             try:
-                handoff, compilation = read_knowledge_parent(parent)
                 exchange = self.knowledge_exchange_factory(
                     snapshot=snapshot,
                     check=self.check,
@@ -972,6 +1011,10 @@ class BoundedChatAgent:
                 exchange.restore(query_envelope, request)
                 if exchange.analysis_request is None:
                     raise ValueError('KNOWLEDGE_SUPPLEMENT_PARENT_ANALYSIS_MISSING')
+                handoff = exchange.planning.multi_goal_handoff
+                compilation = exchange.outcome.compilation
+                if parent is not None and read_knowledge_parent(parent) != (handoff, compilation):
+                    raise ValueError('KNOWLEDGE_SUPPLEMENT_PARENT_MISMATCH')
                 if exchange.analysis_request.schema_version not in {
                     'goal-analysis-request.v1',
                     'goal-analysis-request.v3',
@@ -998,7 +1041,7 @@ class BoundedChatAgent:
                         ),
                     }, ensure_ascii=False)
                 action = build_knowledge_supplement_action(
-                    state,
+                    state, compilation,
                     goal_id=goal_id,
                     requirement_id=requirement_id,
                     subject_id=subject_id,
@@ -1027,26 +1070,26 @@ class BoundedChatAgent:
             if batch is None or len(batch.results) != 1:
                 raise ValueError('KNOWLEDGE_SUPPLEMENT_RESULT_INVALID')
             result = batch.results[0]
+            receipt = {
+                'knowledge_supplement_action': action.model_dump(mode='json'),
+                'knowledge_supplement_batch': batch.model_dump(mode='json'),
+            }
             if result.status == 'ok':
                 exchange.attach_supplement(
                     batch,
                     outcome.admission_context,
                     outcome.knowledge_scopes,
                 )
-                self._update_for_attempt(
-                    knowledge_material=exchange.snapshot,
-                    delegation='knowledge',
-                )
+                receipt.update(knowledge_material=exchange.snapshot, delegation='knowledge')
+            # Resume must see the attached material and its action in the same attempt.
+            self._update_for_attempt(expected_attempt=stream_attempt, **receipt)
+            if result.status == 'ok':
                 delegated = 'knowledge'
-            self.store.update(
-                self.run_id,
-                knowledge_supplement_action=action.model_dump(mode='json'),
-                knowledge_supplement_batch=batch.model_dump(mode='json'),
-            )
             self.record_tool(
                 'request_knowledge_supplement',
                 {'goal_id': goal_id, 'requirement_id': requirement_id, 'subject_id': subject_id},
                 result.status,
+                expected_attempt=stream_attempt,
             )
             return json.dumps({
                 'status': 'supplement_executed',
@@ -1425,6 +1468,30 @@ class BoundedChatAgent:
                     feedback=('None of the proposed calls executed. This tool interface accepts ONE call per turn. '
                               'Choose the next authorized step, await its result, then continue remaining requirements. '
                               'For dependencies requiring the original plan, delegate before any partial operation.')
+            elif (goal_control is not None and not last.tool_calls and not last.invalid_tool_calls
+                    and isinstance(last.content, str) and last.content.strip()
+                    and not attachment_refs and not repair_mode and not run_state.get('resume')
+                    and run_state['model_calls'] == 1 and not run_state['tool_calls']
+                    and 'supervisor_goal_execution' not in run_state and not run_state.get('delegation')
+                    and not run_state.get('knowledge_material') and 'prepared_runtime_events' not in run_state):
+                # Prior chat can resolve the subject, but cannot satisfy a new evidence requirement.
+                # Submit only the sole dependency-free knowledge goal through the existing ready-set gate.
+                goals = task_plan.planning.multi_goal_handoff.route.goals
+                if (len(goals) != 1 or goals[0].goal_type != 'knowledge.question_answer'
+                        or goals[0].depends_on_goal_ids):
+                    return None
+                self.check()
+                call_id = 'call_' + uuid4().hex
+                call = {'name': 'execute_plan_goals', 'args': {'goal_ids': [goals[0].goal_id]},
+                        'id': call_id, 'type': 'tool_call'}
+                return {'messages': [last.model_copy(update={
+                    'content': '', 'tool_calls': [call],
+                    'response_metadata': {**last.response_metadata, 'intervention': {
+                        'reason_code': 'SUPERVISOR_KNOWLEDGE_EVIDENCE_REQUIRED',
+                        'proposed_content_sha256': canonical_sha256(last.content),
+                        'executed_tool_call_id': call_id,
+                    }},
+                })]}
             elif not last.tool_calls and run_state.get('knowledge_material') and not run_state.get('delegation'):
                 model_receipt = {'signature': 'knowledge_candidate_required',
                                  'progress_fingerprint': run_state['knowledge_material']['content_hash']}
@@ -1508,6 +1575,7 @@ class BoundedChatAgent:
                 'task':('analyze','请求专业子任务'),
                 'revise_attachment_analysis':('analyze','修订未通过核对的内容'),
             }
+            monthly = {}
             kind,label=presentations.get(name,('analyze','执行操作'))
             if supervisor and name == 'execute_plan_goals' and not arguments.get('goal_ids'):
                 kind, label = 'read', '查看原计划的就绪目标'
@@ -1562,6 +1630,12 @@ class BoundedChatAgent:
                 elif name in {'search_enterprise_knowledge', 'existing_runtime'} and self.knowledge_exchange_factory is not None:
                     with model_call_role('downstream', step_id=step_id, stage_id=operation['operation_id']):
                         result = await handler(call)
+                elif name == 'fixed_monthly_query':
+                    token = monthly_observation.set(monthly)
+                    try:
+                        result = await handler(call)
+                    finally:
+                        monthly_observation.reset(token)
                 elif supervisor and name == 'task':
                     token = action_owner.set(('supervisor', operation['operation_id']))
                     try:
@@ -1606,6 +1680,8 @@ class BoundedChatAgent:
                     'unavailable':('AGENT_TOOL_UNAVAILABLE','当前条件下该操作不可用，需要说明限制或澄清。'),
                 }.get(outcome)
                 operation['status']='blocked' if blocked else 'failed' if failed else 'completed'
+                if name == 'fixed_monthly_query' and outcome == 'completed' and not failed and 'count' in monthly:
+                    operation['observation'] = {'kind': 'monthly_rows', 'count': monthly['count']}
                 if blocked:
                     operation['reason_code'],operation['detail']=blocked
                     if payload.get('reason_code')=='AGENT_QUERY_NOT_AVAILABLE':operation['reason_code']='AGENT_QUERY_NOT_AVAILABLE'
@@ -1681,14 +1757,26 @@ class BoundedChatAgent:
                     if notice is not None:
                         yield notice
                 self.pin_knowledge()
-                saved_plan = self.state().get('supervisor_plan')
+                planning_state = self.state()
+                saved_plan = planning_state.get('supervisor_plan')
                 task_plan = (SupervisorTaskPlanV1.model_validate(saved_plan).require_current(query_envelope, request)
                              if saved_plan is not None else await prepare_supervisor_plan(
                                  request, envelope=query_envelope, legacy=legacy, kwargs=kwargs, check=self.check))
+                if (recalculation or task_plan.packet.query_plan.rule_hit == ATTACHMENT_MONTH_RECALCULATION
+                        ) and task_plan.packet.query_plan != override:
+                    raise PermissionError("SUPERVISOR_PLAN_REQUEST_CHANGED")
                 if saved_plan is None:
-                    self._update_for_attempt(supervisor_plan=task_plan.model_dump(mode='json'))
+                    report_work = task_plan.report_work_receipt
+                    self._update_for_attempt(
+                        supervisor_plan=task_plan.model_dump(mode='json'),
+                        **({'report_work': report_work} if report_work is not None else {}),
+                    )
+                elif 'report_work' in planning_state and planning_state['report_work'] != task_plan.report_work_receipt:
+                    raise ValueError('SUPERVISOR_REPORT_WORK_CHANGED')
                 if planning_action is not None:
                     projection = task_plan.public_projection()
+                    if period_label := task_plan.order_period_label():
+                        planning_action.update(kind='verify', label=period_label)
                     planning_action.update(status='completed', finished_at=datetime.now(UTC).isoformat(),
                         detail=(f'已确认 {len(projection.goals)} 项任务目标。' if projection.goals
                                 else '已确认本次请求的处理路径。'))
@@ -1698,7 +1786,16 @@ class BoundedChatAgent:
                 kwargs = {**kwargs, 'supervisor_plan': task_plan, 'supervisor_plan_check': self.check}
                 if task_plan.requires_supervision and task_plan.planning.multi_goal_handoff is not None:
                     from app.application.orchestration.supervisor_goal_execution import SupervisorGoalExecution
-                    goal_control = SupervisorGoalExecution(store=self.store, run_id=self.run_id, check=self.check)
+                    def publish_activity(operation):
+                        self._publish_progress(
+                            request_id, 'evidence' if operation['kind'] == 'verify' else 'execution',
+                            operation=operation, expected_attempt=stream_attempt,
+                        )
+
+                    goal_control = SupervisorGoalExecution(
+                        store=self.store, run_id=self.run_id, check=self.check,
+                        on_activity=publish_activity if planning_action is not None else None,
+                    )
             model_type, graph_factory = BoundedAgentModel, create_agent
             checkpoint_name = 'checkpoint.sqlite'
             if supervisor and task_plan.requires_supervision:
@@ -1709,7 +1806,10 @@ class BoundedChatAgent:
                 checkpoint_name = 'supervisor-checkpoint.sqlite'
             model=model_type(adapter_factory=lambda:runtime.resolve('answer',None),before_call=before_call,
                 record_call=record_model,require_source_submission=require_source_submission,revision_instruction=revision_instruction)
-            rules=self.check()
+            if supervisor:
+                self.check()
+            else:
+                rules = self._current_rules()
             if query_envelope is not None:
                     self._change_for_attempt(lambda state:state.setdefault('request_time_context',{
                     'received_at':query_envelope.request_context.received_at.isoformat(),
@@ -1877,7 +1977,13 @@ class BoundedChatAgent:
                                    for message in checkpoint.values.get('messages',())):
                             graph_input={'messages':[feedback]}
                     with tracing_context(enabled=False):
-                        result=await agent.ainvoke(graph_input,config=config)
+                        try:
+                            result = await agent.ainvoke(graph_input, config=config)
+                        except NodeCancelledError as exc:
+                            # Preserve node cancellation before ordinary failure handling can deliver prior work.
+                            if isinstance(exc.__cause__, asyncio.CancelledError):
+                                raise exc.__cause__ from None
+                            raise
                 self.check()
                 transcript=[m.model_dump(mode='json') for m in result['messages']]
                 def retain_transcript(state):
@@ -1888,7 +1994,24 @@ class BoundedChatAgent:
 
             if task_plan is not None and not task_plan.requires_supervision:
                 self.check()
-                self._update_for_attempt(delegation='runtime')
+                delegation_target = 'runtime'
+                flags = get_settings().flags
+                if (flags.supervisor_report_specialist_v1 and flags.governed_standard_reports_v1
+                        and task_plan.report_specialist_goal and self.state().get('delegation') != 'runtime'):
+                    delegation_target = 'report'
+                    if task_plan.attachment_report_mode:
+                        ref, = task_plan.planning.grant.attachment_refs
+                        if self.read_manifest is None or tuple(attachment_refs) != (ref,):
+                            raise PermissionError('AGENT_ATTACHMENT_OUT_OF_SCOPE')
+                        source = self.read_manifest(ref)
+                        binding = {'source_version': source.source_version, 'content_sha256': source.content_sha256,
+                                   'manifest_hash': source.manifest.manifest_hash}
+                        prior = self.state()['sources'].get(ref)
+                        if prior and any(prior.get(key) != value for key, value in binding.items()):
+                            raise ValueError('AGENT_ATTACHMENT_MANIFEST_CHANGED')
+                        self.bind_sources(ref)
+                        self._change_for_attempt(lambda state: state['sources'].setdefault(ref, binding))
+                self._update_for_attempt(delegation=delegation_target)
                 output = {'messages': []}
             elif self.state().get('resume') and repair_mode and self.state().get('delegation'):
                 # A submitted repair is already journaled; resume its verification, not its tool.
@@ -1944,6 +2067,12 @@ class BoundedChatAgent:
                     verification={'operation_id':'op-'+digest([self.run_id,'verification',self.state().get('attempt',0),review_attempt])[:16],
                         'kind':'verify','label':'检索并核对知识资料' if self.state().get('delegation')=='knowledge' else '核对原文与分析结果',
                         'status':'running','started_at':datetime.now(UTC).isoformat()}
+                    if any((op.get('observation') or {}).get('kind') == 'matches'
+                           for op in state.get('execution_progress', {}).get('operations', ())):
+                        verification['record_only'] = True
+                    if delegation == 'report':
+                        label = {'focused': '核对销售专题的区域与基准', 'investigation': '核对销售变化并按证据调查'}
+                        verification.update(actor='supervisor', label=label.get(task_plan.attachment_report_mode, '委派报表子助手执行标准报表计划'))
                     verification_started=time.perf_counter()
                     self._publish_progress(request_id,'analysis',operation=verification)
                     def receive_view(view):
@@ -2002,6 +2131,18 @@ class BoundedChatAgent:
                                 for event in replay_events(saved):
                                     self.check()
                                     yield event
+                            elif delegation == 'report':
+                                from app.application.orchestration.supervisor_report_specialist import stream_standard_report
+
+                                assignment = {'plan_hash': task_plan.content_hash, 'goal_id': task_plan.report_specialist_goal}
+                                async for event in stream_standard_report(
+                                    assignment, plan=task_plan, envelope=query_envelope, request=request,
+                                    execute=lambda: legacy(observed_request, **kwargs, **extra), check=self.check,
+                                    record=lambda outcome: self.record_tool(
+                                        'task', {'subagent_type': 'report', 'description': assignment['goal_id']},
+                                        outcome, expected_attempt=stream_attempt),
+                                ):
+                                    yield event
                             else:
                                 async for event in legacy(observed_request, **kwargs, **extra):
                                     yield event
@@ -2013,6 +2154,14 @@ class BoundedChatAgent:
                                     receive_view(event.view_model)
                                 elif delegation=='knowledge':
                                     self.pin_citations(event.view_model.citations)
+                                elif delegation == 'report' and event.type == 'answer_view':
+                                    failed = failed or event.view_model.status == 'failed' or any(
+                                        artifact.status == 'failed' for artifact in event.view_model.artifacts)
+                                    delegate_refused = delegate_refused or event.view_model.status == 'refused'
+                                    delegate_limited = delegate_limited or event.view_model.status == 'partial'
+                            if delegation == 'report' and event.type == 'report_summary':
+                                yield event
+                                continue
                             if isinstance(event,ErrorEvent):failed=True
                             if isinstance(event,RouteEvent):
                                 disposition=event.flags.get('route_plan_disposition')
@@ -2029,6 +2178,8 @@ class BoundedChatAgent:
                                     detail='已收到检索结果；仍需检查资料能否支持回答，尚未交付。')
                                 yield self._publish_progress(request_id,'evidence',operation=verification)
                             if isinstance(event,TaskProgressEvent):
+                                for notice in relay_observations(event.progress):
+                                    yield notice
                                 if event.progress.status=='refused':
                                     delegate_refused=True
                                 else:
@@ -2083,9 +2234,13 @@ class BoundedChatAgent:
                             'next_action':'Revise only the listed unsupported claims or their cited Evidence IDs against the retained material. '
                                 'For coverage_gaps, answer the exact original missing dimensions or aspects using '
                                 'the retained evidence if supported; these gaps do not prove evidence is absent. '
-                                'Keep unaffected facts, qualifications and order. Do not repeat retrieval or add unsupported uses or relationships. '
+                                'Keep unaffected facts, qualifications and order. Address factual corrections and coverage gaps in the same revision. '
+                                'When available delegate the revision to rag with the current material_ref. '
+                                'Use retained supporting Evidence first. Only for a persisted missing_in_retained_material gap '
+                                'may the supervisor request the single authorized request_knowledge_supplement. '
                                 'If a requested fact cannot be established, state that limitation; do not silently omit the requirement. '
-                                'Submit all drafts with submit_knowledge_answer. This is the single semantic revision attempt; '
+                                'When revising retained material submit all drafts with submit_knowledge_answer. '
+                                'After a successful supplement follow its returned next_action. This is the single semantic revision attempt; '
                                 'all claims will be independently verified again.'}
                         previous=output['messages'][-1]
                         replacement=ToolMessage(id=previous.id,tool_call_id=previous.tool_call_id,
@@ -2256,19 +2411,36 @@ class BoundedChatAgent:
             yield AnswerDeltaEvent(content=content)
         except Exception as exc:
             code=getattr(exc,'code',str(exc) if re.fullmatch(r'[A-Z][A-Z0-9_]{2,100}',str(exc)) else type(exc).__name__)
+            retained = []
+            diagnostics = {'error_locations': [{'function': f.name, 'line': f.lineno}
+                                                for f in traceback.extract_tb(exc.__traceback__)]}
             if self.state()['operations'] or self.state().get('capability_results'):
                 try:
                     retained=list(self.operation_events(request))
                 except Exception as delivery_error:
                     # Revocation, cancellation or invalid retained bindings must
                     # block salvage as well as the original delivery path.
-                    self._update_for_attempt(retained_delivery_blocked=type(delivery_error).__name__)
-                else:
-                    for event in retained:yield event
-            self._update_for_attempt(error=code,error_locations=[{'function':f.name,'line':f.lineno}
-                for f in traceback.extract_tb(exc.__traceback__)])
-            yield self.progress(request_id,'execution','failed')
-            if isinstance(exc, EgressPolicyDenied):
+                    diagnostics['retained_delivery_blocked'] = type(delivery_error).__name__
+
+            def record_failure(current):
+                nonlocal code
+                # A stopped attempt can record its cause, but cannot deliver retained results.
+                self._require_attempt_current(current, stream_attempt)
+                try:
+                    self.store.require_live(current)
+                except (RuntimeError, TimeoutError) as stopped:
+                    if str(stopped) not in {'AGENT_CANCELLED', 'AGENT_DEADLINE_EXCEEDED'}:
+                        raise
+                    code = str(stopped)
+                    retained.clear()
+                current.update(error=code, **diagnostics)
+
+            self.store.change(self.run_id, record_failure)
+            for event in retained:
+                yield event
+            status = 'cancelled' if code == 'AGENT_CANCELLED' else 'failed'
+            yield self._publish_progress(request_id, 'execution', status, expected_attempt=stream_attempt)
+            if isinstance(exc, EgressPolicyDenied) and code == exc.code:
                 yield model_policy_error_event(exc.code)
             else:
                 message={'AGENT_CONTEXT_LIMIT_REACHED':'当前约束或最新工具结果超出模型输入范围，尚未外发该次请求；任务已保留，可缩小读取范围或拆分问题后继续。',

@@ -76,6 +76,12 @@ management action.
 - No effective QUERY Grant: `200` with an empty `knowledge_bases` list.
 - A granted KB without a usable Active Release: omit it and increment
   `unavailable_count`.
+- Both catalog views count enabled documents in the active release after
+  excluding archived, emergency-disabled and subsequently disabled documents.
+  Omit a KB with no readable documents. Keep the immutable release binding
+  and disclose no excluded IDs or deletion details. Explicit document grants
+  retain their separate per-document checks. Restoring a file never grants
+  access to an unpublished revision.
 - Authorization revision mismatch, store failure, Release lineage mismatch, or
   integrity failure: fail closed with `503`; never fall back to a global,
   owner/shared, management, or demonstration list.

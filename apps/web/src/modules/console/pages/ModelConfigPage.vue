@@ -14,7 +14,7 @@ import ModelSettingsPanel from "@/modules/console/components/ModelSettingsPanel.
 import ModelConnectionDrawer from "@/modules/console/components/ModelConnectionDrawer.vue";
 import ConsolePageHeader from "@/modules/console/components/ConsolePageHeader.vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
-import { connectionDisplayName, modelDisplayName } from "@/utils/modelDisplayName";
+import { connectionDisplayName, matchesCatalogModel, modelDisplayName } from "@/utils/modelDisplayName";
 import { useAuthStore } from "@/stores/auth";
 import { useDialogueStore } from "@/stores/dialogue";
 import { IdentityApiError } from "@/api/identity";
@@ -22,6 +22,7 @@ import { modelAccessApi, type ModelDestination } from "@/api/modelAccess";
 import { fetchNetworkAvailability, networkReason } from "@/api/networkPolicy";
 import type { NetworkAvailabilityV1 } from "@shared/networkPolicy";
 import type {
+  CatalogSnapshotV1,
   ConnectionDraftV1,
   ConnectionWriteV1,
   EnvironmentModelConfigurationV1,
@@ -38,6 +39,7 @@ import type {
 } from "@shared/modelAccess";
 
 const auth = useAuthStore();
+const showcaseMode = Boolean(import.meta.env.VITE_SHOWCASE_VISITOR);
 const dialogue = useDialogueStore();
 const canRead = computed(() => auth.hasCapability("model_access.read"));
 const canManage = computed(() => canRead.value && auth.hasCapability("model_access.manage"));
@@ -60,9 +62,10 @@ const drawerOpen = ref(false),
 const initialProviderKey = ref<string>();
 const editingMode = computed(() => destinations.value.find(item => item.destination_id === editing.value?.destination_id)?.network_mode ?? "connected");
 const providerSearch = ref("");
+const catalogChecks = ref<Record<string, { revision: number; request: Promise<CatalogSnapshotV1>; snapshot?: CatalogSnapshotV1; failed?: boolean }>>({});
 const tab = ref("services"),
   reason = ref("");
-const selectedMode = ref<ModelNetworkMode>("connected");
+const selectedMode = ref<ModelNetworkMode>(showcaseMode ? "intranet" : "connected");
 const availability = ref<NetworkAvailabilityV1 | null>();
 const availabilityLoading = ref(false), availabilityError = ref("");
 let availabilityRequest = 0;
@@ -89,6 +92,7 @@ const purposes: { id: ModelPurposeId; label: string; kind: string }[] = [
   { id: "knowledge_analysis", label: "知识分析", kind: "chat" },
   { id: "knowledge_base_rerank", label: "知识库重排", kind: "chat" },
   { id: "knowledge_base_profile", label: "知识库画像", kind: "chat" },
+  { id: "document_topics", label: "文档标签生成", kind: "chat" },
   { id: "document_rerank", label: "文档重排", kind: "rerank" },
   { id: "embedding", label: "向量化", kind: "embedding" },
   { id: "ocr", label: "文字识别", kind: "ocr" },
@@ -101,6 +105,7 @@ const structuredPurposes = new Set<ModelPurposeId>([
   "knowledge_analysis",
   "knowledge_base_rerank",
   "knowledge_base_profile",
+  "document_topics",
 ]);
 const modes: { id: ModelNetworkMode; label: string }[] = [
   { id: "connected", label: "云端问答" },
@@ -108,25 +113,63 @@ const modes: { id: ModelNetworkMode; label: string }[] = [
 ];
 const selectedPurpose = ref("answer");
 const currentPurpose = computed(() => purposes.find(purpose => purpose.id === selectedPurpose.value)!);
-const currentBinding = computed(() => bindingFor(currentPurpose.value.id, selectedMode.value));
-const detailPanel = ref<"availability" | "history" | "budget" | null>(null);
-const budgetDraft = ref<PurposeBindingWriteV1>();
-const budgetOriginal = ref("");
+const modeLabel = computed(() => modes.find(mode => mode.id === selectedMode.value)?.label);
+const detailPanel = ref<"availability" | "history" | "binding" | "search" | null>(null);
+const bindingEdit = ref<PurposeBindingWriteV1>();
+const searchEdit = ref<SearchServiceWriteV1 | null>(null);
+const editOriginal = ref("");
+const editingSettings = computed(() => detailPanel.value === "binding" || detailPanel.value === "search");
+const editChanged = computed(() => editingSettings.value &&
+  JSON.stringify(detailPanel.value === "binding" ? bindingEdit.value : searchEdit.value) !== editOriginal.value);
+const panelTitle = computed(() => ({
+  availability: "当前账号问答准入",
+  history: "变更记录",
+  binding: `${currentPurpose.value.label} · ${modeLabel.value}`,
+  search: "搜索设置",
+})[detailPanel.value ?? "binding"]);
 const drawerView = ref<"connection" | "models" | "model">("connection");
 const editingModelId = ref<string>();
 const addingSearch = ref(false);
 const searchProviders = computed(() => providers.value.filter(provider => !modelProviders.value.includes(provider)));
-function openBudget(purpose: ModelPurposeId) {
+const selectedSearch = computed(() => searchConnections.value.find(item => item.connection_id === search.value?.connection_id));
+const purposeRows = computed(() => purposes.map(purpose => {
+  const binding = bindingFor(purpose.id, selectedMode.value);
+  const model = binding && draft.value?.models.find(item => item.model_entry_id === binding.model_entry_id);
+  return { purpose, binding, name: model ? modelOptionLabel(model) : binding ? "模型不可用" : "未配置" };
+}));
+
+function openBinding(purpose: ModelPurposeId) {
   selectedPurpose.value = purpose;
   const binding = bindingFor(purpose, selectedMode.value);
-  if (!binding) return;
-  budgetDraft.value = { ...binding };
-  budgetOriginal.value = JSON.stringify(budgetDraft.value);
-  detailPanel.value = "budget";
+  bindingEdit.value = binding ? { ...binding } : {
+    purpose_id: purpose, network_mode: selectedMode.value, model_entry_id: "", timeout_seconds: 60,
+  };
+  editOriginal.value = JSON.stringify(bindingEdit.value);
+  detailPanel.value = "binding";
 }
-function applyBudget() {
-  if (!canManage.value || busy.value || !budgetDraft.value) return;
-  Object.assign(currentBinding.value!, budgetDraft.value, { max_output_tokens: budgetDraft.value.max_output_tokens || null });
+
+function openSearchSettings() {
+  searchEdit.value = search.value && { ...search.value };
+  editOriginal.value = JSON.stringify(searchEdit.value);
+  detailPanel.value = "search";
+}
+
+function applySettings() {
+  if (!canManage.value || busy.value || !editChanged.value) return;
+  if (detailPanel.value === "binding" && bindingEdit.value) {
+    const edit = bindingEdit.value;
+    const existing = bindingFor(edit.purpose_id, edit.network_mode);
+    if (!edit.model_entry_id) {
+      if (existing) assign(edit.purpose_id, edit.network_mode, "");
+      detailPanel.value = null;
+      return;
+    }
+    const updated = { ...edit, max_output_tokens: edit.max_output_tokens || null };
+    if (existing) Object.assign(existing, updated);
+    else bindings.value.push(updated);
+  } else if (detailPanel.value === "search") {
+    search.value = searchEdit.value;
+  } else return;
   pendingBindings.value = true;
   detailPanel.value = null;
 }
@@ -143,7 +186,9 @@ function modelStatus(model: ModelEntryV1) {
   return model.validation_state === "ready" ? "校验通过 · 待发布" : "草稿 · 待校验";
 }
 function modelOptionLabel(model: ModelEntryV1) {
-  const name = modelDisplayName(model, draft.value?.connections.find(connection => connection.connection_id === model.connection_id)?.provider_key);
+  const connection = draft.value?.connections.find(item => item.connection_id === model.connection_id);
+  const entry = connection && freshEntries(connection).find(item => item.model_id === model.model_id);
+  const name = modelDisplayName(model, connection?.provider_key, entry);
   return name.toLowerCase() === model.model_id.toLowerCase() ? name : `${name} · ${model.model_id}`;
 }
 const modelsForEdit = computed(
@@ -181,31 +226,31 @@ const modelProviders = computed(() =>
 const modelConnections = computed(
   () => draft.value?.connections.filter((item) => item.service_kind === "model") ?? [],
 );
-const environmentNotice = computed(() => {
-  if (!environment.value?.enabled || !environment.value.models.length) return "";
-  const mode = environment.value.runtime_mode;
-  const status = mode === "managed"
-    ? "当前由发布配置管理模型，以下环境模型仅供核对。"
-    : mode === "test" ? "测试环境不启用这些模型。"
-    : "对话模型从环境配置读取，实际调用仍受权限和网络策略约束。";
-  return `${status}环境配置变更后需重启服务，再重新加载此页；连接状态尚未测试。`;
-});
-const configurationStatus = computed(() => {
-  if (environment.value?.enabled) {
-    if (environment.value.runtime_mode === "managed") return "发布配置管理中";
-    if (environment.value.runtime_mode === "test") return "测试环境";
-    if (environment.value.models.length) return "环境配置已识别";
-  }
-  return state.value?.active_release_id ? "已有发布配置" : "草稿尚未发布";
+const environmentLabel = computed(() => {
+  const mode = environment.value?.runtime_mode;
+  if (mode === "managed") return "环境配置 · 未启用";
+  if (mode === "test") return "测试环境 · 未启用";
+  return "环境配置";
 });
 const matchesProvider = (name: string) => name.toLocaleLowerCase().includes(providerSearch.value.trim().toLocaleLowerCase());
+function freshEntries(connection: ConnectionDraftV1) {
+  const check = catalogChecks.value[connection.connection_id];
+  if (check?.revision !== connection.revision || check.snapshot?.refresh_state !== "fresh"
+    || state.value?.disabled_connection_ids.includes(connection.connection_id)) return [];
+  return check.snapshot.entries.filter(entry => entry.account_listed || entry.source === "official");
+}
+function serviceModels(connection: ConnectionDraftV1) {
+  const entries = new Map(freshEntries(connection).map(entry => [entry.model_id, entry]));
+  return modelsOf(connection).map(model => {
+    const entry = entries.get(model.model_id);
+    return { model, entry, name: modelDisplayName(model, connection.provider_key, entry) };
+  });
+}
 const visibleConnections = computed(() => modelConnections.value.filter(connection => matchesProvider(connection.display_name)
   || matchesProvider(connection.provider_key)
+  || modelsOf(connection).some(model => matchesProvider(model.model_id) || matchesProvider(model.display_name))
+  || freshEntries(connection).some(entry => matchesCatalogModel(entry, providerSearch.value))
   || matchesProvider(modelProviders.value.find(provider => provider.provider_key === connection.provider_key)?.display_name ?? connection.provider_key)));
-const activeCapabilityNotice = computed(() => {
-  if (!active.value) return "";
-  return "模型配置已发布；知识库问答是否可用以当前运行状态为准。";
-});
 let lifetime = 0;
 watch(
   [() => auth.identityRevision, canRead],
@@ -221,17 +266,21 @@ watch(
     releases.value = [];
     bindings.value = [];
     search.value = null;
+    searchEdit.value = null;
+    bindingEdit.value = undefined;
+    editOriginal.value = "";
     searchTests.value = {};
     drawerOpen.value = false;
     initialProviderKey.value = undefined;
     providerSearch.value = "";
+    catalogChecks.value = {};
     pendingBindings.value = false;
     reason.value = "";
     error.value = "";
     message.value = "";
     busy.value = false;
     loading.value = false;
-    selectedMode.value = "connected";
+    selectedMode.value = showcaseMode ? "intranet" : "connected";
     tab.value = "services";
     detailPanel.value = null;
     selectedPurpose.value = "answer";
@@ -326,12 +375,66 @@ async function load() {
     destinations.value = destinationList;
     releases.value = history.items;
     nextCursor.value = history.next_cursor;
+    checkCloudCatalogs();
     void refreshAvailability();
   } catch (caught) {
     if (current === lifetime) error.value = displayError(caught);
   } finally {
     if (current === lifetime) loading.value = false;
   }
+}
+function checkCloudCatalogs() {
+  if (!canManage.value || !auth.hasCapability("network.external_model.use")) return;
+  const current = lifetime;
+  for (const connection of modelConnections.value) {
+    const id = connection.connection_id;
+    const provider = providers.value.find(item => item.provider_key === connection.provider_key);
+    if (!provider || provider.catalog_discovery === "unsupported" || connection.adapter_id === "jina_rerank" ||
+        (provider.catalog_discovery === "authenticated" && !connection.credential_configured) ||
+        state.value?.disabled_connection_ids.includes(id) ||
+        !destinations.value.some(item => item.destination_id === connection.destination_id &&
+          item.destination_revision === connection.destination_revision && item.network_mode === "connected" &&
+          item.base_url === connection.base_url)) continue;
+    const request = modelAccessApi.refreshCatalog({ connection_id: id, connection_revision: connection.revision });
+    catalogChecks.value[id] = { revision: connection.revision, request };
+    void request.then(snapshot => {
+      if (current !== lifetime || catalogChecks.value[id]?.request !== request) return;
+      catalogChecks.value[id].snapshot = snapshot;
+    }, () => {
+      if (current === lifetime && catalogChecks.value[id]?.request === request)
+        catalogChecks.value[id].failed = true;
+    });
+  }
+}
+function catalogWarning(connection: ConnectionDraftV1) {
+  const check = catalogChecks.value[connection.connection_id];
+  if (check?.revision !== connection.revision || state.value?.disabled_connection_ids.includes(connection.connection_id)) return "";
+  if (check.failed || (check.snapshot && check.snapshot.refresh_state !== "fresh")) return "目录刷新失败";
+  if (serviceModels(connection).some(({ model, entry }) => entry?.account_listed && entry.model_version && entry.version_source !== "reference"
+    && (model.recorded_version || entry.previous_version) && model.recorded_version !== entry.model_version)) return "检测到版本变化";
+  return "";
+}
+function testPurpose(kind?: string): ModelPurposeId {
+  if (kind === "rerank") return "document_rerank";
+  if (kind === "embedding" || kind === "ocr") return kind;
+  return "answer";
+}
+async function retestModel(connection: ConnectionDraftV1, model: ModelEntryV1) {
+  if (!canManage.value || busy.value || state.value?.disabled_connection_ids.includes(connection.connection_id)) return;
+  await perform(async isCurrent => {
+    const result = await modelAccessApi.test({
+      connection_id: connection.connection_id, connection_revision: connection.revision,
+      model_id: model.model_id, purpose_id: testPurpose(model.model_kind),
+    });
+    if (!isCurrent()) return;
+    if (result.status !== "passed") throw new Error(`${model.model_id} 测试失败（${result.error_code ?? "请稍后重试"}）`);
+    message.value = `${model.model_id} 连接测试通过。`;
+  });
+}
+function acceptCatalog(connection: ConnectionDraftV1, snapshot: CatalogSnapshotV1) {
+  catalogChecks.value[connection.connection_id] = {
+    revision: connection.revision, request: Promise.resolve(snapshot), snapshot,
+  };
 }
 async function perform(action: (isCurrent: () => boolean) => Promise<void>) {
   const current = lifetime;
@@ -384,6 +487,7 @@ function connectionWrite(connection: ConnectionDraftV1): ConnectionWriteV1 {
       .map((model) => ({
         model_entry_id: model.model_entry_id,
         model_id: model.model_id,
+        recorded_version: model.recorded_version,
         display_name: model.display_name,
         model_kind: model.model_kind,
         capabilities: { ...model.capabilities },
@@ -487,15 +591,7 @@ async function saveConnection(connection: ConnectionWriteV1, testedModels: (stri
         const entry = draft.value!.models.find(
           (item) => item.connection_id === savedConnection.connection_id && item.model_id === model,
         );
-        const kind = entry?.model_kind;
-        const purpose =
-          kind === "rerank"
-            ? "document_rerank"
-            : kind === "embedding"
-              ? "embedding"
-              : kind === "ocr"
-                ? "ocr"
-                : "answer";
+        const purpose = testPurpose(entry?.model_kind);
         const result = await modelAccessApi.test({
           connection_id: savedConnection.connection_id,
           connection_revision: testConnection.revision,
@@ -523,6 +619,24 @@ async function saveBindings(successMessage = "用途分配已保存为草稿，�
 function bindingFor(purpose: ModelPurposeId, mode: ModelNetworkMode) {
   return bindings.value.find((item) => item.purpose_id === purpose && item.network_mode === mode);
 }
+const publishedEmbeddings = computed(() => active.value?.purpose_bindings.filter(b => b.purpose_id === "embedding") ?? []);
+const embeddingAssignmentChanged = computed(() => Boolean(active.value) && modes.some(mode =>
+  bindingFor("embedding", mode.id)?.model_entry_id !== publishedEmbeddings.value.find(b => b.network_mode === mode.id)?.model_entry_id));
+function restorePublishedEmbeddings() {
+  if (!canManage.value || busy.value || !embeddingAssignmentChanged.value) return;
+  if (publishedEmbeddings.value.some(b => !modelOptions("embedding", b.network_mode).some(option => option.value === b.model_entry_id))) {
+    error.value = "已发布的向量模型在草稿中不可用，请先恢复对应的模型服务。";
+    return;
+  }
+  bindings.value = [
+    ...bindings.value.filter(b => b.purpose_id !== "embedding"),
+    ...publishedEmbeddings.value.map(({ purpose_id, network_mode, model_entry_id, timeout_seconds, max_output_tokens }) =>
+      ({ purpose_id, network_mode, model_entry_id, timeout_seconds, max_output_tokens })),
+  ];
+  pendingBindings.value = true;
+  error.value = "";
+  message.value = "已恢复两个模式的向量化分配，保存并发布后生效。";
+}
 function setDefaultModel(mode: ModelNetworkMode, selected: string | number) {
   if (!canManage.value || busy.value) return false;
   const id = String(selected);
@@ -535,7 +649,7 @@ async function saveDefaultModel(mode: ModelNetworkMode, selected: string | numbe
   const id = String(selected);
   if (id === (bindingFor("answer", mode)?.model_entry_id ?? "")) return;
   if (!setDefaultModel(mode, id)) return;
-  await saveBindings("默认对话模型已保存，刷新后会保留；发布后新会话生效。");
+  await saveBindings("默认对话模型已保存为草稿。");
 }
 function applyDefaultModel(mode: ModelNetworkMode, id: string) {
   const previous = bindingFor("answer", mode)?.model_entry_id;
@@ -587,7 +701,11 @@ function modelOptions(kind: string, mode: ModelNetworkMode) {
 }
 function setSearch(id: string | number) {
   const connection = searchConnections.value.find((item) => item.connection_id === id);
-  search.value = connection
+  if (connection && connection.connection_id === search.value?.connection_id) {
+    searchEdit.value = { ...search.value };
+    return;
+  }
+  searchEdit.value = connection
     ? {
         connection_id: connection.connection_id,
         adapter_id: connection.adapter_id,
@@ -598,7 +716,6 @@ function setSearch(id: string | number) {
         max_total_bytes: 5242880,
       }
     : null;
-  pendingBindings.value = true;
 }
 function searchFailure(code?: string | null): string {
   const messages: Record<string, string> = {
@@ -643,9 +760,10 @@ function statusOf(connection: ConnectionDraftV1) {
 function validationMessage(issues: { field_path: string; code: string }[]) {
   const grouped = new Map<string, Set<string>>();
   for (const issue of issues) {
-    const part = issue.field_path.split(".").at(-1);
+    const parts = issue.field_path.split(".");
+    const part = parts.at(-1);
     const binding = /^purpose_bindings\.\d+$/.test(issue.field_path)
-      ? bindings.value[Number(part)]
+      ? draft.value?.purpose_bindings[Number(part)]
       : undefined;
     const label = issue.field_path === "purpose_bindings"
       ? "默认模型"
@@ -663,8 +781,10 @@ function validationMessage(issues: { field_path: string; code: string }[]) {
           egress_destination_denied: "服务地址未获准",
         } as Record<string, string>
       )[issue.code] ?? "请检查配置";
-    if (!grouped.has(hint)) grouped.set(hint, new Set());
-    grouped.get(hint)!.add(label);
+    const mode = modes.find(item => item.id === (binding?.network_mode ?? parts[1]));
+    const heading = mode ? `${mode.label} · ${hint}` : hint;
+    if (!grouped.has(heading)) grouped.set(heading, new Set());
+    grouped.get(heading)!.add(label);
   }
   return `暂不能发布：${[...grouped.entries()]
     .map(([hint, labels]) => `${hint}（${[...labels].join("、")}）`)
@@ -692,8 +812,10 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
       error.value = validationMessage(issues);
       return;
     }
-    message.value = "正在检查模型连接…";
-    for (const binding of bindings.value) {
+    const requiredTests = new Set(checked.issues.map(item => item.field_path));
+    message.value = requiredTests.size ? "正在检查模型连接…" : "正在发布已核验的配置…";
+    for (const [index, binding] of draft.value!.purpose_bindings.entries()) {
+      if (!requiredTests.has(`purpose_bindings.${index}`)) continue;
       const model = draft.value!.models.find(
         (item) => item.model_entry_id === binding.model_entry_id,
       );
@@ -712,14 +834,15 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
         purpose_id: purpose,
       });
       if (!isCurrent()) return;
-      if (result.status !== "passed" && result.error_code === "MODEL_PROVIDER_TIMEOUT")
-        throw new Error(`${purposes.find((item) => item.id === binding.purpose_id)?.label ?? "模型"}测试超时，服务未在测试时限内响应，请稍后重试。`);
-      if (result.status !== "passed")
-        throw new Error(
-          `${purposes.find((item) => item.id === binding.purpose_id)?.label ?? "模型"}测试失败，请检查连接。`,
-        );
+      if (result.status !== "passed") {
+        const label = purposes.find(item => item.id === binding.purpose_id)?.label ?? "模型";
+        const check = purpose === "query_understanding" ? "结构化 JSON 回复" : label;
+        if (result.error_code === "MODEL_PROVIDER_TIMEOUT")
+          throw new Error(`${check}测试超时，服务未在测试时限内响应，请稍后重试。`);
+        throw new Error(`${model.model_id} 的${check}测试失败（${result.error_code ?? "未返回结果"}）。请在模型服务中复测该能力。`);
+      }
     }
-    if (search.value) {
+    if (search.value && requiredTests.has("search_service")) {
       const connection = draft.value!.connections.find(
         (item) => item.connection_id === search.value!.connection_id,
       );
@@ -742,7 +865,7 @@ async function publishDraft(isCurrent: () => boolean, tested = new Set<string>()
     active.value = result.release;
     reason.value = "";
     await load();
-    if (isCurrent()) message.value = "新配置已发布；网络服务开放后，新会话将使用该版本。";
+    if (isCurrent()) message.value = "新配置已发布。";
     if (isCurrent()) await syncConversationDefault(previousRelease, result.release, isCurrent);
 }
 async function syncConversationDefault(previous: ModelAccessReleaseV1 | undefined, release: ModelAccessReleaseV1, isCurrent: () => boolean) {
@@ -802,38 +925,33 @@ async function moreHistory() {
 
 <template>
   <div class="model-page" :inert="drawerOpen || Boolean(detailPanel) || undefined">
-    <ConsolePageHeader crumb="平台配置 / 模型配置" title="模型配置" subtitle="管理模型服务，为不同任务分配合适的模型。">
+    <ConsolePageHeader title="模型配置">
       <template #actions>
         <ConsoleRefreshButton :disabled="loading || busy || !canRead" aria-label="重新加载模型配置" :loading="loading" @refresh="load" />
         <button class="primary" :disabled="!canManage || busy || loading || !draft" @click="openConnection()"><Plus :size="16" />添加模型服务</button>
       </template>
     </ConsolePageHeader>
+    <p v-if="showcaseMode" class="muted">
+      合成演示 · 用途分配草稿保存在当前标签页。模型连接、探测和发布在演示中停用。
+    </p>
     <p v-if="!canRead" class="empty" role="status">当前账号没有模型配置读取权限，请联系管理员。</p>
     <p v-if="error && !drawerOpen && !detailPanel" class="error" role="alert">{{ error }}</p>
-    <p v-if="message" class="notice" role="status">{{ message }}</p>
+    <p v-if="message && !error" class="notice" :class="{ 'notice-success': !busy && !loading }" role="status">{{ message }}</p>
     <p v-if="loading" class="empty" role="status">正在加载模型配置…</p>
     <template v-if="draft && state && canRead">
-      <section class="admission-bar" aria-label="当前账号检查结果">
-        <span class="muted">当前账号</span>
-        <span v-for="method in availability?.methods" :key="method.answer_method" class="admission-status">
-          <component :is="method.available ? CircleCheck : CircleAlert" :size="15" :class="{ passed: method.available }" aria-hidden="true" />
-          {{ { cloud: '云端问答', intranet: '内网问答', web_search: '联网搜索' }[method.answer_method] }} · {{ method.available ? '准入检查通过' : '未通过准入' }}
-        </span>
-        <span v-if="availabilityLoading" class="muted" role="status">{{ availability ? '更新中 · 当前为上次结果' : '正在检查准入…' }}</span>
-        <span v-else-if="availabilityError" class="muted" role="status">{{ availability ? '刷新失败 · 当前为上次结果' : '准入状态读取失败' }}</span>
-        <span v-else-if="!availability" class="muted" role="status">准入检查尚未开放</span>
-        <button class="text-button" @click="detailPanel = 'availability'">查看详情</button>
-      </section>
       <div class="settings-navigation">
         <nav class="settings-tabs" role="tablist" aria-label="模型配置" @keydown="moveSettingsTab">
           <button v-for="item in settingsTabs" :id="`model-tab-${item.id}`" :key="item.id" role="tab" :aria-selected="tab === item.id" :tabindex="tab === item.id ? 0 : -1" :aria-controls="`model-panel-${item.id}`" @click="tab = item.id">{{ item.label }}</button>
         </nav>
-        <button class="text-button" @click="detailPanel = 'history'"><History :size="16" />变更记录</button>
+        <div class="actions">
+          <button class="text-button" aria-haspopup="dialog" @click="detailPanel = 'availability'">问答准入</button>
+          <button class="text-button" aria-haspopup="dialog" @click="detailPanel = 'history'"><History :size="16" />变更记录</button>
+        </div>
       </div>
       <section v-if="tab === 'services'" id="model-panel-services" class="tab-content" role="tabpanel" aria-labelledby="model-tab-services">
         <section class="purpose-panel">
-          <div><h2>默认对话模型</h2><p class="muted">选择后自动保存，发布后供新会话使用。专项任务可单独设置。</p></div>
           <div class="default-model-field">
+            <h2>默认对话模型</h2>
             <AppSelect
               :model-value="bindingFor('answer', selectedMode)?.model_entry_id ?? ''"
               :options="modelOptions('chat', selectedMode)"
@@ -841,25 +959,21 @@ async function moreHistory() {
               :disabled="!canManage || busy || loading || !draft.models.length"
               @update:model-value="saveDefaultModel(selectedMode, $event)"
             />
-            <small>当前查看：{{ modes.find(mode => mode.id === selectedMode)?.label }}</small>
-            <small role="status">{{ busy ? '正在处理…' : pendingBindings ? '有未保存的修改，请重试保存。' : hasPublishChanges ? '草稿已保存，待发布生效。' : '当前配置已发布。' }}</small>
+            <small>{{ modeLabel }}</small>
+            <small v-if="busy || pendingBindings || hasPublishChanges" role="status">{{ busy ? '正在处理…' : pendingBindings ? '有未保存的修改。' : '草稿已保存，待发布生效。' }}</small>
             <button v-if="hasPublishChanges" :disabled="!canPublish || busy || loading" @click="publish">发布配置</button>
           </div>
+          <label v-if="modelConnections.length" class="provider-search field-shell"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索服务、模型 ID 或版本"></label>
         </section>
-
-        <div class="service-toolbar"><p class="muted">{{ configurationStatus }} · {{ modelConnections.length }} 个服务</p><label v-if="modelConnections.length > 3" class="provider-search field-shell"><SearchIcon :size="16" /><input v-model="providerSearch" aria-label="搜索模型服务" placeholder="搜索已配置服务"></label></div>
-        <p v-if="activeCapabilityNotice" class="muted" role="status">{{ activeCapabilityNotice }}</p>
         <p v-if="environmentError" class="error" role="alert">{{ environmentError }}请重新加载。</p>
-        <p v-if="environmentNotice" class="muted" role="status">{{ environmentNotice }}</p>
         <div v-if="environment?.models.length" class="connection-grid">
           <article v-for="model in environment.models" :key="'environment-' + model.provider_key" class="connection-row environment-card">
             <ProviderIcon :provider-key="model.provider_key" :size="36" administration />
             <div class="connection-info">
               <h3>{{ model.provider_key === 'glm' ? '智谱 GLM' : 'Ollama' }}</h3>
-              <p>来自环境配置 · 自动同步</p>
+              <p>{{ environmentLabel }}</p>
               <p>{{ model.role === 'primary' ? '对话主模型' : '对话备用模型' }} · {{ model.model_id }}</p>
               <p>{{ model.credential_configured ? '凭据已配置 · 未验证连通性' : '本地服务 · 未验证连通性' }}</p>
-              <p>由部署环境维护；无需重复添加。</p>
             </div>
           </article>
         </div>
@@ -867,7 +981,11 @@ async function moreHistory() {
         <article v-for="connection in visibleConnections" :key="connection.connection_id" class="service-panel">
           <header class="service-heading">
             <ProviderIcon :provider-key="connection.provider_key" :logo-asset-id="connection.logo_asset_id" :size="36" administration />
-            <div class="service-name"><h2>{{ connection.display_name }}</h2><p class="muted">{{ modelsOf(connection).length }} 个模型 · {{ statusOf(connection) }}</p></div>
+            <div class="service-name">
+              <h2>{{ connection.display_name }}</h2>
+              <span v-if="statusOf(connection) !== '配置已发布'">{{ statusOf(connection) }}</span>
+              <span v-if="catalogWarning(connection)" role="status">{{ catalogWarning(connection) }}</span>
+            </div>
             <div class="service-actions">
               <button :disabled="!canManage || busy" @click="openConnection(connection)">连接设置</button>
               <button :disabled="!canManage || busy" @click="openConnection(connection, undefined, 'models')">管理模型</button>
@@ -878,91 +996,82 @@ async function moreHistory() {
             <caption class="sr-only">{{ connection.display_name }}的模型</caption><colgroup><col class="name-col"><col class="kind-col"><col class="state-col"><col class="action-col"></colgroup>
             <thead><tr><th>模型名称</th><th>模型类型</th><th>配置状态</th><th>操作</th></tr></thead>
             <tbody>
-              <tr v-for="model in modelsOf(connection)" :key="model.model_entry_id">
-                <td><strong :title="`模型 ID：${model.model_id}`">{{ modelDisplayName(model, connection.provider_key) }}</strong></td>
-                <td>{{ kindLabels[model.model_kind] }}</td><td><span class="model-state">{{ modelStatus(model) }}</span></td>
-                <td><button :disabled="!canManage || busy" :aria-label="`编辑 ${modelDisplayName(model, connection.provider_key)}`" @click="openConnection(connection, undefined, 'model', model.model_entry_id)">编辑</button></td>
-              </tr><tr v-if="!modelsOf(connection).length"><td colspan="4" class="muted">尚未添加模型。点击“管理模型”选择目录候选或手动添加。</td></tr>
+              <tr v-for="{ model, entry, name } in serviceModels(connection)" :key="model.model_entry_id" class="model-row">
+                <td><strong>{{ name }}</strong></td>
+                <td>{{ kindLabels[model.model_kind] }}</td>
+                <td class="model-state">
+                  {{ modelStatus(model) }}
+                  <small v-if="entry?.source === 'official'">仅官方文档列出，账号未确认</small>
+                </td>
+                <td>
+                  <div class="row-actions">
+                    <button class="text-button" :disabled="!canManage || busy" :aria-label="`编辑 ${name}`" @click="openConnection(connection, undefined, 'model', model.model_entry_id)">编辑</button>
+                    <button v-if="entry?.account_listed" class="text-button" :disabled="!canManage || busy" title="调用此模型进行连接测试，可能产生 API 费用" @click="retestModel(connection, model)">重新测试</button>
+                  </div>
+                </td>
+              </tr>
+              <tr v-if="!modelsOf(connection).length"><td colspan="4" class="muted">暂无模型</td></tr>
             </tbody>
           </table>
         </article>
-        <p v-if="!visibleConnections.length" class="empty service-panel" role="status">{{ providerSearch ? '没有匹配的服务，请更换关键词。' : '还没有配置模型服务。点击“添加模型服务”开始。' }}</p>
+        <p v-if="!visibleConnections.length" class="empty service-panel" role="status">{{ providerSearch ? '没有匹配的服务，请更换关键词。' : '暂无模型服务' }}</p>
       </section>
       <section v-if="tab === 'bindings'" id="model-panel-bindings" class="service-panel tab-content" role="tabpanel" aria-labelledby="model-tab-bindings">
-        <header class="settings-heading"><div><h2>用途分配</h2><p class="muted">分析规划需独立分配；向量化、文字识别和重排使用专用模型。</p></div></header>
-        <div class="mode-switch" role="group" aria-label="配置场景"><button v-for="mode in modes" :key="mode.id" :aria-pressed="selectedMode === mode.id" :class="{ selected: selectedMode === mode.id }" @click="selectedMode = mode.id">{{ mode.label }}</button></div>
-        <p class="muted">当前配置：{{ modes.find(mode => mode.id === selectedMode)?.label }}。切换仅查看配置，不改变聊天模式；修改保存为草稿，发布后生效。</p>
+        <header class="settings-heading">
+          <div class="mode-switch" role="group" aria-label="配置场景">
+            <button v-for="mode in modes" :key="mode.id" :aria-pressed="selectedMode === mode.id" :class="{ selected: selectedMode === mode.id }" @click="selectedMode = mode.id">{{ mode.label }}</button>
+          </div>
+          <button v-if="canManage && pendingBindings" class="primary" :disabled="busy" @click="saveBindings()">保存用途分配</button>
+        </header>
         <div class="binding-list">
-          <div v-for="purpose in purposes" :key="`${purpose.id}-${selectedMode}`" class="binding-row">
-            <label :id="`purpose-${purpose.id}`">{{ purpose.label }}</label>
-            <AppSelect :model-value="bindingFor(purpose.id, selectedMode)?.model_entry_id ?? ''" :options="modelOptions(purpose.kind, selectedMode)" :aria-label="`${purpose.label} ${modes.find(mode => mode.id === selectedMode)?.label}`" :disabled="!canManage || busy" @update:model-value="assign(purpose.id, selectedMode, $event)" />
-            <button :disabled="!bindingFor(purpose.id, selectedMode) || busy" :aria-label="`${purpose.label}调用参数`" @click="openBudget(purpose.id)">调用参数</button>
+          <div class="binding-row binding-heading" aria-hidden="true"><span>用途</span><span>分配模型</span><span>超时</span><span>操作</span></div>
+          <div v-for="{ purpose, binding, name } in purposeRows" :key="`${purpose.id}-${selectedMode}`" class="binding-row">
+            <strong>{{ purpose.label }}</strong>
+            <span class="binding-model" :class="{ muted: !binding }" :title="name">{{ name }}</span>
+            <span>{{ binding ? binding.timeout_seconds + ' 秒' : '—' }}</span>
+            <button
+              class="text-button"
+              :aria-label="`${purpose.label} ${modeLabel}`"
+              :disabled="busy || loading || (!canManage && !binding)"
+              aria-haspopup="dialog"
+              @click="openBinding(purpose.id)"
+            >
+              {{ canManage ? (binding ? "编辑" : "分配") : "查看" }}
+            </button>
           </div>
         </div>
-        <div class="actions"><button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">保存用途分配</button></div>
+        <p v-if="embeddingAssignmentChanged" class="muted">向量化分配已更改。继续使用现有知识库向量模型时，可恢复已发布的分配；启用新的向量空间需先构建兼容索引。</p>
+        <button v-if="embeddingAssignmentChanged" :disabled="!canManage || busy" @click="restorePublishedEmbeddings">恢复已发布的向量化分配</button>
       </section>
       <section v-if="tab === 'search'" id="model-panel-search" class="service-panel tab-content" role="tabpanel" aria-labelledby="model-tab-search">
-        <header class="settings-heading"><div><h2>搜索服务</h2><p class="muted">独立连接和凭据，仅发送获准的搜索关键词。</p></div><button :disabled="!canManage || busy || !searchProviders.length" @click="openConnection(undefined, undefined, 'connection', undefined, true)"><Plus :size="16" />添加搜索服务</button></header>
+        <header class="settings-heading"><div><h2>搜索服务</h2></div><button :disabled="!canManage || busy || !searchProviders.length" @click="openConnection(undefined, undefined, 'connection', undefined, true)"><Plus :size="16" />添加搜索服务</button></header>
         <p v-if="!searchConnections.length" class="muted">尚未配置搜索连接。</p>
         <article v-for="connection in searchConnections" :key="connection.connection_id" class="service-heading search-connection">
           <ProviderIcon :provider-key="connection.provider_key" :size="32" administration />
           <div class="service-name">
             <h3>{{ connectionDisplayName(connection, providers) }}</h3>
             <p class="muted">{{ statusOf(connection) }} · {{ active?.search_service?.connection_id === connection.connection_id ? '当前搜索连接' : '尚未设为当前搜索连接' }}</p>
-            <p role="status" :class="searchTests[connection.connection_id]?.failed ? 'error' : 'muted'">{{ searchTests[connection.connection_id]?.text ?? '本次尚未测试连接' }}</p>
           </div>
-          <button :disabled="!canManage || busy || state.disabled_connection_ids.includes(connection.connection_id)" @click="testSearchConnection(connection)">测试连接</button>
+          <p role="status" :class="searchTests[connection.connection_id]?.failed ? 'error' : 'muted'">{{ searchTests[connection.connection_id]?.text ?? '本次尚未测试连接' }}</p>
+          <button :disabled="!canManage || busy || state.disabled_connection_ids.includes(connection.connection_id)" title="仅发送固定公开关键词，不保存或发布配置" @click="testSearchConnection(connection)">测试连接</button>
           <button :disabled="!canManage || busy" @click="openConnection(connection)">连接设置</button>
           <button v-if="active?.connections.some(item => item.connection_id === connection.connection_id)" :disabled="!canPublish || busy" @click="toggleConnection(connection)">{{ state.disabled_connection_ids.includes(connection.connection_id) ? '恢复' : '停用' }}</button>
         </article>
-        <p v-if="searchConnections.length" class="muted">测试仅发送固定公开关键词，不保存或发布配置。</p>
-        <label>搜索连接<AppSelect
-          :model-value="search?.connection_id ?? ''"
-          :options="[
-            { value: '', label: '未配置搜索服务' },
-            ...searchConnections.map((item) => ({
-              value: item.connection_id,
-              label: connectionDisplayName(item, providers),
-            })),
-          ]"
-          aria-label="搜索连接"
-          :disabled="!canManage || busy"
-          @update:model-value="setSearch"
-        /></label>
-        <div v-if="search" class="search-fields">
-          <label
-            v-for="field in [
-              { key: 'timeout_seconds', label: '超时（秒）', max: 10 },
-              { key: 'max_results', label: '最多结果数', max: 10 },
-              { key: 'max_pages', label: '最多正文页数', max: 5 },
-              { key: 'max_page_bytes', label: '每页最大字节数', max: 1048576 },
-              { key: 'max_total_bytes', label: '总计最大字节数', max: 5242880 },
-            ] as const"
-            :key="field.key"
-          >{{ field.label
-          }}<input
-            v-model.number="search[field.key]"
-            type="number"
-            min="1"
-            :max="field.max"
-            :disabled="!canManage || busy"
-            @input="pendingBindings = true"
-          ></label>
+        <div v-if="searchConnections.length || search" class="settings-heading search-summary">
+          <div>
+            <h3>搜索配置</h3>
+            <p class="muted">{{ selectedSearch ? connectionDisplayName(selectedSearch, providers) : search ? "连接不可用" : "未配置搜索服务" }}<template v-if="search"> · 超时 {{ search.timeout_seconds }} 秒 · 最多 {{ search.max_results }} 条结果</template></p>
+          </div>
+          <div class="actions">
+            <button :disabled="busy || loading" aria-haspopup="dialog" @click="openSearchSettings"><SlidersHorizontal :size="16" />搜索设置</button>
+            <button v-if="canManage && pendingBindings" :disabled="busy" class="primary" @click="saveBindings('搜索配置已保存为草稿，尚未发布。')">保存搜索配置</button>
+          </div>
         </div>
-        <button :disabled="!canManage || !pendingBindings || busy" @click="saveBindings()">
-          保存搜索配置
-        </button>
       </section>
       <section v-if="draft.connections.length && hasPublishChanges" class="publish-panel">
         <div>
           <h2>有待启用的修改</h2>
-          <p class="muted">
-            {{ pendingBindings
-              ? "有未保存的修改。"
-              : !bindings.length
-                ? "尚未选择默认模型，点击后可查看需要补齐的配置。"
-                : "连接已保存在草稿中。发布后生效，保存与测试不会影响当前服务。" }}
-          </p>
+          <p v-if="pendingBindings || !bindings.length" class="muted">{{ pendingBindings ? "有未保存的修改" : "尚未选择默认模型" }}</p>
         </div>
         <details>
           <summary>变更说明（选填）</summary>
@@ -991,26 +1100,34 @@ async function moreHistory() {
   <ModelConnectionDrawer
     v-if="drawerOpen && canManage" :key="editing?.connection_id ?? initialProviderKey ?? 'new'"
     :initial-provider-key="initialProviderKey" :initial-view="drawerView" :initial-model-id="editingModelId"
+    :initial-filter="editing && drawerView === 'models' && freshEntries(editing).some(item => matchesCatalogModel(item, providerSearch)) ? providerSearch : ''"
     :connection="editing" :models="modelsForEdit" :providers="addingSearch ? searchProviders : modelProviders" :destinations="destinations"
     :existing-connections="draft?.connections"
+    :opening-catalog="editing && catalogChecks[editing.connection_id]?.revision === editing.revision ? catalogChecks[editing.connection_id].request : undefined"
     :can-activate="canActivateConnection && !addingSearch" :activation-hint="activationHint"
     :has-default-model="Boolean(editing && bindingFor('answer', editingMode))"
     :default-modes="bindings.filter(binding => binding.purpose_id === 'answer').map(binding => binding.network_mode)"
     :default-model-id="modelsForEdit.find(model => model.model_entry_id === bindingFor('answer', editingMode)?.model_entry_id)?.model_id"
-    :saving="busy" :error="error" @close="drawerOpen = false" @save="saveConnection" @refresh-destinations="reloadDestinations"
+    :saving="busy" :error="error"
+    @catalog-refreshed="acceptCatalog" @close="drawerOpen = false" @save="saveConnection" @refresh-destinations="reloadDestinations"
   />
 
-  <ModelSettingsPanel v-if="detailPanel && canRead && draft && state" :title="detailPanel === 'availability' ? '当前账号问答准入' : detailPanel === 'history' ? '变更记录' : `${currentPurpose.label} · 调用参数`" :busy="busy" :dirty="detailPanel === 'budget' && JSON.stringify(budgetDraft) !== budgetOriginal" @close="detailPanel = null">
-    <p v-if="error" class="error" role="alert">{{ error }}</p>
+  <ModelSettingsPanel
+    v-if="detailPanel && canRead && draft && state"
+    :title="panelTitle"
+    :compact="editingSettings"
+    :busy="busy"
+    :dirty="editChanged"
+    @close="detailPanel = null"
+  >
+    <p v-if="error && !editingSettings" class="error" role="alert">{{ error }}</p>
     <section v-if="detailPanel === 'availability'" class="runtime-availability settings-panel">
-      <header class="settings-heading">
-        <h2>当前账号问答准入</h2>
+      <header class="actions availability-actions">
         <ConsoleRefreshButton :disabled="availabilityLoading || busy" :loading="availabilityLoading" label="刷新状态" @refresh="refreshAvailability" />
       </header>
-      <p class="muted">准入检查不调用模型；模型连通、资料许可与版本仍在实际请求时核验。</p>
       <p v-if="availabilityLoading" class="muted" role="status">{{ availability ? '正在更新，以下为上次检查结果。' : '正在读取当前状态…' }}</p>
       <p v-else-if="availabilityError" class="muted" role="status">{{ availabilityError }}{{ availability ? '以下为上次检查结果。' : '' }}</p>
-      <p v-else-if="availability === null" class="muted" role="status">回答方式配置尚未开放，不代表模型已可调用。</p>
+      <p v-else-if="availability === null" class="muted" role="status">准入检查尚未开放</p>
       <dl v-if="availability" :aria-busy="availabilityLoading">
         <div v-for="method in availability.methods" :key="method.answer_method" :class="{ available: method.available }">
           <dt><component :is="method.available ? CircleCheck : CircleAlert" :size="16" aria-hidden="true" />{{ { cloud: '云端问答', intranet: '内网问答', web_search: '联网搜索' }[method.answer_method] }}</dt>
@@ -1020,7 +1137,6 @@ async function moreHistory() {
     </section>
     <section v-else-if="detailPanel === 'history'" class="settings-panel">
       <header>
-        <h2>变更记录</h2>
         <p class="muted">
           当前草稿版本 {{ draft.revision }} ·
           {{ draft.validation_state }}。回退会重新校验并创建新版本。
@@ -1045,13 +1161,63 @@ async function moreHistory() {
       </article>
       <button v-if="nextCursor" :disabled="busy" @click="moreHistory">加载更多</button>
     </section>
-    <form v-else-if="budgetDraft" id="binding-budget" class="settings-panel" @submit.prevent="applyBudget">
-      <p class="muted">{{ modes.find(mode => mode.id === selectedMode)?.label }} · {{ currentPurpose.label }}</p>
-      <label>超时（秒）<input v-model.number="budgetDraft.timeout_seconds" aria-label="超时（秒）" required type="number" min="1" max="300" :disabled="!canManage || busy"></label>
-      <label>输出上限（Token）<input v-model.number="budgetDraft.max_output_tokens" aria-label="输出上限（Token）" type="number" min="1" placeholder="使用默认上限" :disabled="!canManage || busy"></label>
-      <p class="muted">应用到当前表单，保存草稿并发布后生效。</p>
+    <form v-else id="model-settings-edit" class="settings-panel edit-fields" @submit.prevent="applySettings">
+      <template v-if="detailPanel === 'binding' && bindingEdit">
+        <label>分配模型
+          <AppSelect
+            v-model="bindingEdit.model_entry_id"
+            :options="modelOptions(currentPurpose.kind, selectedMode)"
+            :aria-label="`${currentPurpose.label} ${modeLabel}`"
+            :disabled="!canManage || busy"
+          />
+        </label>
+        <div v-if="bindingEdit.model_entry_id" class="search-fields">
+          <label>超时（秒）<input v-model.number="bindingEdit.timeout_seconds" aria-label="超时（秒）" required type="number" min="1" max="600" :disabled="!canManage || busy"></label>
+          <label>输出上限（Token）<input v-model.number="bindingEdit.max_output_tokens" aria-label="输出上限（Token）" type="number" min="1" placeholder="使用默认上限" :disabled="!canManage || busy"></label>
+        </div>
+      </template>
+      <template v-else-if="detailPanel === 'search'">
+        <label>搜索连接<AppSelect
+          :model-value="searchEdit?.connection_id ?? ''"
+          :options="[
+            { value: '', label: '未配置搜索服务' },
+            ...searchConnections.map((item) => ({
+              value: item.connection_id,
+              label: connectionDisplayName(item, providers),
+            })),
+          ]"
+          aria-label="搜索连接"
+          :disabled="!canManage || busy"
+          @update:model-value="setSearch"
+        /></label>
+        <div v-if="searchEdit" class="search-fields search-limits">
+          <label
+            v-for="field in [
+              { key: 'timeout_seconds', label: '超时（秒）', max: 10 },
+              { key: 'max_results', label: '最多结果数', max: 10 },
+              { key: 'max_pages', label: '最多正文页数', max: 5 },
+              { key: 'max_page_bytes', label: '每页最大字节数', max: 1048576 },
+              { key: 'max_total_bytes', label: '总计最大字节数', max: 5242880 },
+            ] as const"
+            :key="field.key"
+          >{{ field.label
+          }}<input
+            v-model.number="searchEdit[field.key]"
+            type="number"
+            required
+            :min="field.key === 'max_pages' ? 0 : 1"
+            :max="field.max"
+            :disabled="!canManage || busy"
+          ></label>
+        </div>
+      </template>
     </form>
-    <template v-if="detailPanel === 'budget'" #footer="{ close }"><div class="actions"><button @click="close">取消</button><button class="primary" type="submit" form="binding-budget" :disabled="!canManage || busy">应用修改</button></div></template>
+    <template v-if="editingSettings" #footer="{ close }">
+      <div class="actions edit-actions">
+        <button @click="close">{{ canManage ? "取消" : "关闭" }}</button>
+        <button v-if="canManage" class="primary" type="submit" form="model-settings-edit" :disabled="busy || !editChanged">应用修改</button>
+      </div>
+    </template>
   </ModelSettingsPanel>
 </template>
 <style scoped>
@@ -1065,7 +1231,7 @@ button.primary { background: var(--console-primary); color: var(--c-on-brand); b
 .purpose-panel,.service-panel { min-width: 0; padding: 20px; border-radius: var(--console-card-radius); background: var(--console-card-bg); }
 .purpose-panel { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; padding-block: 14px; }
 .purpose-panel h2 { font-size: var(--text-body); font-weight: var(--weight-semibold); }
-.purpose-panel p { margin-top: 4px; } .default-model-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; } .default-model-field :deep(.app-select) { width: 300px; max-width: 100%; } .default-model-field small { white-space: nowrap; }
+.default-model-field { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 100%; } .default-model-field :deep(.app-select) { width: 300px; max-width: 100%; } .default-model-field small { white-space: nowrap; }
 .model-page :deep(.app-select__trigger) { font-size: var(--text-body); font-weight: var(--weight-regular); line-height: var(--leading-ui); }
 .default-model-field :deep(.app-select__trigger) { box-shadow: none; } /* taste-skill-ignore: removes the inherited control shadow */
 .settings-tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 8px; border-bottom: var(--border-width) solid var(--console-border); }
@@ -1075,6 +1241,7 @@ button.primary { background: var(--console-primary); color: var(--c-on-brand); b
 .settings-panel header p { margin-top: 6px; }
 .settings-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .settings-heading button { min-width: 100px; font-size: var(--text-label); }
+.availability-actions { justify-content: flex-end; }
 .runtime-availability dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; font-size: var(--text-label); }
 .runtime-availability dl > div { min-width: 0; display: grid; align-content: start; gap: 6px; }
 .runtime-availability dt { display: flex; align-items: center; gap: 6px; font-weight: var(--weight-medium); }
@@ -1094,7 +1261,10 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 .search-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .publish-panel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 16px; margin-top: 20px; padding-block: 16px; border-top: var(--border-width) solid var(--console-border); }
 .publish-panel > div:first-child { grid-column: 1; grid-row: 1; } .publish-panel h2 { margin-bottom: 5px; font-size: var(--text-body); font-weight: var(--weight-medium); } .publish-panel > details { grid-column: 1; grid-row: 2; color: var(--console-text-secondary); } .publish-panel > details label { margin-top: 10px; } .actions { display: flex; gap: 9px; } .publish-panel > .actions { grid-column: 2; grid-row: 1 / 3; }
-.empty { padding: 24px; color: var(--console-text-secondary); text-align: center; } .notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); } .error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); font-size: var(--text-label); }
+.empty { padding: 24px; color: var(--console-text-secondary); text-align: center; }
+.notice { border-radius: 8px; background: var(--console-neutral-soft); padding: 12px 16px; font-size: var(--text-label); }
+.notice-success { color: var(--c-success); background: var(--c-success-bg); }
+.error { border: 1px solid currentColor; border-radius: 8px; padding: 12px 16px; color: var(--c-danger); background: var(--c-danger-bg); font-size: var(--text-label); }
 .release-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 0; } .release-row > div { min-width: 0; }
 @media (max-width: 760px) {
   .search-fields { grid-template-columns: minmax(0, 1fr); }
@@ -1108,31 +1278,44 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
 }
 
 .tab-content { display: grid; gap: 16px; min-width: 0; }
-.admission-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; padding: 12px 16px; border: var(--border-width) solid var(--console-border); border-radius: 10px; background: var(--console-card-bg); font-size: var(--text-label); }
-.admission-status { display: inline-flex; align-items: center; gap: 6px; }
-.passed { color: var(--c-success); }
-.admission-bar .text-button { margin-left: auto; }
 .settings-navigation { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: var(--border-width) solid var(--console-border); }
 .settings-tabs { border: 0; padding: 0; }
 .settings-tabs button { border-radius: 6px 6px 0 0; font-size: var(--text-body); }
 .text-button { background: transparent; border-color: transparent; color: var(--console-primary-ink); }
-.service-toolbar,.service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
-.service-toolbar { justify-content: space-between; }
+.service-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
 .service-heading { padding-bottom: 16px; }
 .service-name { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
 .service-name p { margin-top: 4px; }
 .service-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.service-name span { color: var(--c-warning); margin-right: 10px; font-size: var(--text-label); }
 .model-table { border-collapse: collapse; table-layout: fixed; width: 100%; font-size: var(--text-body); }
-.name-col { width: 40%; } .kind-col { width: 16%; } .state-col { width: 30%; } .action-col { width: 14%; }
+.kind-col { width: 17%; } .state-col { width: 25%; } .action-col { width: 11rem; }
 .model-table th { color: var(--console-text-secondary); font-weight: var(--weight-medium); background: var(--console-neutral-soft); }
-.model-table th,.model-table td { padding: 12px; text-align: left; overflow-wrap: anywhere; border-bottom: var(--border-width) solid var(--console-border); }
-.model-table td:last-child,.model-table th:last-child { text-align: right; }
-.model-table strong { font-weight: var(--weight-medium); }
-.model-table small { display: block; margin-top: 4px; }
+.model-table th,.model-table td { padding: 10px 12px; text-align: left; overflow-wrap: anywhere; border-bottom: var(--border-width) solid var(--console-border); }
+.model-table th:last-child { text-align: right; padding-right: 20px; }
+.model-row td { padding-block: 7px; }
+.model-row strong { font-weight: var(--weight-medium); }
+.row-actions { display: flex; justify-content: flex-end; gap: 4px; }
+.row-actions button { padding: 4px 8px; font-size: var(--text-label); }
 .model-state { font-size: var(--text-label); }
+.model-state small { display: block; }
 .binding-list { min-width: 0; }
-.binding-row { display: grid; grid-template-columns: 150px minmax(0,1fr) 100px; align-items: center; gap: 16px; padding: 14px 0; border-bottom: var(--border-width) solid var(--console-border); }
-.binding-row :deep(.app-select) { min-width: 0; }
+.binding-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 22%) minmax(0, 1fr) 100px 72px;
+  align-items: center;
+  gap: 16px;
+  padding: 6px 12px;
+  border-bottom: var(--border-width) solid var(--console-border);
+}
+.binding-heading { background: var(--console-neutral-soft); color: var(--console-text-secondary); padding-block: 11px; }
+.binding-heading span:last-child { text-align: center; }
+.binding-model { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.edit-fields { padding: 0; gap: 18px; }
+.edit-fields label, .edit-fields input { min-width: 0; }
+.edit-actions { justify-content: flex-end; }
+.search-summary { padding-top: 8px; }
+.search-limits label:nth-child(3) { grid-column: 1 / -1; }
 .search-connection { border-bottom: var(--border-width) solid var(--console-border); }
 .runtime-availability dl { grid-template-columns: minmax(0,1fr); }
 .runtime-availability dl > div { grid-template-columns: 100px minmax(0,1fr); padding-block: 10px; border-bottom: var(--border-width) solid var(--console-border); }
@@ -1144,10 +1327,17 @@ label { display: grid; gap: 8px; font-size: var(--text-body); } input { min-heig
   .settings-navigation { align-items: start; flex-direction: column; gap: 4px; }
   .settings-tabs { width: 100%; } .settings-tabs button { flex: 1; padding-inline: 8px; }
   .binding-row { grid-template-columns: minmax(0,1fr) 90px; gap: 10px; }
-  .binding-row label { grid-column: 1 / -1; }
-  .model-table th,.model-table td { padding: 10px 4px; font-size: var(--text-label); }
-  .name-col { width: 35%; } .kind-col { width: 17%; } .state-col { width: 27%; } .action-col { width: 21%; }
-  .model-table button { padding: 6px 8px; font-size: var(--text-label); }
+  .binding-heading { display: none; }
+  .binding-row .binding-model { grid-row: 2; }
+  .binding-row button { grid-column: 2; grid-row: 1 / 3; }
+  .binding-row span:not(.binding-model) { grid-column: 1; }
+  .model-table,.model-table tbody { display: block; }
+  .model-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .model-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; padding: 8px 0; border-bottom: var(--border-width) solid var(--console-border); }
+  .model-row td { padding: 0; border: 0; font-size: var(--text-label); }
+  .model-row td:first-child { flex-basis: 100%; min-width: 0; }
+  .model-row td:nth-child(2) { color: var(--console-text-secondary); }
+  .model-row td:last-child { margin-left: auto; }
   .default-model-field { width: 100%; } .default-model-field :deep(.app-select) { width: 100%; }
   .settings-heading { flex-wrap: wrap; }
 }

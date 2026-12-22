@@ -164,7 +164,7 @@ onBeforeUnmount(() => pending?.abort());
       <header class="workspace-drawer-header">
         <div>
           <h2 id="knowledge-retrieval-preview-title">试检索</h2>
-          <p class="preview-context">{{ kbName }} · 仅检索此知识库</p>
+          <p class="preview-context">{{ kbName }}</p>
         </div>
         <button type="button" class="workspace-drawer-close" aria-label="关闭试检索" @click="drawer?.close()">
           <X :size="17" aria-hidden="true" />
@@ -228,9 +228,8 @@ onBeforeUnmount(() => pending?.abort());
           {{ error }}
           <button v-if="!index" type="button" class="preview-text-button" @click="loadIndex">重新读取索引</button>
         </div>
-        <p v-else-if="!result" class="preview-status">输入问题后查看命中的原文片段。</p>
-        <p v-else-if="!hits.length" class="preview-status">当前索引未找到匹配片段。可以试试原文中的关键词。</p>
-        <ol v-else>
+        <p v-else-if="result && !hits.length" class="preview-status">暂无匹配片段</p>
+        <ol v-else-if="result">
           <li v-for="(hit, ordinal) in hits" :key="hit.citation_id">
             <div class="preview-source">
               <span class="preview-ordinal" aria-hidden="true">{{ ordinal + 1 }}</span>
@@ -255,7 +254,6 @@ onBeforeUnmount(() => pending?.abort());
           </li>
         </ol>
       </section>
-      <footer class="preview-footer">试检索使用当前库的已发布索引。</footer>
     </dialog>
   </Teleport>
 </template>

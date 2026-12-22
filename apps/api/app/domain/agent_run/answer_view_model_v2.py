@@ -454,6 +454,8 @@ def _validate_blocks_against_plan(
         for concise in (False, True)
         for label, body in output_narrative_sections(analysis_output, concise=concise)
     }
+    if snapshot.analysis_input.directive.period_comparison == "calendar_halves":
+        monthly_sections.update(output_narrative_sections(analysis_output, comparison_lead=True))
     for block, section in zip(blocks, plan.sections, strict=True):
         if (
             block.block_id != section.section_id
@@ -468,7 +470,8 @@ def _validate_blocks_against_plan(
             raise ValueError("Answer View block selects Citation outside Delivery plan")
         if isinstance(block, SummaryBlockV1):
             if (monthly_narrative is not None and block.body == monthly_narrative) or (
-                block.label == block.headline and (block.label, block.body) in monthly_sections
+                section.label_key == block.label == block.headline
+                and (block.label, block.body) in monthly_sections
             ):
                 expected_calculations = tuple(item.calculation_id for item in snapshot.calculations)
                 expected_evidence = tuple(dict.fromkeys(

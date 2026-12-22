@@ -13,6 +13,7 @@ from app.infrastructure.llm.generator import _apply_chat_protocol
     ('deepseek', 'deepseek-flash', ('none', 'low', 'high', 'max')),
     ('deepseek', 'deepseek-v4-pro', ('none', 'low', 'high', 'max')),
     ('glm', 'glm-5.3', ('low', 'high', 'max')),
+    ('glm', 'glm-5.4', ('low', 'high', 'max')),
     ('glm', 'glm-5.1', ()), ('custom', 'deepseek-flash', ()),
 ])
 def test_only_documented_model_provider_pairs(provider, model_id, levels):

@@ -24,12 +24,14 @@ from app.domain.knowledge_base.documents import (
     is_live_document_revision_binding,
 )
 from app.domain.knowledge_base.registry import KnowledgeBase
+from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
 from app.domain.knowledge_base.releases import (
     KnowledgeBaseProfileIndexAuthorizationBinding,
     KnowledgeBaseProfileVersion,
     KnowledgeBaseRelease,
     ProfileIndexMember,
     ProfileIndexFirstReleaseSource,
+    ProfileIndexUpdatePrecondition,
 )
 from app.domain.model_access.embedding_snapshots import ModelAccessEmbeddingSnapshotBindingV1
 from app.domain.network_policy.contracts import (
@@ -84,6 +86,7 @@ class ProfileIndexKnowledgeBaseTaskV1:
     profile_version_id: str
     profile_hash: str
     active_release_id: str | None
+    active_manifest_hash: str | None
     row_version: int
     content_version_id: str
     content_manifest_hash: str
@@ -248,6 +251,7 @@ class _ProfileIndexEgressGuard:
         kb = self._registry.get(task.kb_id)
         if (
             not isinstance(kb, KnowledgeBase)
+            or kb.kb_id != task.kb_id
             or kb.emergency_disabled
             or kb.active_release_id != task.active_release_id
             or kb.row_version != task.row_version
@@ -258,7 +262,7 @@ class _ProfileIndexEgressGuard:
             if (
                 not isinstance(release, KnowledgeBaseRelease)
                 or release.status != "ready"
-                or release.profile_version_id != task.profile_version_id
+                or release.manifest_hash != task.active_manifest_hash
                 or release.content_version_id != task.content_version_id
             ):
                 return False
@@ -355,7 +359,10 @@ class FrozenSnapshotProfileIndexBuilderFactory:
         members: tuple[ProfileIndexMember, ...],
         authorization: KnowledgeBaseProfileIndexAuthorizationBinding,
         first_release_source: ProfileIndexFirstReleaseSource | None = None,
+        profile_update: ProfileIndexUpdatePrecondition | None = None,
     ) -> FrozenProfileIndexBuildRuntime:
+        if profile_update is not None and (len(members) != 1 or first_release_source is not None):
+            raise EgressPolicyDenied("source_version_changed")
         snapshot = self._snapshots.resolve(model_access_snapshot_id, network_mode)
         if first_release_source is not None and members != (ProfileIndexMember(
             kb_id=first_release_source.kb_id,
@@ -369,11 +376,14 @@ class FrozenSnapshotProfileIndexBuilderFactory:
             profile = self._versions.get_profile_version(member.kb_id, member.profile_version_id)
             if (
                 not isinstance(kb, KnowledgeBase)
+                or kb.kb_id != member.kb_id
                 or kb.emergency_disabled
                 or not isinstance(profile, KnowledgeBaseProfileVersion)
+                or profile.kb_id != member.kb_id
                 or profile.profile_version_id != member.profile_version_id
             ):
                 raise EgressPolicyDenied("source_version_changed")
+            release = None
             if first_release_source is not None:
                 if (kb.active_release_id is not None
                         or kb.row_version != first_release_source.expected_row_version
@@ -387,13 +397,23 @@ class FrozenSnapshotProfileIndexBuilderFactory:
                 if (
                     not isinstance(release, KnowledgeBaseRelease)
                     or release.status != "ready"
-                    or release.profile_version_id != member.profile_version_id
+                    or release.kb_id != kb.kb_id
+                    or release.release_id != kb.active_release_id
+                    or (profile_update is None and release.profile_version_id != member.profile_version_id)
                 ):
                     raise EgressPolicyDenied("source_version_changed")
                 content_version_id = release.content_version_id
             content = self._versions.get_content_version(member.kb_id, content_version_id)
-            if not isinstance(content, KnowledgeBaseContentVersion) or content.status != "ready":
+            if (not isinstance(content, KnowledgeBaseContentVersion) or content.status != "ready"
+                    or content.kb_id != member.kb_id or content.content_version_id != content_version_id):
                 raise EgressPolicyDenied("source_version_changed")
+            if profile_update is not None and (
+                kb.active_release_id != profile_update.expected_active_release_id
+                or kb.row_version != profile_update.expected_row_version
+                or content_version_id != profile_update.expected_content_version_id
+                or content.manifest_hash != profile_update.expected_content_manifest_hash
+            ):
+                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
             if first_release_source is not None and content.manifest_hash != first_release_source.content_manifest_hash:
                 raise EgressPolicyDenied("source_version_changed")
             profiles.append(profile)
@@ -403,6 +423,7 @@ class FrozenSnapshotProfileIndexBuilderFactory:
                     profile_version_id=member.profile_version_id,
                     profile_hash=profile.profile_hash,
                     active_release_id=kb.active_release_id,
+                    active_manifest_hash=release.manifest_hash if release is not None else None,
                     row_version=kb.row_version,
                     content_version_id=content.content_version_id,
                     content_manifest_hash=content.manifest_hash,

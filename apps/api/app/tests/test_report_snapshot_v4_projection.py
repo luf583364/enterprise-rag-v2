@@ -39,7 +39,12 @@ class _Pdf:
 
 
 def _v4():
-    output = _analysis_output()
+    return _monthly_snapshot(
+        _analysis_output(), datetime(2022, 6, 1, tzinfo=TZ), datetime(2022, 7, 1, tzinfo=TZ)
+    )
+
+
+def _monthly_snapshot(output, start, end):
     catalog = _catalog(output)
     result, _, _ = _deliver(output, catalog=catalog)
     assert result.plan is not None
@@ -52,7 +57,7 @@ def _v4():
         if item.metric_id in CORE_METRICS
     )
     report = ReportSnapshotV4.freeze(
-        report_snapshot_id="report:sales:2022-06",
+        report_snapshot_id=f"report:sales:{start:%Y-%m}",
         report_family="sales_standard_v1",
         report_profile_ref=VersionedArtifactRefV1(
             artifact_id="profile:sales-standard",
@@ -63,11 +68,11 @@ def _v4():
         reporting_period=ReportingPeriodV4(
             granularity="month",
             period_mode="completed",
-            period_label="2022年6月",
+            period_label=f"{start.year}年{start.month}月",
             timezone="Asia/Shanghai",
             primary_window=ReportingWindowV4(
-                start_at=datetime(2022, 6, 1, tzinfo=TZ),
-                end_at_exclusive=datetime(2022, 7, 1, tzinfo=TZ),
+                start_at=start,
+                end_at_exclusive=end,
             ),
         ),
         effective_settings=EffectiveReportSettingsV4(
@@ -80,11 +85,11 @@ def _v4():
             reporting_period=ReportingPeriodV4(
                 granularity="month",
                 period_mode="completed",
-                period_label="2022-06",
+                period_label=f"{start:%Y-%m}",
                 timezone="Asia/Shanghai",
                 primary_window=ReportingWindowV4(
-                    start_at=datetime(2022, 6, 1, tzinfo=TZ),
-                    end_at_exclusive=datetime(2022, 7, 1, tzinfo=TZ),
+                    start_at=start,
+                    end_at_exclusive=end,
                 ),
             ),
             metric_definition_versions=metric_refs,
@@ -119,6 +124,60 @@ def _v4():
         frozen_at=output.produced_at,
     )
     return report, output, catalog, plan
+
+
+def test_sales_attachment_fixture_matches_standard_report_and_reopened_xlsx():
+    """Use the same synthetic orders as focused and investigation cases, as a mock monthly source."""
+    import csv
+    from decimal import Decimal
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    from app.tests.test_attachment_sales_report import FIXTURE
+    from app.tests.test_governed_monthly_sales_execution import _compiled, _row
+    from app.tests.test_governed_sales_analysis import _coordinator
+    from app.tests.test_governed_sales_evidence_pipeline import _batch, _payload, _provenance, _run
+
+    start, end = datetime(2026, 7, 1, tzinfo=TZ), datetime(2026, 8, 1, tzinfo=TZ)
+    with FIXTURE.open(encoding="utf-8", newline="") as source:
+        july = [r for r in csv.DictReader(source) if r["sale_date"].startswith("2026-07")]
+    assert [r["order_id"] for r in july] == ["S07", "S08", "S09"]
+    monthly = _row(
+        period_month=start.date(),
+        sales_order_count=Decimal(len(july)),
+        sales_amount_total=sum(Decimal(r["sales_amount_cny"]) for r in july),
+        sales_actual_payable_total=sum(Decimal(r["actual_payable_cny"]) for r in july),
+        locked_sales_order_count=None,
+        locked_sales_amount_total=None,
+        locked_sales_actual_payable_total=None,
+    )
+    compiled = _compiled(period_start=start.date(), period_end_exclusive=end.date())
+    payload = _payload(compiled, _provenance(compiled), rows=(monthly,))
+    analysis_input = _run(*_batch(compiled=compiled, payload=payload)).analysis_input
+    analyzer, _ = _coordinator()
+    output = analyzer.analyze(analysis_input, produced_at=analysis_input.handoff_at)
+    report, _, _, _ = _monthly_snapshot(output, start, end)
+    restored = ReportSnapshotV4.model_validate_json(report.model_dump_json())
+    exported = ReportSnapshotV4ExportService(pdf_renderer=_Pdf()).render_frozen(restored)
+    assert {
+        k.metric_id: Decimal(k.raw_decimal_string) for k in restored.presentation_snapshot.kpis
+    } == {
+        "sales_order_count": Decimal(3),
+        "sales_amount_total": Decimal(2100000),
+        "sales_actual_payable_total": Decimal(2050000),
+    }
+    xlsx = next(a for a in exported.artifacts if a.format == "xlsx")
+    assert xlsx.snapshot_content_hash == report.content_hash
+    workbook = load_workbook(BytesIO(xlsx.content), data_only=True)
+    headers = ("统计周期", "销售订单数", "销售总额", "实际应付金额")
+    details = []
+    for sheet in workbook:
+        rows = iter(sheet.values)
+        for row in rows:
+            if row[:4] == headers:
+                details.append(next(rows)[:4])
+    assert details == [("2026-07-01 至 2026-07-31", 3, 2100000, 2050000)]
 
 
 def test_v4_projection_uses_only_exact_verified_closure_and_all_three_kpis() -> None:

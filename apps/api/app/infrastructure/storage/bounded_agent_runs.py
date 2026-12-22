@@ -63,6 +63,15 @@ class AgentRunStore:
             raise ValueError("agent_run_not_found")
         return self.root / run_id
 
+    def event_journal_hint(self, run_id: str) -> int | None:
+        """Wake readers on append. Only read() validates the committed journal."""
+        with LOCK:
+            try:
+                return (self.path(run_id) / "events.jsonl").stat().st_size
+            except (OSError, ValueError):
+                # Legacy runs have no separate journal. Fall back to a full read.
+                return None
+
     def read(self, run_id):
         with LOCK:
             stored = json.loads((self.path(run_id)/"state.json").read_text(encoding="utf-8"))
@@ -207,26 +216,37 @@ class AgentRunStore:
             self._refresh_summary(folder, state)
             return state
 
-    def bind(self, actor_id, request, lease, *, runner_id=LEGACY_RUNNER):
-        run_runner({"runner_id": runner_id})
-        if not request.client_correlation_id or request.expected_session_revision is None:
-            raise ValueError("agent_request_identity_required")
-        payload = request.model_dump(mode="json")
-        binding = digest(chat_request_binding(request))
-        run_id = _run_id(actor_id, request.session_id, request.client_correlation_id)
-        with LOCK:
-            if (self.path(run_id)/"state.json").exists():
-                state = self.read(run_id)
-                original=type(request).model_validate(state['payload'])
-                if digest(chat_request_binding(original)) != binding:raise ValueError("agent_request_input_conflict")
+    def bind(self, actor_id, request, lease, *, runner_id=LEGACY_RUNNER,
+             recover_active=None, require_new=None):
+        """Run recovery outside LOCK. The new-run policy must be a read-only check."""
+        def bind_locked(*, idle):
+            run_id = _run_id(actor_id, request.session_id, request.client_correlation_id)
+            existing = (self.path(run_id) / "state.json").exists()
+            state = (
+                self.find_for_turn(actor_id, request.session_id, request.client_correlation_id)
+                if existing else None
+            )
+            if state is None and require_new is not None:
+                require_new()
+            run_runner({"runner_id": runner_id})
+            if not request.client_correlation_id or request.expected_session_revision is None:
+                raise ValueError("agent_request_identity_required")
+            binding = digest(chat_request_binding(request))
+            if existing:
+                if state is None:
+                    raise ValueError("agent_request_input_conflict")
+                original = type(request).model_validate(state['payload'])
+                if digest(chat_request_binding(original)) != binding:
+                    raise ValueError("agent_request_input_conflict")
                 return state, False
-            if any(s["status"] in ACTIVE for s in self.list(actor_id,request.session_id)):
+            if not idle and any(s["status"] in ACTIVE for s in self.list(actor_id, request.session_id)):
                 raise ValueError("agent_session_run_in_progress")
             now=time.time()
             state = dict(schema_version="bounded-chat-run.v1", run_id=run_id, actor_id=actor_id,
                          runner_id=runner_id,
                          session_id=request.session_id, correlation_id=request.client_correlation_id,
-                         payload=payload, input_hash=binding, status="accepted", created_at=now, updated_at=now,
+                         payload=request.model_dump(mode="json"), input_hash=binding,
+                         status="accepted", created_at=now, updated_at=now,
                          payload_fields=sorted(request.model_fields_set),
                          # Session ownership lease is not an Agent execution deadline.
                          deadline=None, events=[], attempt=0, attempt_start=0,
@@ -235,6 +255,17 @@ class AgentRunStore:
                          error=None)
             self._write(state)
             return state, True
+
+        if recover_active is not None:
+            with LOCK:
+                active = [s for s in self.list(actor_id, request.session_id) if s["status"] in ACTIVE]
+                if not active:
+                    # Only consume an idle scan while holding the lock that protected it.
+                    return bind_locked(idle=True)
+            # Recovery may touch the session database. Recheck admission after releasing LOCK.
+            recover_active(active)
+        with LOCK:
+            return bind_locked(idle=False)
 
     def reserve_model(self, run_id, *, expected_attempt=None):
         def reserve(state):

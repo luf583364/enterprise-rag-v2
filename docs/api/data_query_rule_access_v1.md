@@ -18,6 +18,8 @@
 
 管理读使用 `authorization.grant.read`，写使用 `authorization.grant.manage`。管理能力不授予业务查询能力。普通目录仅包含来源及规则均获准的项目；未知或无权规则查询返回统一拒绝，不泄露无权来源详情。
 
+LF 月度汇总从逐目标计划执行时，先核验节点与 `AuthorizedScopeGrantV3` 中该目标的授权，再用节点范围绑定 LF 编译器所需的执行凭据。执行凭据保留父授权 hash、节点身份、有效期、行和字段策略，并以该节点唯一获准的来源绑定已发布的数据档案及来源版本。已通过授权的期间查询在 Oracle 结构预检前核对已发布档案中的业务月份范围。超出覆盖期返回 `LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE`，可随执行结果和证据状态携带 `period_coverage`。该诊断仅含请求起止月和档案覆盖起止月，均为闭区间，编码为对应月第一日。执行结果与证据状态的哈希绑定该字段。历史记录与其他错误省略该字段，保留原哈希格式。
+
 ## DTO 与服务
 
 `DataQueryRuleResponse` 包含 `rule_id/source_id/display_name/metric_id/rule_version/definition_hash/enabled/ready/revision/can_execute/reason_code/source_version/data_as_of`。`source_version` 来自精确发布 profile，`data_as_of` 为来源截止时间；metadata 不可用时使用空版本／null 并标未就绪，不猜测。`rule_version` 是发布版本，`revision` 是可变启停版本。`definition_hash` 绑定完整服务端定义、查询版本、指标／来源绑定以及**实际 LF SQL template 与执行 database slot 的 canonical hash**；模板或执行槽位变化可使旧启停定义失效，需要管理员按新定义复核，不发送 SQL、槽位或连接信息。`ready` 表示配置与本地发布资产可用，不证明真实数据库已查询成功。

@@ -58,12 +58,10 @@ function toneLabel(item: DashboardStatusItem): string {
   <main class="overview-dashboard" aria-labelledby="dashboard-title">
     <header class="dashboard-header">
       <div>
-        <div class="eyebrow-row">
-          <span class="eyebrow">SYSTEM OBSERVABILITY</span>
-          <span v-if="preview" class="preview-chip">高保真原型 · 测试数据</span>
+        <div v-if="preview" class="eyebrow-row">
+          <span class="preview-chip">测试数据</span>
         </div>
         <h1 id="dashboard-title">运行总览</h1>
-        <p>先确认基础运行时、观测数据与知识库状态，再处理需要关注的问题。</p>
       </div>
       <div class="refresh-area" aria-label="刷新控制">
         <span class="snapshot-time">最近更新 {{ model.generatedAt }}</span>
@@ -131,7 +129,6 @@ function toneLabel(item: DashboardStatusItem): string {
           <div>
             <span class="section-index">02</span>
             <h2>需关注请求</h2>
-            <p>由拒绝、执行失败或明显慢请求产生</p>
           </div>
           <span class="count-badge">{{ model.attentionRequests.length }}</span>
         </header>
@@ -153,7 +150,6 @@ function toneLabel(item: DashboardStatusItem): string {
           <div>
             <span class="section-index">03</span>
             <h2>待复核 Bad Cases</h2>
-            <p>人工确认后才进入修复与评测闭环</p>
           </div>
           <span class="count-badge">{{ model.badCases.length }}</span>
         </header>
@@ -177,7 +173,7 @@ function toneLabel(item: DashboardStatusItem): string {
           <div>
             <span class="section-index">04</span>
             <h2>路由构成</h2>
-            <p>每个圆点代表区间内 1% 的请求</p>
+            <p>每点占请求量的 1%</p>
           </div>
         </header>
         <RouteWaffle :items="model.routeShare" @select="emit('selectRoute', $event)" />
@@ -188,7 +184,6 @@ function toneLabel(item: DashboardStatusItem): string {
           <div>
             <span class="section-index">05</span>
             <h2>知识库运行明细</h2>
-            <p>当前授权范围内的索引与可检索状态</p>
           </div>
           <BookOpenCheck :size="18" aria-hidden="true" />
         </header>
@@ -211,7 +206,6 @@ function toneLabel(item: DashboardStatusItem): string {
 
     <footer class="dashboard-foot">
       <span>本页共有 {{ attentionCount }} 个可继续处理的事项。</span>
-      <span>状态、时间范围与指标口径均以文字说明，不依赖颜色判断。</span>
     </footer>
   </main>
 </template>

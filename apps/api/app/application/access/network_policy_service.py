@@ -119,9 +119,20 @@ class NetworkPolicyService:
             ) for key, purposes in sorted(recipients.items())),
         )
 
+    def _credential_ready(self, snapshot, connection, verified: set[str]) -> bool:
+        # Scoped to one frozen publication evaluation. Never retain credential material.
+        if connection.connection_id not in verified:
+            if not self.models.secret(snapshot, connection):
+                return False
+            verified.add(connection.connection_id)
+        return True
+
     def _answer_model_options(
-        self, snapshot: PublishedModelSnapshot, method: str, actor: AuthorizationContext
+        self, snapshot: PublishedModelSnapshot, method: str, actor: AuthorizationContext,
+        verified: set[str] | None = None,
     ) -> tuple[AnswerModelOptionV1, ...]:
+        if verified is None:
+            verified = set()
         if not self.conversation_model_selection_enabled():
             return ()
         _, default_model, _ = snapshot.model_binding("answer", method)
@@ -136,7 +147,7 @@ class NetworkPolicyService:
                     continue
                 if destination.network_mode == "connected" and not actor.has_capability("network.external_model.use"):
                     continue
-                if connection.adapter_id != "ollama" and not self.models.secret(snapshot, connection):
+                if connection.adapter_id != "ollama" and not self._credential_ready(snapshot, connection, verified):
                     continue
             except (PurposeModelUnavailable, DestinationDenied, ModelAccessSecretUnavailable, ModelAccessStoreError):
                 continue
@@ -208,8 +219,10 @@ class NetworkPolicyService:
 
     def _method(
         self, snapshot: PublishedModelSnapshot | None, method: str, actor: AuthorizationContext,
-        selected_model: str | None = None,
+        selected_model: str | None = None, *, verified: set[str] | None = None,
     ):
+        if verified is None:
+            verified = set()
         code = None
         recipients, summaries, answer_models = (), (), ()
         if not self.network_modes_enabled():
@@ -241,14 +254,14 @@ class NetworkPolicyService:
                             for item in snapshot.release.connections
                             if item.connection_id == binding.connection_id
                         )
-                        if connection.credential_configured and not self.models.secret(
-                            snapshot, connection
+                        if connection.credential_configured and not self._credential_ready(
+                            snapshot, connection, verified
                         ):
                             raise PurposeModelUnavailable()
                         continue
                     connection, model, _ = snapshot.model_binding(binding.purpose, method, selected_model)
-                    if connection.adapter_id != "ollama" and not self.models.secret(
-                        snapshot, connection
+                    if connection.adapter_id != "ollama" and not self._credential_ready(
+                        snapshot, connection, verified
                     ):
                         raise PurposeModelUnavailable()
                     result.append(
@@ -260,7 +273,7 @@ class NetworkPolicyService:
                         )
                     )
                 summaries = tuple(result)
-                answer_models = self._answer_model_options(snapshot, method, actor)
+                answer_models = self._answer_model_options(snapshot, method, actor, verified)
             except NetworkPolicyError as exc:
                 code = exc.code
             except (
@@ -300,10 +313,11 @@ class NetworkPolicyService:
             snapshot = self.models.freeze() if self.model_access_enabled() else None
         except PurposeModelUnavailable:
             snapshot = None
+        verified: set[str] = set()
         methods = tuple(
             self._method(snapshot, method, actor,
                          binding.answer_model_entry_id if binding and binding.answer_method == method
-                         and self.conversation_model_selection_enabled() else None)
+                         and self.conversation_model_selection_enabled() else None, verified=verified)
             for method in ("intranet", "cloud", "web_search")
         )
         attachment_policy = self._attachment_policy_hint(scope, methods)
@@ -317,6 +331,16 @@ class NetworkPolicyService:
                     attachment_policy = None
             except (PurposeModelUnavailable, DestinationDenied):
                 attachment_policy = None
+        availability = self._availability_payload(
+            actor, auth_session_id, runtime, snapshot, state, methods, attachment_policy,
+            binding.revision if binding else None,
+        )
+        return availability, snapshot, state, binding
+
+    def _availability_payload(
+        self, actor, auth_session_id, runtime, snapshot, state, methods, attachment_policy, binding_revision,
+    ) -> NetworkAvailabilityV1:
+        scope = self._scope(runtime.data_profile_version)
         material = [
             scope.workspace_id,
             runtime.model_dump(mode="json"),
@@ -341,16 +365,12 @@ class NetworkPolicyService:
             ),
             None,
         )
-        return (
-            NetworkAvailabilityV1(
-                availability_revision=revision,
-                default_answer_method=default,
-                methods=methods,
-                network_binding_revision=binding.revision if binding else None,
-                attachment_preauthorization=attachment_policy,
-            ),
-            snapshot,
-            state,
+        return NetworkAvailabilityV1(
+            availability_revision=revision,
+            default_answer_method=default,
+            methods=methods,
+            network_binding_revision=binding_revision,
+            attachment_preauthorization=attachment_policy,
         )
 
     def availability(
@@ -375,7 +395,7 @@ class NetworkPolicyService:
         trace_id: str,
         session_id: str | None = None,
     ) -> tuple[StoredConversationSession, SessionNetworkBindingV1]:
-        availability, snapshot, state = self._availability(actor, auth_session_id, runtime)
+        availability, snapshot, state, _ = self._availability(actor, auth_session_id, runtime)
         if preference.expected_availability_revision != availability.availability_revision:
             raise NetworkPolicyError("network_availability_changed", 409)
         method = next(
@@ -421,8 +441,8 @@ class NetworkPolicyService:
         expected_binding_revision: int,
         request_id: str,
         trace_id: str,
-    ) -> tuple[StoredConversationSession, SessionNetworkBindingV1]:
-        availability, snapshot, state = self._availability(
+    ) -> tuple[StoredConversationSession, SessionNetworkBindingV1, NetworkAvailabilityV1 | None]:
+        availability, snapshot, state, previous = self._availability(
             actor, auth_session_id, runtime, session_id
         )
         if preference.expected_availability_revision != availability.availability_revision:
@@ -439,9 +459,29 @@ class NetworkPolicyService:
         _, recipient_hash = self.models.recipients(
             snapshot, preference.answer_method, selected_model
         )
-        self._identity(actor.actor_id, auth_session_id, actor.authorization_revision)
+        actor, _ = self._identity(actor.actor_id, auth_session_id, actor.authorization_revision)
+        confirmed = None
+        if previous is not None and previous.revision == expected_binding_revision:
+            # A non-default selection changes the named recipients for that method only.
+            # Reset the old method to its default and disclose the newly bound selection.
+            methods = []
+            for item in availability.methods:
+                name = item.answer_method
+                default = next((opt.model_entry_id for opt in item.answer_model_options if opt.is_default), None)
+                old = previous.answer_model_entry_id if name == previous.answer_method else None
+                new = selected_model if name == preference.answer_method else None
+                if (old or default) != (new or default):
+                    item = self._method(snapshot, name, actor, new)
+                methods.append(item)
+            hint = None
+            if preference.answer_method == "cloud":
+                hint = self._attachment_policy_hint(self._scope(runtime.data_profile_version), methods)
+            confirmed = self._availability_payload(
+                actor, auth_session_id, runtime, snapshot, state, tuple(methods), hint,
+                expected_binding_revision + 1,
+            )
         try:
-            return self.store.update_session_binding(
+            record, binding = self.store.update_session_binding(
                 self._scope(runtime.data_profile_version),
                 session_id,
                 actor_id=actor.actor_id,
@@ -457,6 +497,12 @@ class NetworkPolicyService:
             )
         except NetworkPolicyStoreError as exc:
             raise NetworkPolicyError(exc.code, 409) from None
+        if (binding.revision != expected_binding_revision + 1
+                or binding.answer_method != preference.answer_method
+                or binding.answer_model_entry_id != selected_model
+                or binding.recipient_set_hash != recipient_hash):
+            confirmed = None
+        return record, binding, confirmed
 
     def resolve_context(
         self,

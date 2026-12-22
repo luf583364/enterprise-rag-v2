@@ -14,6 +14,7 @@ import type {
   ServerSessionType,
   SessionMemoryCapabilityDTO,
   SessionDTO,
+  SessionNetworkUpdateDTO,
   UpdateSessionNetworkBindingRequest,
 } from "@/types/sessions";
 
@@ -79,7 +80,7 @@ export const sessionsApi = {
     sessionId: string,
     req: UpdateSessionNetworkBindingRequest,
     apiKey?: string,
-  ) => send<SessionDTO>("/api/sessions/" + sessionId + "/network-binding", "PUT", req, apiKey),
+  ) => send<SessionNetworkUpdateDTO>("/api/sessions/" + sessionId + "/network-binding", "PUT", req, apiKey),
   rename: (sessionId: string, req: RenameSessionRequest, apiKey?: string) =>
     send<SessionDTO>(`/api/sessions/${sessionId}`, "PATCH", req, apiKey),
   suggestTitle: (

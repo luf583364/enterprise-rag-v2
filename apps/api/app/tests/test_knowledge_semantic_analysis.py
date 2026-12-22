@@ -60,6 +60,7 @@ def knowledge_input(
     query="普通员工出差住宿标准是多少？",
     extra_envelopes=(),
     file_name=None,
+    scores=(),
 ) -> AnalysisInputV1:
     payload = DocumentExcerptsPayload(
         excerpts=tuple(
@@ -71,6 +72,7 @@ def knowledge_input(
                 file_id=f"policy-{i}",
                 file_name=file_name,
                 page=1,
+                retrieval_score=scores[i] if scores else None,
             )
             for i, text in enumerate(texts or ("普通员工境内出差住宿标准为每晚300元。",))
         )
@@ -158,6 +160,62 @@ def answer(
         },
         ensure_ascii=False,
     )
+
+
+def test_proposal_and_verification_read_same_ranked_passages_and_bind_alias_to_source():
+    value = knowledge_input("Low score.", "High score.", "Tied score.", "No score.",
+                            scores=(0.2, 0.8, 0.8, None))
+    completion = Completion(answer(value, "High score.", ids=["model-evidence-1"]),
+                            supported(["model-evidence-1"]))
+    candidates = KnowledgeQuestionAnswerStrategy(completion).propose(value)
+    verification = ClaimVerifierV2(semantic_verifier=KnowledgeSemanticEntailmentVerifier(completion)).verify(
+        value, candidates,
+    )
+    expected = next(item for item in value.evidence.items if item.candidate.content.text == "High score.")
+    assert candidates.claims[0].evidence_ids == (expected.evidence_id,)
+    assert verification.verified_claims[0].evidence_refs[0].evidence_id == expected.evidence_id
+    assert [request.operation for request in completion.requests] == ["knowledge_answer", "knowledge_verify"]
+    for request in completion.requests:
+        passages = json.loads(request.prompt.split("\n", 1)[1])["EVIDENCE"]
+        assert [row["text"] for row in passages] == ["High score.", "Tied score.", "Low score.", "No score."]
+
+
+def test_shared_reading_guidance_preserves_pre_change_evidence_budget():
+    from app.domain.agent_run.knowledge_answer_draft import KNOWLEDGE_READING_GUIDANCE
+    from app.domain.tokens.estimator import estimate_tokens
+
+    # Measured cost of the original reading instructions under the same estimator.
+    assert estimate_tokens(KNOWLEDGE_READING_GUIDANCE) <= 419
+
+
+def test_shared_relationship_has_distinct_stable_claim_ids_per_subject():
+    from dataclasses import replace
+    from app.application.analysis.knowledge_semantic_analysis import _legacy_knowledge_context
+
+    text = "Facility North supplies power to Facility West."
+    base = _legacy_knowledge_context(
+        knowledge_input(text, query="How are the facilities connected?"),
+        None, allow_business_records=False,
+    )
+    shared = replace(base.items[0], candidate=replace(base.items[0].candidate, subject_refs=("a", "b")))
+
+    def respond(request):
+        data = json.loads(request.prompt.split("\n", 1)[1])
+        return json.dumps({
+            "answer_kind": "direct_answer", "missing_conditions": [],
+            "claims": [{"text": text, "evidence_ids": [data["EVIDENCE"][0]["evidence_id"]],
+                        "risk_level": "high", "subject_id": data["REQUESTED_SUBJECTS"][0]["subject_id"]}],
+        })
+
+    strategy = KnowledgeQuestionAnswerStrategy(Completion(respond, respond, respond))
+    ids = []
+    for sid, label in (("a", "Facility North"), ("b", "Facility West"), ("a", "Facility North")):
+        context = replace(base, subject_labels=((sid, label),), subject_fact=True, items=(shared,))
+        proposal = strategy._propose(context, started=strategy._completion.clock())
+        claim, = proposal.claims
+        assert claim.scope.subject_refs == (sid,) and claim.evidence_ids == (shared.evidence_id,)
+        ids.append(claim.claim_id)
+    assert ids[0] == ids[2] and ids[0] != ids[1]
 
 
 @pytest.mark.parametrize('subject_label', ['Company A', 'manual.docx'])
@@ -367,6 +425,26 @@ def test_review_boundaries_preserve_codes_decimals_and_line_endings():
     assert "".join(parts) == text
 
 
+@pytest.mark.parametrize("boundary,claim,valid", [
+    ("12吨以上", "重量正好12吨，未达到规定的“12吨以上”。", False),
+    ("7.5小时以下", "用时恰好7.5小时，不符合7.5小时以下的要求。", False),
+    ("超过45天", "期限正好45天，满足“超过45天”的条件。", False),
+    ("12吨以上", "重量为12吨，符合12吨以上的要求。", True),
+    ("超过45天", "期限正好45天，不满足“超过45天”的条件。", True),
+    ("12吨以上", "重量为12吨，检测用时未达到12小时。", True),
+])
+def test_numeric_boundary_is_checked_even_if_model_agrees(boundary, claim, valid):
+    value = knowledge_input(f"判定条件为{boundary}。检测要求为12小时。", query="是否达到标准？")
+    ids = [item.evidence_id for item in value.evidence.items]
+    completion = Completion(answer(value, claim), supported(ids, checks=["supported", "applied"]))
+    candidates = KnowledgeQuestionAnswerStrategy(completion).propose(value)
+    result = ClaimVerifierV2(semantic_verifier=KnowledgeSemanticEntailmentVerifier(completion)).verify(
+        value, candidates,
+    )
+    assert bool(result.verified_claims) is valid
+    assert len(completion.requests) == (2 if valid else 1)
+
+
 def test_candidate_number_feedback_uses_cited_fragments_and_preserves_source_title():
     from app.application.analysis.knowledge_semantic_analysis import knowledge_candidate_number_issues
     from app.domain.agent_run.knowledge_answer_draft import KnowledgeGoalDraft
@@ -537,7 +615,7 @@ def test_introduction_uses_bounded_overview_profile():
     assert candidates.outcome == "ready"
     request = completion.requests[0]
     assert request.max_output_tokens == 1536
-    assert "Return at most 3 high-level descriptive claims" in request.prompt
+    assert "Cover the planned overview_points" in request.prompt
     assert "cite only that minimal Evidence item" in request.prompt
 
 
@@ -837,6 +915,10 @@ def test_invented_number_rejected_before_model_verification():
     "text,valid",
     [
         ("《20251222宣传页.docx》记载住宿标准为300元。", True),
+        ("《20251222宣传页》记载住宿标准为300元。", True),
+        ("《20251222宣传页》记载住宿标准为20251222元。", False),
+        ("《20251222宣传页》自2025年起执行。", False),
+        ("《20251223宣传页》记载住宿标准为300元。", False),
         ("20251222宣传页.docx记载住宿标准为300元。", True),
         ("《20251222宣传页.docx》记载住宿标准为900元。", False),
         ("《20251222宣传页.docx》于2025年生效。", False),

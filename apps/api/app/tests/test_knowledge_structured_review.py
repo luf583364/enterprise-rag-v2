@@ -200,6 +200,42 @@ def test_table_citation_closure_refuses_instead_of_exceeding_reference_budget():
         _close_table_citations(("evidence-0",), items)
 
 
+def test_independently_supported_rows_do_not_cite_neighbouring_values():
+    items = _table_items([("doc-1", "table-1", "v1", True)] * 2)
+    for i, (code, strength) in enumerate((("A12X", "3"), ("B16X", "4"))):
+        candidate = items[f"evidence-{i}"].candidate
+        candidate.content = candidate.content.model_copy(update={
+            "text": f"table_title: Data\nheaders: Model / Strength\nrow: Model={code}; Strength={strength}"
+        })
+    assert _close_table_citations(("evidence-0",), items, row_claim=True) == ("evidence-0",)
+    assert _close_table_citations(("evidence-0",), items) == ("evidence-0", "evidence-1")
+
+
+def test_prose_identifying_one_complete_model_and_spec_row_keeps_its_sources():
+    items = _table_items([("doc", "t", "v1", True)] * 3)
+    for i, (model, spec, force) in enumerate((
+        ("A19", "4K", "125"), ("A19", "14K", "115"), ("A19B", "4K", "110")
+    )):
+        candidate = items[f"evidence-{i}"].candidate
+        candidate.content = candidate.content.model_copy(update={
+            "sheet_name": "材料", "row_id": f"r{i + 1}",
+            "text": "table_title: 材料\nheaders: 型号 / 规格 / 载荷 N\n"
+                    f"row: 型号={model}; 规格={spec}; 载荷 N={force}",
+        })
+    claim = "### 材料工作表 A19（4K）\n\n- 载荷：125 N"
+    def close(text, ids=("evidence-0",)):
+        return _close_table_citations(ids, items, claim_text=text)
+
+    assert close(claim) == ("evidence-0",)
+    assert close(claim.replace("A19", "A19B")) == tuple(items)
+    assert close(claim.replace("4K", "14K")) == tuple(items)
+    assert close(claim.replace("4K", "")) == tuple(items)
+    assert close(claim, ("evidence-0", "evidence-1")) == tuple(items)
+    other = items["evidence-1"].candidate
+    other.content = other.content.model_copy(update={"text": other.content.text.replace("14K", "4K")})
+    assert close(claim) == tuple(items)
+
+
 def test_spreadsheet_section_citations_keep_the_data_row_and_its_own_heading():
     items = _table_items([("doc-1", "materials", "v1", True)] * 4)
     prefix = "table_title: Materials\nheaders: Type / Spec / Strength / Modulus\nrow: "

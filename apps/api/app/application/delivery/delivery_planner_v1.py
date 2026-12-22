@@ -5,10 +5,11 @@ from __future__ import annotations
 from collections.abc import Iterable
 from itertools import groupby
 
+from app.application.delivery.knowledge_answer_blocks import is_short_fact, prefer_fact_list
 from app.domain.agent_run.analysis_output import VerifiedDataViewV1
-from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
+from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE, ORDER_MONTHLY_FORMULA
 from app.domain.agent_run.attachment_document_proposal import AttachmentRecordSetV1, attachment_record_from_view
-from app.domain.agent_run.attachment_document_template import document_content
+from app.domain.agent_run.attachment_document_template import AttachmentDocumentContentV2, document_content
 from app.domain.agent_run.attachment_analysis_draft import ATTACHMENT_CITATION_SCOPE_INFO, ATTACHMENT_SELECTED_RANGE_ONLY
 from app.domain.agent_run.claims import VerifiedAnalysisSnapshotV2, VerifiedClaimV2
 from app.domain.agent_run.delivery_v1 import (
@@ -45,6 +46,7 @@ _NON_MATERIAL_PUBLIC_WEB_LIMITATIONS = {
 }
 _PARTIAL_CONTENT_LIMITATIONS = frozenset(
     {
+        "SALES_REPORT_EVIDENCE_LIMITED",
         ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
         ATTACHMENT_SELECTED_RANGE_ONLY,
         'ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE',
@@ -69,6 +71,42 @@ def attachment_summary_parts(text: str) -> tuple[str, str]:
     """Partition an already verified summary; never infer or add document facts."""
     conclusion, _, overview = text.partition("\n\n")
     return conclusion, overview
+
+
+def _attachment_finding_groups(
+    claims: tuple[VerifiedClaimV2, ...],
+    selected: tuple[VerifiedClaimV2, ...],
+    profiles: dict[str, AttachmentDocumentContentV2 | None],
+    *,
+    chat: bool,
+) -> Iterable[tuple[VerifiedClaimV2, ...]]:
+    """Only consecutive, plain facts with the same scope and provenance form a list."""
+    selected_ids = {claim.claim_id for claim in selected}
+
+    def context(claim: VerifiedClaimV2):
+        # An intervening conclusion or recommendation is a boundary, even
+        # though it is projected in a separate section.
+        if claim.claim_id not in selected_ids:
+            return None
+        content = profiles[claim.claim_id]
+        if (
+            chat and claim.statement_kind == "fact" and content and content.slot == "finding"
+            and not (content.title or content.items or content.note) and is_short_fact(content.body)
+        ):
+            return claim.scope, claim.dimension_id, claim.evidence_refs
+        return claim.claim_id
+
+    for key, run in groupby(claims, key=context):
+        if key is None:
+            continue
+        group = tuple(run)
+        # KeyFindingsBlockV1 holds at most 12 items. Never drop the tail of a run.
+        for start in range(0, len(group), 12):
+            batch = group[start:start + 12]
+            if prefer_fact_list(len(batch)):
+                yield batch
+            else:
+                yield from ((claim,) for claim in batch)
 
 
 class DeterministicDeliveryPlannerV1:
@@ -159,7 +197,15 @@ class DeterministicDeliveryPlannerV1:
                     )
                 record_claim_ids[view.data_view_id] = tuple(claim.claim_id for claim in matches)
                 record_views.update((claim.claim_id, view) for claim in matches)
-        if temporary_attachment_source_profile and len(exact_attachment_claims) + len(
+        sales_calculations = {c.calculation_id: c for c in snapshot.calculations
+                              if c.formula_id in {"sales.focused.v1", "sales.investigation.v1", ORDER_MONTHLY_FORMULA}}
+        sales_claims = tuple(claim for claim in claims
+            if claim.statement_kind == "calculation"
+            and claim.verification_reason_code == "ANALYSIS_REGISTERED_CALCULATION_VERIFIED"
+            and (calc := sales_calculations.get(claim.calculation_ref)) is not None
+            and claim.text == calc.result
+            and {item.evidence_id for item in claim.evidence_refs} == set(calc.input_evidence_ids))
+        if temporary_attachment_source_profile and len(sales_claims) + len(exact_attachment_claims) + len(
             semantic_attachment_claims
         ) != len(claims):
             return _result(
@@ -232,23 +278,6 @@ class DeterministicDeliveryPlannerV1:
                 if temporary_attachment_exact_excerpt_profile
                 else "DELIVERY_ATTACHMENT_FINDINGS_VISIBILITY_LIMITED"
             )
-        summary_binding = ContentBindingV1(
-            claim_ids=tuple(item.claim_id for item in claims),
-            data_view_ids=tuple(item.data_view_id for item in views),
-            comparison_matrix_ids=tuple(
-                item.matrix_id
-                for item in sorted(snapshot.comparison_matrices, key=lambda item: item.matrix_id)
-            ),
-            calculation_ids=tuple(
-                item.calculation_id
-                for item in sorted(snapshot.calculations, key=lambda item: item.calculation_id)
-            ),
-            evidence_ids=tuple(sorted(all_evidence)),
-        )
-        if mixed_record_rules:
-            # Values already appear in the exact DB table. Narrative selects
-            # document facts only, without claiming they apply to this order.
-            summary_binding = _claim_binding_from_claims(document_rule_claims)
         if fixed_document:
             for slot in ("conclusion", "overview"):
                 selected = tuple(
@@ -289,16 +318,19 @@ class DeterministicDeliveryPlannerV1:
                     )
         elif (
             not temporary_attachment_exact_excerpt_profile
+            and not sales_claims
             and not mixed_record_rules
             and not inventory_profile
-            and summary_binding.claim_ids
+            and claims
             and not _canonical_table_summary_is_redundant(claims, views)
         ):
             sections.append(
                 _section(
                     "summary",
-                    "相关制度与规则" if mixed_record_rules else "delivery.summary",
-                    summary_binding,
+                    "delivery.answer"
+                    if request.delivery_request.surface == "chat" and len(claims) == 1 and not views
+                    else "delivery.summary",
+                    _claim_binding_from_claims(claims[:summary_limit], preserve_order=True),
                     SummaryOptionsV1(max_claims=summary_limit),
                 )
             )
@@ -312,7 +344,11 @@ class DeterministicDeliveryPlannerV1:
         comparison_views = tuple(item for item in views if item.kind == "comparison_matrix")
         if (record_views or fixed_document) and temporary_attachment_semantic_profile:
             emitted_record_views = set()
-            for claim in finding_claims:
+            for group in _attachment_finding_groups(
+                semantic_attachment_claims, finding_claims, document_profiles,
+                chat=request.delivery_request.surface == "chat",
+            ):
+                claim = group[0]
                 if (record_view := record_views.get(claim.claim_id)) is not None:
                     if record_view.data_view_id in emitted_record_views:
                         continue
@@ -335,8 +371,8 @@ class DeterministicDeliveryPlannerV1:
                         _section(
                             "key_findings",
                             "delivery.answer" if fixed_document else "delivery.attachment_core_findings",
-                            _claim_binding_from_claims((claim,)),
-                            KeyFindingsOptionsV1(max_items=1),
+                            _claim_binding_from_claims(group, preserve_order=True),
+                            KeyFindingsOptionsV1(max_items=len(group)),
                             suffix=claim.claim_id,
                         )
                     )
@@ -475,9 +511,14 @@ class DeterministicDeliveryPlannerV1:
             if temporary_attachment_source_profile
             else all_evidence
         )
+        evidence_order = tuple(sorted(presented_evidence))
+        if temporary_attachment_source_profile and len(sales_claims) == 1:
+            calculation = sales_calculations[sales_claims[0].calculation_ref]
+            if (calculation.formula_id == ORDER_MONTHLY_FORMULA
+                    and set(calculation.input_evidence_ids) == presented_evidence):
+                evidence_order = calculation.input_evidence_ids
         citation_ids = tuple(
-            citation_by_evidence[evidence_id].citation_id
-            for evidence_id in sorted(presented_evidence)
+            citation_by_evidence[evidence_id].citation_id for evidence_id in evidence_order
         )
 
         presentable_limitations = _presentable_limitations(
@@ -536,18 +577,35 @@ class DeterministicDeliveryPlannerV1:
                 _section(
                     "citations",
                     "delivery.citations",
-                    ContentBindingV1(evidence_ids=tuple(sorted(presented_evidence))),
+                    ContentBindingV1(evidence_ids=evidence_order),
                     CitationsOptionsV1(),
                 )
             )
 
         if (not attachment_answer_unavailable
                 and request.delivery_request.surface in {"artifact", "report_preview", "export"}):
+            # A report covers the full result. Mixed record/rule narratives still
+            # select document facts only, without applying them to the DB record.
+            artifact_binding = (
+                _claim_binding_from_claims(document_rule_claims)
+                if mixed_record_rules
+                else ContentBindingV1(
+                    claim_ids=tuple(item.claim_id for item in claims),
+                    data_view_ids=tuple(item.data_view_id for item in views),
+                    comparison_matrix_ids=tuple(
+                        sorted(item.matrix_id for item in snapshot.comparison_matrices)
+                    ),
+                    calculation_ids=tuple(
+                        sorted(item.calculation_id for item in snapshot.calculations)
+                    ),
+                    evidence_ids=tuple(sorted(all_evidence)),
+                )
+            )
             sections.append(
                 _section(
                     "artifact",
                     "delivery.report",
-                    summary_binding,
+                    artifact_binding,
                     ArtifactOptionsV1(),
                 )
             )

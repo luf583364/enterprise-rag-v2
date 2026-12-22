@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { AlertCircle, BarChart3, Database, FileText, ListChecks, ShieldCheck } from "@lucide/vue";
+import { AlertCircle, BarChart3, Database, FileText, ShieldCheck } from "@lucide/vue";
 
 import type { ReportPreviewModel } from "@/api/reportExport";
 
@@ -62,10 +62,10 @@ function promptForTrend(): void {
     </section>
 
     <section class="report-insight-card__interpretation">
-      <header><ShieldCheck :size="16" /><h4>AI 报告解读</h4><span>仅解释冻结快照，不重新计算</span></header>
+      <header><ShieldCheck :size="16" /><h4>AI 报告解读</h4></header>
       <article><span class="report-insight-card__icon"><FileText :size="16" /></span><div><b>本期概览</b><p>{{ preview.executive_summary.narrative }}</p></div><small>E-01</small></article>
       <article><span class="report-insight-card__icon"><BarChart3 :size="16" /></span><div><b>值得关注</b><p>{{ firstLimitation }}</p></div><small>E-02</small></article>
-      <article><span class="report-insight-card__icon"><Database :size="16" /></span><div><b>数据限制</b><p>本报告引用 {{ sourceQueryCount }} 项受治理查询；未授权字段和未冻结数据不会补齐。</p></div><small>E-03</small></article>
+      <article><span class="report-insight-card__icon"><Database :size="16" /></span><div><b>数据限制</b><p>本报告引用 {{ sourceQueryCount }} 项受治理查询</p></div><small>E-03</small></article>
     </section>
 
     <section class="report-insight-card__actions">
@@ -77,7 +77,6 @@ function promptForTrend(): void {
         <button v-if="preview.detail.available" type="button" @click="emit('openDetail')">查看明细</button>
         <button v-if="knowledgeAvailable" type="button" @click="emit('prompt', '请结合已绑定知识库说明本报告涉及的相关产品背景，不能将知识背景当作数据因果结论。')">结合知识库了解相关产品</button>
       </div>
-      <p><ListChecks :size="14" /> 可选项由本次快照内容与您的授权决定。</p>
     </section>
   </section>
 </template>

@@ -164,8 +164,10 @@ def test_comparison_rejects_not_exactly_two_months_and_tampered_results(
         )
 
 
+@pytest.mark.parametrize("compose_chat", [False, True])
 def test_coordinator_selects_comparison_only_for_an_explicit_two_month_request(
     monkeypatch: pytest.MonkeyPatch,
+    compose_chat: bool,
 ) -> None:
     analysis_input = _analysis_input(
         monkeypatch,
@@ -215,8 +217,10 @@ def test_coordinator_selects_comparison_only_for_an_explicit_two_month_request(
         output,
         delivery_request=request,
         citation_catalog=catalog,
+        compose_chat=compose_chat,
     )
     grid = next(item for item in blocks if isinstance(item, MetricGridBlockV2))
+    assert grid.visibility == "primary"
     assert tuple(item.metric_id for item in grid.items) == (
         PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
         PERIOD_PERCENT_CHANGE_FORMULA_ID,

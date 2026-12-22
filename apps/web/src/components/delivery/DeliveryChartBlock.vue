@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import { useChartMetrics } from "./useChartMetrics";
 import type { EChartsCoreOption } from "echarts/core";
 
 import ChartPanel from "@/modules/console/components/ChartPanel.vue";
@@ -11,8 +12,10 @@ const props = defineProps<{ block: AnswerBlockV1; reportMode?: boolean }>();
 const chartBlock = computed(() =>
   props.block.kind === "chart" ? (props.block as ChartBlockV1) : null,
 );
+const { groups, active, selected } = useChartMetrics(() => props.reportMode ? chartBlock.value : null);
 const option = computed<EChartsCoreOption>(() => {
-  const chart = chartBlock.value;
+  const chart = active.value && chartBlock.value
+    ? { ...chartBlock.value, series: active.value.series } : chartBlock.value;
   if (!chart) return {};
   const pie = chart.chart_type === "donut";
   if (pie) {
@@ -37,7 +40,7 @@ const option = computed<EChartsCoreOption>(() => {
   }
   return {
     ...(props.reportMode ? {
-      animationDuration: typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 340,
+      animationDuration: typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches ? 0 : 340,
     } : {}),
     tooltip: { trigger: "axis" },
     legend: { data: chart.series.map(series => businessDisplayLabel(series.label, "受治理指标")), ...(props.reportMode ? { top: 0, right: 0, itemWidth: 12, itemHeight: 6, textStyle: { fontSize: 11 } } : { bottom: 0 }) },
@@ -61,14 +64,21 @@ const option = computed<EChartsCoreOption>(() => {
 
 <template>
   <section v-if="chartBlock" class="chart-block" :aria-describedby="`${block.block_id}-summary`">
+    <div v-if="active" class="chart-metrics" role="group" aria-label="趋势指标" data-copy-omit>
+      <button v-for="group in groups" :key="group.key" type="button"
+        :aria-pressed="group.key === active.key" @click="selected = group.key">
+        {{ businessDisplayLabel(group.label, "指标") }}
+      </button>
+    </div>
     <ChartPanel
+      :key="active?.key"
       :title="businessDisplayLabel(chartBlock.title, '月度趋势')"
       :unit="businessDisplayUnit(chartBlock.unit)"
       :option="option"
       :empty="chartBlock.series.length === 0"
       :height="reportMode ? 230 : 280"
     />
-    <p :id="`${block.block_id}-summary`" class="accessible-summary">
+    <p :id="`${block.block_id}-summary`" class="accessible-summary" :class="{ 'sr-only': reportMode && chartBlock.accessible_summary === '图表数据与可访问表格一致。' }">
       {{ chartBlock.accessible_summary }}
     </p>
   </section>
@@ -79,6 +89,18 @@ const option = computed<EChartsCoreOption>(() => {
   min-width: 0;
 }
 
+.chart-metrics { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 12px; }
+.chart-metrics button {
+  background: transparent;
+  color: var(--c-text-sub);
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 5px 0;
+  cursor: pointer;
+  font: inherit;
+}
+.chart-metrics button[aria-pressed="true"] { color: var(--c-text); border-color: var(--c-brand); font-weight: 600; }
+.chart-metrics button:focus-visible { outline: var(--focus-outline); }
 .accessible-summary {
   margin: 8px 2px 0;
   color: var(--c-text-sub);

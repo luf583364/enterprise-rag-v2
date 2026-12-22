@@ -4,8 +4,11 @@ import DeliveryTableBlock from "./DeliveryTableBlock.vue";
 import DeliveryChartBlock from "./DeliveryChartBlock.vue";
 import DeliveryNarrativeBlock from "./DeliveryNarrativeBlock.vue";
 import DeliveryMetricGridBlock from "./DeliveryMetricGridBlock.vue";
+import { provideChartColumns } from "./useChartMetrics";
+import ReportInlineSummary from "./ReportInlineSummary.vue";
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
-import { businessDisplayLabel } from "./businessDisplay";
+import { isGoalAnswerSummary } from "./blockRegistry";
+import { businessDisplayLabel, disclosureLabel, isReportReceipt } from "./businessDisplay";
 import {
   draftBlockContent,
   type DeliveryDraft,
@@ -17,6 +20,7 @@ import type { SourceCitation } from "@/utils/citationSources";
 import { renderedAnswerText } from "@/utils/copyPlainText";
 import { formatDateTime24 } from "@/utils/dateTime";
 
+provideChartColumns();
 const props = defineProps<{
   draft: DeliveryDraft;
   interrupted?: boolean;
@@ -24,6 +28,13 @@ const props = defineProps<{
   finalView?: AnswerViewModel | null;
   active?: boolean;
 }>();
+const reportSummary = computed(() => {
+  if (props.finalView) return props.finalView.schema_version === "answer-view-model.v2" ? props.finalView.report_summary : null;
+  return props.receiving && !props.interrupted ? props.draft.pendingReportSummary : null;
+});
+const bodyBlocks = computed(() => props.draft.blocks.filter(({ header, body, complete }) =>
+  header.kind !== "citations" && !(reportSummary.value && complete && header.kind === "summary"
+    && !header.headline && isReportReceipt(body, header.citation_ids))));
 const demandOutput = computed(() => props.draft.manifest.capabilities?.some(c =>
   c.capability_id === ATTACHMENT_DEMAND_OUTPUT_CAPABILITY && c.enabled) ?? false);
 const revealSummary = ref(Boolean(props.active));
@@ -36,16 +47,14 @@ function setRevealing(blockId: string, value: boolean): void {
   emit("revealing", revealingBlocks.size > 0);
 }
 const element = ref<HTMLElement | null>(null);
-defineExpose({ copyText: () => renderedAnswerText(element.value, props.draft.manifest.citations) });
+defineExpose({ copyText: () => renderedAnswerText(element.value, {
+  viewId: props.draft.viewModelId,
+  citations: props.draft.manifest.citations,
+  blocks: bodyBlocks.value.map(block => block.header),
+  hasFinalReportSummary: !!props.finalView && !!reportSummary.value,
+}) });
 // Render-only block props; this never constructs or persists a sealed ViewModel.
 const blockProps = (block: DeliveryDraftBlock) => draftBlockContent(block) as AnswerBlockV1;
-function received(block: DeliveryDraftBlock): number {
-  return block.header.kind === "metric_grid"
-    ? block.metrics.length
-    : block.header.kind === "data_table"
-      ? block.rows.length
-      : block.periods.length;
-}
 </script>
 
 <template>
@@ -55,31 +64,38 @@ function received(block: DeliveryDraftBlock): number {
     :aria-busy="receiving"
     :aria-label="receiving ? '正在接收的分析结果' : interrupted ? '未完成的分析结果' : '分析结果'"
   >
+    <ReportInlineSummary v-if="reportSummary" :summary="reportSummary" />
     <component
       :is="block.header.visibility === 'details' ? 'details' : 'section'"
-      v-for="block in draft.blocks.filter((b) => b.header.kind !== 'citations')"
+      v-for="block in bodyBlocks"
       :key="block.header.block_id"
+      :data-copy-block="block.header.block_id"
+      :data-copy-incomplete="!block.complete && !block.whole ? '' : undefined"
       class="delivery-section"
       :class="{ 'document-disclosure': block.header.visibility === 'details' }"
     >
       <summary v-if="block.header.visibility === 'details'">
-        {{ businessDisplayLabel(block.header.label, "查看详情") }}
+        {{ disclosureLabel(block.header) }}
       </summary>
       <template v-if="block.header.kind === 'summary'">
         <DeliveryNarrativeBlock :block="blockProps(block)" :streaming="!block.complete && !interrupted" :reveal-text="Boolean(draft.manifest.view_schema_version !== 'answer-view-model.v2' && revealSummary && !interrupted)" :citations="narrativeCitations" :content-mode="demandOutput" :report-mode="!demandOutput"
+          external-sources
+          :knowledge-answer="isGoalAnswerSummary(draft.viewModelId, block.header)"
           @open-source="emit('openSource', $event)" @revealing="setRevealing(block.header.block_id, $event)" @text-revealed="emit('textRevealed')" />
       </template>
       <DeliveryMetricGridBlock v-else-if="block.header.kind === 'metric_grid'" :block="blockProps(block)" :schema-version="draft.manifest.view_schema_version" :pending-items="block.header.items" :receiving="!block.complete && !interrupted" :interrupted="interrupted && !block.complete" />
       <template v-else-if="block.header.kind === 'data_table'">
-        <p role="status" class="draft-reception">
-          {{ block.complete ? "明细已接收" : interrupted ? "明细未接收完整" : "正在接收明细" }}
-          {{ received(block) }}/{{ block.total }}
+        <p v-if="!block.complete" role="status" class="draft-reception" :data-copy-keep="interrupted ? '' : undefined">
+          {{ interrupted ? "明细未接收完整" : "正在接收明细" }}
+          {{ block.rows.length }}/{{ block.total }}
         </p>
         <DeliveryTableBlock
           :block="blockProps(block)"
+          :citations="draft.manifest.citations"
           :receiving="!block.complete"
           :schema-version="draft.manifest.view_schema_version"
           report-mode
+          @open-source="emit('openSource', $event)"
         />
       </template>
       <template v-else-if="block.header.kind === 'chart'">
@@ -89,12 +105,11 @@ function received(block: DeliveryDraftBlock): number {
             {{ businessDisplayLabel(block.header.title, "数据变化")
             }}<small v-if="block.header.unit"> · {{ block.header.unit }}</small>
           </h3>
-          <p role="status">
+          <p role="status" :data-copy-keep="interrupted ? '' : undefined">
             {{ interrupted ? "图表接收未完成" : "正在接收图表数据" }} {{ block.periods.length }}/{{
               block.total
             }}
           </p>
-          <p data-copy-omit>接收完整后展示图形；已接收数据见下表。</p>
           <div class="period-table">
             <table>
               <thead>
@@ -106,7 +121,8 @@ function received(block: DeliveryDraftBlock): number {
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="(category, index) in block.header.categories" :key="index">
+                <tr v-for="(category, index) in block.header.categories" :key="index"
+                  :data-copy-omit="index >= block.periods.length ? '' : undefined">
                   <th scope="row">{{ category }}</th>
                   <td v-for="series in block.header.series" :key="series.series_id">
                     {{
@@ -125,6 +141,7 @@ function received(block: DeliveryDraftBlock): number {
       <DeliveryNarrativeBlock
         v-else-if="block.whole && block.whole.kind !== 'citations'"
         :block="block.whole"
+        :external-sources="!!finalView"
         :citations="narrativeCitations"
         :content-mode="demandOutput"
         :report-mode="!demandOutput"

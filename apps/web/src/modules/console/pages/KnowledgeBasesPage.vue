@@ -193,7 +193,7 @@ onMounted(loadRuntime);
 
 <template>
   <div class="knowledge-health-page">
-    <ConsolePageHeader crumb="系统治理 / 数据与知识" title="知识库运行健康">
+    <ConsolePageHeader title="知识库运行健康">
       <template #actions>
         <button v-if="canManageKnowledge" type="button" class="primary" @click="goToKnowledgeManagement"><ConsoleIcon name="book" :size="15" /> 新建知识库</button>
         <button v-if="canManageKnowledge" type="button" class="ghost" @click="goToKnowledgeManagement"><ConsoleIcon name="upload" :size="15" /> 导入文档</button>
@@ -214,7 +214,6 @@ onMounted(loadRuntime);
     </section>
     <section v-else-if="pageState === 'empty'" class="state-panel">
       <strong>暂无知识库运行记录</strong>
-      <span>创建知识库并导入文档后，这里会展示真实的检索可用情况。</span>
       <button v-if="canManageKnowledge" type="button" class="primary" @click="goToKnowledgeManagement">新建知识库</button>
     </section>
 
@@ -261,7 +260,7 @@ onMounted(loadRuntime);
               </div>
             </button>
           </div>
-          <div v-if="!filteredKnowledgeBases.length" class="inline-empty">没有符合筛选条件的真实知识库。</div>
+          <div v-if="!filteredKnowledgeBases.length" class="inline-empty">暂无匹配的知识库</div>
           <footer class="list-foot panel-pagination">
             <span>共 {{ filteredKnowledgeBases.length }} 项</span>
             <div class="pager" aria-label="知识库分页">
@@ -364,7 +363,7 @@ onMounted(loadRuntime);
                 </tbody>
               </table>
             </div>
-            <div v-if="!filteredDocuments.length" class="inline-empty">当前筛选下没有真实文档记录。</div>
+            <div v-if="!filteredDocuments.length" class="inline-empty">暂无匹配的文档</div>
             <footer class="list-foot">
               <span>共 {{ filteredDocuments.length }} 项</span>
               <div class="pager" aria-label="文档分页">

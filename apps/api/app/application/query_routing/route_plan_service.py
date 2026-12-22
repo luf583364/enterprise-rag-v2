@@ -18,7 +18,10 @@ from uuid import uuid4
 from dataclasses import replace
 from app.domain.context.query_plan import ATTACHMENT_SELECTION, QueryPlan, SubjectReplySelectionUnavailable
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.domain.agent_run.material_lookup import MaterialPlan
+from app.application.query_routing.material_lookup import route_material
 
 from app.application.query_routing.analysis_directive_service import (
     AnalysisDirectiveService,
@@ -155,6 +158,7 @@ class RoutePlanningResult(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, arbitrary_types_allowed=True)
 
     status: Literal["disabled", "planned", "failed", "clarify"]
+    material: MaterialPlan | None = Field(default=None, exclude_if=lambda v: v is None)
     attachment_shipment: AttachmentShipmentSelection | None = None
     mixed_manifest_hash: str | None = None
     plan: RoutePlanV3 | RoutePlan | None = None
@@ -171,6 +175,11 @@ class RoutePlanningResult(BaseModel):
 
     @model_validator(mode="after")
     def _analysis_directive_matches_decision(self) -> "RoutePlanningResult":
+        if self.material is not None and (
+            self.status != "planned" or any(getattr(self, key) is not None
+                for key in type(self).model_fields if key not in {"status", "material", "reason_codes"})
+        ):
+            raise ValueError("material lookup requires an exclusive single-goal plan")
         if isinstance(self.plan, RoutePlanV3) and (
             type(self.plan) is not RoutePlanV3
             or self.plan.disposition != "reject"
@@ -389,6 +398,7 @@ class RoutePlanService:
         attachment_capability: bool = False,
         attachment_candidate_verification: bool = False,
         _verified_attachment_child: bool = False,
+        material_lookup_available: bool = False,
     ) -> RoutePlanningResult:
         now = self._clock()
         if (continuation is not None and self._clarification is not None
@@ -686,6 +696,11 @@ class RoutePlanService:
                 status="failed",
                 reason_codes=("PENDING_ROUTE_STATE_UNAVAILABLE",),
             )
+        if (material_lookup_available and previous is None and continuation is None
+                and not attachment_capability and not attachment_candidate_verification and not _verified_attachment_child):
+            material = route_material(envelope, packet)
+            if material is not None:
+                return RoutePlanningResult(status="planned", material=material, reason_codes=("MATERIAL_LOOKUP",))
         routed = self._goal_routing.route(packet=packet, envelope=envelope, lineage=lineage,
             **({'attachment_capability': True} if attachment_capability else {}),
             **({'verified_attachment_child': True} if _verified_attachment_child else {}),

@@ -20,7 +20,7 @@ from app.domain.workspace.models import RoutingPreference, WorkspaceRoute
 ROUTER_RULE_VERSION = "workspace-intent-rules-v2"
 FALLBACK_CONFIDENCE_THRESHOLD = 0.80
 
-_ORDER_ID_RE = re.compile(r"\b(?:SM\d{10,}|RD\d{8,16})\b", re.IGNORECASE)
+WORKSPACE_ORDER_ID_RE = re.compile(r"\b(?:SM\d{10,}|RD\d{8,16})\b", re.IGNORECASE)
 _ANALYTICS_TOKENS = (
     "销售额",
     "销售金额",
@@ -61,7 +61,7 @@ _REPORT_TITLE_RE = re.compile(
     re.IGNORECASE,
 )
 _REPORT_TOKENS = ("月报", "周报", "季报", "年报", "报表", "报告", "report")
-_REPORT_ACTION_TOKENS = ("生成", "制作", "编制", "导出", "出具", "做一份", "整理成")
+REPORT_ACTION_TOKENS = ("生成", "制作", "编制", "导出", "出具", "做一份", "整理成")
 _REPORT_DOCUMENT_TOKENS = (
     "内容",
     "总结",
@@ -106,7 +106,7 @@ class WorkspaceSignalPolicy:
     knowledge_tokens: tuple[str, ...] = _KNOWLEDGE_TOKENS
     time_tokens: tuple[str, ...] = _TIME_TOKENS
     report_tokens: tuple[str, ...] = _REPORT_TOKENS
-    report_action_tokens: tuple[str, ...] = _REPORT_ACTION_TOKENS
+    report_action_tokens: tuple[str, ...] = REPORT_ACTION_TOKENS
     report_document_tokens: tuple[str, ...] = _REPORT_DOCUMENT_TOKENS
     hybrid_connectors: tuple[str, ...] = _HYBRID_CONNECTORS
     general_dialogue_tokens: tuple[str, ...] = _GENERAL_DIALOGUE_TOKENS
@@ -237,7 +237,7 @@ class WorkspaceIntentRouter:
 
 
 def _analytics_reasons(query: str, signals: WorkspaceSignalPolicy) -> list[str]:
-    if _ORDER_ID_RE.search(query):
+    if WORKSPACE_ORDER_ID_RE.search(query):
         return ["BUSINESS_IDENTIFIER_SIGNAL"]
     if _has_report_token(query, signals) and any(
         token in query for token in signals.report_action_tokens

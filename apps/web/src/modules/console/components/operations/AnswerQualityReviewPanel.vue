@@ -31,7 +31,6 @@ function statusLabel(value: QualityCheckStatus): string {
         <div>
 
           <h2>证据与核验</h2>
-          <p>查看已记录的回答检查、证据与引用；检查通过不等于事实全部正确。</p>
         </div>
         <StatusBadge :tone="verdictTone">{{ verdictLabels[review.quality.verdict] }}</StatusBadge>
       </header>

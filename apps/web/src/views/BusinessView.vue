@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref } from "vue";
-import { ArrowUp, DatabaseZap, Sparkles } from "@lucide/vue";
+import { ArrowUp, Sparkles } from "@lucide/vue";
 
 import AnalysisMessageCard from "@/components/business/AnalysisMessageCard.vue";
 import AnalyticsEmptyState from "@/components/business/AnalyticsEmptyState.vue";
@@ -67,9 +67,7 @@ onBeforeUnmount(() => {
   <main class="business-page">
     <header class="business-hero">
       <div class="business-hero__copy">
-        <p class="business-hero__eyebrow"><DatabaseZap :size="15" /> BUSINESS WORKSPACE</p>
-        <h1>把业务数据，变成可核验的回答</h1>
-        <p>面向销售事实的描述性分析。每个数字来自受治理查询，并保留数据截止时间与来源。</p>
+        <h1>业务分析</h1>
       </div>
       <nav aria-label="工作区导航">
         <RouterLink to="/dialogue">智能对话</RouterLink>

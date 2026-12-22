@@ -29,12 +29,9 @@ describe("ChatContainer", () => {
       const html = await renderToString(createSSRApp({ render: () => h(ChatContainer, {
         messages, showConversationNavigator: true,
       }) }).use(createPinia()));
-      const grouped = act === "clarify" || act === "follow_up";
-      expect(html).toMatch(new RegExp(`class="directory-count"[^>]*>${grouped ? 1 : 2}<`));
-      expect(html).toContain('aria-expanded="false"');
-      expect(html).not.toContain('class="conversation-navigator__entry');
-      expect(html).toContain("上个月");
-      expect(html).toContain("查询 T03 订单");
+      const continuation = act === "clarify" || act === "follow_up";
+      expect(html).toContain(`aria-label="${continuation ? "补充条件：" : ""}上个月"`);
+      expect(html).toContain('aria-label="查询 T03 订单"');
     },
   );
   it("opens a conversation and a switched message source at the latest message", () => {
@@ -46,7 +43,7 @@ describe("ChatContainer", () => {
     expect(source).toContain("scrollContainer.scrollTo({ top: scrollContainer.scrollHeight, behavior });");
   });
 
-  it("keeps the opt-in directory collapsed while showing the question count", async () => {
+  it("renders one short navigation mark per question only when enabled", async () => {
     const messages = Array.from({ length: 32 }, (_, index) => ({
       id: `u-${index}`, role: "user" as const, status: "complete" as const,
       content: `Question ${index + 1}`, citations: [], createdAt: "2026-10-14T00:00:00Z",
@@ -60,10 +57,9 @@ describe("ChatContainer", () => {
       render: () => h(ChatContainer, { messages, showConversationNavigator: enabled }),
     }).use(createPinia()));
     const html = await render(true);
-    expect(html).toContain('class="directory-toggle"');
-    expect(html).toMatch(/class="directory-count"[^>]*>32</);
-    expect(html).toContain('aria-expanded="false"');
-    expect(html).not.toContain('class="conversation-navigator__entry');
-    expect(await render(false)).not.toContain('class="directory-toggle"');
+    expect(html).toContain('aria-label="对话目录"');
+    expect(html.match(/class="conversation-navigator__entry"/g)).toHaveLength(32);
+    expect(html).not.toContain('class="conversation-navigator__preview"');
+    expect(await render(false)).not.toContain('aria-label="对话目录"');
   });
 });

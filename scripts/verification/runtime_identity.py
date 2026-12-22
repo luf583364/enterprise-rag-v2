@@ -6,6 +6,7 @@ import argparse
 import hashlib
 from html.parser import HTMLParser
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -140,11 +141,60 @@ def capture(identity_path: Path, web_origin: str | None = None) -> dict:
     return identity
 
 
+class StartupIdentityUnavailable(ValueError):
+    """No verifiable local record, e.g. a worker started directly by uvicorn."""
+
+
+def verify_local_source(port: int, identity_file: Path | None = None) -> dict:
+    """Compare the live dev worker's startup module digests with this checkout."""
+    if identity_file is None and os.environ.get("V2_RUNTIME_IDENTITY_FILE"):
+        identity_file = Path(os.environ["V2_RUNTIME_IDENTITY_FILE"])
+    candidates = [identity_file] if identity_file else []
+    if not candidates and os.environ.get("LOCALAPPDATA"):
+        directory = Path(os.environ["LOCALAPPDATA"]) / "enterprise-rag-v2/runtime-identities"
+        candidates = sorted(directory.glob("api-*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in candidates:
+        try:
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            process = saved["process"]
+            if saved["api_port"] != port or process_start(process["pid"])[0] != process["creation_token"]:
+                continue
+            identity = capture(path)
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError, OverflowError):
+            continue  # Startup records outlive workers; only a verified live listener qualifies.
+        if identity["api_port"] != port or identity["process"] != process:
+            continue
+        root = ROOT / "apps/api/app"
+        modules = identity.get("startup_loaded_app_modules", {})
+        if "app.main" not in modules:
+            break
+        for module in modules.values():
+            source = Path(module["path"]).resolve()
+            if not source.is_relative_to(root):
+                raise ValueError("监听进程来自其他运行目录，无法确认当前工作区代码已生效。")
+            if (not source.is_file()
+                    or hashlib.sha256(source.read_bytes()).hexdigest() != module["file_sha256_at_startup"]):
+                raise ValueError("后端启动后源码已发生变化，请先运行 .\\start-dev.ps1 -RestartApi 再复测。")
+        return {"pid": process["pid"], "build_id": identity["build_id"], "checked_modules": len(modules)}
+    raise StartupIdentityUnavailable("找不到匹配当前监听进程的启动记录，请检查端口和 V2_RUNTIME_IDENTITY_FILE。")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--identity-file", required=True, type=Path)
+    parser.add_argument("--identity-file", type=Path)
     parser.add_argument("--web-origin")
+    parser.add_argument("--check-local-source", type=int, metavar="PORT")
     args = parser.parse_args()
+    if args.check_local_source is not None:
+        if args.web_origin or not 1 <= args.check_local_source <= 65535:
+            parser.error("local source verification requires a port and no web origin")
+        try:
+            print(json.dumps(verify_local_source(args.check_local_source, args.identity_file)))
+        except ValueError as error:
+            parser.exit(1, f"{error}\n")
+        sys.exit(0)
+    if not args.identity_file:
+        parser.error("--identity-file is required for capture")
     try:
         print(json.dumps(capture(args.identity_file, args.web_origin), indent=2))
     except (OSError, subprocess.SubprocessError, ValueError, KeyError, TypeError) as error:

@@ -1,15 +1,11 @@
 <script setup lang="ts">
-defineProps<{ crumb?: string; title: string; subtitle?: string }>();
+defineProps<{ title: string }>();
 </script>
 
 <template>
   <header class="page-header">
     <div class="row">
-      <div class="titles">
-        <span v-if="crumb" class="crumb">{{ crumb }}</span>
-        <h1>{{ title }}</h1>
-        <p v-if="subtitle" class="subtitle">{{ subtitle }}</p>
-      </div>
+      <h1>{{ title }}</h1>
       <div class="actions"><slot name="actions" /></div>
     </div>
   </header>
@@ -21,19 +17,10 @@ defineProps<{ crumb?: string; title: string; subtitle?: string }>();
 }
 .row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 18px;
-}
-.titles {
-  display: grid;
-  flex: 1 1 320px;
-  gap: 8px;
-  min-width: 0;
-}
-.crumb {
-  color: var(--console-text-muted);
-  font-size: var(--text-label);
 }
 h1 {
   margin: 0;
@@ -42,13 +29,6 @@ h1 {
   font-weight: var(--weight-semibold);
   line-height: 1.2;
   color: var(--console-text-primary);
-}
-.subtitle {
-  max-width: 980px;
-  margin: 0;
-  color: var(--console-text-secondary);
-  font-size: var(--text-body);
-  line-height: 1.6;
 }
 .actions {
   display: flex;

@@ -13,7 +13,7 @@ vi.mock("@/api/identity", async (load) => ({ ...await load<typeof import("@/api/
 
 interface State {
   selected: Ref<string>; subjectType: Ref<"USER" | "DEPARTMENT">; subjectId: Ref<string>;
-  reason: Ref<string>; until: Ref<string>; error: Ref<string>; notice: Ref<string>;
+  reason: Ref<string>; customReason: Ref<string>; validity: Ref<string>; until: Ref<string>; error: Ref<string>; notice: Ref<string>;
   grants: Ref<DatabaseGrant[]>; loading: Ref<boolean>; canSave: Ref<boolean>; saving: Ref<boolean>;
   loadGrants: () => Promise<void>; saveGrant: () => Promise<void>; revoke: (grant: DatabaseGrant) => Promise<void>;
 }
@@ -57,7 +57,7 @@ describe("database authorization controls", () => {
   it("keeps read-only accounts from submitting either mutation", async () => {
     mocks.capabilities.delete("authorization.grant.manage");
     const state = await panel();
-    state.subjectId.value = "person-1"; state.reason.value = "合法原因";
+    state.subjectId.value = "person-1"; state.reason.value = "日常业务查询";
     await state.saveGrant(); await state.revoke(record());
     expect(databaseAccessApi.grant).not.toHaveBeenCalled();
     expect(databaseAccessApi.revoke).not.toHaveBeenCalled();
@@ -80,18 +80,40 @@ describe("database authorization controls", () => {
   it("requires a future personal expiry and sends an exact source with ISO time", async () => {
     const state = await panel();
     state.subjectType.value = "USER"; await nextTick();
-    state.subjectId.value = "person-1"; state.reason.value = " 查询销售订单 ";
+    state.subjectId.value = "person-1"; state.reason.value = "日常业务查询";
     expect(state.canSave.value).toBe(false);
     await state.saveGrant(); expect(databaseAccessApi.grant).not.toHaveBeenCalled();
-    state.until.value = "2001-01-01T12:00";
-    await state.saveGrant(); expect(state.error.value).toContain("未来");
-    state.until.value = "2099-01-01T12:00";
+    state.validity.value = "custom";
+    state.until.value = "2099-02-30 12:00";
+    await state.saveGrant(); expect(state.error.value).toContain("有效的本地日期");
+    state.until.value = "2001-01-01 12:00";
+    await state.saveGrant(); expect(state.error.value).toContain("晚于当前时间");
+    expect(databaseAccessApi.grant).not.toHaveBeenCalled();
+    state.until.value = "2099-01-01 12:00";
     await state.saveGrant();
     expect(databaseAccessApi.grant).toHaveBeenCalledWith("sales_db", {
-      subject_type: "USER", subject_id: "person-1", grant_reason: "查询销售订单",
+      subject_type: "USER", subject_id: "person-1", grant_reason: "日常业务查询",
       valid_until: new Date("2099-01-01T12:00").toISOString(),
     });
     expect(state.notice.value).toContain("查询授权已保存");
+  });
+
+  it("keeps open-ended grants department-only and starts a preset at save time", async () => {
+    const state = await panel();
+    state.subjectId.value = "department-1"; state.reason.value = "经营报表分析";
+    await state.saveGrant();
+    expect(databaseAccessApi.grant).toHaveBeenCalledWith("sales_db", expect.objectContaining({ valid_until: null }));
+    state.subjectType.value = "USER"; await nextTick();
+    state.subjectId.value = "person-1"; state.validity.value = "unlimited";
+    expect(state.canSave.value).toBe(false);
+    state.validity.value = "7";
+    const now = vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-29T02:15:00Z"));
+    try {
+      await state.saveGrant();
+      expect(databaseAccessApi.grant).toHaveBeenLastCalledWith("sales_db", expect.objectContaining({
+        subject_type: "USER", valid_until: "2027-01-05T02:15:00.000Z",
+      }));
+    } finally { now.mockRestore(); }
   });
 
   it("rejects a stale row from another source and preserves revision on revoke", async () => {
@@ -101,6 +123,21 @@ describe("database authorization controls", () => {
     await state.revoke(record("sales_db", 9));
     expect(databaseAccessApi.revoke).toHaveBeenCalledWith("sales_db", expect.objectContaining({ revision: 9 }));
     expect(state.notice.value).toContain("已撤销");
+  });
+
+  it("requires a reason and submits only the currently selected purpose", async () => {
+    const state = await panel();
+    state.subjectId.value = "department-1";
+    await state.saveGrant();
+    state.reason.value = "other"; state.customReason.value = " 核对 ";
+    await state.saveGrant();
+    expect(databaseAccessApi.grant).not.toHaveBeenCalled();
+    state.customReason.value = " 核对季度运费 ";
+    await state.saveGrant();
+    expect(databaseAccessApi.grant).toHaveBeenLastCalledWith("sales_db", expect.objectContaining({ grant_reason: "核对季度运费" }));
+    state.reason.value = "审计检查";
+    await state.saveGrant();
+    expect(databaseAccessApi.grant).toHaveBeenLastCalledWith("sales_db", expect.objectContaining({ grant_reason: "审计检查" }));
   });
 
   it("refreshes after a CAS conflict without retrying the revoked old version", async () => {
@@ -116,7 +153,7 @@ describe("database authorization controls", () => {
   it("keeps disabled sources readable and revocable but refuses new grants", async () => {
     vi.mocked(databaseAccessApi.sources).mockResolvedValue([{ source_id: "sales_db", display_name: "销售", status: "disabled", source_kind: "query_connection", capabilities: ["governed_database_lookup"] }]);
     const state = await panel();
-    state.subjectId.value = "department-1"; state.reason.value = "部门查询授权";
+    state.subjectId.value = "department-1"; state.reason.value = "日常业务查询";
     await state.saveGrant();
     expect(databaseAccessApi.grants).toHaveBeenCalledWith("sales_db");
     expect(databaseAccessApi.grant).not.toHaveBeenCalled();

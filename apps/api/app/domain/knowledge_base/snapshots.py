@@ -30,6 +30,8 @@ class KnowledgeBaseSnapshotRef(ContractModel):
     profile_index_version_id: ContractId
     release_manifest_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     captured_row_version: int = Field(ge=0)
+    # Freeze exclusions for this request. Never add a restored file during replay.
+    excluded_document_ids: tuple[ContractId, ...] = Field(default=(), exclude_if=lambda ids: not ids)
 
     @property
     def ref_hash(self) -> str:

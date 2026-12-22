@@ -115,6 +115,32 @@ def test_edit_after_bare_metric_keeps_original_user_time_and_never_uses_answer_f
     assert all(token not in packet.effective_query for token in ("2025年", "2030年", "9000"))
 
 
+@pytest.mark.parametrize(("original_period", "period", "metric"), [
+    ("2019年", "2019年整年", "销售额"),
+    ("2023年7月份", "2024年全年", "销售订单数"),
+    ("2023年全年", "2024年第三季度", "实际应付金额"),
+])
+def test_period_reply_after_an_unsuccessful_query_retains_user_metric(original_period, period, metric):
+    from app.domain.agent_run.models import AgentRunEnvelope
+    from app.domain.context.tool import ConversationContextTool
+    from app.schemas.chat import ChatTurn
+
+    history = [
+        ChatTurn(role="user", content=f"{original_period}华东的销售数据是多少？"),
+        ChatTurn(role="assistant", content="请确认指标。"),
+        ChatTurn(role="user", content=metric),
+        ChatTurn(role="assistant", content="该时段无法查询，数据始于2030年。"),
+    ]
+    packet = ConversationContextTool().build_packet(
+        full_history=history, envelope=AgentRunEnvelope(raw_query=period, workspace_mode="auto",
+                                                        request_id="period", session_id=None),
+    )
+    assert packet.query_plan.action == "rewrite"
+    assert packet.effective_query == f"{period}华东的销售数据是多少？；本次指标：{metric}"
+    assert [turn.content for turn in packet.selected_turns if turn.role == "user"] == [history[0].content, metric]
+    assert packet.query_plan.rule_hit == "explicit_condition_edit"
+
+
 def test_explanation_after_condition_edit_retains_dependency_chain_in_memory():
     from app.domain.context.working_memory import select_working_memory
     from app.schemas.chat import ChatTurn

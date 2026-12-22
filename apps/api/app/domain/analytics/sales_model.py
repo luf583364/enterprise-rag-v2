@@ -346,6 +346,7 @@ class DimensionDefinitionV2(ContractModel):
     normalization: Literal["exact", "registered_normalization"]
     semantic_role: Literal[
         "sales_customer",
+        "customer_sales_region",
         "logistics_customer",
         "product",
         "seller",
@@ -382,6 +383,7 @@ class DimensionDefinitionV2(ContractModel):
             raise ValueError("dimension fact grain must match its canonical source entity")
         expected_source = {
             "sales_customer": "sales_order",
+            "customer_sales_region": "sales_order",
             "logistics_customer": "logistics_shipment",
         }.get(self.semantic_role)
         if expected_source is not None and self.source_entity != expected_source:

@@ -79,6 +79,7 @@ from app.schemas.sessions import (
     MessageDTO,
     RenameSessionRequest,
     SessionDTO,
+    SessionNetworkUpdateDTO,
     SessionMemoryCapabilityDTO,
     SessionType,
     UpdateSessionNetworkBindingRequest,
@@ -440,7 +441,7 @@ def rename_session(
     return _to_session_dto(_run(lambda: service.rename_session(session_id, req.title)))
 
 
-@router.put("/{session_id}/network-binding", response_model=SessionDTO)
+@router.put("/{session_id}/network-binding", response_model=SessionNetworkUpdateDTO)
 def update_session_network_binding(
     session_id: str,
     req: UpdateSessionNetworkBindingRequest,
@@ -448,7 +449,7 @@ def update_session_network_binding(
     settings: Settings = Depends(get_settings),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(resolve_session_principal),
-) -> SessionDTO:
+) -> SessionNetworkUpdateDTO:
     try:
         if not (settings.flags.network_modes_v1 and settings.flags.model_access_v1):
             raise NetworkPolicyError("network_modes_unavailable", 503)
@@ -459,7 +460,7 @@ def update_session_network_binding(
         actor = get_identity_service(settings).authorization.resolve(principal)
         runtime = network_runtime(container, principal, actor)
         request_id = uuid4().hex
-        record, binding = network_control_service(
+        record, binding, availability = network_control_service(
             request, settings, container
         ).update_session_binding(
             req.network_preference,
@@ -471,7 +472,11 @@ def update_session_network_binding(
             request_id=request_id,
             trace_id=request_id,
         )
-        return _to_session_dto(record).model_copy(update={"network_binding": binding})
+        return SessionNetworkUpdateDTO(
+            **_to_session_dto(record).model_dump(exclude={"network_binding"}),
+            network_binding=binding,
+            network_availability=availability,
+        )
     except (NetworkPolicyError, ModelAccessError) as exc:
         raise HTTPException(exc.status, detail={"code": exc.code}) from None
     except (SQLAlchemyError, ModelAccessStoreError, ModelAccessSecretUnavailable):

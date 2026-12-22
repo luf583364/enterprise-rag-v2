@@ -266,6 +266,66 @@ def test_explicit_attachment_request_isolates_attachment_derived_history(chat):
     assert selected.input_sources == (model_sources.user_source,)
 
 
+@pytest.mark.parametrize("chat", ["请继续读取上一段对话里上传的临时附件，核对第二行发货日期。"], indirect=True)
+@pytest.mark.parametrize("has_history", [False, True])
+def test_foreign_conversation_file_requests_reupload_without_model_or_history(chat, has_history):
+    from app.tests.test_route_clarification_diagnostics import _runtime
+
+    query = chat.prepared.request.message
+    current = complete(chat, collector(chat), text=query) if has_history else chat.prepared
+    tracker = collector(chat, current)
+    assert tracker.select_history(SimpleNamespace(
+        requires_history=lambda _: pytest.fail("must not ask a model to select history")
+    )) == []
+    assert tracker.base.input_sources == (tracker.user_source,)
+    plan = tracker.query_plan_override
+    assert plan.action == "clarify" and plan.history_scope == "none"
+    service, model, _, _, envelope, packet = _runtime(query)
+    result = service.plan(packet=packet.model_copy(update={"query_plan": plan}), envelope=envelope)
+    assert result.status == "planned" and result.plan.disposition == "clarify"
+    assert result.grant is None and not model.calls
+    notice = result.plan.clarification.safe_question
+    assert "重新上传" in notice and "当前" in notice
+
+
+@pytest.mark.parametrize("chat", ["只用这份附件，2024年9月销售额是多少万元？"], indirect=True)
+@pytest.mark.parametrize("change", ["valid", "stale_user", "partial", "other_session", "same_file"])
+def test_replacement_only_carries_user_conditions_as_governed_source(chat, change):
+    h = chat
+    binding = h.attachments.resolve(
+        actor_id=h.actor.actor_id, session_id=h.context.conversation_session_id,
+        attachment_refs=("att-1",),
+    ).manifest_bindings[0]
+    current = complete(h, collector(h), text="请只按这次新上传的版本重新算同一个月。")
+    prior, reply = current.history_messages
+    ref = binding.attachment_ref if change == "same_file" else "att-old"
+    prior = replace(prior, structured_result={"blocks": [
+        {"kind": "attachments", "payload": {"attachment_refs": [ref]}},
+    ]})
+    if change == "stale_user":
+        prior = replace(prior, content=prior.content.replace("9月", "8月"))
+    if change == "other_session":
+        prior = replace(prior, session_id="other")
+    reply = replace(reply, structured_result={**reply.structured_result, "answer_view_model": {
+        "status": "partial" if change == "partial" else "ready",
+        "citations": [{"source_type": "temporary_attachment", "file_id": ref}],
+    }})
+    prepared = replace(current, request=current.request.model_copy(update={"attachment_refs": ["att-1"]}),
+                       history_messages=(prior, reply))
+    tracker = collector(h, prepared, attachments=(binding,))
+    assert tracker.select_history(None) == [] and tracker.safe_history == []
+    plan = tracker.query_plan_override
+    selected = tracker.for_model("attachment_analysis", None)
+    assert not selected.attachment_bindings
+    if change == "valid":
+        assert plan.action == "rewrite"
+        assert plan.effective_query == "只按本次新上传的附件，重新计算2024年9月的销售额是多少万元？"
+        assert selected.input_sources == (message_source(prior), tracker.user_source)
+    else:
+        assert plan.action == "clarify"
+        assert selected.input_sources == (tracker.user_source,)
+
+
 @pytest.mark.parametrize('query', ['把上面的行动建议整理成一个 Excel 行动清单',
     '回到上面对《视频总结.docx》的完整分析，把其中的可执行原文方法和补充建议一并整理成 Excel 行动清单。'])
 def test_inherited_attachment_preserves_verified_answer_for_output_transform(chat, query):
@@ -1380,7 +1440,7 @@ def test_same_request_id_foreign_actor_bundle_is_rejected(chat, monkeypatch):
         selected.for_model("answer", None)
 
 
-@pytest.mark.parametrize("purpose", ["knowledge_base_rerank", "knowledge_base_profile"])
+@pytest.mark.parametrize("purpose", ["knowledge_base_rerank", "knowledge_base_profile", "document_topics"])
 def test_profile_purposes_remain_explicitly_unavailable_without_profile_lineage(chat, purpose):
     with pytest.raises(NetworkPolicyError, match="source_lineage_unresolved"):
         collector(chat).for_model(purpose, None)

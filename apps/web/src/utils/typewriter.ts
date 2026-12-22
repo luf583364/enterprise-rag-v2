@@ -9,6 +9,8 @@ export interface TypewriterHandle {
 export interface TypewriterOptions {
   charsPerTick?: number;
   intervalMs?: number;
+  /** Short deltas appear one character at a time. Bursts catch up in bounded steps. */
+  adaptive?: boolean;
 }
 
 const DEFAULT_CHARS_PER_TICK = 3;
@@ -50,8 +52,9 @@ export function createTypewriter(
       return;
     }
     // Never reveal half of a UTF-16 surrogate pair (for example an emoji).
-    const last = queue.charCodeAt(charsPerTick - 1);
-    const end = last >= 0xd800 && last <= 0xdbff ? charsPerTick + 1 : charsPerTick;
+    const count = options.adaptive ? Math.min(charsPerTick, Math.ceil(queue.length / 38)) : charsPerTick;
+    const last = queue.charCodeAt(count - 1);
+    const end = last >= 0xd800 && last <= 0xdbff ? count + 1 : count;
     const next = queue.slice(0, end);
     queue = queue.slice(end);
     onReveal(next);

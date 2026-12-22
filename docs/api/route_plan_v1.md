@@ -94,6 +94,7 @@ GoalSpec
 |- goal_type
 |- objective
 |- standalone_query
+|- attachment_order_question? (attachment-order-question.v1)
 |- entity_refs[]
 |- resolved_slot_refs[]
 |- evidence_requirements[]
@@ -101,6 +102,196 @@ GoalSpec
 |- confidence
 `- reason_codes[]
 ```
+
+### Optional order calculation intent
+
+Only the standalone, single-file full-text attachment goal can bind this
+internal field, mutually exclusive with `attachment_sales_question`. It is
+omitted when absent. Older plans without it remain readable. Routing checks
+the full server-selected question. The proposal grants no authority. A
+validated replacement uses the P6 projection and ignores the hint.
+
+With the existing order calculation switch and a selected attachment, both
+V2 prompts advertise the same optional internal `order_intent` shape.
+In native single-attachment semantic task classification the first decision
+is the source, encoded by the existing `goal_type`. The model sees the
+intersection of registered goals with full attachment analysis, targeted
+attachment lookup and an independent shipment lookup paired with attachment
+analysis. The requested operation (including comparison) does not change
+the selected source. Other sources, cancellation and uncertainty keep their
+unmapped dispositions. All original spans, delivery constraints, protected
+slots and server-side checks still apply. This catalog projection has no
+authority to move a refused request to a different source. Other contexts
+keep their existing semantic menu.
+
+Only the compact selected-attachment prompt may ask a single native attachment
+requirement to refer to the entire user input with `span="whole_input"`.
+The input adapter expands this explicit marker to the full Unicode range
+before validating the existing task candidate. The marker never refers to
+file content. Multiple requirements, shared constraints, a different goal,
+a disabled switch or an ordinary query cannot use it. Numeric spans, including
+out-of-range spans, still go through the existing checks. No invalid offset
+is clamped and no missing condition is synthesized. The executable contract
+continues to carry validated numeric boundaries.
+
+Routing splits the original question at supported operand boundaries.
+All intervening text, punctuation and whitespace stay in order. The server
+alone supplies the indexed fragments and marks recognized operand types as
+hints. Both passes must classify the remaining text, including potential row
+restrictions. A comparison verb must not absorb its target month. A verb
+without a verified comparison basis cannot turn into a sum.
+At most 512 original characters and
+32 nonempty fragments are eligible. Joining them must recover the input exactly.
+
+* `row_scope` is `all`, `filtered`, `uncertain` or `unsupported`.
+* `roles` has exactly one label per fragment in order. Labels are `period`,
+  `metric`, `mom`, `yoy`, `unit`, `source`, `request` and `condition`.
+  An all-row projection needs one target and one measure. Each comparison
+  can occur once. A condition blocks that projection.
+* Both current prompts require a closed `semantics` object with `source`
+  (selected_attachment or other), `measure` (sales_amount_cny or other),
+  `operation` (sum, compare or other), and two arrays `filters` and
+  `unresolved`. Each entry references an original fragment by one-based
+  integer index. A filtered request must identify the condition fragments.
+  Neither a condition, a filter nor an unresolved requirement may enter
+  whole-file calculation. Missing semantics on all-row role arrays requires
+  clarification. The older verbatim response cannot supply this proof.
+* Routing reconstructs the proposal from original slices. It binds a single
+  measure and target, verifies the stated calendar period and each comparison
+  independently, and rejects additional operands or conflicting values.
+  Independent scope evidence is mandatory. If the original input alone
+  projects to identical complete calculation terms without any model hint,
+  those terms suffice. The parser cannot change a model-declared filter or
+  supply a missing semantic field.
+* Otherwise the user must explicitly declare all rows. A standalone field
+  `全部订单` or `所有订单`, separated by punctuation or line breaks, can
+  provide that declaration. Embedded substrings do not count. Scope
+  confirmation does not resolve a different unsupported parameter.
+  The independent review must agree on every role, the operation, the
+  source, the measure, the row scope and both arrays. It receives the original
+  question only, without the previous decision or file contents. Reviewed
+  declarations bind the full query, segments and semantic object into the
+  replay digest. Neither the live binding nor its replay applies the old
+  request-phrase dictionary to explicitly confirmed role arrays.
+  Two judgments from the same model can still miss a conflicting condition.
+* A scope ambiguity or a missing or conflicting second label proof for an
+  eligible segmented review yields `attachment_order_scope` before execution.
+  The clarification asks for the complete request with the file selected
+  and explains how to state all rows on a separate line.
+  A short answer alone cannot import the earlier request. Explicitly filtered
+  or unsupported candidates retain the ordinary attachment path without an
+  all-row calculation. Scope is relative to the requested periods. A
+  `filtered` verdict must locate a `condition` in a complete label sequence.
+  An ungrounded filter triggers clarification even when the strict parser
+  could otherwise compute an aggregate. Disabling the switch suppresses the
+  order-specific prompt and review.
+
+For compatibility, older internal proposals with verbatim period and metric,
+operation (`sum` or `compare`) and comparisons remain readable. Such a
+proposal can carry `row_scope` (`all`, `filtered` or
+`uncertain`), `constraints` (up to eight quoted exclusions, filters or other
+unresolved requirements), and `phrasing` (up to two verbatim request fragments).
+An explicit filter, uncertain scope or unresolved constraint disqualifies
+the whole-period calculation. Framing is usable only with explicit `all`,
+unique original quotes, supported boundaries and matching business operands.
+Routing checks the remaining business text, retains the original goal and
+rechecks the projection on replay. Missing new fields keep the strict path.
+These fields never become formula inputs.
+
+With an explicit all-row proposal, a condition can repeat a verified display
+unit or the selected attachment. The former must resolve solely to the same
+CNY display scale in the question, the latter must be a verbatim source
+description. Neither consumes any text or resolves another condition. An
+unrecognized modifier, contradictory unit, additional source restriction,
+filter or uncertain row set still prevents whole-period calculation.
+An optional framing annotation cannot invalidate valid period and measure
+evidence just because the annotation includes an already recognized source.
+
+After the strict projection declines a selected single attachment, a first
+proposal with explicit all-row scope and independently grounded operands may
+use one remaining semantic attempt for review. Both V2 adapters share the
+two-attempt ceiling. A format repair consumes that opportunity. The window
+belongs to this request alone and cannot be used on replay, replacements,
+disabled paths, or a denied or unbound resource. The original question and
+a fixed schema prompt are the only inputs. The reviewer never receives the
+first proposal, history, file or output rows.
+
+For older verbatim proposals, the live adapter disallows masking phrases
+without a standalone scope declaration. It can still accept a complete
+independent projection of the original input without removing those phrases.
+Retain the older stored proof checks while such plans remain replayable.
+For older candidates, `OrderFramingDecision` contains a verdict, a complete
+matching order intent or null, and optional ordered segments. A restricted
+or uncertain review requests clarification. A failed legacy unsegmented
+review otherwise preserves ordinary attachment analysis. A legacy verdict
+cannot satisfy the independent review of a role array. Permission denials
+propagate.
+
+* `framing_only` retains the narrow compatibility path. Both proposals must
+  agree on the same unique, non-overlapping, independently delimited request
+  clauses and business operands. This verdict cannot authorize inline or
+  missing annotations. Segments must be empty.
+* `whole_period` requires agreement on verbatim target period and measure,
+  operation, comparison sequence and all-row scope. The reviewer must
+  explicitly return empty constraints and provide no framing annotations.
+  Only the first proposal can carry redundant, independently resolved
+  conditions. This review does not require preselected polite phrases.
+  Up to 32 nonempty segments must reconstruct the entire original question
+  (at most 512 characters) exactly, including punctuation. Each segment has
+  a `role` and a verbatim `text`. One period and one metric must match the
+  original quotes. Source, unit and comparison basis segments must bind to
+  supported operands. Consecutive request fragments must be grouped.
+  Request text cannot take the place of an operand. Opaque selectors,
+  conflicting dates or units, grouping, row filters and extra deliverables
+  cannot be authorized by this verdict. If the original proposal also
+  contains segments, both partitions must match. An unresolved segment on
+  that review path requests clarification.
+
+The server-side `framing_review_sha256` binds the exact input and initial
+proposal to the accepted review for local revalidation. For a complete review
+the digest also binds `scope_partition`, the ordered roles and exclusive end
+positions in the original string. Replay checks the boundaries and projects
+the original question again without a model call. The digest is a consistency
+check, not a signature or access grant. Neither model can submit these two
+server fields. They are omitted on the strict path and never enter calculation
+terms. Older plans retain their original digest format. Before rolling back a
+reader, drain reviewed plans or replan from authorized original input. Do not
+strip verification fields to make a plan compatible.
+
+For comparisons, `period` quotes the target month even when a reference
+month appears first. Routing identifies explicit reference spans before
+removing the target. If the first complete period is a reference, or two
+explicit reference months are given, require a unique verbatim target outside
+those spans, `row_scope=all`, no unresolved conditions, and matching measure,
+operation and comparisons. Each reference must independently resolve to the
+preceding calendar month or the same month one year earlier. Reject duplicate,
+future or unsupported bases for this calculation. Two explicit bases must
+match the proposal in source order. An explicit continuous interval keeps its
+own endpoints even when a candidate incorrectly proposes a comparison.
+
+For two separately stated months, or a target month and one relative
+reference, the model can bind the comparison without a fixed verb template.
+This requires an explicit request for change, a unique quoted target, a
+verified metric, an all-row compare proposal and a single matching basis.
+The server checks the calendar distance or the relative date. A list of
+months alone, a second reference in this form or a conflicting direction
+does not qualify. A comparison never gives access to a different source.
+
+For a quoted sum period outside the native period grammar, an entire
+year-qualified quarter or half-year may resolve through the shared calendar
+parser under the same scope and grounding requirements. The remaining text
+still has to support a total. Missing months retain the existing incomplete
+coverage behavior. A rejected projection does not authorize a new data source,
+a retry or a new formula. The unchanged question remains available to the
+ordinary attachment route.
+
+The normalized measure is `sales_amount_cny`, aggregation is `sum`, and the
+display unit is 万元. The date fields are first-of-month `month` and optional
+inclusive `through`. Other operands are `comparisons`, `dimension`, `direction`,
+`payable`, `details`, `churn` and `causes`. Routing retains `replacement` and the
+optional validated `proposal` only for consistency checks. Revalidating an
+inconsistent goal raises `ATTACHMENT_ORDER_INTENT_MISMATCH`. The internal
+field grants no read, model or export permissions.
 
 ### Goal invariants
 
@@ -310,6 +501,13 @@ Only a `proceed` RoutePlan can enter Execution.
 - a server-side PendingRouteState;
 - at least one blocking missing requirement;
 - no ExecutionPlan or data-tool invocation.
+
+For an explicit attachment-only source restriction without a selected file,
+the multi-goal entry returns the validated question with the blocking
+requirement `attachment_selection`. The chat stream uses the existing
+clarification event. The user selects or uploads a file and resends the
+question. A pending token grants no access to a file or alternate source.
+The selected attachment must pass the normal current-session authorization.
 
 ### reject
 

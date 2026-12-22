@@ -40,3 +40,13 @@ Schema：`knowledge-base-profile-suggestion.v1`
 ## Rollback
 
 设置 `FF_V2_KNOWLEDGE_BASE_PROFILE_AUTODRAFT=false` 并重启 API。页面会显示原有空白手填表单；已发布画像、Release、检索和授权不受影响。
+
+## 发布前的文档主题建议
+
+发布窗口调用 `POST /api/admin/knowledge-base-operations/kb/{kb_id}/topic-suggestions?offset=0`。开启 `FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1` 后，打开窗口只读取当前已发布版本中审核过的标签。每页最多 20 份候选文件，仅复用文档 ID、修订 ID 和内容哈希均吻合的标签。新修订可由管理员生成或填写，发布时保存审核结果。
+
+逐份预览时请求带上 `review: {document_id, revision_id, content_scope: "parsed_full_text"}`。服务端在本地读取和验证候选原件，返回接收方、已发布模型、完整解析正文 `full_text` 和五分钟有效的 `confirmation_id`。管理员确认后在相同请求中附上该 ID。服务端复核当前修订、接收方、权限、提示词和模型版本，原子消费确认后发送正文。模型返回最多八个候选主题，管理员可修改或留空。模型未绑定、正文无法完整提取或超出容量时返回对应原因。
+
+此操作要求登录会话、知识库发布权限、云模型使用和资料外发审批权限。使用模型配置中独立发布的云端用途 `document_topics`。一次确认仅适用于该次建库制标签操作，问答继续执行自己的授权。审计记录标识和摘要。
+
+关闭确认开关并重启 API 后恢复原有的按文档授权生成摘录建议流程，同样使用 `document_topics` 模型绑定。画像生成继续使用 `knowledge_base_profile`。

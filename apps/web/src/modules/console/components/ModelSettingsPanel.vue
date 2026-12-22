@@ -2,6 +2,7 @@
 import { nextTick, onMounted, onBeforeUnmount, ref } from "vue";
 import { X } from "@lucide/vue";
 import "@/styles/floatingDrawer.css";
+import { useAppDialog } from "@/composables/useAppDialog";
 
 const props = defineProps<{ title: string; compact?: boolean; busy?: boolean; dirty?: boolean }>();
 const emit = defineEmits<{ close: []; ready: [element: HTMLElement] }>();
@@ -26,8 +27,16 @@ onBeforeUnmount(() => {
   }
   void nextTick(() => { if (opener?.isConnected) opener.focus(); });
 });
-function close() {
-  if (props.busy || (props.dirty && !window.confirm("放弃尚未保存的修改？"))) return;
+const ask = useAppDialog();
+function onEscape(event: KeyboardEvent) {
+  if (event.defaultPrevented) return;
+  // The same Escape would also cancel the newly opened native dialog.
+  event.preventDefault();
+  void close();
+}
+async function close() {
+  if (props.busy) return;
+  if (props.dirty && !(await ask({ title: "放弃尚未保存的修改？", danger: true, confirmLabel: "放弃修改" }))) return;
   emit("close");
 }
 function containTab(event: KeyboardEvent) {
@@ -42,7 +51,7 @@ function containTab(event: KeyboardEvent) {
 <template>
   <Teleport to="body">
     <div class="workspace-drawer-backdrop" @click="close" />
-    <section ref="panel" class="workspace-drawer model-settings-panel ai-console" :class="{ compact }" role="dialog" aria-modal="true" aria-labelledby="model-settings-title" tabindex="-1" @keydown.esc.stop="close" @keydown.tab="containTab">
+    <section ref="panel" class="workspace-drawer model-settings-panel ai-console" :class="{ compact }" role="dialog" aria-modal="true" aria-labelledby="model-settings-title" tabindex="-1" @keydown.esc.stop="onEscape" @keydown.tab="containTab">
       <header class="workspace-drawer-header">
         <h2 id="model-settings-title">{{ title }}</h2>
         <button class="workspace-drawer-close" type="button" :disabled="busy" aria-label="关闭面板" @click="close"><X :size="18" /></button>

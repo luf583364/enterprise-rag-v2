@@ -5,6 +5,9 @@ import { topicParagraphs } from "@/utils/safeMarkdown";
 import { renderToString } from "vue/server-renderer";
 import { describe, expect, it } from "vitest";
 
+import DeliveryDraftRenderer from "./DeliveryDraftRenderer.vue";
+import MessageBubble from "../MessageBubble.vue";
+import type { DeliveryDraft } from "@/utils/deliveryStream";
 import AnswerViewRenderer from "./AnswerViewRenderer.vue";
 import { answerViewFromStructuredResult, structuredResultFromMessage } from "@/utils/messageStructuredResult";
 import type {
@@ -24,6 +27,26 @@ const binding: ContentBindingV1 = {
   limitation_ids: [],
   evidence_ids: [],
 };
+
+it.each([false, true])("renders verified knowledge structure with a date-only limitation=%s", async dateOnly => {
+  const model = view("partial", [{
+    ...summaryBlock, block_id: "goal-summary-1", headline: null, label: null,
+    body: "#### 【办理流程】\n\n- 提交申请\n  - 填表\n- 等待批准\n  - 留存回执\n\n**特别说明**\n\n单位：按下表计量。\n\n### 计量单位\n\n|category|单位|\n|---|---|\n|事假|小时|\n\n〔1〕",
+  }]);
+  model.view_model_id = "goal-answer-1";
+  model.reason_codes = dateOnly ? ["GOAL_DELIVERY_PARTIAL", "GOAL_DELIVERY_DOCUMENT_DATE_ONLY"] : ["GOAL_DELIVERY_PARTIAL"];
+  const html = await renderToString(h(AnswerViewRenderer, { viewModel: model, reportMode: true }));
+  expect(html).toContain(dateOnly ? "已按文档作答 · 有效性待确认" : "部分交付");
+  expect(html).not.toContain(">摘要<");
+  expect(html).toMatch(/<h4\b[^>]*>[\s\S]*?【办理流程】[\s\S]*?<\/h4>/);
+  expect(html.match(/<h3\b/g)).toHaveLength(1);
+  expect(html.match(/<ul\b/g)).toHaveLength(3);
+  expect(html).toMatch(/<strong\b[^>]*>特别说明<\/strong>/);
+  expect(html).not.toMatch(/<strong\b[^>]*>单位：/);
+  expect(html).toContain("category");
+  expect(html).toMatch(/<table\b/);
+  expect(html).toContain('aria-label="引用 1"');
+});
 
 it("preserves attachment paragraphs, nested lists and supplied order without inventing a report layout", async () => {
   const paragraph = "这是同一段中的限定条件。".repeat(30);
@@ -104,6 +127,27 @@ it("renders new demand-driven content unchanged on restore without inferred repo
   expect(live).toContain("期限为五天。");
   for (const unwanted of ["已验证结论", "文件概览", "结构化分析", "行动建议", "打开文件", "item-index", "is-report"])
     expect(live).not.toContain(unwanted);
+});
+
+it("renders one list only for the unlabeled group supplied by attachment Delivery", async () => {
+  const values = ["场地免费开放。", "入口在东门。", "周三闭馆。"];
+  const model = view("ready", [{
+    kind: "key_findings", block_id: "items", order: 0, binding, citation_ids: [], visibility: "primary",
+    items: values.map((text, i) => ({
+      finding_id: "f" + i, claim_id: "c" + i, statement_kind: "fact" as const, text,
+      evidence_ids: ["e1"], citation_ids: [],
+    })),
+  }]);
+  model.capabilities = [{ capability_id: "attachment-demand-output.v1", enabled: true }];
+  const render = (value: AnswerViewModelV1) => renderToString(h(AnswerViewRenderer, { viewModel: value }));
+  const html = await render(model);
+  expect(html).toBe(await render(JSON.parse(JSON.stringify(model))));
+  expect(html.match(/<ul\b/g)).toHaveLength(1);
+  expect(html.match(/<li\b/g)).toHaveLength(values.length);
+  const visible = html.replace(/<[^>]+>/g, "");
+  for (const text of values) expect(visible.split(text)).toHaveLength(2);
+  model.blocks[0].label = "补充建议";
+  expect(await render(model)).not.toContain("<ul");
 });
 
 it("uses the shared footer sources for new output while standalone readers retain source access", async () => {
@@ -331,6 +375,28 @@ function attachmentView(status: AnswerViewModelV1["status"] = "ready"): AnswerVi
 }
 
 describe("attachment document reading", () => {
+  it("uses the same final reading for a sealed attachment with or without a live draft", async () => {
+    const model = attachmentView();
+    const draft: DeliveryDraft = {
+      requestId: model.request_id, traceId: model.trace_id, viewModelId: model.view_model_id,
+      sequence: 1, manifest: {
+        operation: "begin", view_schema_version: model.schema_version, citations: model.citations,
+        blocks: [], expected_content_hash: model.content_hash, delivery_plan_ref: model.delivery_plan_ref,
+        locale: model.locale, timezone: model.timezone,
+      }, blocks: [],
+    };
+    const render = (status: "complete" | "streaming" | "error", live: boolean) =>
+      renderToString(h(MessageBubble, { reportMode: true, message: {
+        id: "file", role: "assistant", status, content: "", citations: [], answerView: model,
+        ...(live ? { deliveryDraft: draft } : {}),
+      } }));
+    const history = await render("complete", false);
+    expect(history).toContain("已验证结论");
+    expect(await render("complete", true)).toEqual(history);
+    for (const state of ["streaming", "error"] as const) {
+      expect(await render(state, true)).toContain("delivery-draft");
+    }
+  });
   it("keeps the Delivery-selected unavailable answer visible while incidental limits stay folded", async () => {
     const model = view("partial", [{
       kind: "limitations", block_id: "answer-unavailable", label: "限制说明", order: 0,
@@ -482,7 +548,7 @@ describe("attachment document reading", () => {
     expect(html.indexOf("部分交付")).toBeGreaterThan(html.lastIndexOf("限制说明"));
     expect(html.indexOf('class="document-status"')).toBeGreaterThan(html.indexOf('class="block-stack"'));
     expect(html).toContain("附件仍有未完成处理的内容");
-    expect(html).toContain("本次仅展示已核验内容。");
+    expect(html).not.toContain("本次仅展示已核验内容。");
   });
 
   it.each(["partial", "failed", "refused"] as const)("retains the %s status", async (status) => {
@@ -508,8 +574,8 @@ describe("attachment document reading", () => {
       const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
       expect(html).not.toContain("is-document");
       expect(html).toContain("已验证交付");
-      expect(html).toContain("结构化分析");
-      expect(html).toContain("分析要点");
+      expect(html).not.toContain("结构化分析");
+      expect(html).not.toContain("分析要点");
       expect(html).toContain("2 项");
       expect(html).toContain("**年休假天数**");
     },
@@ -935,6 +1001,31 @@ describe("AnswerViewRenderer", () => {
         created_at: "2026-09-08T09:00:00+08:00",
       },
     ];
+
+    const draft: DeliveryDraft = {
+      requestId: model.request_id, traceId: model.trace_id, viewModelId: model.view_model_id,
+      sequence: 1, manifest: {
+        operation: "begin", view_schema_version: model.schema_version, citations: model.citations,
+        blocks: [], expected_content_hash: model.content_hash, delivery_plan_ref: model.delivery_plan_ref,
+        locale: model.locale, timezone: model.timezone,
+      }, blocks: [],
+    };
+    draft.pendingReportSummary = { ...model.report_summary, period_label: "待生成报告" };
+    const preview = await renderToString(h(DeliveryDraftRenderer, { draft, receiving: true }));
+    expect(preview).toContain("待生成报告");
+    expect(preview).not.toContain("预览报告");
+    const interrupted = await renderToString(h(DeliveryDraftRenderer, { draft, interrupted: true }));
+    expect(interrupted).not.toContain("待生成报告");
+    for (const rendered of await Promise.all([
+      renderToString(h(DeliveryDraftRenderer, { draft, finalView: model })),
+      renderToString(h(AnswerViewRenderer, { viewModel: model, reportMode: true, externalStatus: true })),
+    ])) {
+      expect(rendered).not.toContain("待生成报告");
+      expect(rendered.match(/报表核心指标/g)).toHaveLength(1);
+      expect(rendered.match(/数据截止/g)).toHaveLength(1);
+      expect(rendered).toContain("45,508,950.00");
+      expect(rendered).toContain("币种仍需确认。");
+    }
 
     const html = await renderToString(h(AnswerViewRenderer, { viewModel: model }));
 

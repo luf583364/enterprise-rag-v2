@@ -84,7 +84,10 @@ def build_goal_supplement_delivery_request(
         grant,
         requested_at=requested_at,
     )
-    payload = base.model_dump(mode="json", exclude={"schema_version", "content_hash"})
+    payload = {
+        name: getattr(base, name)
+        for name in type(base).model_fields if name not in {"schema_version", "content_hash"}
+    }
     return GoalDeliveryRequestV7.build(
         **payload,
         analysis_request=analysis_request,

@@ -4,6 +4,7 @@ import type {
   DataTableRowV2,
   MetricItemV1,
   MetricItemV2,
+  ReportInlineSummaryV1,
 } from "@shared/answer-view-model";
 import type {
   DeliveryBegin,
@@ -26,6 +27,8 @@ export interface DeliveryDraftBlock {
   accessibleSummary: string | null;
 }
 export interface DeliveryDraft {
+  // Already shown by report_summary. Never part of the sealed view or its actions.
+  pendingReportSummary?: ReportInlineSummaryV1;
   streamVersion?: DeliveryChunkEvent["schema_version"];
   requestId: string;
   traceId: string;

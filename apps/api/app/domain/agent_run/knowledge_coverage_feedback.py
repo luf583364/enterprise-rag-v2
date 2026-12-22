@@ -31,8 +31,9 @@ class KnowledgeCoverageFeedbackV1(ContractModel):
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
     @classmethod
-    def build(cls, request, entry, claims, *, subject_id=None, missing_aspects=()):
+    def build(cls, request, entry, claims, *, subject_id=None, missing_aspects=(), missing_overview_points=()):
         covered = {claim.dimension_id for claim in claims}
+        missing = [dimension for dimension in required_analysis_dimensions(entry.directive) if dimension not in covered]
         values = dict(
             schema_version=cls.model_fields["schema_version"].default,
             kind="answer_coverage", request_id=request.request_id, actor_id=request.actor_id,
@@ -40,10 +41,7 @@ class KnowledgeCoverageFeedbackV1(ContractModel):
             grant_hash=request.grant_hash, analysis_request_hash=request.content_hash,
             goal_id=entry.goal.goal_id, requirement_id=entry.goal.requirement_id,
             subject_id=subject_id, directive_ref=entry.directive.to_ref(),
-            missing_dimension_ids=tuple(
-                dimension for dimension in required_analysis_dimensions(entry.directive)
-                if dimension not in covered
-            ),
+            missing_dimension_ids=tuple(dict.fromkeys([*missing, *missing_overview_points])),
             missing_aspects=tuple(missing_aspects),
             evidence_ids=tuple(sorted({ref.evidence_id for claim in claims for ref in claim.evidence_refs})),
             verified_claims_hash=canonical_sha256(
@@ -86,7 +84,8 @@ class KnowledgeCoverageFeedbackV1(ContractModel):
                 or self.directive_ref != entry.directive.to_ref()
                 or self.subject_id is not None
                 and self.subject_id not in {subject.subject_id for subject in entry.goal.subjects}
-                or not set(self.missing_dimension_ids) <= set(required_analysis_dimensions(entry.directive))
+                or not set(self.missing_dimension_ids) <= (
+                    set(required_analysis_dimensions(entry.directive)) | set(entry.goal.overview_points))
                 or not set(self.evidence_ids) <= allowed
                 or any(entry.directive.resolved_query.count(aspect) != 1
                        for aspect in self.missing_aspects)):

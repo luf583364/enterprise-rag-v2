@@ -16,6 +16,7 @@ from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
 def test_composite_delivery_projects_through_existing_answer_view(
     outcome: str,
     expected_status: str,
+    monkeypatch,
 ) -> None:
     request_id = "request-composite"
     citation = CitationCatalogItemV1(
@@ -30,9 +31,14 @@ def test_composite_delivery_projects_through_existing_answer_view(
         text="已核验的复合交付",
         reason_codes=(f"GOAL_COMPOSITE_DELIVERY_{outcome.upper()}",),
         citation_catalog=(citation,),
+        business=None,
         grant=SimpleNamespace(request_id=request_id, trace_id=request_id),
     )
 
+    monkeypatch.setattr(
+        "app.application.delivery.goal_composite_delivery_projection._compose",
+        lambda value, **_: (value.outcome, value.text, value.citation_catalog, ()),
+    )
     view = project_goal_composite_answer_view(
         projection,
         locale="zh-CN",

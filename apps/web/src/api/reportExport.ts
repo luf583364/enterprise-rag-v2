@@ -111,6 +111,7 @@ export interface ReportCenterQuery {
 export interface ReportExportJob {
   artifact_id: string;
   report_id: string;
+  report_title?: string;
   report_revision: number | null;
   format: ReportExportFormat;
   status: "queued" | "running" | "ready" | "denied" | "failed";

@@ -1,6 +1,10 @@
+import type { InjectionKey } from "vue";
 import type { AnswerViewModel } from "@shared/answer-view-model";
 import type { SourceCitation } from "@/utils/citationSources";
 import { businessDisplayLabel } from "./businessDisplay";
+
+export const resolveInlineCitation: InjectionKey<(number: number) => (() => void) | undefined> =
+  Symbol("resolveInlineCitation");
 
 export function selectBlockCitations(citations: SourceCitation[], citationIds: string[]): SourceCitation[] {
   const ids = new Set(citationIds);

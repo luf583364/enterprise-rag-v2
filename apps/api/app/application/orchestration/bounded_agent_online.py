@@ -17,6 +17,7 @@ from app.application.conversation.session_message_service import SessionMessageS
 from app.domain.context.chat_attachment import ChatAttachmentNotFound
 from app.domain.context.query_plan import history_recall_plan
 from app.domain.context.session_store import SessionNotFound
+from app.domain.db.catalog import LF_ANALYTICS_EXECUTION_FAILURE_CODES
 from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, SALES_DETAIL, SHIPMENT_DETAIL
 from app.domain.observability.model_calls import start_model_request_scope, end_model_request_scope
 from app.infrastructure.storage.bounded_agent_runs import (
@@ -209,6 +210,87 @@ def view(state):
     }
 
 
+def knowledge_execution_receipt(state, supervisor):
+    """Project only completed, ownership-checked attempts. Never export private lineage."""
+    from app.domain.agent_run.execution_result import DocumentExcerptsPayload
+    from app.domain.agent_run.goal_execution_result import GoalToolResultV1
+    from app.domain.agent_run.knowledge_revision_full_text import KnowledgeRevisionFullTextPayloadV1
+
+    if (state["status"] != "completed" or not supervisor
+            or supervisor.agent_run_id != state["run_id"] or supervisor.attempt != state["attempt"]):
+        return None
+    events = state["events"][state["attempt_start"]:]
+    if not events or events[0].get("request_id") != supervisor.request_id:
+        return None
+    scope = state.get("knowledge_scope") or {}
+    releases = scope.get("releases", {})
+    execution = state.get("supervisor_goal_execution") or {}
+    hashes = {g.goal_id: g.result_hash for g in supervisor.goals if g.status == "completed"}
+    selected = set()
+    documents = set()
+    for node, raw in execution.get("results", {}).items():
+        if raw["capability_id"] not in {"knowledge_search", "knowledge_document_full_text"}:
+            continue
+        try:
+            result = GoalToolResultV1.model_validate(raw)
+        except ValueError:
+            return None
+        if (result.node_id != node or result.request_id != supervisor.request_id
+                or result.actor_id != state["actor_id"] or result.parent_grant_hash != execution.get("grant_hash")
+                or result.content_hash != hashes.get(result.goal_id) or result.status != "ok"):
+            return None
+        # Both tools stamp their exact selected snapshot, including KBs with no cited hit.
+        targets = {key[3:] for key in result.source_versions if key.startswith("kb:")}
+        if not targets or not targets <= set(scope.get("kb_ids", ())) or not targets <= releases.keys():
+            return None
+        selected.update(targets)
+        payload = result.typed_payload
+        if result.capability_id == "knowledge_search" and isinstance(payload, DocumentExcerptsPayload):
+            for excerpt in payload.excerpts:
+                lineage = excerpt.knowledge_base_lineage
+                if (not lineage or lineage.kb_id not in targets
+                        or releases[lineage.kb_id] != lineage.kb_release_id):
+                    return None
+                documents.add((lineage.kb_id, lineage.document_id))
+        elif result.capability_id == "knowledge_document_full_text" and isinstance(payload, KnowledgeRevisionFullTextPayloadV1):
+            for doc in payload.documents:
+                kb = doc.identity.kb_id
+                if kb not in targets or releases[kb] != doc.identity.release_id:
+                    return None
+                documents.add((kb, doc.identity.document_id))
+        else:
+            return None
+    if not selected:
+        return None
+    pinned = {(d["kb_id"], d["document_id"]) for d in state.get("knowledge_documents", ())}
+    citations = []
+    for event in events:
+        if event["type"] != "citations":
+            continue
+        for item in event["items"]:
+            if item["source_type"] not in {"chunk", "table_fact"}:
+                continue
+            matches = [kb for kb, fid in pinned if fid == item.get("file_id")]
+            if len(matches) != 1 or (matches[0], item["file_id"]) not in documents:
+                return None
+            citations.append(dict(citation_id=item["citation_id"], file_id=item["file_id"], kb_id=matches[0]))
+    return {"selected_kb_ids": sorted(selected), "citations": citations}
+
+
+async def _wait_for_events(store, run_id, hint, last_sent):
+    # Limit full checks during silence, including when a journal hint is stale.
+    deadline = min(time.monotonic() + 1, last_sent + 15)
+    while run_id in JOBS:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return
+        await asyncio.sleep(min(remaining, .1 if hint is not None else .15))
+        if hint is None or run_id not in JOBS or time.monotonic() >= deadline:
+            return
+        if await asyncio.to_thread(store.event_journal_hint, run_id) != hint:
+            return
+
+
 async def observe(store,run_id,authorize,after=0,*,record_denial=None):
     def authorized_snapshot(snapshot=None):
         try:
@@ -219,13 +301,16 @@ async def observe(store,run_id,authorize,after=0,*,record_denial=None):
     last_sent=time.monotonic()
     while True:
         writer_active = run_id in JOBS
-        state=authorized_snapshot()
+        # Probe before reading so an append racing the snapshot wakes the next read.
+        hint = (await asyncio.to_thread(store.event_journal_hint, run_id)
+                if writer_active and isinstance(store, AgentRunStore) else None)
+        state = await asyncio.to_thread(authorized_snapshot)
         if state is None:
             break
         first_frame=after+1
         for number,event in enumerate(state['events'][after:],start=after+1):
             # A slow client can suspend delivery while a session or bound source changes.
-            if number > first_frame and authorized_snapshot(state) is None:
+            if number > first_frame and await asyncio.to_thread(authorized_snapshot, state) is None:
                 break
             yield f'id: {number}\nevent: {event["type"]}\ndata: {json.dumps(event,ensure_ascii=False)}\n\n'
             after=number
@@ -238,7 +323,7 @@ async def observe(store,run_id,authorize,after=0,*,record_denial=None):
                 # Transport liveness is not task progress and never enters the journal.
                 yield ': keep-alive\n\n'
                 last_sent=time.monotonic()
-            await asyncio.sleep(.15)
+            await _wait_for_events(store, run_id, hint, last_sent)
             continue
         break
     if record_denial is not None:
@@ -391,6 +476,12 @@ def finalize(store,run_id,state,session_service,*,status,done,error=None,error_e
     if any(e['type']=='done' for e in current_events):raise ValueError('agent_event_after_done')
     if final['status']=='cancelled':status='cancelled';error='agent_cancelled'
     error=error or final['error']
+    if error == 'AGENT_DELIVERY_NOT_COMPLETED':
+        route = next((e for e in reversed(current_events) if e['type'] == 'route'), {})
+        if (route.get('terminal_stage') == 'execution'
+                and route.get('flags', {}).get('route_plan_disposition') == 'reject'
+                and route.get('reason') in LF_ANALYTICS_EXECUTION_FAILURE_CODES):
+            error = route['reason']
     start=next((e for e in current_events if e['type']=='start'),None)
     if start is None:
         start={'type':'start','request_id':run_id,'session_id':state['session_id'],
@@ -447,20 +538,32 @@ async def submit(request,principal,container,settings,identities,invoke,knowledg
     store=store_for(settings);service=sessions(container,principal)
     service.current_revision(request.session_id)
     async with SUBMIT_LOCK:
-        # A process restart leaves no writer to close the old turn.
-        for prior in store.list(principal.user_id,request.session_id):
-            if is_interrupted(prior):
-                expired=prior['deadline'] is not None and time.time()>=prior['deadline']
-                finalize(store,prior['run_id'],prior,service,status='failed',done=None,
-                         error='agent_deadline' if expired else 'agent_interrupted')
+        def recover_active(active):
+            # A process restart leaves no writer to close the old turn.
+            for prior in active:
+                if is_interrupted(prior):
+                    expired=prior['deadline'] is not None and time.time()>=prior['deadline']
+                    finalize(store,prior['run_id'],prior,service,status='failed',done=None,
+                             error='agent_deadline' if expired else 'agent_interrupted')
+
         flags = getattr(settings, 'flags', None)
         runner_id = SUPERVISOR_RUNNER if getattr(flags, 'bounded_supervisor_v1', False) else LEGACY_RUNNER
-        prior = store.find_for_turn(principal.user_id, request.session_id, request.client_correlation_id)
-        if prior is None:
-            require_runner_execution({'runner_id': runner_id}, flags)
-        try:state,fresh=store.bind(principal.user_id,request,settings.session_memory_turn_lease_seconds,
-                                  runner_id=runner_id)
-        except ValueError as exc:raise HTTPException(409,str(exc)) from None
+        try:
+            state, fresh = store.bind(
+                principal.user_id, request, settings.session_memory_turn_lease_seconds,
+                runner_id=runner_id, recover_active=recover_active,
+                require_new=lambda: require_runner_execution({'runner_id': runner_id}, flags),
+            )
+        except ValueError as exc:
+            # Parsing and recovery may raise private diagnostics. Only expose known conflicts.
+            code = str(exc)
+            if code not in {
+                "agent_request_identity_required", "agent_request_input_conflict",
+                "agent_session_run_in_progress", "agent_runner_version_unsupported",
+                "agent_event_journal_changed", "agent_store_version_unsupported",
+            }:
+                raise
+            raise HTTPException(409, code) from None
         run_id=state['run_id']
         authorize=lambda snapshot=None:guard(store,run_id,principal,container,identities,knowledge,snapshot)
         authorize()

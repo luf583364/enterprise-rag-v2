@@ -174,7 +174,7 @@ class ClaimVerifierV2:
         ]
         pending_semantic_claims: list[CandidateClaimV1] = []
         matrix_by_id = {matrix.matrix_id: matrix for matrix in matrices}
-        calculation_ids = {item.calculation_id for item in calculations}
+        calculation_by_id = {item.calculation_id: item for item in calculations}
 
         independent_claims: list[CandidateClaimV1] = []
         for claim in candidates.claims:
@@ -190,7 +190,7 @@ class ClaimVerifierV2:
             evidence,
             analysis_input.evidence,
             matrix_by_id=matrix_by_id,
-            calculation_ids=calculation_ids,
+            calculation_by_id=calculation_by_id,
             deadline_ns=deadline_ns,
             semantic_verifier=semantic_verifier,
             completion_order=section_consumer is not None,
@@ -253,7 +253,7 @@ class ClaimVerifierV2:
                 evidence,
                 analysis_input.evidence,
                 matrix_by_id=matrix_by_id,
-                calculation_ids=calculation_ids,
+                calculation_by_id=calculation_by_id,
                 deadline_ns=deadline_ns,
                 semantic_verifier=semantic_verifier,
             ):
@@ -412,7 +412,7 @@ class ClaimVerifierV2:
         bundle: GovernedEvidenceBundle,
         *,
         matrix_by_id: dict[str, ComparisonMatrixV2],
-        calculation_ids: set[str],
+        calculation_by_id: dict[str, CalculationLineageV2],
         deadline_ns: int | None,
         semantic_verifier: SemanticEntailmentVerifierPort | None,
         completion_order: bool = False,
@@ -430,7 +430,7 @@ class ClaimVerifierV2:
                 evidence,
                 bundle,
                 matrix_by_id=matrix_by_id,
-                calculation_ids=calculation_ids,
+                calculation_by_id=calculation_by_id,
                 deadline_ns=deadline_ns,
                 semantic_verifier=semantic_verifier,
             )
@@ -573,7 +573,7 @@ class ClaimVerifierV2:
         bundle,
         *,
         matrix_by_id: dict[str, ComparisonMatrixV2],
-        calculation_ids: set[str],
+        calculation_by_id: dict[str, CalculationLineageV2],
         deadline_ns: int | None,
         semantic_verifier: SemanticEntailmentVerifierPort | None,
     ) -> tuple[bool, str, tuple[EvidenceReferenceV2, ...], str | None]:
@@ -619,7 +619,18 @@ class ClaimVerifierV2:
                 None,
             )
         if claim.verification_mode == "registered_calculation":
-            supported = claim.calculation_ref in calculation_ids
+            calculation = calculation_by_id.get(claim.calculation_ref)
+            supported = (
+                calculation is not None
+                and claim.statement_kind == "calculation"
+                and claim.text == calculation.result
+                and claim.unit == calculation.unit
+                and set(claim.scope.subject_refs) == {
+                    ref for item in referenced for ref in item.candidate.subject_refs
+                }
+                and set(claim.evidence_ids) == set(calculation.input_evidence_ids)
+                and (deadline_ns is None or self._clock() < deadline_ns)
+            )
             return (
                 supported,
                 (

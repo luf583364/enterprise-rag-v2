@@ -19,6 +19,25 @@ const binding: ContentBindingV1 = {
 };
 
 describe("delivery blocks", () => {
+  it.each([
+    ["100.00 CNY", "CNY", "100.00 元"],
+    ["0 kg", "kg", "0 kg"],
+    ["0", "kg", "0 kg"],
+    ["12.50", null, "12.50"],
+  ])("keeps one unit in V1 display and copy for %s", async (formatted, unit, expected) => {
+    const block: AnswerBlockV1 = {
+      block_id: "values", kind: "metric_grid", order: 1, binding, citation_ids: [],
+      visibility: "primary", items: [{
+        metric_id: "quantity", label: "计量值", unit, value: formatted.split(" ")[0],
+        formatted_value: formatted, trend: "unknown", evidence_ids: ["source"],
+      }],
+    };
+    const html = await renderToString(h(DeliveryMetricGridBlock, { block }));
+    expect(html).toContain(`data-copy-value="${expected}"`);
+    expect(html.match(/<dd\b[^>]*>(.*?)<\/dd>/s)?.[1].replace(/<[^>]*>/g, "").trim()).toBe(expected);
+    expect(block.items[0].formatted_value).toBe(formatted);
+  });
+
   it("shows four core cards and discloses supplementary and quarterly facts without changing their precision", async () => {
     const ids = ['sales_amount_total', 'monthly_summary.mean', 'monthly_summary.peak', 'monthly_summary.low', 'monthly_summary.latest_change', 'monthly_summary.quarter.2025-Q1', 'monthly_summary.quarter.2025-Q2', 'monthly_summary.quarter_change.2025-Q2'];
     const block: AnswerBlockV1 = {

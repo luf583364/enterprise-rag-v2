@@ -7,7 +7,10 @@ leave derivatives queryable for the failed publication attempt.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -91,6 +94,13 @@ class IngestionResult(BaseModel):
     xlsx_boundary_review: XlsxTableBoundaryReview | None = Field(default=None, exclude=True)
 
 
+def candidate_source_suffix(display_name: str) -> str:
+    suffix = Path(display_name).suffix.lower()
+    if suffix and len(suffix) <= 16 and re.fullmatch(r"\.[a-z0-9_-]+", suffix):
+        return suffix
+    return ".bin"
+
+
 class IngestionService:
     def __init__(
         self,
@@ -141,6 +151,30 @@ class IngestionService:
         )
         self._retrieval_verifier = retrieval_verifier or RetrievalVerifier(vector_store)
 
+    def preview_chunks(
+        self, job: IngestionJob, content: bytes, *, local_parser_router: ParserRouter,
+        artifact_binding: IngestionArtifactBindingV1 | None = None,
+    ) -> IngestionEvidenceBuildResult:
+        with TemporaryDirectory(prefix="kb-chunk-preview-") as directory:
+            path = Path(directory) / ("source" + candidate_source_suffix(job.file_name))
+            path.write_bytes(content)
+            normalized = self._parse_document(job, str(path), local_parser_router)
+        return self._evidence_builder.build(
+            normalized, job, artifact_binding=artifact_binding, build_table_facts=False,
+        )
+
+    def _parse_document(
+        self, job: IngestionJob, path: str, router: ParserRouter,
+    ) -> NormalizedDocumentV1:
+        parser = router.select(job.content_type, job.file_name)
+        parser_name, parser_version = resolve_parser_identity(parser)
+        parsed = parser.parse(
+            path, file_id=job.file_id, file_name=job.file_name, content_type=job.content_type,
+        )
+        return self._normalizer.normalize(
+            parsed, parser_name=parser_name, parser_version=parser_version,
+        )
+
     def ingest(
         self,
         job: IngestionJob,
@@ -166,19 +200,8 @@ class IngestionService:
         try:
             job.transition_to(IngestionStatus.parsing)
             _report()
-            parser = self._parser_router.select(job.content_type, job.file_name)
-            parser_name, parser_version = resolve_parser_identity(parser)
-            parsed = parser.parse(
-                path,
-                file_id=job.file_id,
-                file_name=job.file_name,
-                content_type=job.content_type,
-            )
-            normalized = self._normalizer.normalize(
-                parsed,
-                parser_name=parser_name,
-                parser_version=parser_version,
-            )
+            normalized = self._parse_document(job, path, self._parser_router)
+            parsed = normalized.document
 
             job.transition_to(IngestionStatus.chunked)
             _report()

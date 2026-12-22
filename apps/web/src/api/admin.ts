@@ -6,6 +6,8 @@ import type {
   AdminFile,
   AdminKb,
   AdminSummary,
+  ArchivedFile,
+  ArchivedKb,
   AuditRecord,
   CollectionStat,
   FileChunksResponse,
@@ -87,12 +89,42 @@ export const adminApi = {
   listKbs: (apiKey: string) => getJson<AdminKb[]>("/api/admin/kb", apiKey),
   createKb: (apiKey: string, kb: { kb_id: string; name: string }) =>
     send<AdminKb>("/api/admin/kb", "POST", apiKey, kb),
-  deleteKb: (apiKey: string, kbId: string) =>
-    send<ActionResult>(`/api/admin/kb/${kbId}`, "DELETE", apiKey),
+  archiveKb: (apiKey: string, kbId: string) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kbId)}/archive`, "POST", apiKey),
+  archivedKbs: (apiKey: string) => getJson<ArchivedKb[]>("/api/admin/kb/archived", apiKey),
+  restoreKb: (apiKey: string, kb: ArchivedKb) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kb.kb_id)}/restore`, "POST", apiKey,
+      { row_version: kb.row_version }),
+  purgeKb: (apiKey: string, kb: ArchivedKb, confirmation: string) =>
+    send<ActionResult>(`/api/admin/kb/${encodeURIComponent(kb.kb_id)}/purge`, "POST", apiKey,
+      { row_version: kb.row_version, confirm_kb_id: confirmation }),
+  archivedFiles: (apiKey: string, kbId: string, offset: number, limit = 50) =>
+    getJson<ArchivedFile[]>(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/deleted-files?offset=${offset}&limit=${limit}`, apiKey,
+    ),
+  archiveFile: (apiKey: string, kbId: string, fileId: string) =>
+    send<ActionResult>(
+      `/api/admin/kb/${encodeURIComponent(kbId)}/files/${encodeURIComponent(fileId)}/archive`, "POST", apiKey,
+    ),
+  restoreFile: (apiKey: string, kbId: string, file: ArchivedFile) =>
+    send<{ status: string; kb_id: string; target_document_id: string }>(
+      `/api/knowledge-bases/${encodeURIComponent(kbId)}/files/${encodeURIComponent(file.document_id)}` +
+      `/restore?source_content_version_id=${encodeURIComponent(file.source_content_version_id)}`, "POST", apiKey,
+    ),
+  purgeFile: (apiKey: string, kbId: string, file: ArchivedFile, name: string) =>
+    send<ActionResult>(
+      `/api/admin/kb/${encodeURIComponent(kbId)}/files/${encodeURIComponent(file.document_id)}/purge`,
+      "POST", apiKey, { confirm_name: name, source_content_version_id: file.source_content_version_id },
+    ),
   listFiles: (apiKey: string, kbId: string) =>
     getJson<AdminFile[]>(`/api/admin/kb/${kbId}/files`, apiKey),
-  fileChunks: (apiKey: string, fileId: string, kbId?: string) =>
-    getJson<FileChunksResponse>(fileOperationUrl(fileId, "/chunks", kbId), apiKey),
+  fileChunks: (apiKey: string, fileId: string, kbId?: string, candidateRevisionId?: string) => {
+    const url = fileOperationUrl(fileId, "/chunks", kbId);
+    const revision = candidateRevisionId
+      ? `${kbId ? "&" : "?"}candidate_revision_id=${encodeURIComponent(candidateRevisionId)}`
+      : "";
+    return getJson<FileChunksResponse>(url + revision, apiKey);
+  },
   summary: (apiKey: string) => getJson<AdminSummary>("/api/admin/summary", apiKey),
   vectorCollections: (apiKey: string) =>
     getJson<CollectionStat[]>("/api/admin/vector/collections", apiKey),
@@ -116,7 +148,7 @@ export const adminApi = {
     send<ActionResult>(fileOperationUrl(fileId, "/reprocess", kbId), "POST", apiKey),
   downloadFile: (apiKey: string, fileId: string, kbId?: string) =>
     downloadBlob(fileOperationUrl(fileId, "/download", kbId), apiKey),
-  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany: string, asyncMode = true) =>
+  uploadDocument: (apiKey: string, kbId: string, file: File, docCompany = "", asyncMode = true) =>
     uploadMultipart(`/api/knowledge-bases/${kbId}/documents`, apiKey, file, docCompany, asyncMode),
 
   // P1-1: async upload polling (documents.py is not admin-gated server-side).

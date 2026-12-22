@@ -12,6 +12,7 @@ from app.domain.knowledge_base.change_jobs import (
     KnowledgeBaseChangeJobLease,
 )
 from app.domain.knowledge_base.releases import KnowledgeBaseProfileDraft
+from app.domain.knowledge_base.business_date_review import DocumentTitleAliasV1, ValidityTerm
 from app.domain.query_routing.query_envelope import ContractModel
 
 
@@ -134,6 +135,7 @@ class PublishDocumentBusinessDateBody(_Request):
     revision_id: str = Field(min_length=1, max_length=256)
     content_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     effective_date: date
+    validity_term: ValidityTerm | None = None
 
 
 class PublishDocumentTopicsBody(_Request):
@@ -155,6 +157,7 @@ class PublishKnowledgeBaseBody(_Request):
     business_dates: tuple[PublishDocumentBusinessDateBody, ...] = Field(
         default_factory=tuple, max_length=1_000
     )
+    document_title: DocumentTitleAliasV1 | None = None
     document_topics: tuple[PublishDocumentTopicsBody, ...] = Field(
         default_factory=tuple, max_length=1_000
     )
@@ -186,6 +189,7 @@ class KnowledgeBaseChangeJobResponse(ContractModel):
         "rename_document",
         "set_document_enabled",
         "delete_document",
+        "restore_document",
     ]
     attempt_count: int = Field(ge=0, le=20)
     max_attempts: int = Field(ge=1, le=20)

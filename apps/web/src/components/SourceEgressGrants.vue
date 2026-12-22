@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ConsoleRefreshButton from "@/modules/console/components/ConsoleRefreshButton.vue";
+import { FileOutput, X } from "@lucide/vue";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import AppSelect from "@/components/ui/AppSelect.vue";
 import { useAuthStore } from "@/stores/auth";
@@ -8,10 +9,11 @@ import { networkGrantsApi } from "@/api/networkGrants";
 import type { EgressGrantV1, NetworkRecipientV1, SourceVersionRefV1 } from "@shared/networkPolicy";
 import type { EgressSourceChoiceV1 } from "@shared/networkGrantSelection";
 
-const props = defineProps<{ kbId?: string }>();
+const props = defineProps<{ kbId?: string; kbName?: string }>();
 const auth = useAuthStore();
 const canManage = computed(() => auth.hasCapability("network.egress_grant.manage"));
 const open = ref(false);
+const drawer = ref<HTMLDialogElement>();
 const sources = ref<EgressSourceChoiceV1[]>([]);
 const recipients = ref<NetworkRecipientV1[]>([]);
 const source = ref<SourceVersionRefV1 | null>(null);
@@ -38,6 +40,7 @@ const labels: Record<string, string> = {
   answer: "回答", question_decompose: "问题拆解", query_rewrite: "问题改写", conversation_title: "会话标题",
   query_understanding: "问题理解", workspace_intent: "任务理解", attachment_analysis: "附件分析",
   knowledge_analysis: "知识分析", knowledge_base_rerank: "知识排序", knowledge_base_profile: "知识画像",
+  document_topics: "文档标签生成",
   document_rerank: "文档排序", embedding: "语义检索", ocr: "文字识别", web_search: "网页搜索",
 };
 const canCreate = computed(() => Boolean(canManage.value && !loading.value && !saving.value
@@ -259,7 +262,7 @@ async function revoke(grant: EgressGrantV1): Promise<void> {
   } catch (caught) { if (current()) error.value = message(caught); }
   finally { if (current()) saving.value = false; }
 }
-watch([() => auth.identityRevision, () => props.kbId, canManage], () => { reset(); open.value = false; }, { flush: "sync" });
+watch([() => auth.identityRevision, () => props.kbId, canManage], () => { reset(); if (drawer.value?.open) drawer.value.close(); open.value = false; }, { flush: "sync" });
 watch(open, (value) => { reset(); if (value) void loadSources(); });
 watch(attachmentStatus, () => { reset(); if (open.value) void loadSources(); });
 watch(sourceId, () => {
@@ -271,70 +274,128 @@ onBeforeUnmount(() => controller.abort());
 </script>
 
 <template>
-  <section v-if="canManage" class="egress-panel" aria-label="文件外发许可">
-    <header><div><h3>文件外发许可</h3><p>按具体文件版本、接收服务和用途授权，后续版本需重新设置。</p></div><button type="button" :disabled="saving" :aria-expanded="open" @click="open = !open">{{ open ? '收起' : '管理许可' }}</button></header>
-    <div v-if="open" class="egress-body">
-      <p v-if="!kbId">这里管理单文件许可。企业附件预授权是独立依据；撤销单文件许可不等于停止全部外发。</p>
-      <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
-      <label v-if="!kbId">我的文件状态<AppSelect v-model="attachmentStatus" :disabled="loading || saving" :options="[{ value: 'uploaded', label: '原件已保存，待处理' }, { value: 'ready', label: '已处理就绪' }]" aria-label="我的文件状态" /></label>
-      <div v-if="kbId" class="actions">
-        <button type="button" :disabled="loading || saving" @click="toggleBatchMode">{{ batchMode ? '返回单文件管理' : '批量选择文件' }}</button>
-      </div>
-      <label v-if="!batchMode">文件<AppSelect v-model="sourceId" :disabled="loading || saving" :options="sources.map(item => ({ value: item.source_id, label: `${item.display_name} · ${item.scope_display_name}` }))" aria-label="授权文件" /></label>
-      <div v-else-if="!reviewedFiles.length" class="batch-selection">
-        <div class="actions">
-          <button type="button" :disabled="loading || saving" @click="selectAllFiles">全选当前知识库文件</button>
-          <button type="button" :disabled="loading || saving || !selectedIds.length" @click="selectedIds = []">清空选择</button>
+  <section v-if="canManage" aria-label="文件外发许可">
+    <button type="button" class="egress-trigger" aria-haspopup="dialog" @click="open = true; drawer?.showModal()">
+      <FileOutput :size="16" />文件外发许可
+    </button>
+    <dialog
+      ref="drawer"
+      class="workspace-drawer egress-drawer"
+      aria-label="文件外发许可"
+      @cancel="saving && $event.preventDefault()"
+      @close="open = false"
+    >
+      <header class="workspace-drawer-header">
+        <div>
+          <h3>文件外发许可</h3>
+          <p>{{ kbName || kbId || '我的附件' }}</p>
         </div>
-        <fieldset v-if="sources.length" :disabled="loading || saving" class="file-checklist">
-          <legend>授权文件</legend>
-          <label v-for="item in sources" :key="item.source_id">
-            <input v-model="selectedIds" type="checkbox" :value="item.source_id">
-            <span>{{ item.display_name }}<small> · {{ item.source_id.slice(0, 8) }}</small></span>
-          </label>
-        </fieldset>
+        <button type="button" class="workspace-drawer-close" aria-label="关闭文件外发许可" :disabled="saving" @click="drawer?.close()">
+          <X :size="17" />
+        </button>
+      </header>
+      <div v-if="open" class="egress-body">
+        <p v-if="!kbId">这里管理单文件许可。企业附件预授权是独立依据；撤销单文件许可不等于停止全部外发。</p>
+        <p v-if="error" role="alert">{{ error }}</p><p v-if="notice" role="status">{{ notice }}</p>
+        <label v-if="!kbId">我的文件状态<AppSelect v-model="attachmentStatus" :disabled="loading || saving" :options="[{ value: 'uploaded', label: '原件已保存，待处理' }, { value: 'ready', label: '已处理就绪' }]" aria-label="我的文件状态" /></label>
         <div class="actions">
-          <button type="button" :disabled="loading || saving || !selectedIds.length" @click="reviewBatch">核对 {{ selectedIds.length }} 份所选文件</button>
+          <button v-if="kbId" type="button" :disabled="loading || saving" @click="toggleBatchMode">{{ batchMode ? '返回单文件管理' : '批量选择文件' }}</button>
+          <ConsoleRefreshButton v-if="!batchMode" :disabled="loading || saving" :loading="loading" @refresh="sourceId ? loadSelection() : loadSources()" />
+          <button v-if="sourceCursor && !reviewedFiles.length" type="button" :disabled="loading || saving" @click="loadSources(true)">更多文件</button>
         </div>
-      </div>
-      <div v-if="!reviewedFiles.length" class="actions"><ConsoleRefreshButton v-if="!batchMode" :disabled="loading || saving" :loading="loading" @refresh="sourceId ? loadSelection() : loadSources()" /><button v-if="sourceCursor" type="button" :disabled="loading || saving" @click="loadSources(true)">更多文件</button></div>
-      <p v-if="!loading && !sources.length">暂无可管理的文件。</p>
-      <template v-if="batchMode ? reviewedFiles.length : source">
-        <div v-if="batchMode" class="batch-selection">
-          <div class="actions"><strong>核对 {{ reviewedFiles.length }} 份文件的当前版本</strong><button type="button" :disabled="saving" @click="reviewedFiles = []">修改选择</button></div>
-          <ul class="file-checklist">
-            <li v-for="item in reviewedFiles" :key="item.source.source_id" class="version">
-              <strong>{{ item.name }}</strong><br><span>{{ item.source.version }}</span>
+        <label v-if="!batchMode">文件<AppSelect v-model="sourceId" :disabled="loading || saving" :options="sources.map(item => ({ value: item.source_id, label: `${item.display_name} · ${item.scope_display_name}` }))" aria-label="授权文件" /></label>
+        <div v-else-if="!reviewedFiles.length" class="batch-selection">
+          <div class="actions">
+            <button type="button" :disabled="loading || saving" @click="selectAllFiles">全选当前知识库文件</button>
+            <button type="button" :disabled="loading || saving || !selectedIds.length" @click="selectedIds = []">清空选择</button>
+          </div>
+          <fieldset v-if="sources.length" :disabled="loading || saving" class="file-checklist">
+            <legend>授权文件</legend>
+            <label v-for="item in sources" :key="item.source_id">
+              <input v-model="selectedIds" type="checkbox" :value="item.source_id">
+              <span>{{ item.display_name }}<small> · {{ item.source_id.slice(0, 8) }}</small></span>
+            </label>
+          </fieldset>
+          <div class="actions">
+            <button type="button" :disabled="loading || saving || !selectedIds.length" @click="reviewBatch">核对 {{ selectedIds.length }} 份所选文件</button>
+          </div>
+        </div>
+        <p v-if="!loading && !sources.length">暂无可管理的文件。</p>
+        <template v-if="batchMode ? reviewedFiles.length : source">
+          <div v-if="batchMode" class="batch-selection">
+            <div class="actions"><strong>核对 {{ reviewedFiles.length }} 份文件的当前版本</strong><button type="button" :disabled="saving" @click="reviewedFiles = []">修改选择</button></div>
+            <ul class="file-checklist">
+              <li v-for="item in reviewedFiles" :key="item.source.source_id" class="version">
+                <strong>{{ item.name }}</strong><br><span>{{ item.source.version }}</span>
+              </li>
+            </ul>
+          </div>
+          <p v-else-if="source" class="version">当前文件版本：{{ source.version }}<br>内容指纹：{{ source.content_hash }}</p>
+          <form class="grant-form" @submit.prevent="createGrant">
+            <label>接收服务<AppSelect v-model="recipientKey" :disabled="loading || saving" :options="recipients.map(item => ({ value: `${item.destination_id}:${item.destination_revision}`, label: `${item.display_name} · ${item.service_host} · 版本 ${item.destination_revision}` }))" aria-label="接收服务" /></label>
+            <label>用途<AppSelect v-model="purpose" :disabled="loading || saving" :options="(recipient?.purposes ?? []).map(item => ({ value: item, label: labels[item] ?? item }))" aria-label="外发用途" /></label>
+            <label>授权原因<input v-model="reason" required maxlength="1000" :disabled="loading || saving" aria-label="授权原因"></label>
+            <p>仅限所选版本和用途，长期有效，可随时撤销。</p>
+            <button type="submit" :disabled="!canCreate">{{ saving ? '正在保存…' : batchMode ? `批准 ${reviewedFiles.length} 份文件外发` : '批准外发' }}</button>
+          </form>
+        </template>
+        <template v-if="!batchMode && source">
+          <ul class="grant-list" aria-label="已有外发许可">
+            <li v-for="grant in grants" :key="grant.grant_id">
+              <strong>{{ recipients.find(item => item.destination_id === grant.destination_id && item.destination_revision === grant.destination_revision)?.display_name ?? grant.destination_id }} · 服务版本 {{ grant.destination_revision }} · {{ labels[grant.purpose] ?? grant.purpose }}</strong>
+              <span>文件版本 {{ grant.source_version }} · {{ grant.status === 'ACTIVE' ? '已批准' : '已撤销' }}</span>
+              <span>批准人 {{ grant.approved_by }} · {{ grant.approved_at }}<template v-if="grant.revoked_by"> · 撤销人 {{ grant.revoked_by }}</template></span>
+              <span>{{ grant.reason }} · {{ grant.expires_at ? `有效期至 ${grant.expires_at}` : '未设期限' }}</span>
+              <button v-if="grant.status === 'ACTIVE'" type="button" :disabled="loading || saving" @click="revoke(grant)">撤销许可</button>
             </li>
           </ul>
-        </div>
-        <p v-else-if="source" class="version">当前文件版本：{{ source.version }}<br>内容指纹：{{ source.content_hash }}</p>
-        <form class="grant-form" @submit.prevent="createGrant">
-          <label>接收服务<AppSelect v-model="recipientKey" :disabled="loading || saving" :options="recipients.map(item => ({ value: `${item.destination_id}:${item.destination_revision}`, label: `${item.display_name} · ${item.service_host} · 版本 ${item.destination_revision}` }))" aria-label="接收服务" /></label>
-          <label>用途<AppSelect v-model="purpose" :disabled="loading || saving" :options="(recipient?.purposes ?? []).map(item => ({ value: item, label: labels[item] ?? item }))" aria-label="外发用途" /></label>
-          <label>授权原因<input v-model="reason" required maxlength="1000" :disabled="loading || saving" aria-label="授权原因"></label>
-          <p>仅批准上述文件版本用于该用途。未设置期限，可随时撤销。</p>
-          <button type="submit" :disabled="!canCreate">{{ saving ? '正在保存…' : batchMode ? `批准 ${reviewedFiles.length} 份文件外发` : '批准外发' }}</button>
-        </form>
-      </template>
-      <template v-if="!batchMode && source">
-        <ul class="grant-list" aria-label="已有外发许可">
-          <li v-for="grant in grants" :key="grant.grant_id">
-            <strong>{{ recipients.find(item => item.destination_id === grant.destination_id && item.destination_revision === grant.destination_revision)?.display_name ?? grant.destination_id }} · 服务版本 {{ grant.destination_revision }} · {{ labels[grant.purpose] ?? grant.purpose }}</strong>
-            <span>文件版本 {{ grant.source_version }} · {{ grant.status === 'ACTIVE' ? '已批准' : '已撤销' }}</span>
-            <span>批准人 {{ grant.approved_by }} · {{ grant.approved_at }}<template v-if="grant.revoked_by"> · 撤销人 {{ grant.revoked_by }}</template></span>
-            <span>{{ grant.reason }} · {{ grant.expires_at ? `有效期至 ${grant.expires_at}` : '未设期限' }}</span>
-            <button v-if="grant.status === 'ACTIVE'" type="button" :disabled="loading || saving" @click="revoke(grant)">撤销许可</button>
-          </li>
-        </ul>
-        <button v-if="grantCursor" type="button" :disabled="loading || saving" @click="loadSelection(true)">更多许可</button>
-      </template>
-    </div>
+          <button v-if="grantCursor" type="button" :disabled="loading || saving" @click="loadSelection(true)">更多许可</button>
+        </template>
+      </div>
+    </dialog>
   </section>
 </template>
 
 <style scoped>
-.egress-panel { margin-top: 20px; padding: 18px; border: var(--border-width) solid var(--c-border); border-radius: 12px; background: var(--c-surface); }
+.egress-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  font-size: var(--text-caption);
+  font-weight: var(--weight-semibold);
+  border-radius: 8px;
+}
+.egress-drawer {
+  width: min(580px, calc(100vw - 48px));
+  height: auto;
+  max-height: none;
+  left: auto;
+  margin: 0 0 0 auto;
+  color: var(--c-text);
+}
+.egress-drawer:not([open]) { display: none; }
+.egress-drawer::backdrop { background: var(--overlay-mask); }
+.egress-drawer .workspace-drawer-close { padding: 0; }
+.egress-drawer h3 { font-size: 18px; }
+.egress-drawer .version {
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface-soft);
+}
+.egress-drawer .grant-form { margin-top: 0; }
+.egress-drawer .egress-body {
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: 20px;
+  gap: 16px;
+}
+.egress-drawer .grant-form button[type="submit"] {
+  justify-self: end;
+  background: var(--c-brand);
+  color: var(--c-on-brand);
+}
 header { display: flex; align-items: center; justify-content: space-between; gap: 16px; } h3,p { margin: 0; } p,span { color: var(--c-text-muted); font-size: var(--text-caption); line-height: 1.7; } h3 { font-size: 15px; margin-bottom: 5px; }
 .egress-body,.grant-form,.grant-list { display: grid; gap: 12px; margin-top: 16px; } label { display: grid; gap: 6px; font-size: var(--text-label); } button { padding: 7px 12px; border: var(--border-width) solid var(--c-border); border-radius: 6px; color: var(--c-text); background: var(--c-surface); cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
 .actions { display: flex; gap: 8px; } .version, .grant-list { overflow-wrap: anywhere; } .grant-list { padding: 0; list-style: none; } .grant-list li { display: grid; gap: 5px; padding-top: 12px; border-top: var(--border-width) solid var(--c-border); } .grant-list strong { font-size: var(--text-label); } .grant-list button,.grant-form button { justify-self: start; } [role="alert"] { color: var(--c-danger); }

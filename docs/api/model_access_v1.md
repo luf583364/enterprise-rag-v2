@@ -1,6 +1,6 @@
 # Model Access v1（候选合同）
 
-2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
+2026-11-04 推理等级补充：模型草稿/发布条目增加可选 `reasoning_effort: none|low|high|max|null`，null 保留原策略。服务端按供应商与精确型号校验；目录及回答模型选项返回 `reasoning_levels`，回答模型选项同时返回已发布默认值。当前支持 DeepSeek flash/v4-pro 四档、GLM-5.3 / GLM-5.4 三档（无 none）。修改默认值递增模型修订，仍须按原流程发布。
 
 `ChatRequest.reasoning_effort` 同为可选字段，仅覆盖该请求当前回答模型；null 使用模型发布默认值。该字段属于原任务语义绑定，恢复不可更换。其他用途不继承聊天覆盖。受控工具消息增加有长度限制、仅 assistant 可携带的 `reasoning_content`；仅显式启用推理的模型响应保留该字段以续接工具调用，不向用户答案、SSE 或普通历史暴露。原来源授权及上下文/输出/超时预算保持。实现与验收见[推理等级报告](../reports/reasoning-selection-20261104/report.md)。
 
@@ -65,10 +65,10 @@ REST/SSE 字段。实际目的地仍须部署允许，保存、测试和发布�
 | `ConnectionDraftV1` | `connection_id,revision,display_name,provider_key,adapter_id,service_kind,base_url,destination_id,destination_revision,logo_asset_id?,credential_configured,credential_source,state,updated_at` |
 | `ConnectionInputV1` | `display_name` 1..80 字符、`provider_key`、`adapter_id`、`service_kind=model/search`、`base_url` 最长 2048、`destination_id,destination_revision`、`logo_asset_id?`；接收方与网络类别由部署目的地记录解析，不能由名称或 IP 类型推定 |
 | `CredentialInputV1` | 判别联合：`{action:retain}`、`{action:replace,value:<write-only>}`、`{action:remove}`；新建不可 retain，不把空值/掩码当新密钥；remove 后需要凭据的连接不可测试通过/发布 |
-| `ModelEntryV1` | `model_entry_id,revision,connection_id,model_id,display_name,model_kind,capabilities,metadata_provenance,catalog_presence,validation_state`；实际 model_id 1..256 字符，和显示名称分开 |
+| `ModelEntryV1` | `model_entry_id,revision,connection_id,model_id,display_name,recorded_version?,model_kind,capabilities,metadata_provenance,catalog_presence,validation_state`；实际 model_id 1..256 字符，和显示名称分开 |
 | `ModelCapabilitiesV1` | `context_tokens?,max_output_tokens?,streaming?,vision?,structured_output?,tool_calls?,embedding_dimensions?,embedding_space_id?`；token/维度为正整数，布尔未知为 null |
 | `MetadataProvenanceV1` | `source=builtin/official/admin_confirmed,source_ref?,confirmed_by?,confirmed_at,catalog_version?`；管理员确认值须记录服务端 actor，官方引用仅作文本展示，不自动抓取任意 URL |
-| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual,metadata?,model_kind?,metadata_source_ref?,account_listed,last_seen_at?,needs_review`；可选类型与能力依据仅用于预填；仅是候选，不自动生成用途绑定 |
+| `CatalogEntryV1` | `provider_key,model_id,display_name,source=builtin/discovered/manual/official,metadata?,model_kind?,metadata_source_ref?,account_listed,last_seen_at?,needs_review,model_version?,version_source?,previous_version?,previous_display_name?,documentation_unavailable?,reference_date?`；可选类型与能力依据仅用于预填；仅是候选，不自动生成用途绑定 |
 | `CatalogSnapshotV1` | `catalog_version,entries,updated_at?,refresh_state=never/fresh/stale/failed/unsupported,last_success_at?,error_code?`；失败保留最后成功条目 |
 | `DestinationSummaryV1` | `destination_id,destination_revision,display_name,network_mode,base_url`；只公开管理员配置需要的摘要，不返回允许 IP 段、凭据或其他部署细节 |
 | `PurposeBindingV1` | `purpose_id,network_mode=intranet/connected,model_entry_id,model_revision,timeout_seconds,max_output_tokens?,required_capabilities`；绑定只能引用同一发布快照内型号 |
@@ -124,6 +124,8 @@ Embedding 或工具调用。搜索按用户最新要求优先验证本机浏览�
 
 发布前检查所有已开启调用点有兼容绑定；不要求部署一个当前未使用的 OCR/内网模型。
 当前云端测试部署可只发布 connected 绑定，intranet 明确不可用；不能把转发云端的后端标为内网。
+
+「用途分配」按模式和用途显示发布校验问题。如果误改了向量化，点击「恢复已发布的向量化分配」会将两个模式的向量用途恢复到当前生效版本，在草稿中保留其他用途的修改。管理员仍需显式保存并发布。知识库确认发布时显示实际选用的活动向量模型和网络模式；模型草稿不会改变已建索引。
 聊天模型缺少已确认 context_tokens/max_output_tokens 时不得启用依赖预算的用途；连接测试
 不推导容量。预算复用 `domain/tokens/budget.py`，取模型、用途、任务上限交集并预留安全/输出空间。
 容量不足返回错误，不截掉正文冒充全文分析。Embedding 变更需要重建并发布兼容索引，不自动迁移。
@@ -157,7 +159,7 @@ Embedding 或工具调用。搜索按用户最新要求优先验证本机浏览�
 
 `ModelAccessDraftWriteV1={schema_version,expected_revision,connections,purpose_bindings,search_service?}`。
 每个 connections 项为 `{connection_id?,input:ConnectionInputV1,credential:CredentialInputV1,
-models:[ModelEntryWriteV1]}`；型号写入为 `{model_entry_id?,model_id,display_name,model_kind,
+models:[ModelEntryWriteV1]}`；型号写入为 `{model_entry_id?,model_id,display_name,recorded_version?,model_kind,
 capabilities,metadata_provenance}`。省略 ID 时服务端分配，提供 ID 时校验本工作区草稿归属；
 服务端生成状态、revision、审批人和时间，不能从读 DTO 复制为权威。PUT 为草稿完整替换，
 只移除草稿中未再出现的项；不删除历史快照或凭据。首次可保存连接及嵌套型号取得 ID，再保存用途绑定，
@@ -189,6 +191,18 @@ model_id?,purpose_id?,latency_ms?,error_code?}`。fingerprint 为不透明服务
 没有读回完整密钥的路由；一次性输入提交/取消后清空，禁止浏览器持久化或埋点。
 
 目录发现按适配器声明决定是否需要认证，不支持时返回 unsupported 和现有目录。
+打开模型配置页时，有模型管理及外部模型权限的管理员会触发已登记且启用的云连接目录检查。模型卡片提示本账号列出的待添加型号，管理抽屉复用同一结果。OpenAI、GLM、DeepSeek、Moonshot、Gemini 兼容端点、硅基流动、火山方舟请求服务地址下的 `/models`；OpenRouter 请求 `/models/user`。调用始终使用目录返回的完整 ID。
+
+使用 OpenAI 兼容协议的自定义网关也可通过已登记地址下的 `/models` 提供目录。目录接受标准 `data[]`、含 ID 的 `models[]` 和以 ID 为键的 `models` 对象。账号接口提供的容量优先。启用 `FF_V2_CLOUD_CATALOG_METADATA_V1` 后，智谱和 DeepSeek 官方连接可匿名读取各自的固定规格表。models.dev 仅补充账号已列出型号的缺失参数。`metadata_source_ref` 记录能力来源。公开请求不携带密钥、提示词或业务数据。发现不会触发推理、用途绑定或发布。
+
+2026-12-15 目录版本核对
+
+- 从账号目录读取可打印的 `model_version` 或 `version` 字符串（最多 120 字符，来源 `account`）。DeepSeek 官方连接缺失版本时，按完整调用 ID 对齐[官方规格表](https://api-docs.deepseek.com/zh-cn/quick_start/pricing.md)的模型版本列，来源为 `deepseek_official`。公开规格表请求每份最多 256 KiB，在既有 10 秒目录预算内执行。智谱[模型概览](https://docs.bigmodel.cn/cn/guide/start/model-overview.md)中的对话型号和 DeepSeek 官方型号可以显示为 `source=official` 候选，账号未列出时始终为 `account_listed=false, needs_review=true`。
+- 同一连接修订内，对照相邻成功目录，分别记录同来源版本变化前的 `previous_version` 和名称变化前的 `previous_display_name`。官方文档读取失败时，`documentation_unavailable=true`，账号查询结果继续可用。旧官方版本仅以 `reference` 和原核对日期展示。旧快照缺失可选字段时按未知处理。
+- 管理员可在草稿中显式设置 `recorded_version`，服务端核对当前连接修订的成功目录、账号列出状态及版本，过期或不匹配返回 409。旧客户端省略字段时保留同一模型的记录，更换调用 ID、接收方或凭据时清除。此记录供管理端对照，调用和发布仍沿用原有模型 ID、能力测试及发布流程。
+智谱连接使用已批准的服务地址，以现有凭据请求 `GET /models`。接口返回的 ID 可直接加入候选，
+未列出的内置型号继续标为待测试。GLM-5.4 的容量与能力建议来自[官方模型说明](https://docs.bigmodel.cn/cn/guide/models/glm-5.4)，
+支持与 GLM-5.3 相同的 low / high / max 推理等级。
 限制候选为每次 10 秒、最多 1000 条、响应 1 MiB、ID 256 字符、显示名 120 字符；超限拒绝新快照，
 保留最后成功目录并标 stale。远程值为不可信文本。目录消失仅标 needs_review，不删除配置、不切换
 用途、不覆盖发布预算；手动 ID 经过相同测试/兼容校验。刷新不提供任意 endpoint 后缀或请求头。
@@ -335,3 +349,7 @@ PurposeId 共 14 项，两种网络模式的三处绑定容量同步为 28；旧
 只有 `BoundedAgentModel` 捕获此精确异常，产生明确 `executed=false/untrusted=true` 的诊断正文和内部 `bounded_tool_arguments_invalid` 标记；有效 tool_calls 为空。原始非法文本作为不可信历史内容保留，`invalid_tool_calls` 与内部标记不作为工具字段外发。模型计数仍扣一次，原操作记录 failed/invalid_tool_arguments；用户进度只给简短错误说明，不展示参数内容。
 
 原 create_agent 的 after_model 可据内部标记在原剩余预算内返回 model，追加固定纠错提示；不另建循环、不增加模型次数或请求期限。无预算则准确失败，已有通过核验的部分是否交付仍由原 partial 合同决定。完整历史再次经过原输入授权与预算检查，取消、期限和权限失败不能触发该反馈重试。此机制不改变 thinking/reasoning 协议配置。
+
+### 文档标签生成
+
+可选用途 `document_topics` 使用支持结构化输出的对话模型。管理员在模型配置中单独绑定并发布。候选文档全文制标签使用该用途的云端绑定，未配置时提示管理员配置。该绑定仅用于建库制标签，问答模型与知识库画像沿用各自用途。

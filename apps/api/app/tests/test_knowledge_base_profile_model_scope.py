@@ -8,6 +8,7 @@ from types import MethodType, SimpleNamespace
 import pytest
 
 from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseOperationsService, KnowledgeBasePublishOperationRequest
+from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseProfileIndexBuildOperationRequest
 from app.application.knowledge_base.knowledge_base_profile_model_scope import FrozenSnapshotProfileIndexBuilderFactory
 from app.domain.identity.models import StoredSession
 from app.domain.knowledge_base.documents import KnowledgeBaseDocument, DocumentRevision
@@ -96,6 +97,78 @@ def _publish(service):
         model_access_snapshot_id="model-snapshot-1", network_mode="connected",
         reason="synthetic first release", first_release_profile=_profile(),
     ), actor_id="admin-1", role=ADMIN_AUTHORIZATION, credential_kind="auth_session", auth_session_id="session-admin")
+
+
+def _update_fixture():
+    service, versions, state, factory = _setup()
+    service.active_release = _release(release_id="release-1", content_version_id="content-1")
+    service.knowledge_base = service.knowledge_base.model_copy(update={
+        "active_release_id": "release-1", "migration_state": "release_v1",
+    })
+    versions.profiles["kb-a", "profile-2"] = versions.profiles["kb-a", "profile-1"].model_copy(
+        update={"profile_version_id": "profile-2", "version": 2, "description": "Approved update"}
+    )
+    expected = dict(expected_active_release_id="release-1", expected_row_version=0,
+                    expected_content_version_id="content-1",
+                    expected_content_manifest_hash=service.content.manifest_hash)
+
+    def build(update):
+        request = KnowledgeBaseProfileIndexBuildOperationRequest(
+            members=(ProfileIndexMember(kb_id="kb-a", profile_version_id="profile-2"),),
+            model_access_snapshot_id="model-snapshot-1", network_mode="connected",
+            profile_update=update,
+        )
+        return service.build_profile_index(request, actor_id="admin-1", role=state.actor,
+            credential_kind="auth_session", auth_session_id="session-admin")
+    return service, versions, state, factory, expected, build
+
+
+def test_profile_only_update_is_explicit_and_does_not_switch_release():
+    service, versions, state, _, expected, build = _update_fixture()
+    with pytest.raises(KnowledgeBaseOperationsError):
+        build(None)
+    assert not state.decisions and not versions.added
+    index = build(expected)
+    assert index.status == "ready" and index.members[0].profile_version_id == "profile-2"
+    assert state.decisions and all(item.outcome == "allow" for item in state.decisions)
+    assert service.active_release.profile_version_id == "profile-1"
+
+
+@pytest.mark.parametrize("change", [
+    {"expected_active_release_id": "release-2"}, {"expected_row_version": 1},
+    {"expected_content_version_id": "content-2"}, {"expected_content_manifest_hash": "b" * 64},
+])
+def test_profile_update_drift_before_egress(change):
+    _, versions, state, _, expected, build = _update_fixture()
+    with pytest.raises(KnowledgeBaseOperationsError, match="KNOWLEDGE_BASE_WORKFLOW_CONFLICT"):
+        build(expected | change)
+    assert not state.decisions and not versions.added
+
+
+@pytest.mark.parametrize("drift", ["release", "profile", "grant", "head", "session"])
+def test_profile_update_rechecks_both_versions_and_permissions_before_persist(drift):
+    service, versions, state, factory, expected, build = _update_fixture()
+    publish = factory._publisher.publish
+
+    def change_after_publish(**kwargs):
+        artifact = publish(**kwargs)
+        if drift == "release":
+            service.active_release = service.active_release.model_copy(update={"profile_version_id": "other"})
+        elif drift == "profile":
+            del versions.profiles["kb-a", "profile-2"]
+        elif drift == "grant":
+            state.grant = state.grant.model_copy(update={"status": "REVOKED", "revoked_at": NOW})
+        elif drift == "head":
+            service.knowledge_base.row_version += 1
+        else:
+            state.session = replace(state.session, revoked_at=NOW)
+        return artifact
+
+    factory._publisher.publish = change_after_publish
+    with pytest.raises(KnowledgeBaseOperationsError) as error:
+        build(expected)
+    assert isinstance(error.value.__cause__, EgressPolicyDenied)
+    assert not versions.added
 
 
 def test_first_publish_crosses_real_profile_factory_without_active_release():

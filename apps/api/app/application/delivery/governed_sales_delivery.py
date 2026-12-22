@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
-from app.domain.analytics.monthly_summary import PREFIX as MONTHLY_SUMMARY_PREFIX
-from app.domain.agent_run.analytics_explanation import output_narrative, output_narrative_sections
+from app.domain.analytics.monthly_summary import HALF_PREFIX, PREFIX as MONTHLY_SUMMARY_PREFIX
+from app.domain.agent_run.analytics_explanation import (
+    output_narrative,
+    output_narrative_sections,
+)
 
 from collections.abc import Iterable
 from datetime import datetime
@@ -217,19 +220,12 @@ class GovernedSalesDeliveryCoordinator:
                 None,
             )
 
-        if snapshot.calculations:
-            sections, blocks, degraded_reasons = project_governed_answer_blocks_v2(
-                analysis_output,
-                delivery_request=delivery_request,
-                citation_catalog=citation_catalog,
-                compose_chat=self._compose_chat,
-            )
-        else:
-            sections, blocks, degraded_reasons = _project_sections(
-                analysis_output,
-                delivery_request,
-                citation_catalog,
-            )
+        sections, blocks, degraded_reasons = project_governed_answer_blocks_v2(
+            analysis_output,
+            delivery_request=delivery_request,
+            citation_catalog=citation_catalog,
+            compose_chat=self._compose_chat,
+        )
         if not sections or len(sections) > delivery_request.max_inline_blocks:
             return (
                 _terminal_result(
@@ -324,6 +320,82 @@ class GovernedSalesDeliveryCoordinator:
         return result, answer, report
 
 
+def _supports_chat_trend(view: VerifiedDataViewV2) -> bool:
+    """Only join adjacent, aligned verified periods. Never infer dates from labels."""
+    if view.kind != "time_series" or len(view.rows) < 2:
+        return False
+    units = {column.unit for column in view.columns if column.value_type in _NUMERIC_TYPES}
+    # The governed monthly view has an existing per-metric chart selector.
+    if len(units) > 1 and not is_p0_monthly_sales_view(view):
+        return False
+    previous_end = None
+    for row in view.rows:
+        periods = {(cell.period_start, cell.period_end) for cell in row.cells}
+        if len(periods) != 1:
+            return False
+        start, end = periods.pop()
+        if start is None or end is None or start > end:
+            return False
+        # Observation ends are inclusive, unlike query windows.
+        if previous_end is not None and (start - previous_end).days != 1:
+            return False
+        previous_end = end
+    return True
+
+
+def _chat_reading_order(
+    pairs: list[tuple[DeliverySectionSpecV1, AnswerBlockV2]],
+    request: DeliveryRequestV1,
+    degraded: list[str],
+    *,
+    legacy_chat: bool,
+) -> list[tuple[DeliverySectionSpecV1, AnswerBlockV2]]:
+    """Select optional visuals after reserving all facts, limitations and sources."""
+    chart_slots = max(0, request.max_inline_blocks - sum(b.kind != "chart" for _, b in pairs))
+    charts = [b for _, b in pairs if b.kind == "chart"]
+    if not legacy_chat and len(charts) > chart_slots:
+        omitted = {b.block_id for b in charts[chart_slots:]}
+        pairs = [pair for pair in pairs if pair[1].block_id not in omitted]
+        degraded.append("DELIVERY_OPTIONAL_CHART_BUDGET_EXCEEDED")
+
+    has_chart = any(b.kind == "chart" for _, b in pairs)
+
+    def priority(pair: tuple[DeliverySectionSpecV1, AnswerBlockV2]) -> int:
+        block = pair[1]
+        if block.kind in {"summary", "limitations"}:
+            return 0
+        if block.kind in {"chart", "data_table"}:
+            return 2 if has_chart else 1
+        if block.kind == "metric_grid":
+            if block.visibility == "details":
+                return 4
+            return 1 if has_chart else 2
+        return 5 if block.kind == "citations" else 3
+
+    if not legacy_chat:
+        pairs.sort(key=priority)
+    for label, anchor_kind, anchor_label in (
+        ("补充指标说明", "metric_grid", "delivery.metrics.supplementary"),
+        ("季度对照说明", "metric_grid", "delivery.metrics.quarters"),
+        ("月度走势说明", "chart" if has_chart else "data_table", None),
+    ):
+        explanation = next(
+            (p for p in pairs if p[1].kind == "summary" and p[1].label == label), None
+        )
+        anchor = next(
+            (
+                p
+                for p in pairs
+                if p[1].kind == anchor_kind and (anchor_label is None or p[1].label == anchor_label)
+            ),
+            None,
+        )
+        if explanation is not None and anchor is not None:
+            pairs.remove(explanation)
+            pairs.insert(pairs.index(anchor) + 1, explanation)
+    return pairs
+
+
 def _project_sections(
     output: AnalysisOutputEnvelopeV2,
     request: DeliveryRequestV1,
@@ -331,13 +403,19 @@ def _project_sections(
     *,
     include_period_sums: bool = False,
     compose_chat: bool = False,
+    legacy_chat: bool = False,
+    comparison_lead: bool = False,
 ) -> tuple[tuple[DeliverySectionSpecV1, ...], tuple[AnswerBlockV2, ...], tuple[str, ...]]:
     sections: list[DeliverySectionSpecV1] = []
     blocks: list[AnswerBlockV2] = []
     degraded: list[str] = []
     citation_by_evidence = {item.evidence_id: item.citation_id for item in catalog.citations}
     compose_chat = compose_chat and request.surface == "chat"
-    shapes = output.verified_snapshot.analysis_input.directive.requested_output_shapes if compose_chat else ()
+    shapes = (
+        output.verified_snapshot.analysis_input.directive.requested_output_shapes
+        if compose_chat
+        else ()
+    )
     concise = compose_chat and shapes == ("answer",)
 
     if include_period_sums:
@@ -345,10 +423,25 @@ def _project_sections(
         narrative = output_narrative(output)
         if output.explanation is not None and output.explanation.outcome != "verified":
             degraded.append(output.explanation.reason_code)
-        narrative_sections = (
-            output_narrative_sections(output, concise=concise)
-            if compose_chat else (("结果解读", narrative),) if narrative is not None else ()
-        )
+        if (
+            concise
+            and not legacy_chat
+            and not comparison_lead
+            and snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+        ):
+            # Previously frozen short comparisons used the original monthly heading.
+            comparison_label = "月度走势说明" if output.findings else "核心发现"
+            narrative_sections = tuple(
+                section
+                for section in output_narrative_sections(output)
+                if section[0] == comparison_label
+            )
+        elif compose_chat:
+            narrative_sections = output_narrative_sections(
+                output, concise=concise, comparison_lead=comparison_lead
+            )
+        else:
+            narrative_sections = (("结果解读", narrative),) if narrative is not None else ()
         for label, body in narrative_sections:
             if (compose_chat and output.findings and label == "核心发现"
                     and (output.explanation is None or output.explanation.outcome == "degraded")):
@@ -411,14 +504,18 @@ def _project_sections(
             citation_by_evidence,
             sections=sections,
             blocks=blocks,
-            only_sums=concise,
+            concise=concise,
+            legacy_chat=legacy_chat,
             compose_chat=compose_chat,
         )
 
+    # Without a calculation the source table can be the only verified answer.
+    # An answer-only directive still excludes an unsolicited chart.
     for view in output.verified_data_views:
-        if compose_chat and view.title_key.startswith("analysis.summary."):
-            continue
-        if compose_chat and not {"table", "chart"}.intersection(shapes):
+        if compose_chat and include_period_sums and (
+            view.title_key.startswith("analysis.summary.")
+            or not {"table", "chart"}.intersection(shapes)
+        ):
             continue
         if len(view.rows) > request.max_inline_rows:
             degraded.append("DELIVERY_FULL_TABLE_EXCEEDS_INLINE_ROW_BUDGET")
@@ -435,7 +532,10 @@ def _project_sections(
             suffix=view.data_view_id,
         )
         table = _table_block(table_section, view, citation_by_evidence)
-        chart = _chart_block(view, table, binding) if not compose_chat or "chart" in shapes else None
+        wants_chart = not compose_chat or "chart" in shapes
+        chart = None
+        if wants_chart and (not compose_chat or legacy_chat or _supports_chat_trend(view)):
+            chart = _chart_block(view, table, binding)
         if chart is not None:
             chart_section = _section(
                 kind="chart",
@@ -453,13 +553,12 @@ def _project_sections(
             chart_section = chart_section.model_copy(update={"order": len(sections)})
             sections.append(chart_section)
             blocks.append(chart)
-        elif not compose_chat or "chart" in shapes:
+        elif wants_chart:
             degraded.append("DELIVERY_OPTIONAL_CHART_NOT_REPRESENTABLE")
         table_section = table_section.model_copy(update={"order": len(sections)})
-        table = table.model_copy(update={
-            "order": len(sections),
-            **({"visibility": "details"} if compose_chat else {}),
-        })
+        table = table.model_copy(update={"order": len(sections)})
+        if not compose_chat and request.surface == "chat" and chart is not None:
+            table = table.model_copy(update={"visibility": "details"})
         sections.append(table_section)
         blocks.append(table)
 
@@ -520,20 +619,40 @@ def _project_sections(
             )
         )
     if compose_chat:
-        pairs = list(zip(sections, blocks, strict=True))
-        for label, anchor_kind, anchor_label in (
-            ("补充指标说明", "metric_grid", "delivery.metrics.supplementary"),
-            ("季度对照说明", "metric_grid", "delivery.metrics.quarters"),
-            ("月度走势说明", "chart" if any(block.kind == "chart" for block in blocks) else "data_table", None),
-        ):
-            explanation = next((pair for pair in pairs if pair[1].kind == "summary" and pair[1].label == label), None)
-            anchor = next((pair for pair in pairs if pair[1].kind == anchor_kind
-                           and (anchor_label is None or pair[1].label == anchor_label)), None)
-            if explanation is not None and anchor is not None:
-                pairs.remove(explanation)
-                pairs.insert(pairs.index(anchor) + 1, explanation)
-        sections = [section.model_copy(update={"order": order}) for order, (section, _) in enumerate(pairs)]
-        blocks = [block.model_copy(update={"order": order}) for order, (_, block) in enumerate(pairs)]
+        pairs = _chat_reading_order(
+            list(zip(sections, blocks, strict=True)), request, degraded, legacy_chat=legacy_chat
+        )
+        folded = {
+            block.accessible_table_block_id
+            for _, block in pairs
+            if block.kind == "chart" and (legacy_chat or request.detail_level != "detailed")
+        }
+        if comparison_lead and request.detail_level != "detailed":
+            # Only collapse a restatement of exactly the same calculations and sources.
+            primary = next(
+                (b for _, b in pairs if b.kind == "metric_grid" and b.visibility == "primary"),
+                None,
+            )
+            if primary and primary.binding.calculation_ids:
+                folded.update(
+                    b.block_id
+                    for _, b in pairs
+                    if b.kind == "key_findings"
+                    and b.binding.calculation_ids == primary.binding.calculation_ids
+                    and b.binding.evidence_ids == primary.binding.evidence_ids
+                )
+        sections = [
+            section.model_copy(update={"order": order}) for order, (section, _) in enumerate(pairs)
+        ]
+        blocks = [
+            block.model_copy(
+                update={
+                    "order": index,
+                    **({"visibility": "details"} if block.block_id in folded else {}),
+                }
+            )
+            for index, (_, block) in enumerate(pairs)
+        ]
     return tuple(sections), tuple(blocks), tuple(dict.fromkeys(degraded))
 
 
@@ -543,16 +662,41 @@ def project_governed_answer_blocks_v2(
     delivery_request: DeliveryRequestV1,
     citation_catalog: CitationCatalog,
     compose_chat: bool = False,
+    frozen_sections: tuple[DeliverySectionSpecV1, ...] | None = None,
 ) -> tuple[tuple[DeliverySectionSpecV1, ...], tuple[AnswerBlockV2, ...], tuple[str, ...]]:
     """Pure V2 projection; it performs no transport, persistence, or Report work."""
 
+    if output.verified_snapshot is None:
+        raise ValueError("governed delivery requires a verified snapshot")
+    has_calculations = bool(output.verified_snapshot.calculations)
+    # Only use the new heading for a verified comparison. A frozen plan can select
+    # its original template, never supply text or change the comparison itself.
+    comparison_lead = (
+        output.verified_snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+        and not (
+            frozen_sections
+            and frozen_sections[0].label_key in {"一句话结论", "月度走势说明", "核心发现"}
+        )
+    )
     sections, blocks, degraded = _project_sections(
         output,
         delivery_request,
         citation_catalog,
-        include_period_sums=True,
+        include_period_sums=has_calculations,
         compose_chat=compose_chat,
+        comparison_lead=comparison_lead,
     )
+    if compose_chat and frozen_sections is not None and sections != frozen_sections:
+        # Reproduce the previous policy, never copy an arbitrary saved order or binding.
+        # The historical report coordinator still requires exact section equality.
+        sections, blocks, degraded = _project_sections(
+            output,
+            delivery_request,
+            citation_catalog,
+            include_period_sums=has_calculations,
+            compose_chat=has_calculations,
+            legacy_chat=True,
+        )
     if any(block.kind not in _SAFE_CALCULATION_BLOCK_KINDS for block in blocks):
         raise ValueError("governed calculation projection emitted an unsupported Answer block")
     if any(isinstance(block, ChartBlockV2) and block.chart_type != "line" for block in blocks):
@@ -566,24 +710,37 @@ def _append_calculation_metric_grid(
     *,
     sections: list[DeliverySectionSpecV1],
     blocks: list[AnswerBlockV2],
-    only_sums: bool = False,
+    concise: bool = False,
+    legacy_chat: bool = False,
     compose_chat: bool = False,
 ) -> None:
     snapshot = output.verified_snapshot
     if snapshot is None or not snapshot.calculations:
         return
-    calculations = tuple(item for item in snapshot.calculations if not only_sums or item.calculation_kind == "period_sum")
-    approved_registered = {
-        PERIOD_ABSOLUTE_CHANGE_FORMULA_ID,
-        PERIOD_PERCENT_CHANGE_FORMULA_ID,
-        "calendar_half.baseline", "calendar_half.current", "calendar_half.difference", "calendar_half.rate",
-    }
+    calculations = snapshot.calculations
+    changes = {PERIOD_ABSOLUTE_CHANGE_FORMULA_ID, PERIOD_PERCENT_CHANGE_FORMULA_ID}
     summary_labels = {
         "calendar_half.baseline": "上半年合计（基准）",
         "calendar_half.current": "下半年合计",
         "calendar_half.difference": "下半年较上半年差额",
         "calendar_half.rate": "下半年较上半年变化率",
     }
+    approved_registered = changes.union(summary_labels)
+    if concise:
+        # Keep the verified comparison when it is the answer. Monthly statistics
+        # are supplemental and must not displace the requested operands or delta.
+        if (
+            not legacy_chat
+            and snapshot.analysis_input.directive.period_comparison == "calendar_halves"
+        ):
+            calculations = tuple(c for c in calculations if c.formula_id in summary_labels)
+        else:
+            calculations = tuple(
+                c
+                for c in calculations
+                if c.calculation_kind == "period_sum"
+                or (not legacy_chat and c.formula_id in changes)
+            )
     anchors = tuple(item for item in calculations if item.calculation_kind == "period_sum")
     if any(item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX) for item in calculations):
         (anchor,) = anchors
@@ -680,7 +837,7 @@ def _append_calculation_metric_grid(
                      if not item.formula_id.startswith(MONTHLY_SUMMARY_PREFIX)
                      or item.formula_id in primary)
         if snapshot.analysis_input.directive.period_comparison == "calendar_halves":
-            core = tuple(item for item in calculations if item.formula_id.startswith("calendar_half."))
+            core = tuple(item for item in calculations if item.formula_id.startswith(HALF_PREFIX))
         groups = (
             ("delivery.metrics.primary", core),
             ("delivery.metrics.supplementary", tuple(item for item in calculations

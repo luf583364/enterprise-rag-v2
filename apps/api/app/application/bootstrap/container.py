@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime
 from functools import lru_cache
+import logging
 from pathlib import Path
 from uuid import uuid4
 
@@ -23,7 +24,7 @@ from app.application.conversation.conversation_title_service import Conversation
 from app.application.data_services.db_service import DbService
 from app.application.delivery.delivery_planner import DeliveryPlanner
 from app.application.evidence.evidence_assembler import EvidenceAssembler
-from app.application.ingestion.ingestion_service import IngestionService
+from app.application.ingestion.ingestion_service import IngestionArtifactBindingV1, IngestionService
 from app.application.query_routing.goal_routing_service import GoalRoutingService
 from app.application.data_services.mapping_resolution_service import MappingResolutionService
 from app.application.observability.operation_snapshot_service import OperationSnapshotService
@@ -43,6 +44,12 @@ from app.infrastructure.ocr.factory import build_parser_router
 from app.infrastructure.reporting.html_renderer import HtmlReportRenderer
 from app.infrastructure.reporting.pdf_renderer import PdfReportRenderer
 from app.domain.ingestion.job_store import InMemoryIngestionJobStore
+from app.domain.ingestion.models import IngestionJob
+from app.domain.knowledge_base.documents import (
+    ContentVersionManifestItem,
+    KnowledgeBaseContentVersion,
+    is_live_document_revision_binding,
+)
 from app.domain.knowledge_base.registry import InMemoryKnowledgeRegistry
 from app.domain.observability.badcase import BadCaseStore
 from app.domain.analytics.product_knowledge_binding import (
@@ -630,6 +637,7 @@ class Container:
             settings.app_env != "test"
         )
         self.parser_router = build_parser_router(settings)
+        self.candidate_chunk_preview_parser = build_parser_router(settings, allow_ocr=False)
         self.file_store = FileStore()
         self.secret_provider = EnvSecretProvider()
         self.chat_attachment_catalog = None
@@ -782,6 +790,7 @@ class Container:
         self.knowledge_base_legacy_import_service = None
         self.knowledge_base_operations_service = None
         self.knowledge_base_profile_suggester = None
+        self.knowledge_base_profile_evidence = None
         if self.knowledge_base_release_pipeline_enabled:
             if session_factory is None:
                 raise RuntimeError("knowledge base release pipeline requires SQLite persistence")
@@ -886,12 +895,14 @@ class Container:
                     VectorStoreProfileEvidenceReader,
                 )
 
+                self.knowledge_base_profile_evidence = VectorStoreProfileEvidenceReader(
+                    self.vector_store,
+                    ingestion_collection_for_kb=self.ingestion_collection_for_kb,
+                    query_collection_for_kb=self.collection_for_kb,
+                    local_candidate_records=self._candidate_records_for_topics,
+                )
                 self.knowledge_base_profile_suggester = KnowledgeBaseProfileSuggester(
-                    evidence_reader=VectorStoreProfileEvidenceReader(
-                        self.vector_store,
-                        ingestion_collection_for_kb=self.ingestion_collection_for_kb,
-                        query_collection_for_kb=self.collection_for_kb,
-                    ),
+                    evidence_reader=self.knowledge_base_profile_evidence,
                     generator=build_knowledge_base_profile_generator(settings, app_config),
                 )
 
@@ -991,6 +1002,17 @@ class Container:
         )
         self.authorized_knowledge_base_snapshot_source = None
         self.authorized_knowledge_base_snapshot_service = None
+        self.knowledge_base_purge = None
+        if session_factory is not None:
+            from app.infrastructure.persistence.sqlite_knowledge_base_purge import (
+                SqliteKnowledgeBasePurge,
+            )
+
+            self.knowledge_base_purge = SqliteKnowledgeBasePurge(
+                session_factory, self.file_store, self.knowledge_base_candidate_artifact_reader,
+                self.knowledge_base_profile_index_artifact_store,
+            )
+
         self.knowledge_base_snapshot_artifact_resolver = None
         self.eligible_knowledge_base_resolver = None
         self.knowledge_base_access_guard = None
@@ -1027,6 +1049,11 @@ class Container:
             self.authorized_knowledge_base_snapshot_service = (
                 AuthorizedKnowledgeBaseSnapshotService(
                     self.authorized_knowledge_base_snapshot_source,
+                    review_reader=(
+                        self.knowledge_base_business_date_review_store.publication_review
+                        if settings.flags.kb_document_topics_v1 and self.knowledge_base_business_date_review_store
+                        else None
+                    ),
                     clock=lambda: datetime.now(UTC),
                 )
             )
@@ -1408,6 +1435,7 @@ class Container:
         self.semantic_understander = (
             LlmSemanticUnderstander(self.generator, contract_version=understanding_contract,
                                     analysis_clarification_enabled=settings.flags.supervisor_analysis_clarification_v1,
+                                    order_calculation_enabled=settings.flags.attachment_order_calculation_v1,
                                     lf_detail_enabled=settings.flags.lf_order_shipment_detail_v1)
             if self.generator is not None
             else None
@@ -1427,7 +1455,29 @@ class Container:
         # QR-08 is an isolated Query Routing boundary. Merely constructing it
         # cannot affect legacy chat; its own flag guard exits before model or
         # authorization work, and no Execution capability is injected here.
+        self.knowledge_base_semantic_selector = None
+        self.knowledge_base_reranker = None
+        if settings.flags.knowledge_base_semantic_routing_v1:
+            from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
+                FileSystemKnowledgeBaseProfileSemanticIndex,
+            )
+            from app.application.query_routing.knowledge_base_semantic_selector import (
+                KnowledgeBaseSemanticSelector,
+            )
+
+            if (
+                self.knowledge_base_profile_index_artifact_store is not None
+                and self.embedding_provider is not None
+            ):
+                self.knowledge_base_semantic_selector = KnowledgeBaseSemanticSelector(
+                    FileSystemKnowledgeBaseProfileSemanticIndex(
+                        artifact_store=self.knowledge_base_profile_index_artifact_store,
+                        embedding_provider=self.embedding_provider,
+                    )
+                )
         self.goal_routing_service = GoalRoutingService(
+            order_calculation_enabled=settings.flags.attachment_order_calculation_v1,
+            sales_report_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
             goal_registry=self.goal_registry,
             agent_registry=self.agent_run_registry,
             semantic_understanding=SemanticUnderstanding(
@@ -1462,6 +1512,8 @@ class Container:
             resource_authorization_runtime=self.resource_authorization_runtime_service,
             eligible_knowledge_base_resolver=self.eligible_knowledge_base_resolver,
             knowledge_snapshot_service=self.authorized_knowledge_base_snapshot_service,
+            knowledge_base_semantic_selector=self.knowledge_base_semantic_selector,
+            knowledge_base_semantic_routing_enabled=settings.flags.knowledge_base_semantic_routing_v1,
             attachment_full_text_analysis_enabled=(
                 settings.flags.chat_attachment_full_text_analysis_v1
             ),
@@ -1475,6 +1527,22 @@ class Container:
             historical_analysis_authorizer=self.historical_analysis_routing_authorizer,
         )
         self.route_plan_service = None
+        self.material_lookup_runtime = None
+        if getattr(settings.flags, "material_lookup_v1", False):
+            from app.application.access.effective_capability_service import EffectiveCapabilityService
+            from app.application.access.material_access import CurrentMaterialAccess
+            from app.application.execution.material_lookup import MaterialLookupTool
+            from app.application.orchestration.material_lookup import MaterialLookupRuntime
+            from app.infrastructure.db.material_provider import connect_materials
+            from app.infrastructure.persistence.identity_store import IdentityStore
+
+            material_identities = IdentityStore(report_sessions)
+            material_access = CurrentMaterialAccess(
+                material_identities, EffectiveCapabilityService(material_identities),
+                self.scope_registry_provider, self.runtime_snapshot_provider,
+                lambda envelope: connect_materials(settings.material_provider_config, envelope),
+            )
+            self.material_lookup_runtime = MaterialLookupRuntime(MaterialLookupTool(material_access))
         self.goal_continuation_store = None
         if settings.flags.multi_goal_execution_v1:
             from app.infrastructure.persistence.sqlite_goal_continuation_store import (
@@ -1514,26 +1582,6 @@ class Container:
                 subject_clarification_v1=settings.flags.subject_clarification_v1,
             )
         self.authorized_resource_routing_service = None
-        self.knowledge_base_semantic_selector = None
-        self.knowledge_base_reranker = None
-        if settings.flags.knowledge_base_semantic_routing_v1:
-            from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
-                FileSystemKnowledgeBaseProfileSemanticIndex,
-            )
-            from app.application.query_routing.knowledge_base_semantic_selector import (
-                KnowledgeBaseSemanticSelector,
-            )
-
-            if (
-                self.knowledge_base_profile_index_artifact_store is not None
-                and self.embedding_provider is not None
-            ):
-                self.knowledge_base_semantic_selector = KnowledgeBaseSemanticSelector(
-                    FileSystemKnowledgeBaseProfileSemanticIndex(
-                        artifact_store=self.knowledge_base_profile_index_artifact_store,
-                        embedding_provider=self.embedding_provider,
-                    )
-                )
         if settings.flags.authorized_resource_routing:
             from app.application.execution.authorized_resource_routing_service import (
                 AuthorizedResourceRoutingService,
@@ -1636,6 +1684,7 @@ class Container:
         )
         self.governed_analytics_chat_primary = None
         self.governed_analytics_tool = None
+        self.sales_provider_client = None
         self.governed_analytics_closure = None
         if settings.flags.sales_logistics_analytics_v1:
             from app.application.data_services.analytics_data_profile_registry import (
@@ -1694,6 +1743,16 @@ class Container:
                     raise RuntimeError("LF analytics source is not approved") from exc
                 return factory(slot_id)
 
+            if settings.flags.sales_provider_v1:
+                from app.infrastructure.db.sales_provider import ProviderBinding, SalesProviderClient
+                try:
+                    self.sales_provider_client = SalesProviderClient(
+                        ProviderBinding.model_validate_json(settings.sales_provider_config.read_bytes()),
+                        publication_state=(settings.sales_provider_config.with_suffix(".publication.json")
+                                           if settings.flags.sales_publication_refresh_v1 else None),
+                    ) if settings.sales_provider_config else None
+                except (OSError, ValueError):
+                    logging.getLogger(__name__).error("Sales business endpoint configuration is unavailable")
             preflight = LfOracleSchemaFingerprintPreflight(
                 readonly_connection_for_source=_lf_readonly_connection
             )
@@ -1706,11 +1765,19 @@ class Container:
                     lf_root / "quality-gates"
                 ),
                 schema_preflight=preflight,
+                published_sales_fingerprint=(
+                    self.sales_provider_client.binding.schema_fingerprint if self.sales_provider_client else
+                    "" if settings.flags.sales_provider_v1 else None
+                ),
+                sales_data_version=self.sales_provider_client.binding.data_version if self.sales_provider_client else None,
+                current_sales_version=(self.sales_provider_client.current_data_version
+                                       if self.sales_provider_client and settings.flags.sales_publication_refresh_v1 else None),
             )
             lf_tool = GovernedAnalyticsToolV2(
                 request_catalog_factory=request_catalog_for_execution_input,
                 executor=self.sql_executor,
                 runtime_closure_provider=closure_provider,
+                sales_provider=self.sales_provider_client,
             )
             self.governed_analytics_closure = closure_provider
             lf_orchestration = CurrentOrchestrationRuntime(PlanExecutor([], tools_v2=[lf_tool]))
@@ -2352,6 +2419,8 @@ class Container:
                 )
 
             self.attachment_full_text_primary = AttachmentFullTextPrimaryRuntime(
+                sales_report_specialist_enabled=settings.flags.supervisor_report_specialist_v1,
+                order_calculation_enabled=settings.flags.attachment_order_calculation_v1,
                 runtime_data_profile_id="temporary-chat-attachment-store-v1",
                 execution_compiler=self.temporary_attachment_execution_plan_compiler,
                 execution_evidence_factory=attachment_execution_evidence,
@@ -2867,7 +2936,9 @@ class Container:
             )
             from app.application.observability.runtime_snapshot_provider import _version
             from app.domain.network_policy.contracts import SourceVersionRefV1
+            from app.domain.network_policy.errors import EgressPolicyDenied
             from app.domain.network_policy.targets import DestinationDenied
+            from app.infrastructure.llm.model_access_generator import PublishedModelGenerator
             from app.infrastructure.ocr.model_access_engine import PublishedGlmOcrEngine
             from app.infrastructure.model_access_secrets import ModelAccessCipher
             from app.infrastructure.persistence.identity_store import IdentityStore
@@ -2968,9 +3039,13 @@ class Container:
                     task.kb_id,
                     task.revision_id,
                 )
+                document = self.knowledge_base_version_store.get_document(task.kb_id, task.document_id)
                 if (
                     member is None
                     or revision is None
+                    or document is None
+                    or document.emergency_disabled
+                    or document.tombstoned_at is not None
                     or revision.document_id != task.document_id
                     or revision.content_hash != task.source.content_hash
                 ):
@@ -3018,6 +3093,7 @@ class Container:
                         secret=lambda: candidate_model_runtime.secret(publication, ocr_connection),
                         authorize=authorize,
                         max_file_size_bytes=settings.ocr_max_file_size_bytes,
+                        retry_candidate_page=True,
                     )
 
                 return KnowledgeBaseCandidateDocumentModelScopeFactory(
@@ -3032,6 +3108,103 @@ class Container:
                     ocr_provider_factory=(ocr_provider if ocr_policy_binding is not None else None),
                     clock=lambda: datetime.now(UTC),
                 )
+
+            def topic_model_context(request, candidate_is_current, *, connected=False):
+                snapshot = frozen_embedding_snapshots.resolve(
+                    request.model_access_snapshot_id, request.network_mode,
+                )
+                publication = candidate_model_runtime.freeze()
+                method = "cloud" if connected or request.network_mode == "connected" else "intranet"
+                try:
+                    connection, model, purpose = publication.model_binding("document_topics", method)
+                except PurposeModelUnavailable as exc:
+                    from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED") from exc
+                binding = next(item for item in publication.policy_bindings(method, include_document_topics=True)
+                               if item.purpose == "document_topics")
+                guard = candidate_document_scope(snapshot.binding, snapshot)
+
+                def require_current_context():
+                    candidate_model_runtime.destination(connection)
+                    if (
+                        not frozen_embedding_snapshots.allows_kb_publish(
+                            request.model_access_snapshot_id, request.network_mode,
+                        ) or candidate_model_runtime.store.get_state(candidate_model_runtime.scope)["active_release_id"]
+                        != publication.release.release_id or not candidate_is_current()
+                    ):
+                        raise EgressPolicyDenied("source_version_changed")
+
+                require_current_context()
+                def generator(authorize):
+                    return PublishedModelGenerator(
+                        connection, model, purpose, candidate_model_runtime.destination(connection),
+                        secret=lambda: candidate_model_runtime.secret(publication, connection),
+                        authorize=authorize,
+                    )
+                return guard, binding, connection, model, require_current_context, generator
+
+            def topic_generator(request, tasks, candidate_is_current):
+                guard, binding, _, _, require_current_context, generator = topic_model_context(request, candidate_is_current)
+                allowed_tasks = guard.profile_tasks_with_grant(tasks, binding)
+
+                def authorize(prompt):
+                    require_current_context()
+                    for task in allowed_tasks:
+                        guard.authorize_profile(task, prompt, binding)
+
+                return generator(authorize), allowed_tasks
+
+            def confirmed_topic_generator(request, task, content, item, candidate_is_current, confirmation_id):
+                from urllib.parse import urlsplit
+                from app.application.knowledge_base.knowledge_base_operations_service import CandidateTopicDisclosure
+                from app.application.knowledge_base.knowledge_base_profile_suggester import document_topic_prompt, suggest_document_topics
+                from app.domain.knowledge_base.errors import KnowledgeBaseOperationsError
+                from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyStoreError
+                from app.domain.ingestion.parsers.full_revision import candidate_topic_full_text
+                from app.domain.network_policy.contracts import MAX_EGRESS_WIRE_BYTES
+                from app.infrastructure.llm.generator import LLMGenerationError
+
+                guard, binding, connection, model, current, generator = topic_model_context(request, candidate_is_current, connected=True)
+                payload, revision = self._candidate_topic_blob(content, item)
+                try:
+                    body = candidate_topic_full_text(payload, file_id=item.document_id, file_name=item.display_name,
+                        content_type=revision.media_type, local_router=self.candidate_chunk_preview_parser)
+                except Exception as exc:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE") from exc
+                if not body.strip():
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE")
+                documents = {item.document_id: [body]}
+                prompt = document_topic_prompt(documents, full_text=True)
+                if len(prompt.encode("utf-8")) > MAX_EGRESS_WIRE_BYTES:
+                    raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE")
+
+                def check_send(actual_prompt):
+                    current()
+                    if authorize is None:
+                        raise EgressPolicyDenied("egress_source_denied")
+                    authorize(actual_prompt)
+
+                authorize = None
+                selected_generator = generator(check_send)
+                try:
+                    selected_generator.check_prompt_budget(prompt, 1200, structured=True)
+                    event, authorize = guard.review_topic_send(task, prompt, binding, confirmation_id)
+                except LLMGenerationError as exc:
+                    if str(exc) == "MODEL_INPUT_TOO_LARGE":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE") from exc
+                    raise
+                except NetworkPolicyStoreError as exc:
+                    if exc.code == "topic_confirmation_stale":
+                        raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT") from exc
+                    raise
+                if authorize is None:
+                    return CandidateTopicDisclosure(
+                        document_id=task.document_id, revision_id=task.revision_id,
+                        model=model.model_id, recipient=urlsplit(connection.base_url).netloc,
+                        full_text=body, confirmation_id=event,
+                    )
+
+                return suggest_document_topics(selected_generator, documents, full_text=True)
 
             self.knowledge_base_candidate_index_builder_factory = (
                 FrozenSnapshotCandidateIndexBuilderFactory(
@@ -3085,6 +3258,9 @@ class Container:
                 active_model_snapshot_validator=frozen_embedding_snapshots.allows_kb_publish,
                 release_builder=self.knowledge_base_release_builder,
                 profile_suggester=self.knowledge_base_profile_suggester,
+                topic_evidence_reader=self.knowledge_base_profile_evidence,
+                topic_generator_factory=topic_generator,
+                confirmed_topic_generator=(confirmed_topic_generator if settings.flags.kb_topic_send_confirmation_v1 else None),
                 legacy_baseline_importer=self.knowledge_base_legacy_import_service,
                 document_artifact_reader=self.knowledge_base_candidate_artifact_reader,
                 business_date_review_store=self.knowledge_base_business_date_review_store,
@@ -3107,6 +3283,44 @@ class Container:
 
         configure_data_platform(self, settings, app_config)
 
+    def _candidate_topic_blob(
+        self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
+    ):
+        kb_id = content.kb_id
+        store = self.knowledge_base_version_store
+        revision = store.get_revision(kb_id, item.revision_id)
+        if not is_live_document_revision_binding(
+            kb_id=kb_id, item=item, document=store.get_document(kb_id, item.document_id),
+            revision=revision,
+        ):
+            raise ValueError("candidate document revision changed")
+        payload = self.file_store.read_revision_blob(
+            kb_id, revision.storage_ref, expected_content_hash=item.content_hash,
+        )
+        if len(payload) != revision.byte_size:
+            raise ValueError("candidate document size changed")
+        return payload, revision
+
+    def _candidate_records_for_topics(
+        self, content: KnowledgeBaseContentVersion, item: ContentVersionManifestItem,
+    ):
+        kb_id = content.kb_id
+        payload, revision = self._candidate_topic_blob(content, item)
+        return self.ingestion_service.preview_chunks(
+            IngestionJob(
+                job_id=item.revision_id, kb_id=kb_id, file_id=item.document_id,
+                file_name=item.display_name, content_type=revision.media_type,
+                content_hash=item.content_hash,
+            ),
+            payload,
+            local_parser_router=self.candidate_chunk_preview_parser,
+            artifact_binding=IngestionArtifactBindingV1(
+                kb_id=kb_id, document_id=item.document_id, revision_id=item.revision_id,
+                revision_number=item.revision_number, revision_content_hash=item.content_hash,
+                content_version_id=content.content_version_id, content_manifest_hash=content.manifest_hash,
+            ),
+        ).records
+
     def document_available(self, kb_id: str, document_id: str) -> bool:
         """Apply one live document-state predicate to every retrieval backend."""
 
@@ -3118,7 +3332,9 @@ class Container:
         ):
             return False
         if not self.knowledge_base_release_pipeline_enabled:
-            return self.file_store.is_enabled(kb_id, document_id)
+            return self.kb_registry.get(kb_id) is not None and self.file_store.is_enabled(
+                kb_id, document_id
+            )
         store = self.knowledge_base_change_store
         if store is None:
             return False

@@ -69,6 +69,16 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain(`aria-label="回答方式" aria-disabled="${busy}"`);
     expect(/<button[^>]*class="answer-method-option[^>]*disabled/.test(html)).toBe(busy);
   });
+  it("shows the requested mode immediately and allows typing but not sending during the switch", async () => {
+    const html = await renderToString(createSSRApp(DialogueComposer, {
+      networkVisible: true, disabled: true, networkBusy: true, modelValue: "草稿",
+      answerMethod: "cloud", pendingAnswerMethod: "web_search",
+    }));
+    expect(html).toContain("正在切换至联网搜索");
+    expect(html).not.toMatch(/<textarea[^>]*disabled/);
+    expect(html).toMatch(/<button[^>]*class="[^"]*send-btn[^>]*disabled/);
+  });
+
   it("keeps saved originals out of sendable attachments until processing succeeds", async () => {
     const html = await renderToString(createSSRApp(DialogueComposer, {
       modelValue: "分析此文件",
@@ -91,9 +101,10 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain("云端 · 1 个服务");
     expect(html).not.toContain('class="method-scope"');
     expect(html).not.toContain("回答、会话标题");
-    expect(html).toContain("将发送至 已批准服务");
+    expect(html).toMatch(/<details class="method-recipients"[^>]*><summary[^>]*>查看接收方<\/summary>/);
+    expect(html).not.toContain("将发送至");
     expect(html).toContain("联网搜索尚未开放");
-    expect(html).toContain("模型由管理员配置，按任务自动选择。");
+    expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
     expect(html).toContain('aria-pressed="true"');
     expect(html).not.toContain("Enter</kbd>");
   });
@@ -110,7 +121,7 @@ describe("DialogueComposer focus treatment", () => {
     expect(html).toContain('aria-label="回答模型"');
     expect(html).toContain('aria-haspopup="menu"');
     expect(html).toContain("Model B");
-    expect(html).toContain("已选择的回答模型从下一次发送开始生效。");
+    expect(html).not.toContain("已选择的回答模型从下一次发送开始生效。");
     expect(html).not.toContain("模型由管理员配置，按任务自动选择。");
   });
   it("keeps a single model visible and hides administration from ordinary users", async () => {

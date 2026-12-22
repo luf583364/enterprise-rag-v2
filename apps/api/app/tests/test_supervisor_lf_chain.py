@@ -62,6 +62,12 @@ async def test_supervisor_one_plan_sales_receipt_drives_logistics(tmp_path, monk
     runtime, reader, calls = synthetic_detail_runtime(facts, routing, monkeypatch, NOW, scenario)
     _enable_shared_context(monkeypatch)
     import app.application.conversation.chat_service as chat_service
+    if scenario == "matched":
+        from app.application.orchestration import bounded_chat_agent
+        settings = chat_service.get_settings()
+        enabled = settings.model_copy(update={"flags": settings.flags.model_copy(update={"execution_progress_sse_v1": True})})
+        monkeypatch.setattr(chat_service, "get_settings", lambda: enabled)
+        monkeypatch.setattr(bounded_chat_agent, "get_settings", lambda: enabled)
     monkeypatch.setattr(chat_service, "LineageProjection", lambda **kwargs: None)
     monkeypatch.setattr(chat_service, "_record_lineage", lambda *args, **kwargs: None)
     monkeypatch.setattr(
@@ -237,6 +243,15 @@ async def test_supervisor_one_plan_sales_receipt_drives_logistics(tmp_path, monk
             assert observations[0]["status"] == "invalid_parameters"
             assert not observations[0]["completed"]
     if scenario == "matched":
+        snapshot = store.read(state["run_id"])["execution_progress"]
+        observed = [op["observation"] for op in snapshot["operations"] if op.get("observation")]
+        assert [(obs["kind"], obs["count"]) for obs in observed] == [
+            ("orders", 2), ("shipments", 2), ("matches", 1)]
+        assert observed[-1]["unmatched"] == 1
+        assert any("2025-06-01" in op["label"] and "2025-06-30" in op["label"] for op in snapshot["operations"])
+        assert "WB01" not in json.dumps(snapshot)
+        assert any(op.get("record_only") for op in snapshot["operations"])
+        assert not any(op.get("record_only") and op.get("observation") for op in snapshot["operations"])
         from fastapi import HTTPException
         from app.api import bounded_agent as agent_api
         from app.application.orchestration import bounded_agent_online as online

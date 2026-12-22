@@ -10,7 +10,7 @@ it("关系图仅使用独立示例，所有关联待确认且不请求真实服�
   try {
     const html = await renderToString(createSSRApp(DataServiceRelationshipExample));
     expect(html).toContain("演示数据");
-    expect(html).toContain("不表示真实数据流转");
+    expect(html).toContain("未获业务批准");
     expect(fetch).not.toHaveBeenCalled();
     const entityIds = new Set(demoCatalog.entities.map(item => item.id));
     for (const mapping of demoCatalog.mappings) {

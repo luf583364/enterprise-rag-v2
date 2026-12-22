@@ -47,6 +47,7 @@ describe("ingestion progress display", () => {
     ).toBe(100);
     expect(ingestionStatusLabel("pending_activation")).toBe("待激活");
     expect(ingestionStageLabel("pending_activation")).toBe("等待索引激活");
+    expect(ingestionStageLabel("current_release")).toBe("已发布");
     expect(isTerminalIngestionStatus("pending_activation")).toBe(true);
   });
 

@@ -37,6 +37,8 @@ class FeatureFlags(BaseSettings):
     chat_api: bool = False
     bounded_chat_agent_v1: bool = False
     bounded_supervisor_v1: bool = False
+    supervisor_report_specialist_v1: bool = False
+    material_lookup_v1: bool = False
     bounded_supervisor_stop_v1: bool = False
     bounded_goal_selection_v1: bool = False
     # Owner-approved content-only answers; dates stay unknown and explicitly limited.
@@ -54,6 +56,7 @@ class FeatureFlags(BaseSettings):
     mcp_document_operations_v1: bool = False
     # Versioned model configuration; management does not grant data egress.
     model_access_v1: bool = False
+    cloud_catalog_metadata_v1: bool = False
     # Read-only projection of environment answer models; never imports credentials.
     model_environment_sync_v1: bool = False
     network_modes_v1: bool = False
@@ -82,6 +85,7 @@ class FeatureFlags(BaseSettings):
     # server session memory, and SQLite; disabling it restores the existing
     # per-file bounded direct-read attachment path.
     chat_attachment_full_text_analysis_v1: bool = False
+    attachment_order_calculation_v1: bool = False
     # Verified attachment records and document template; no new data access.
     attachment_document_template_v1: bool = False
     attachment_analysis_reuse_v1: bool = False
@@ -168,8 +172,11 @@ class FeatureFlags(BaseSettings):
     # enforcement, Evidence verification and the five-layer runtime. Off
     # preserves the existing SQLite/legacy business compatibility paths.
     sales_logistics_analytics_v1: bool = False
+    sales_provider_v1: bool = False
+    sales_publication_refresh_v1: bool = False
     # Shared typed LF query ingress; the existing five-layer execution stays authoritative.
     controlled_data_api_v1: bool = False
+    period_data_snapshots_v1: bool = False
     # Existing LF logistics metrics through the shared query/rule boundaries.
     controlled_logistics_data_v1: bool = False
     lf_order_shipment_detail_v1: bool = False
@@ -330,6 +337,7 @@ class FeatureFlags(BaseSettings):
     # Reviewed document topics are sealed to the same active KB Release;
     # off keeps ordinary subject attribution unknown.
     kb_document_topics_v1: bool = False
+    kb_topic_send_confirmation_v1: bool = False
     # Full active-Release document catalog through the existing Goal executor.
     # Requires reviewed topics for subject filtering; off removes this tool.
     kb_document_catalog_goal_v1: bool = False
@@ -441,6 +449,19 @@ class FeatureFlags(BaseSettings):
     @model_validator(mode="after")
     def validate_resource_authorization_runtime_mode(self) -> "FeatureFlags":
         """Reject contradictory authorization and external E0 deployments."""
+        if self.material_lookup_v1 and not (
+            self.query_envelope_v1 and self.route_plan_v1 and self.shared_context_tool
+            and self.conversation_memory_actions and self.authorized_scope_grant
+            and self.resource_authorization_v2 and self.resource_authorization_runtime_mode == "enforce"
+        ):
+            raise ValueError("material lookup requires the governed query envelope, routing and enforced resource grants")
+        if self.sales_publication_refresh_v1 and not (self.sales_provider_v1 and self.controlled_data_api_v1):
+            raise ValueError("sales publication refresh requires the sales provider and controlled data API")
+        if self.sales_provider_v1 and not (
+            self.sales_logistics_analytics_v1 and self.data_query_rule_access_v1
+            and self.enterprise_resource_authorization_v1 and self.authorized_scope_grant
+        ):
+            raise ValueError("sales provider requires governed sales, source/rule authorization and scope grants")
         if self.aihot_read_v1 and not (
             self.skill_package_ingress_v1
             and self.authorized_scope_grant
@@ -636,6 +657,10 @@ class FeatureFlags(BaseSettings):
         ):
             raise ValueError('FF_V2_BOUNDED_SUPERVISOR_V1 requires bounded_chat_agent_v1, '
                              'multi_goal_execution_v1 and knowledge_semantic_analysis_v1')
+        if self.supervisor_report_specialist_v1 and not (
+            self.bounded_supervisor_v1 and self.governed_standard_reports_v1
+        ):
+            raise ValueError("FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1 requires bounded_supervisor_v1 and governed_standard_reports_v1")
         if self.bounded_goal_selection_v1 and not (
             self.bounded_chat_agent_v1 and self.multi_goal_execution_v1
             and self.knowledge_semantic_analysis_v1
@@ -715,6 +740,8 @@ class FeatureFlags(BaseSettings):
             )
         if self.kb_document_topics_v1 and not self.knowledge_base_release_pipeline:
             raise ValueError("FF_V2_KB_DOCUMENT_TOPICS_V1 requires knowledge_base_release_pipeline")
+        if self.kb_topic_send_confirmation_v1 and not self.kb_document_topics_v1:
+            raise ValueError("FF_V2_KB_TOPIC_SEND_CONFIRMATION_V1 requires kb_document_topics_v1")
         if self.kb_document_catalog_goal_v1 and not (
             self.multi_goal_execution_v1 and self.kb_document_topics_v1
         ):
@@ -793,6 +820,8 @@ class FeatureFlags(BaseSettings):
             raise ValueError(
                 "FF_V2_CONTROLLED_DATA_API_V1 requires rule access, LF analytics, QueryEnvelope, RoutePlan, ScopeGrant, Analysis, Delivery and enforce authorization"
             )
+        if self.period_data_snapshots_v1 and not self.controlled_data_api_v1:
+            raise ValueError("FF_V2_PERIOD_DATA_SNAPSHOTS_V1 requires controlled data API")
         if self.controlled_logistics_data_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_CONTROLLED_LOGISTICS_DATA_V1 requires controlled data API")
         if self.lf_order_shipment_detail_v1 and not (
@@ -836,6 +865,8 @@ class FeatureFlags(BaseSettings):
 
 
 class Settings(BaseSettings):
+    material_provider_config: Path | None = None
+    sales_provider_config: Path | None = None
     model_config = SettingsConfigDict(
         env_file=_REPO_ROOT / ".env", extra="ignore", populate_by_name=True
     )
@@ -848,6 +879,12 @@ class Settings(BaseSettings):
     # Local MCP upload source boundary; relative paths resolve from the repository.
     mcp_upload_root: Path = _REPO_ROOT / "data" / "raw_documents"
     foreign_trade_data_root: Path | None = None
+    period_provider_url: str = ""
+    period_provider_ca: Path | None = None
+    period_provider_cert: Path | None = None
+    period_provider_signing_key: Path | None = None
+    period_provider_key: Path | None = None
+    period_provider_binding: str = ""
     admin_role: str = "admin"
     auth_cookie_name: str = "v2_session"
     auth_cookie_secure: bool = False

@@ -10,11 +10,13 @@ export function useStreamingText(
   pace?: TypewriterOptions,
 ) {
   const initial = message().content;
-  const animateInitial = revealInitial && enabled() && typeof window !== 'undefined'
-    && !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motionPreference = typeof window !== "undefined" ? window.matchMedia?.("(prefers-reduced-motion: reduce)") : undefined;
+  const animateInitial = revealInitial && enabled() && motionPreference && !motionPreference.matches;
   const text = ref(animateInitial ? '' : initial);
   let received = initial;
-  const writer = createTypewriter(chunk => { text.value += chunk; }, pace);
+  const desktop = typeof window !== "undefined" && window.matchMedia?.("(min-width: 900px)").matches;
+  const writer = createTypewriter(chunk => { text.value += chunk; },
+    pace ?? (desktop ? { adaptive: true, charsPerTick: 8, intervalMs: 32 } : undefined));
   // A network burst can finish before Vue mounts the streamed summary.
   if (animateInitial) writer.push(initial);
 
@@ -22,7 +24,7 @@ export function useStreamingText(
     ([id, content, status, allowed], [previousId, , previousStatus]) => {
       const continuing = status === "streaming" || previousStatus === "streaming" || text.value !== received;
       if (id !== previousId || !allowed || !continuing || status === "error" ||
-          typeof window === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+          !motionPreference || motionPreference.matches ||
           !content.startsWith(received)) {
         writer.cancel();
         text.value = content;
@@ -32,6 +34,15 @@ export function useStreamingText(
       received = content;
     }, { flush: "sync" });
 
+  function onMotionChange() {
+    if (motionPreference?.matches) writer.finish();
+  }
+  const isRevealing = computed(() => text.value !== message().content);
+  watch(isRevealing, (active, _, onCleanup) => {
+    if (!active) return;
+    motionPreference?.addEventListener?.("change", onMotionChange);
+    onCleanup(() => motionPreference?.removeEventListener?.("change", onMotionChange));
+  }, { immediate: true });
   onScopeDispose(() => writer.cancel());
-  return { text, isRevealing: computed(() => text.value !== message().content) };
+  return { text, isRevealing };
 }

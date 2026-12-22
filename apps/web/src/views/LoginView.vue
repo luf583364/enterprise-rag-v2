@@ -11,8 +11,9 @@ import brandSealUrl from "@/assets/dhe-brand-seal-transparent.png";
 const auth = useAuthStore();
 const route = useRoute();
 const router = useRouter();
-const username = ref("");
-const password = ref("");
+const demoUser = import.meta.env.VITE_SHOWCASE_VISITOR;
+const username = ref(demoUser || "");
+const password = ref(import.meta.env.VITE_SHOWCASE_PASSPHRASE || "");
 const showPassword = ref(false);
 const canSubmit = computed(() => username.value.trim().length >= 3 && password.value.length > 0 && !auth.loading);
 const backgroundKey = "dhe.login-background";
@@ -80,21 +81,19 @@ async function submitLogin(): Promise<void> {
     </header>
     <div class="login-shell">
       <section class="brand-panel" aria-label="产品介绍">
-        <p class="eyebrow">ENTERPRISE INTELLIGENCE WORKSPACE</p>
         <h1>让经营数据与企业知识，<br>在同一个工作台<em>协同。</em></h1>
-        <p class="lead">面向制造业的知识检索、经营分析与可信问答。每次访问均关联到真实账号，便于后续权限治理和审计追溯。</p>
         <div class="capabilities">
-          <article><BarChart3 :size="24" aria-hidden="true" /><strong>经营分析</strong><span>确定性查数与可视化</span></article>
-          <article><BookOpen :size="24" aria-hidden="true" /><strong>知识检索</strong><span>产品资料与证据引用</span></article>
-          <article><ShieldCheck :size="24" aria-hidden="true" /><strong>受控访问</strong><span>人员、角色与会话管理</span></article>
+          <article><BarChart3 :size="24" aria-hidden="true" /><strong>经营分析</strong></article>
+          <article><BookOpen :size="24" aria-hidden="true" /><strong>知识检索</strong></article>
+          <article><ShieldCheck :size="24" aria-hidden="true" /><strong>受控访问</strong></article>
         </div>
       </section>
 
       <aside class="auth-card" aria-label="账号登录">
         <header>
-          <div><p class="eyebrow">ACCOUNT ACCESS</p><h2>登录工作台</h2></div>
+          <div><h2>登录工作台</h2></div>
         </header>
-        <p class="hint">请输入管理员分配的账号和密码。</p>
+        <p v-if="demoUser" class="hint">公开只读演示 · 合成数据</p>
         <form :aria-busy="auth.loading" @submit.prevent="submitLogin">
           <label>
             <span>账号</span>
@@ -118,7 +117,7 @@ async function submitLogin(): Promise<void> {
 </template>
 
 <style scoped>
- .login-page { position: relative; isolation: isolate; overflow: hidden; min-height: 100dvh; color: var(--c-text); background: var(--c-surface); }
+ .login-page { position: relative; isolation: isolate; display: flex; flex-direction: column; overflow: hidden; color: var(--c-text); background: var(--c-surface); }
 .login-page.has-gradient {
   background-image:
     radial-gradient(circle at 12% 20%, rgb(164 203 183 / 34%), transparent 31%),
@@ -164,7 +163,7 @@ async function submitLogin(): Promise<void> {
 @media (prefers-reduced-motion: reduce) {
   .has-gradient .login-background::before, .ambient-grid, .signal-line, .signal-node, .card-aura { animation: none !important; }
 }
- .login-shell { position: relative; z-index: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(400px, 568px); align-items: center; gap: clamp(64px, 5.2vw, 96px); width: min(1440px, calc(100% - 112px)); min-height: calc(100dvh - 100px); margin: auto; padding: 48px 0 64px; }
+ .login-shell { position: relative; z-index: 1; display: grid; flex: 1; grid-template-columns: minmax(0, 1fr) minmax(400px, 568px); align-items: center; gap: clamp(64px, 5.2vw, 96px); width: min(1440px, calc(100% - 112px)); margin: 0 auto; padding: 48px 0 64px; }
 .login-masthead { position: relative; z-index: 3; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 100px; margin: 0 clamp(24px, 4vw, 72px); border-bottom: var(--border-width) solid var(--c-border-strong); }
 .login-appearance { display: flex; flex: none; align-items: center; gap: var(--sp-2); }
 .background-toggle {

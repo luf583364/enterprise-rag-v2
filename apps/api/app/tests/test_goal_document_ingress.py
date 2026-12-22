@@ -136,15 +136,22 @@ async def test_goal_ingress_refuses_mismatched_or_revoked_inputs(tmp_path, case)
         payload = first.typed_payload.model_copy(update={"excerpts": (excerpt,)})
         batch = _rebuild_batch(batch, [_change_result(first, typed_payload=payload), second])
     elif case == "denied":
-        batch = _rebuild_batch(
-            batch,
-            [
-                _change_result(
-                    first, status="denied", typed_payload=None, error_code="ACCESS_DENIED"
-                ),
-                second,
-            ],
-        )
+        denied = _change_result(first, status="denied", typed_payload=None, error_code="ACCESS_DENIED")
+        # A node-level refusal must not contaminate its independent sibling (P5).
+        partial = _rebuild_batch(batch, [denied, second])
+        assert partial.disposition == "partial"
+        result = _assembler().ingest_goal_documents(partial, **inputs)
+        assert result.normalized_node_ids == (second.node_id,)
+        assert result.non_candidate_node_ids == (first.node_id,)
+        assert {c.goal_id for c in result.candidates} == {second.goal_id}
+        assert {c.content.file_id for c in result.candidates} == {"doc-b"}
+        refused = _rebuild_batch(batch, [
+            denied, _change_result(second, status="denied", typed_payload=None, error_code="ACCESS_DENIED"),
+        ])
+        assert refused.disposition == "denied"
+        with pytest.raises(ValueError, match="GOAL_EVIDENCE_PERMISSION_DENIED"):
+            _assembler().ingest_goal_documents(refused, **inputs)
+        return
     elif case == "expired":
         inputs["assessed_at"] = inputs["grant"].expires_at
     elif case == "request":

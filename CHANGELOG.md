@@ -4,6 +4,16 @@ All notable changes to this project are documented here. Format loosely follows
 [Keep a Changelog](https://keepachangelog.com/); versioning follows
 [SemVer](https://semver.org/) (pre-1.0: breaking changes may land on any minor bump).
 
+## [0.5.2] — 2026-12-11 · release candidate
+
+### Added and changed
+
+- Consolidated the recent Supervisor workflow, delegated report tasks, traceable evidence and verified answer delivery.
+- Updated sales and logistics period-snapshot queries, knowledge-base publication and recovery, model configuration feedback, and the shared workspace UI.
+- Expanded the browser-local showcase with two searchable knowledge bases, synthetic sales, logistics and trade records, step-by-step execution replay, and simulated model selection and purpose assignment.
+
+The public showcase uses synthetic data and its model forms store a temporary browser draft. It does not connect to business data sources or model providers.
+
 ## [0.5.1] — 2026-10-10
 
 Development release consolidating the recent governed runtime, attachment,

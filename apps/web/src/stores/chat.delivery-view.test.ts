@@ -163,7 +163,7 @@ describe("chat D5 delivery view", () => {
     const hydratedDom = await renderMessage(hydrated.messages[0]);
 
     expect(hydrated.messages[0].answerView).toEqual(answerView);
-    const recordedTime = /<span class="message__duration"[^>]*>用时 1\.2 秒<\/span>/;
+    const recordedTime = /<span class="message__duration"[^>]*>用时 1 秒<\/span>/;
     expect(liveDom).toMatch(recordedTime);
     expect(hydratedDom).not.toContain('class="message__duration"');
     expect(hydratedDom).toBe(liveDom.replace(/<button[^>]*class="message__processing"[\s\S]*?<\/button>/, "<!---->"));

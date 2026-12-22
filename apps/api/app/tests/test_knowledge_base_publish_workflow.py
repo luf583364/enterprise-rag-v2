@@ -252,6 +252,8 @@ class _PublishHarness(KnowledgeBaseOperationsService):
         self._business_date_reviews = None
         self._business_date_review_enabled = False
         self._document_topic_review_enabled = False
+        self._topic_evidence_reader = None
+        self._topic_generator_factory = None
         self._clock = lambda: NOW
 
     def _model_snapshot_is_active(self, snapshot_id: str, network_mode: str) -> bool:
@@ -525,7 +527,8 @@ def test_first_release_requires_profile_then_runs_one_publish_chain() -> None:
     ]
 
 
-def test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates() -> None:
+@pytest.mark.parametrize("term", [None, "one_year", "two_years", "permanent"])
+def test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates(term) -> None:
     service = _first_release_harness()
     readiness = service.get_publish_readiness("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
     assert not readiness.business_date_review_enabled
@@ -534,6 +537,7 @@ def test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates()
         revision_id="revision-1",
         content_hash="a" * 64,
         effective_date=NOW.date(),
+        validity_term=term,
     )
     topic_item = PublishDocumentTopicsV1(
         document_id="doc-a",
@@ -644,7 +648,11 @@ def test_publish_seals_reviewed_date_before_activation_and_rejects_stale_dates()
     )
     assert reviewer.saved.entries[0].reviewed_by == "admin-1"
     assert reviewer.saved.entries[0].reviewed_at == NOW
-    assert reviewer.saved.schema_version == "release-document-review.v2"
+    if term:
+        assert reviewer.saved.schema_version == "release-document-review.v3"
+        assert reviewer.saved.validity_terms == {"doc-a": term}
+    else:
+        assert reviewer.saved.schema_version == "release-document-review.v2"
     assert reviewer.saved.topic_entries[0].topics == ("聚丙烯",)
     assert reviewer.saved.topic_entries[0].reviewed_by == "admin-1"
 
@@ -735,6 +743,118 @@ def test_profile_suggestion_http_contract_and_disabled_fallback() -> None:
     assert "collection" not in enabled.text
 
 
+def test_topic_suggestions_endpoint_prefills_exact_candidate_without_publication() -> None:
+    service = _first_release_harness()
+    item = service.content.manifest[0]
+    pending = item.model_copy(update={
+        "document_id": "doc-b", "revision_id": "revision-b", "content_hash": "b" * 64,
+    })
+    items = (item, pending)
+    service.content = service.content.model_copy(update={"manifest": items})
+    service._releases = _ReleaseReader(
+        (service.content,),
+        documents=tuple(KnowledgeBaseDocument(
+            document_id=doc.document_id, kb_id="kb-a", created_at=NOW,
+        ) for doc in items),
+        revisions=tuple(DocumentRevision(
+            revision_id=doc.revision_id, document_id=doc.document_id, kb_id="kb-a",
+            revision_number=doc.revision_number, content_hash=doc.content_hash, byte_size=123,
+            media_type="application/pdf", storage_ref="private/revision-a", created_at=NOW, retain_until=LATER,
+        ) for doc in items),
+    )
+    service._workflow_access = lambda **kwargs: (
+        SimpleNamespace(actor_id=kwargs["actor_id"], auth_session_id=kwargs["auth_session_id"]),
+        SimpleNamespace(row_version=service.knowledge_base.row_version, active_release_id=None),
+    )
+    service._topic_evidence_reader = SimpleNamespace(
+        topic_excerpts=lambda _content, _batch, **_: {
+            "doc-a": ["受控的休假摘录"], "doc-b": ["未授权的候选摘录"],
+        },
+    )
+    allowed_ids = {"doc-a"}
+    generated = []
+
+    def generate(prompt, *_args, **_kwargs):
+        generated.append(prompt)
+        assert "受控的休假摘录" in prompt and "未授权的候选摘录" not in prompt
+        return '{"doc-a":["请假","年休假","请假"]}'
+
+    def factory(_request, tasks, is_current):
+        assert is_current() and len(tasks) == 2
+        assert tasks[0].source.version == item.revision_id
+        assert tasks[0].authorization.auth_session_id == "session-admin"
+        return SimpleNamespace(generate=generate), tuple(task for task in tasks if task.document_id in allowed_ids)
+
+    service._topic_generator_factory = factory
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
+    _install_authenticated_admin(app)
+    path = "/api/admin/knowledge-base-operations/kb/kb-a/topic-suggestions"
+    body = {
+        "content_version_id": service.content.content_version_id,
+        "expected_content_manifest_hash": service.content.manifest_hash,
+        "expected_active_release_id": None,
+        "expected_row_version": service.knowledge_base.row_version,
+        "model_access_snapshot_id": "model-snapshot-1",
+        "network_mode": "connected",
+    }
+    with TestClient(app) as client:
+        assert client.post(path, json=body).status_code == 503
+        service._document_topic_review_enabled = True
+        response = client.post(path, json=body)
+        allowed_ids.clear()
+        all_denied = client.post(path, json=body)
+        assert client.post(path, json={**body, "expected_content_manifest_hash": "0" * 64}).status_code == 409
+    assert response.status_code == 200
+    assert response.json()["document_topics"] == [{
+        "document_id": "doc-a", "revision_id": item.revision_id,
+        "content_hash": item.content_hash, "topics": ["年休假", "请假"],
+    }]
+    assert response.json()["unapproved_document_ids"] == ["doc-b"]
+    assert all_denied.status_code == 200
+    assert all_denied.json()["document_topics"] == []
+    assert all_denied.json()["unapproved_document_ids"] == ["doc-a", "doc-b"]
+    assert len(generated) == 1
+    assert "受控的休假摘录" not in response.text and service.calls == []
+
+    from app.application.knowledge_base.knowledge_base_operations_service import CandidateTopicDisclosure
+    confirmations = []
+    def confirm(_request, task, content, item, current, confirmation_id):
+        assert current() and task.source.version == pending.revision_id
+        assert content == service.content and item == pending
+        if confirmation_id is None:
+            return CandidateTopicDisclosure(
+                document_id=pending.document_id, revision_id=pending.revision_id, model="test-model",
+                recipient="test.invalid", full_text="本修订完整正文", confirmation_id="a" * 32,
+            )
+        confirmations.append(confirmation_id)
+        return {pending.document_id: ("测试主题",)}
+
+    review = {"content_scope": "parsed_full_text", "document_id": pending.document_id, "revision_id": pending.revision_id}
+    with TestClient(app) as client:
+        assert client.post(path, json={**body, "review": review}).status_code == 403
+        service._confirmed_topic_generator = confirm
+        assert client.post(path, json={**body, "review": {"document_id": pending.document_id,
+            "revision_id": pending.revision_id}}).status_code == 422
+        assert client.post(path, json=body).json()["document_topics"] == [] and len(generated) == 1
+        assert client.post(path, json={**body, "review": review}).status_code == 403
+        from dataclasses import replace
+        app.dependency_overrides[get_authorization_context_or_api_key] = lambda: replace(
+            ADMIN_AUTHORIZATION, capability_keys=ADMIN_AUTHORIZATION.capability_keys
+            | {"network.egress_grant.manage", "network.external_model.use"},
+        )
+        stale = {**review, "revision_id": "previous"}
+        assert client.post(path, json={**body, "review": stale}).status_code == 409
+        preview = client.post(path, json={**body, "review": review})
+        assert preview.status_code == 200, preview.text
+        disclosure = preview.json()["disclosure"]
+        assert disclosure["full_text"] == "本修订完整正文" and not confirmations
+        confirmed = client.post(path, json={**body, "review": {**review, "confirmation_id": disclosure["confirmation_id"]}})
+        assert confirmed.status_code == 200 and confirmed.json()["document_topics"][0]["topics"] == ["测试主题"]
+        assert confirmations == ["a" * 32] and service.calls == []
+
+
 def test_update_reuses_active_profile_and_only_builds_new_content_release() -> None:
     active_content = _content(1)
     active_release = _release(release_id="release-1", content_version_id="content-1")
@@ -774,6 +894,78 @@ def test_update_reuses_active_profile_and_only_builds_new_content_release() -> N
     assert result.profile_version_id == "profile-1"
     assert result.profile_index_version_id == "profile-index-1"
     assert service.calls == ["candidate-indexes", "release", "validate", "activate"]
+
+
+@pytest.mark.parametrize("case", ["approved", "title", "wrong_revision", "stale", "hash", "date", "topic", "index", "empty", "off"])
+def test_same_content_review_reopens_active_indexes_without_rebuilding(case):
+    content = _content(1)
+    item = content.manifest[0]
+    indexes = _candidate_indexes(content)
+    release = _release(
+        release_id="release-1", content_version_id=content.content_version_id,
+    ).model_copy(update={
+        "document_index_version_id": indexes.document_index_version.document_index_version_id,
+        "table_fact_index_version_id": indexes.table_fact_index_version.table_fact_index_version_id,
+    })
+    service = _PublishHarness(
+        knowledge_base=KnowledgeBase(
+            kb_id="kb-a", name="Catalog", collection_name="kb_kb-a",
+            active_release_id=release.release_id, row_version=3, migration_state="release_v1",
+        ),
+        content=content, active_content=content, active_release=release,
+    )
+    saved = []
+    service._document_topic_review_enabled = case != "off"
+    service._business_date_reviews = SimpleNamespace(
+        publication_review=lambda *_: object() if case in {"date", "topic"} else None,
+        publication_dates=lambda *_: {"existing": NOW.date()} if case == "date" else {},
+        publication_topics=lambda *_: {"existing": ("original",)} if case == "topic" else {},
+        save=saved.append,
+    )
+    service._releases.indexes[release.document_index_version_id] = indexes.document_index_version
+    service._releases.get_table_fact_index_version = lambda *_: (
+        None if case == "index" else indexes.table_fact_index_version
+    )
+    service._document_artifact_reader = SimpleNamespace(
+        get_document_index_artifact=lambda *_: indexes.document_artifact,
+        get_table_fact_index_artifact=lambda *_: indexes.table_fact_artifact,
+    )
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[get_knowledge_base_operations_service] = lambda: service
+    _install_authenticated_admin(app)
+    response = TestClient(app).post("/api/admin/knowledge-base-operations/kb/kb-a/publish", json={
+        "expected_active_release_id": release.release_id,
+        "expected_row_version": 2 if case == "stale" else 3,
+        "expected_content_version_id": content.content_version_id,
+        "expected_content_manifest_hash": content.manifest_hash,
+        "model_access_snapshot_id": "model-snapshot-1",
+        "network_mode": "connected", "reason": "Approve document topics",
+        "document_title": {
+            "document_id": item.document_id, "revision_id": item.revision_id if case == "title" else "other",
+            "content_hash": item.content_hash, "alias": "材料年度报告",
+        } if case in {"title", "wrong_revision"} else None,
+        "document_topics": [] if case in {"empty", "title", "wrong_revision"} else [{
+            "document_id": item.document_id, "revision_id": item.revision_id,
+            "content_hash": "f" * 64 if case == "hash" else item.content_hash,
+            "topics": ["产品目录"],
+        }],
+    })
+    if case in {"approved", "title"}:
+        assert response.status_code == 200
+        assert service.calls == ["release", "validate", "activate"]
+        assert response.json()["candidate_indexes"] == indexes.model_dump(mode="json")
+        review, = saved
+        assert review.release_id == "release-new" and review.content_manifest_hash == content.manifest_hash
+        if case == "title":
+            assert review.title_entries[0].alias == "材料年度报告"
+            assert review.title_entries[0].reviewed_by == "admin-1"
+            assert not review.topic_entries and not review.entries
+        else:
+            assert review.topic_entries[0].topics == ("产品目录",) and not review.entries
+    else:
+        assert response.status_code == (503 if case == "off" else 409)
+        assert not service.calls and not saved
 
 
 def test_publish_api_uses_authenticated_actor_and_returns_safe_result() -> None:
@@ -896,6 +1088,10 @@ def test_active_document_catalog_projects_release_files_without_physical_referen
     )
     artifact_reader = _DocumentArtifactReader({"doc-a": 7})
     service._document_artifact_reader = artifact_reader
+    service._business_date_review_enabled = True
+    service._business_date_reviews = SimpleNamespace(publication_dates=lambda *_: {
+        (item.document_id, item.revision_id, item.content_hash): (NOW.date(), "permanent"),
+    })
 
     catalog = service.get_document_catalog("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
 
@@ -911,6 +1107,8 @@ def test_active_document_catalog_projects_release_files_without_physical_referen
         "media_type": "application/pdf",
         "byte_size": 321,
         "content_hash": "a" * 64,
+        "reviewed_effective_date": NOW.date().isoformat(),
+        "reviewed_validity_term": "permanent",
         "enabled": True,
         "status": "active",
         "chunk_count": 7,
@@ -1072,3 +1270,10 @@ def test_document_catalog_does_not_assign_active_chunk_count_to_pending_revision
     assert catalog.chunk_count is None
     assert catalog.documents[0].status == "pending_activation"
     assert catalog.documents[0].chunk_count is None
+    service._business_date_review_enabled = True
+    service._business_date_reviews = SimpleNamespace(publication_dates=lambda *_: {
+        (active_item.document_id, active_item.revision_id, active_item.content_hash): (NOW.date(), "one_year"),
+    })
+    pending = service.get_document_catalog("kb-a", actor_id="admin-1", role=ADMIN_AUTHORIZATION)
+    assert pending.documents[0].reviewed_effective_date is None
+    assert pending.documents[0].reviewed_validity_term is None

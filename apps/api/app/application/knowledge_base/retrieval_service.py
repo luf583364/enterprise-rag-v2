@@ -8,10 +8,11 @@ seam). Kept separate from answering so retrieval can be evaluated on its own
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from itertools import zip_longest
 import time
 from typing import Any, Mapping
 
@@ -37,6 +38,7 @@ from app.domain.retrieval.evidence import (
     EvidencePack,
     ResourceRetrievalTraceV1,
 )
+from app.domain.retrieval.business_terms import complementary_term_hits
 from app.domain.retrieval.planner import RetrievalPlanner
 from app.domain.retrieval.policy import RetrievalBudget, RetrievalPolicy, RetrievalProfile
 from app.domain.observability.models import RETRIEVAL_RESULT_COUNTS
@@ -71,6 +73,7 @@ class RawRetrievalResult:
     source_bindings: tuple[KnowledgeBaseSourceBinding, ...]
     auth_session_id: str | None
     identity_version: str | None
+    vector_only: bool = False
 
 
 class RetrievalService:
@@ -193,6 +196,7 @@ class RetrievalService:
                     reranked,
                     text_of=lambda item: item.text,
                 )
+            reranked = _cover_bound_documents(reranked, ((kb_id, effective_metadata_filter),))
             selected = self._with_table_start_context(
                 reranked,
                 pinned_artifacts=pinned_artifacts,
@@ -266,13 +270,11 @@ class RetrievalService:
             )
         _guard_rerank_input()
         rerank_result = self._rerank_with_trace(query, rerank_input.items)
-        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
-        if self._identifier_hybrid_enabled:
-            reranked = prioritize_identifier_matches(
-                query,
-                reranked,
-                text_of=lambda item: item.text,
-            )
+        reranked = self._context_order(
+            query, rerank_result.items, required_subjects, budget.context_top_n,
+            () if request_context and request_context.vector_only else retrieved,
+        )
+        reranked = _cover_bound_documents(reranked, ((kb_id, effective_metadata_filter),))
         coverage_started = time.monotonic()
         selected = self._selector.for_context(reranked, budget)
         identifier_rows_completed = False
@@ -423,6 +425,7 @@ class RetrievalService:
             source_bindings=source_bindings,
             auth_session_id=auth_session_id,
             identity_version=identity_version,
+            vector_only=bool(request_context and request_context.vector_only),
         )
 
     @observe_stage("retrieval.fusion")
@@ -518,14 +521,12 @@ class RetrievalService:
         dedup_latency_ms = max(0, int((time.monotonic() - dedup_started) * 1000))
 
         rerank_result = self._rerank_with_trace(query, deduped)
-        reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, budget.context_top_n)
-        if self._identifier_hybrid_enabled:
-            reranked = prioritize_identifier_matches(
-                query,
-                reranked,
-                text_of=lambda item: item.text,
-            )
+        reranked = self._context_order(
+            query, rerank_result.items, required_subjects, budget.context_top_n,
+            rankings[raw_results[0].kb_id] if len(raw_results) == 1 and not raw_results[0].vector_only else (),
+        )
 
+        reranked = _cover_bound_documents(reranked, ((raw.kb_id, raw.metadata_filter) for raw in raw_results))
         coverage_started = time.monotonic()
         selected = self._selector.for_context(reranked, budget)
         identifier_rows_completed = False
@@ -640,6 +641,28 @@ class RetrievalService:
         )
         with observe_stage("retrieval.result", **attributes):
             pass
+
+    def _context_order(
+        self,
+        query: str,
+        items: list[EvidenceItem],
+        subjects: tuple[str, ...],
+        limit: int,
+        recall: Sequence[EvidenceItem],
+    ) -> list[EvidenceItem]:
+        # Protect the planner's complementary pair only if both survived reranking.
+        # Exact subjects, identifiers and bound files retain their higher priority.
+        if self._identifier_hybrid_enabled and limit >= 2 and len(recall) >= 2 and len(items) > limit:
+            a, b = recall[:2]
+            if (a.source_type == b.source_type == "chunk" and a.kb_id == b.kb_id
+                    and complementary_term_hits(query, a.kb_id, a.text, b.text)):
+                pair = {evidence_identity_key(a), evidence_identity_key(b)}
+                if pair.issubset(evidence_identity_key(i) for i in items):
+                    items = sorted(items, key=lambda i: evidence_identity_key(i) not in pair)
+        items = _prioritize_subject_evidence(items, subjects, limit)
+        if self._identifier_hybrid_enabled:
+            return prioritize_identifier_matches(query, items, text_of=lambda item: item.text)
+        return items
 
     def _budget_for_query(self, query: str) -> RetrievalBudget:
         policy = self._policy or RetrievalPolicy(
@@ -784,6 +807,33 @@ class RetrievalService:
         pinned_artifacts: ResolvedKnowledgeBaseRetrievalArtifacts | None,
         request_context: RetrievalRequestContext | None = None,
     ) -> EvidencePack:
+        if metadata_filter and "file_id_in" in metadata_filter:
+            # Partition one KB's recall budget. Keep scalar filters on all backend reads.
+            filters = dict(metadata_filter)
+            documents = filters.pop("file_id_in")
+            share, extra = divmod(top_k, len(documents))
+            if not share:
+                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
+            context = request_context or self.prepare_request_context(query)
+            packs = []
+            for index, document_id in enumerate(documents):
+                part = self._plan(
+                    query, kb_id, company=company, top_k=share + (index < extra),
+                    metadata_filter=filters | {"file_id": document_id},
+                    pinned_artifacts=pinned_artifacts, request_context=context,
+                )
+                if (part.partial_result or part.failed_resource_ids
+                        or packs and part.index_version != packs[0].index_version):
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_VIOLATION")
+                packs.append(part)
+            items = [item for group in zip_longest(*(part.items for part in packs))
+                     for item in group if item is not None][:top_k]
+            return packs[0].model_copy(update={
+                "items": items, "vector_hits": len(items),
+                "dense_latency_ms": sum(p.dense_latency_ms for p in packs),
+                "lexical_latency_ms": sum(p.lexical_latency_ms for p in packs),
+                "hybrid_latency_ms": sum(p.hybrid_latency_ms for p in packs),
+            })
         pinned_kwargs: dict[str, object] = {}
         if pinned_artifacts is not None:
             pinned_kwargs = {
@@ -860,10 +910,12 @@ class RetrievalService:
                         {
                             item.document_id
                             for item in inspection.content_version_manifest
-                            if item.enabled
+                            if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
                         }
                     )
                 )
+                if snapshot_ref.excluded_document_ids and not document_ids:
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE")
                 if binding.document_ids:
                     if not set(binding.document_ids).issubset(document_ids):
                         raise KnowledgeBaseSnapshotError(
@@ -996,8 +1048,23 @@ def _prioritize_subject_evidence(items: list[EvidenceItem], subjects: tuple[str,
     return anchors + [item for item in items if id(item) not in anchored]
 
 
+def _cover_bound_documents(items, filters):
+    """Reserve each explicitly bound document's best ranked hit before context truncation."""
+    pending = {(kb, doc) for kb, where in filters for doc in (where or {}).get("file_id_in", ())}
+    if not pending:
+        return items
+    first, rest = [], []
+    for item in items:
+        key = (item.kb_id, item.file_id)
+        (first if key in pending else rest).append(item)
+        pending.discard(key)
+    return first + rest
+
+
 def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):
     """Enforce exact document scope before dense/lexical recall or reranker input."""
+    if metadata_filter and "file_id_in" in metadata_filter:
+        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CONFLICT")
     selected = tuple(b for b in bindings if b.kb_id == kb_id)
     if not selected:
         if grant is not None and grant.document_ids:
@@ -1014,12 +1081,16 @@ def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):
         raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE")
     if not documents:
         return metadata_filter
-    if len(documents) != 1:
-        raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
     result = dict(metadata_filter or {})
-    if result.get("file_id", documents[0]) != documents[0]:
+    if "file_id" in result and result["file_id"] not in documents:
         raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CONFLICT")
-    result["file_id"] = documents[0]
+    if "file_id" not in result:
+        if len(documents) == 1:
+            result["file_id"] = documents[0]
+        elif len(documents) <= 16 and all(isinstance(doc, str) and doc.strip() for doc in documents):
+            result["file_id_in"] = documents
+        else:
+            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
     return result
 
 

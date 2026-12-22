@@ -166,7 +166,6 @@ function reasonSummary(reasonCodes: string[]): string {
               <code>{{ artifact.artifactType }} · {{ artifact.artifactId }}</code>
               <code v-if="artifact.artifactHash">SHA-256 · {{ artifact.artifactHash }}</code>
             </div>
-            <p>仅显示产物标识与指纹，正文按原有权限和保存期限管理。</p>
           </details>
           <details v-if="selectedStage?.reasonCodes.length" :key="selectedLayer">
             <summary>查看记录代码</summary>
@@ -175,7 +174,6 @@ function reasonSummary(reasonCodes: string[]): string {
         </section>
       </li>
     </ol>
-    <p class="record-note">未记录不代表未执行；不适用阶段不表示失败。</p>
 
   </div>
 </template>

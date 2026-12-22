@@ -2,8 +2,8 @@
 
 from dataclasses import replace
 
-from app.application.execution.bounded_knowledge_capability import read_knowledge_parent
 from app.application.execution.execution_control_context import ExecutionScopeViolation
+from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
 from app.domain.agent_run.goal_membership import GoalMembershipReceiptV1
 from app.domain.agent_run.knowledge_coverage_feedback import KnowledgeCoverageFeedbackV1
@@ -13,14 +13,14 @@ from app.domain.agent_run.knowledge_supplement import KnowledgeSupplementRequest
 
 def build_knowledge_supplement_action(
     state: dict,
+    compilation: GoalExecutionPlanCompilationV1,
     *,
     goal_id: str,
     requirement_id: str,
     subject_id: str | None = None,
 ) -> KnowledgeSupplementRequestV1:
     material = state.get("knowledge_material")
-    parent = state.get("knowledge_parent")
-    if not isinstance(material, dict) or not isinstance(parent, dict):
+    if not isinstance(material, dict):
         raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_PARENT_REQUIRED")
     feedbacks = [
         KnowledgeCoverageFeedbackV1.model_validate(item)
@@ -36,7 +36,6 @@ def build_knowledge_supplement_action(
     ]
     if len(feedbacks) != 1 or len(gaps) != 1:
         raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_GAP_NOT_UNIQUE")
-    _, compilation = read_knowledge_parent(parent)
     action = KnowledgeSupplementRequestV1.from_material(
         feedbacks[0], gaps[0], material, compilation,
     )

@@ -141,10 +141,14 @@ class KnowledgeBaseOperationsError(KnowledgeBaseReleaseError):
             "KNOWLEDGE_BASE_RELEASE_VALIDATION_FAILED",
             "KNOWLEDGE_BASE_PROFILE_WORKFLOW_UNAVAILABLE",
             "KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE",
+            "KNOWLEDGE_BASE_TOPIC_MODEL_REQUIRED",
+            "KNOWLEDGE_BASE_TOPIC_TEXT_INCOMPLETE",
+            "KNOWLEDGE_BASE_TOPIC_TEXT_TOO_LARGE",
             "KNOWLEDGE_BASE_CANDIDATE_INDEX_BUILDER_UNAVAILABLE",
             "KNOWLEDGE_BASE_RELEASE_BUILDER_UNAVAILABLE",
             "KNOWLEDGE_BASE_WORKFLOW_CONFLICT",
             "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE",
+            "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED",
             "KNOWLEDGE_BASE_TEXT_DECODE_FAILED",
             "KNOWLEDGE_BASE_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED",
             "KNOWLEDGE_BASE_PROFILE_REQUIRED",
@@ -157,10 +161,15 @@ class KnowledgeBaseOperationsError(KnowledgeBaseReleaseError):
     def __init__(
         self, code: str, *, ocr_pages: tuple[int, ...] = (),
         xlsx_boundary_review: XlsxTableBoundaryReview | None = None,
+        document_name: str | None = None, document_id: str | None = None,
     ) -> None:
         if code not in self._SAFE_CODES:
             code = "KNOWLEDGE_BASE_OPERATION_UNAVAILABLE"
         self.ocr_pages = ocr_pages if code == "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE" else ()
+        self.document_name = document_name if code in {
+            "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED",
+        } else None
+        self.document_id = document_id if self.document_name else None
         self.xlsx_boundary_review = (
             xlsx_boundary_review if code == "KNOWLEDGE_BASE_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED" else None
         )

@@ -539,6 +539,10 @@ def test_report_quality_rules_apply_to_map_and_reduce_with_bounded_details() -> 
                    _reduce_prompt("analyze", (), document_template=True)):
         assert "conclusion: one concise paragraph in body" in prompt
         assert "The conclusion states the principal judgment" in prompt
+        assert "Every cell in rows must be a JSON string" in prompt
+        assert "each additive column total" in prompt and "net change" in prompt
+        assert "two period amounts, signed difference and percentage" in prompt
+        assert "If the premise is false, correct it and stop" in prompt
 
     repair = _repair_prompt('{"claims": []}')
     assert "repair only the JSON schema" in repair

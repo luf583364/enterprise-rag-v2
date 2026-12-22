@@ -21,7 +21,10 @@ async def test_plain_chat_does_not_require_query_catalog(tmp_path, monkeypatch, 
     def forbidden_catalog(**kwargs):
         raise AssertionError('Plain chat must not require the analytics catalog')
     monkeypatch.setattr(api,'get_identity_service',lambda settings:identities)
-    monkeypatch.setattr(api,'guard',lambda *args:checked.append(True))
+    def guard(store, run_id, *_):
+        checked.append(True)
+        return store.read(run_id)
+    monkeypatch.setattr(api,'guard',guard)
     monkeypatch.setattr(api,'knowledge_scope',lambda *args:None)
     chat=request().model_copy(update={'message':'解释一下总结与诊断的区别，不用查询。'})
     store,run=setup(tmp_path,chat)

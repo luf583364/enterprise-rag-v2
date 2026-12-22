@@ -53,25 +53,11 @@ const deltaClass = computed(() => (props.deltaUp ? "up" : "down"));
     background 0.2s ease;
 }
 
-.metric::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: var(--c-surface-soft);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease;
-}
-
 .metric:hover {
   transform: translateY(-2px);
   border-color: rgba(var(--c-brand-rgb), 0.3);
   background: var(--c-surface-soft);
   box-shadow: 0 9px 20px rgba(31, 31, 26, 0.07);
-}
-
-.metric:hover::before {
-  opacity: 1;
 }
 
 .ic {

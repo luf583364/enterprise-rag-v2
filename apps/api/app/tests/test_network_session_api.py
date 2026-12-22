@@ -229,6 +229,9 @@ def test_cross_provider_switch_does_not_reuse_old_turn_admission(routed):
     assert updated.status_code == 200, updated.text
     current = updated.json()["network_binding"]
     assert current["recipient_set_hash"] != binding["recipient_set_hash"]
+    assert updated.json()["network_availability"] == h.client.get(
+        "/api/model-access/v1/availability", params={"session_id": current["session_id"]},
+    ).json()
     context = resolve(current)
     call = _call(h, context, old_source).model_copy(update={
         "binding":h.models.freeze().policy_bindings("cloud", alternate["model_entry_id"])[0]})
@@ -440,6 +443,52 @@ def test_historical_session_gets_its_first_binding_in_place(routed):
     assert updated["network_binding"]["revision"] == 1
     assert _count(h, SessionRow) == _count(h, SessionNetworkBindingRow) == 1
     assert _count(h, SessionNetworkBindingRevisionRow) == 0
+
+
+def test_round_trip_discloses_exact_bound_availability(routed):
+    from app.tests.test_network_mode_context import _attachment_rule, _publish_local_model_with_search
+
+    h = routed
+    _publish_local_model_with_search(h)
+    rule = _attachment_rule(h)
+    h.network.attachment_preauthorizations = lambda: (rule,)
+    before = len(h.probe.calls)
+    created = h.client.post("/api/sessions", json={
+        "session_type": "dialogue", "session_id": "toggle", "network_preference": _preference(h),
+    })
+    assert created.status_code == 201, created.text
+    url = "/api/model-access/v1/availability?session_id=toggle"
+    available = h.client.get(url).json()
+    for revision, method in enumerate(("web_search", "cloud"), 1):
+        response = h.client.put("/api/sessions/toggle/network-binding", json={
+            "network_preference": {
+                "contract_version": "network-policy.v1", "answer_method": method,
+                "expected_availability_revision": available["availability_revision"],
+            },
+            "expected_binding_revision": revision,
+        })
+        assert response.status_code == 200, response.text
+        available = response.json()["network_availability"]
+        assert available == h.client.get(url).json()
+        assert available["network_binding_revision"] == revision + 1
+        assert bool(available["attachment_preauthorization"]) == (method == "cloud")
+    assert len(h.probe.calls) == before
+
+
+def test_credential_validation_is_scoped_to_one_availability_request(routed, monkeypatch):
+    h = routed
+    read_secret = h.store.read_secret
+    calls = []
+
+    def count_reads(scope, connection_id, reference):
+        calls.append(connection_id)
+        return read_secret(scope, connection_id, reference)
+
+    monkeypatch.setattr(h.store, "read_secret", count_reads)
+    for _ in range(2):
+        calls.clear()
+        assert h.client.get("/api/model-access/v1/availability").status_code == 200
+        assert calls and len(set(calls)) == len(calls)
 
 
 def test_switching_answer_method_updates_the_same_session(routed):

@@ -9,6 +9,19 @@ from app.domain.agent_run.supervisor_progress import (
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 
 
+class CitedKnowledgeDocument(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    citation_id: str
+    file_id: str
+    kb_id: str
+
+
+class KnowledgeExecutionReceipt(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    selected_kb_ids: list[str]
+    citations: list[CitedKnowledgeDocument]
+
+
 class BoundedAgentRunViewV1(BaseModel):
     model_config=ConfigDict(extra='forbid')
     schema_version: Literal['bounded-chat-run.v1']='bounded-chat-run.v1'
@@ -27,3 +40,6 @@ class BoundedAgentRunViewV1(BaseModel):
     supervisor_plan: SupervisorTaskPlanProjectionV1 | None = None
     supervisor_state: SupervisorTaskStateProjectionV1 | None = None
     execution_progress: ExecutionTaskProgressV2 | None = None
+    knowledge_receipt: KnowledgeExecutionReceipt | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )

@@ -12,7 +12,7 @@ from app.api.authorization_audit import stream_authorization_audit
 from app.application.bootstrap.container import get_container
 from app.application.orchestration.bounded_agent_online import (
     JOBS, SUBMIT_LOCK, artifact_file, execute, guard, response, sessions, store_for, view,
-    require_runner_execution,
+    require_runner_execution, knowledge_execution_receipt,
 )
 from app.core.config import get_settings
 from app.core.app_config import get_app_config
@@ -66,8 +66,10 @@ def build_agent(active,request,principal,container,settings,sources):
     store,run_id=active;identities=get_identity_service(settings)
 
     def current():
-        guard(store,run_id,principal,container,identities,lambda actor:knowledge_scope(settings,actor))
-        require_runner_execution(store.read(run_id), getattr(get_settings(), 'flags', None))
+        state = guard(store, run_id, principal, container, identities, lambda actor: knowledge_scope(settings, actor))
+        require_runner_execution(state, getattr(get_settings(), 'flags', None))
+
+    def rule_catalog():
         actor=identities.authorization.resolve(principal)
         rules = getattr(container, 'data_query_rule_service', None)
         if rules is None or not actor.has_capability('business.analytics.execute'):return []
@@ -161,6 +163,7 @@ def build_agent(active,request,principal,container,settings,sources):
     from app.application.orchestration.knowledge_agent_exchange import KnowledgeAgentExchange
     flags = getattr(settings, 'flags', None)
     return BoundedChatAgent(store=store,run_id=run_id,guard=current,query=query,capabilities=capabilities,
+                            rule_catalog=rule_catalog,
                             runner_id=run_runner(store.read(run_id)),
                             knowledge_exchange_factory=KnowledgeAgentExchange,
                             knowledge_orchestration_runtime=getattr(container, 'goal_orchestration_runtime', None),
@@ -201,7 +204,10 @@ def list_runs(session_id:str,principal=Depends(require_authenticated)):
 
 @router.get('/{run_id}',response_model=BoundedAgentRunViewV1)
 def get_run(run_id:str,principal=Depends(require_authenticated)):
-    return view(owned(run_id,principal)[2])
+    state = owned(run_id, principal)[2]
+    summary = view(state)
+    summary["knowledge_receipt"] = knowledge_execution_receipt(state, summary["supervisor_state"])
+    return summary
 
 
 @router.get('/{run_id}/events')

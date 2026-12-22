@@ -9,6 +9,19 @@ const progress: ExecutionTaskProgressV2 = { schema_version: "execution-task-prog
     kind: "read", status: "failed", label: "Read selected source", elapsed_ms: 2500 }] };
 
 describe("process history contract", () => {
+  it("retains only well-formed observations on completed operations", () => {
+    const op = { ...progress.operations![0]!, status: "completed" as const,
+      observation: { kind: "matches" as const, count: 17, unmatched: 4 } };
+    const snapshot = { ...progress, operations: [op] };
+    expect(executionProgressFromStructuredResult(structuredResultFromMessage({ executionProgress: snapshot }), "r1")).toEqual(snapshot);
+    for (const observation of [{ kind: "matches", count: 5 }, { kind: "orders", count: -1 },
+      { kind: "orders", count: "7" }, { kind: "unknown", count: 4 }, { kind: "metrics", count: 4, unmatched: 2 }]) {
+      const saved = structuredResultFromMessage({ executionProgress: snapshot });
+      const invalid = JSON.parse(JSON.stringify(saved));
+      invalid.execution_progress.operations[0].observation = observation;
+      expect(executionProgressFromStructuredResult(invalid, "r1")).toBeUndefined();
+    }
+  });
   it.each([
     {}, { actor: null, parent_operation_id: null, tool_name: null },
     { actor: "sales" as const, parent_operation_id: "op-fedcba9876543210", tool_name: "business_lookup" },

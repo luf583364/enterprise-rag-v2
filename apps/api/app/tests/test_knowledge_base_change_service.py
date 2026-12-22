@@ -272,6 +272,56 @@ def test_set_document_enabled_creates_reversible_content_versions(tmp_path: Path
     assert enabled_version.manifest[0].revision_id == added.change.revision_id
 
 
+def test_archive_restore_and_permanent_delete_are_scoped_and_retryable(tmp_path: Path) -> None:
+    from unittest.mock import patch
+
+    from app.infrastructure.persistence.sqlite_knowledge_base_purge import PurgeBlocked, SqliteKnowledgeBasePurge
+    from app.infrastructure.persistence.tables import KnowledgeBaseFilePurgeRow, VectorRecordRow
+
+    rt = _runtime(tmp_path)
+    first = _add(rt, key="one", content=b"one").change.document_id
+    second = _add(rt, key="two", content=b"two").change.document_id
+    cleanup = SqliteKnowledgeBasePurge(rt.sessions, rt.blobs, None, None)
+    rt.service.delete_document("kb-1", first, idempotency_key="archive")
+    archived, = rt.service.list_deleted_files("kb-1", offset=0, limit=20)
+    assert archived.document_id == first
+    restored = rt.service.restore_document(
+        "kb-1", first, source_content_version_id=archived.source_content_version_id,
+        idempotency_key="restore",
+    )
+    assert restored.status == "succeeded"
+    assert rt.store.get_deleted_file("kb-1", first) is None
+    rt.service.delete_document("kb-1", first, idempotency_key="again")
+    latest = rt.store.get_deleted_file("kb-1", first)
+    assert latest and latest.source_content_version_id != archived.source_content_version_id
+    with pytest.raises(PurgeBlocked):
+        cleanup.purge_file("kb-1", first, archived.source_content_version_id, latest.display_name, "admin")
+    args = ("kb-1", first, latest.source_content_version_id, latest.display_name, "admin")
+    original = rt.blobs.save_revision_blob("kb-1", b"one").path
+    sibling = rt.blobs.save_revision_blob("kb-1", b"two").path
+    with rt.sessions() as session:
+        for doc in (first, second):
+            session.add(VectorRecordRow(collection="test", kb_id="kb-1", record_id=doc, file_id=doc, text=doc))
+        session.commit()
+    with patch("app.infrastructure.persistence.sqlite_knowledge_base_purge.datetime", wraps=datetime) as clock:
+        clock.now.return_value = NOW + timedelta(days=1)
+        with pytest.raises(PurgeBlocked, match="保留"):
+            cleanup.purge_file(*args)
+        assert original.read_bytes() == b"one" and rt.store.get_deleted_file("kb-1", first)
+        clock.now.return_value = NOW + timedelta(days=370)
+        with patch.object(Path, "unlink", side_effect=OSError("busy")), pytest.raises(OSError):
+            cleanup.purge_file(*args)
+        assert rt.store.get_deleted_file("kb-1", first) is None
+        pending, = rt.store.list_deleted_files("kb-1", offset=0, limit=20)
+        assert pending == latest.model_copy(update={"purging": True})
+        cleanup.purge_file(*args)
+    assert not original.exists() and sibling.read_bytes() == b"two"
+    assert not rt.store.list_deleted_files("kb-1", offset=0, limit=20)
+    with rt.sessions() as session:
+        assert session.get(KnowledgeBaseFilePurgeRow, ("kb-1", first)).completed_at
+        assert session.scalars(select(VectorRecordRow.file_id)).all() == [second]
+
+
 def test_delete_tombstones_immediately_and_keeps_history_and_blob(tmp_path: Path) -> None:
     runtime = _runtime(tmp_path)
     first = _add(runtime, key="one", content=b"one")

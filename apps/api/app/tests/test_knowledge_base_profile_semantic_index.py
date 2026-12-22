@@ -156,8 +156,9 @@ def _approved_profiles() -> tuple[KnowledgeBaseProfileVersion, ...]:
 
 def _build_index(
     tmp_path: Path,
+    profiles: tuple[KnowledgeBaseProfileVersion, ...] | None = None,
 ) -> tuple[FileSystemProfileIndexArtifactStore, _FakeEmbedding]:
-    profiles = _approved_profiles()
+    profiles = profiles or _approved_profiles()
     embedding = _FakeEmbedding()
     artifact_store = FileSystemProfileIndexArtifactStore(tmp_path)
     builder = KnowledgeBaseProfileIndexBuilder(
@@ -184,6 +185,34 @@ def _build_index(
     )
     assert built.status == "ready"
     return artifact_store, embedding
+
+
+@pytest.mark.parametrize("target,conflict", [("b", False), ("b", True), ("e", False)])
+def test_snapshot_uniqueness_precedes_candidate_limit(tmp_path, target, conflict):
+    from app.application.query_routing.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
+
+    profiles = tuple(
+        _profile(
+            "kb-" + key, "profile-" + key, name="Materials " + key,
+            description="Optical properties", business_domains=("engineering",),
+            routing_terms=(("X70", "Z99", "透光率") if key == target else
+                           ("Z99",) if key == "e" and conflict else ("tensile",)),
+        )
+        for key in "abcde"
+    )
+    store, embedding = _build_index(tmp_path, profiles)
+    index = FileSystemKnowledgeBaseProfileSemanticIndex(artifact_store=store, embedding_provider=embedding)
+    ids = tuple(p.kb_id for p in profiles)
+    query = "对照透光率，X70 和 Z99 分别是多少？"
+    args = dict(
+        profile_index_version_ids_by_kb={key: "profile-index-v1" for key in ids},
+        expected_profile_version_ids_by_kb={p.kb_id: p.profile_version_id for p in profiles},
+        query=query, top_k=3,
+    )
+    selected = KnowledgeBaseSemanticSelector(index).select(**args, allowed_kb_ids=ids)
+    assert embedding.query_calls == [query]
+    assert tuple(m.kb_id for m in selected) == (("kb-b",) if target == "b" and not conflict else ids[:3])
+    assert tuple(m.kb_id for m in index.search_snapshot(**args)) == ids[:3]
 
 
 @pytest.mark.parametrize("snapshot", [False, True])

@@ -402,6 +402,59 @@ describe("controlled dialogue context", () => {
     }), expect.anything());
     expect(sessionsApi.appendMessage).not.toHaveBeenCalled();
   });
+  it("switches cloud and web search with one request each and blocks sending before confirmation", async () => {
+    vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+    const methods = availability.methods.map(item => ({ ...item, available: true, reason_code: null }));
+    vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability, methods, network_binding_revision: 1 });
+    const { store } = await fixture();
+    for (const [index, method] of (["web_search", "cloud"] as const).entries()) {
+      const revision = index + 2;
+      let finish!: () => void;
+      vi.mocked(sessionsApi.updateNetworkBinding).mockImplementationOnce((id, req) => {
+        expect(req.network_preference.expected_availability_revision).toBe("available-" + (revision - 1));
+        return new Promise(resolve => {
+          finish = () => resolve({
+            ...remote(id), network_binding: { ...remote(id).network_binding!, answer_method: method, revision },
+            network_availability: { ...availability, methods, network_binding_revision: revision,
+              availability_revision: "available-" + revision },
+          });
+        });
+      });
+      const pending = store.changeAnswerMethod(method);
+      expect(store.pendingAnswerMethod).toBe(method);
+      expect(store.networkBlocked).toBe(true);
+      expect(store.networkBinding?.answer_method).not.toBe(method);
+      expect(await store.sendMessage("不要发出")).toBe(false);
+      expect(await store.changeAnswerMethod(method)).toBe(false);
+      finish();
+      expect(await pending).toBe(true);
+      await store.prepareNetworkAvailability();
+      expect(store.networkAvailability?.network_binding_revision).toBe(revision);
+      expect(store.pendingAnswerMethod).toBeNull();
+      expect(store.networkBlocked).toBe(false);
+    }
+    expect(fetchNetworkAvailability).toHaveBeenCalledTimes(1);
+    expect(sessionsApi.updateNetworkBinding).toHaveBeenCalledTimes(2);
+    expect(runBusinessTurn).not.toHaveBeenCalled();
+  });
+
+  it.each([null, { ...availability, network_binding_revision: 1 },
+    { ...availability, network_binding_revision: 2, methods: [] }])(
+    "reopens the catalog for an absent, stale or malformed binding projection", async projection => {
+      vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
+      const methods = availability.methods.map(item => ({ ...item, available: true, reason_code: null }));
+      vi.mocked(fetchNetworkAvailability).mockResolvedValue({ ...availability, methods });
+      const { store } = await fixture();
+      vi.mocked(sessionsApi.updateNetworkBinding).mockResolvedValueOnce({
+        ...remote(), network_binding: { ...remote().network_binding!, revision: 2, answer_method: "web_search" },
+        network_availability: projection,
+      });
+      expect(await store.changeAnswerMethod("web_search")).toBe(true);
+      await store.prepareNetworkAvailability();
+      expect(fetchNetworkAvailability).toHaveBeenCalledTimes(2);
+    },
+  );
+
   it("switches the current conversation in place without adding history rows", async () => {
     vi.mocked(sessionsApi.list).mockResolvedValue([remote()]);
     vi.mocked(fetchNetworkAvailability).mockResolvedValue({

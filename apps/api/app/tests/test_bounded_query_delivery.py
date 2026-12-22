@@ -416,6 +416,32 @@ async def test_query_async_cancellation_is_not_a_recoverable_receipt(tmp_path):
 
 
 @pytest.mark.anyio
+async def test_query_cancellation_does_not_deliver_retained_results(tmp_path, monkeypatch):
+    import asyncio
+    from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
+
+    calls = []
+
+    async def query(rule, start, end):
+        calls.append(start)
+        if len(calls) == 1:
+            return await old_query(rule, start, end)
+        raise asyncio.CancelledError()
+
+    def no_delivery(*_):
+        pytest.fail("A cancelled graph must not try to deliver retained operations")
+
+    monkeypatch.setattr(BoundedChatAgent, "operation_events", no_delivery)
+    turns = [
+        ("fixed_monthly_query", args()),
+        ("fixed_monthly_query", args(start="2025-03-01", end="2025-04-01")),
+    ]
+    with pytest.raises(asyncio.CancelledError):
+        await run_agent(tmp_path, turns, query=query, chat_request=question("查询订单数。"))
+    assert calls == ["2025-01-01", "2025-03-01"]
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize("truncated", [False, True])
 async def test_partial_workbook_carries_original_limits_and_discloses_preview_scope(
     tmp_path, truncated,

@@ -132,6 +132,11 @@ class RetrievalPlanner:
                 )
             ):
                 raise ValueError("pinned evidence lineage binding mismatch")
+            if snapshot_ref.excluded_document_ids:
+                excluded = set(snapshot_ref.excluded_document_ids)
+                if not excluded < manifest_by_document.keys():
+                    raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE")
+                candidate_facts = tuple(fact for fact in candidate_facts if fact.file_id not in excluded)
         vector_only = request_context is not None and request_context.vector_only
         detected = None if vector_only else company or self._detect_company(
             query,
@@ -179,6 +184,11 @@ class RetrievalPlanner:
 
         where: dict[str, object] = {"kb_id": kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
+        if pinned and snapshot_ref.excluded_document_ids:
+            allowed = tuple(doc for doc in manifest_by_document if doc not in excluded)
+            if "file_id_in" in where:
+                allowed = tuple(doc for doc in allowed if doc in where["file_id_in"])
+            where["file_id_in"] = allowed
         resolved_index_binding = index_binding or self._resolve_index_binding(kb_id)
         exact: list[ScoredRecord] = []
         lexical_latency_ms = 0
@@ -242,7 +252,9 @@ class RetrievalPlanner:
                 scored = ([by_id.get(hit.record.id, hit) for hit in extra]
                           + [hit for hit in scored if hit.record.id not in matched_ids])[:top_k]
                 lexical_latency_ms += max(0, int((time.monotonic() - lexical_started) * 1000))
-        if metadata_filter and any(not matches_vector_metadata(hit.record.metadata, where) for hit in scored):
+        if (metadata_filter or "file_id_in" in where) and any(
+            not matches_vector_metadata(hit.record.metadata, where) for hit in scored
+        ):
             raise ValueError("retrieval result violates requested metadata scope")
         if pinned:
             allowed_chunk_ids = set(document_chunk_ids or ())
@@ -319,7 +331,10 @@ class RetrievalPlanner:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BUDGET_EXCEEDED")
         if index_binding.index_version != snapshot_ref.document_index_version_id:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
-        manifest = {item.document_id: item for item in content_version_manifest if item.enabled}
+        manifest = {
+            item.document_id: item for item in content_version_manifest
+            if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
+        }
         allowed = set(document_chunk_ids)
         where: dict[str, object] = {"kb_id": snapshot_ref.kb_id, "enabled": True}
         where.update(_validated_metadata_filter(metadata_filter))
@@ -381,7 +396,10 @@ class RetrievalPlanner:
     ) -> dict[tuple[str, ...], list[EvidenceItem]]:
         if index_binding.index_version != snapshot_ref.document_index_version_id:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
-        manifest = {item.document_id: item for item in content_version_manifest if item.enabled}
+        manifest = {
+            item.document_id: item for item in content_version_manifest
+            if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
+        }
         allowed = set(document_chunk_ids)
         targets = {}
         for anchor in anchors:
@@ -496,6 +514,7 @@ class RetrievalPlanner:
 
 
 _ALLOWED_METADATA_FILTERS = {
+    "file_id_in",
     "source_span_in",
     "revision_content_hash",
     "revision_id",
@@ -538,6 +557,11 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     unknown = set(value) - _ALLOWED_METADATA_FILTERS
     if unknown:
         raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
+    if "file_id_in" in value and (
+        not isinstance(value["file_id_in"], tuple) or not value["file_id_in"]
+        or any(not isinstance(doc, str) or not doc.strip() for doc in value["file_id_in"])
+    ):
+        raise ValueError("invalid document selection")
     if "source_span_in" in value and (not isinstance(value["source_span_in"], (list, tuple))
             or not value["source_span_in"] or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])):
         raise ValueError("invalid source span selection")

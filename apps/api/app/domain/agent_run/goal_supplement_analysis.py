@@ -2,9 +2,10 @@
 
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 
 from app.domain.agent_run.goal_analysis_request import GoalAnalysisRequestV3
+from app.domain.agent_run.goal_analysis_result import GoalAnalysisBatchV2, GoalAnalysisBatchV3
 from app.domain.agent_run.goal_delivery import GoalDeliveryRequestV2
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV3
 from app.domain.evidence.goal_supplement_evidence import GoalDocumentEvidenceViewV8
@@ -42,6 +43,7 @@ class GoalDeliveryRequestV7(GoalDeliveryRequestV2):
 
     schema_version: Literal["goal-delivery-request.v7"] = "goal-delivery-request.v7"
     analysis_request: GoalAnalysisRequestV8
+    analysis_batch: GoalAnalysisBatchV2 | GoalAnalysisBatchV3 = Field(discriminator="schema_version")
 
     @classmethod
     def build(cls, **values: object) -> "GoalDeliveryRequestV7":

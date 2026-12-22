@@ -195,6 +195,10 @@ def test_canonical_organization_grant_applies_to_every_active_user_and_preserves
     assert [(item.resource_id, item.kind.value) for item in comparison.differences] == [
         ("kb-org", "SAME")
     ]
+    assert kbs.delete("kb-org")
+    assert resolver.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids() == ()
+    assert kbs.restore("kb-org", 1)
+    assert resolver.resolve(actor_id=user.user_id, evaluated_at=NOW).knowledge_base_ids() == ("kb-org",)
 
 
 def test_organization_grant_is_exactly_scoped_and_never_applies_to_disabled_user() -> None:

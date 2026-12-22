@@ -31,7 +31,7 @@ from app.domain.knowledge_base.registry import (
 )
 from app.infrastructure.persistence.db import SessionFactory
 from app.infrastructure.persistence.tables import IngestLogRow, IngestionJobRow, KnowledgeBaseRow
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 
 
 def _now_iso() -> str:
@@ -52,66 +52,74 @@ class SqliteKnowledgeRegistry:
         owner_actor_id: str | None = None,
         owner_display_name: str | None = None,
     ) -> KnowledgeBase:
-        """Insert KnowledgeBaseRow (status=active, collection_name=f"kb_{kb_id}").
-        Raise DuplicateKnowledgeBase when a non-deleted row exists; re-creating
-        over a soft-deleted row reactivates it."""
+        """Deleted IDs remain reserved for their original files, versions and grants."""
         with self._sessions() as session:
-            row = session.get(KnowledgeBaseRow, kb_id)
-            if row is not None and row.status != "deleted":
+            if session.get(KnowledgeBaseRow, kb_id) is not None:
                 raise DuplicateKnowledgeBase(kb_id)
             now = _now_iso()
-            if row is None:
-                row = KnowledgeBaseRow(
-                    kb_id=kb_id,
-                    name=name,
-                    owner_actor_id=owner_actor_id,
-                    owner_display_name=owner_display_name,
-                    collection_name=f"kb_{kb_id}",
-                    status="active",
-                    created_at=now,
-                    updated_at=now,
-                )
-                session.add(row)
-            else:
-                row.name = name
-                row.owner_actor_id = owner_actor_id
-                row.owner_display_name = owner_display_name
-                row.collection_name = f"kb_{kb_id}"
-                row.status = "active"
-                if not row.created_at:
-                    row.created_at = now
-                row.updated_at = now
+            row = KnowledgeBaseRow(
+                kb_id=kb_id,
+                name=name,
+                owner_actor_id=owner_actor_id,
+                owner_display_name=owner_display_name,
+                collection_name=f"kb_{kb_id}",
+                status="active",
+                created_at=now,
+                updated_at=now,
+            )
+            session.add(row)
             session.commit()
             return _to_kb(row)
 
     def get(self, kb_id: str) -> KnowledgeBase | None:
-        """Return the KB when present and status != 'deleted', else None."""
+        """Only active entries are visible to callers."""
         with self._sessions() as session:
             row = session.get(KnowledgeBaseRow, kb_id)
-            if row is None or row.status == "deleted":
+            if row is None or row.status != "active":
                 return None
             return _to_kb(row)
 
     def list(self) -> list[KnowledgeBase]:
-        """All non-deleted KBs ordered by created_at."""
+        """All active KBs ordered by created_at."""
         with self._sessions() as session:
             rows = session.scalars(
                 select(KnowledgeBaseRow)
-                .where(KnowledgeBaseRow.status != "deleted")
+                .where(KnowledgeBaseRow.status == "active")
                 .order_by(KnowledgeBaseRow.created_at, KnowledgeBaseRow.kb_id)
             ).all()
             return [_to_kb(row) for row in rows]
 
-    def delete(self, kb_id: str) -> bool:
-        """Soft-delete (status='deleted'). False when absent/already deleted."""
+    def archived(self) -> list[tuple[KnowledgeBase, bool]]:
         with self._sessions() as session:
-            row = session.get(KnowledgeBaseRow, kb_id)
-            if row is None or row.status == "deleted":
-                return False
-            row.status = "deleted"
-            row.updated_at = _now_iso()
+            rows = session.scalars(
+                select(KnowledgeBaseRow)
+                .where(KnowledgeBaseRow.status.in_(("archived", "purging")))
+                .order_by(KnowledgeBaseRow.updated_at.desc(), KnowledgeBaseRow.kb_id)
+            )
+            return [(_to_kb(row), row.status == "purging") for row in rows]
+
+    def delete(self, kb_id: str) -> bool:
+        return self._transition(kb_id, "active", "archived")
+
+    def restore(self, kb_id: str, version: int) -> bool:
+        return self._transition(kb_id, "archived", "active", version)
+
+    def _transition(self, kb_id: str, before: str, after: str, version: int | None = None) -> bool:
+        statement = update(KnowledgeBaseRow).where(
+            KnowledgeBaseRow.kb_id == kb_id, KnowledgeBaseRow.status == before
+        )
+        if version is not None:
+            statement = statement.where(KnowledgeBaseRow.row_version == version)
+        with self._sessions() as session:
+            result = session.execute(
+                statement.values(
+                    status=after,
+                    row_version=KnowledgeBaseRow.row_version + 1,
+                    updated_at=_now_iso(),
+                )
+            )
             session.commit()
-            return True
+            return result.rowcount == 1
 
 
 class SqliteIngestionJobStore:

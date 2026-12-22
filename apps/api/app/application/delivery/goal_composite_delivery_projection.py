@@ -13,6 +13,7 @@ from app.application.delivery.goal_delivery_projection import (
     project_goal_delivery,
     render_goal_delivery_entry,
 )
+from app.application.delivery.knowledge_answer_blocks import knowledge_answer_blocks
 from app.domain.agent_run.goal_business_delivery import (
     GoalBusinessDeliveryProjectionV1,
     GoalBusinessDeliveryProjectionV2,
@@ -33,7 +34,6 @@ from app.domain.agent_run.answer_view_model import (
     CitationItemV2,
     ContentBindingV1,
     RefusalBlockV1,
-    SummaryBlockV1,
 )
 from app.domain.agent_run.execution_result import ArtifactRef
 from app.domain.agent_run.goal_analysis_result import has_limited_answer
@@ -70,14 +70,14 @@ class GoalCompositeDeliveryProjectionV1(ContractModel):
     def build(cls, **values):
         payload = {"schema_version": cls.model_fields["schema_version"].default, **values}
         draft = cls.model_construct(**payload)
-        outcome, text, _ = _compose(draft)
+        outcome, text, _, _ = _compose(draft)
         payload.update(outcome=outcome, text=text)
         normalized = cls.model_construct(**payload).model_dump(mode="json")
         return cls(**payload, content_hash=canonical_sha256(normalized))
 
     @model_validator(mode="after")
     def _closed(self):
-        outcome, text, _ = _compose(self)
+        outcome, text, _, _ = _compose(self)
         if (self.outcome, self.text) != (outcome, text) or self.content_hash != canonical_sha256(
             self.model_dump(mode="json", exclude={"content_hash"})
         ):
@@ -106,9 +106,13 @@ def project_goal_composite_answer_view(
     *,
     locale: str,
     timezone: str,
+    document_narrative: bool = False,
 ) -> AnswerViewModelV1:
     """Expose the sealed composite Delivery through the existing AnswerView boundary."""
 
+    _, body, catalog, knowledge_entries = _compose(
+        projection, document_narrative=document_narrative, canonical=False
+    )
     business_evidence_ids = {
         citation.citation_id: evidence_id
         for entry in (projection.business.analysis.entries if projection.business else ())
@@ -125,10 +129,8 @@ def project_goal_composite_answer_view(
                 ),
             }
         )
-        for item in projection.citation_catalog
+        for item in catalog
     )
-    evidence_ids = tuple(item.evidence_id for item in citations)
-    citation_ids = tuple(item.citation_id for item in citations)
     delivery_ref = ArtifactRef(
         artifact_id=f"goal-delivery-{projection.content_hash[:24]}",
         revision=1,
@@ -149,17 +151,7 @@ def project_goal_composite_answer_view(
             ),
         )
     else:
-        blocks = (
-            SummaryBlockV1(
-                block_id=f"goal-summary-{projection.content_hash[:24]}",
-                label=None,
-                order=0,
-                binding=ContentBindingV1(evidence_ids=evidence_ids),
-                citation_ids=citation_ids,
-                headline=None,
-                body=projection.text,
-            ),
-        )
+        blocks = knowledge_answer_blocks(body, knowledge_entries, citations, projection.content_hash)
     status = (
         "ready"
         if projection.outcome == "ready"
@@ -194,10 +186,17 @@ def render_goal_composite_delivery_text(
     }:
         raise ValueError("GOAL_COMPOSITE_DELIVERY_VERSION_UNSUPPORTED")
     projection = type(projection).model_validate(projection.model_dump(mode="json"))
-    return _compose(projection, document_narrative=document_narrative)[1]
+    from app.application.delivery.knowledge_answer_blocks import knowledge_answer_text
+
+    _, body, catalog, entries = _compose(
+        projection, document_narrative=document_narrative, canonical=False
+    )
+    return knowledge_answer_text(body, entries, catalog)
 
 
-def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: bool = False):
+def _compose(
+    request: GoalCompositeDeliveryProjectionV1, *, document_narrative: bool = False, canonical: bool = True
+):
     route, grant, status = request.route_plan, request.grant, request.status
     route_hash = canonical_sha256(route)
     deadline = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
@@ -266,14 +265,14 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             or request.report_artifacts
         ):
             raise ValueError("GOAL_FACT_PARTIAL_KNOWLEDGE_ONLY")
-        from app.application.delivery.goal_delivery_projection import render_goal_delivery_text
+        from app.application.delivery.goal_delivery_projection import render_goal_claim_text
 
         text = (
-            render_goal_delivery_text(knowledge, document_narrative=document_narrative)
+            render_goal_claim_text(knowledge, document_narrative=document_narrative, canonical=canonical)
             if knowledge.outcome in {"ready", "partial", "insufficient"}
             else "\n\n".join(render_goal_delivery_entry(e, {}) for e in knowledge.entries)
         )
-        return knowledge.outcome, text, knowledge.citation_catalog
+        return knowledge.outcome, text, knowledge.citation_catalog, knowledge.entries
     for projection in (request.catalog, request.business):
         if projection and (
             (
@@ -294,6 +293,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
             "refused",
             "\n\n".join(render_goal_delivery_entry(entry, {}) for entry in knowledge.entries),
             (),
+            (),
         )
     if (
         status.outcome == "refused"
@@ -311,7 +311,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
         or request.catalog
         and request.catalog.outcome == "refused"
     ):
-        return "refused", "本次请求未通过证据核验，不交付目录或事实内容。", ()
+        return "refused", "本次请求未通过证据核验，不交付目录或事实内容。", (), ()
     citations = knowledge.citation_catalog if knowledge else ()
     if request.business:
         citations = (*citations, *request.business.citations)
@@ -330,7 +330,7 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
                 if source.outcome != "ready" or not set(used) <= set(source.citation_ids):
                     raise ValueError("GOAL_COMPOSITE_DELIVERY_KNOWLEDGE_STATUS_MISMATCH")
                 rendered[entry.goal_id] = render_goal_delivery_entry(
-                    entry, numbers, document_narrative=document_narrative
+                    entry, numbers, document_narrative=document_narrative, canonical=canonical
                 )
                 if has_limited_answer((entry,)):
                     limited.add(entry.goal_id)
@@ -502,4 +502,4 @@ def _compose(request: GoalCompositeDeliveryProjectionV1, *, document_narrative: 
         if len(completed) == len(status.entries)
         else "partial"
     )
-    return outcome, "\n\n".join(sections), citations
+    return outcome, "\n\n".join(sections), citations, knowledge.entries if knowledge else ()

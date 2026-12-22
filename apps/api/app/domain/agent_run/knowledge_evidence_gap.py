@@ -212,7 +212,8 @@ def _available_evidence(feedback, snapshot) -> set[str]:
         or len(tasks) != 1
         or tasks[0]["question"] != goal.standalone_query
         or tasks[0]["subjects"] != [subject.model_dump(mode="json") for subject in goal.subjects]
-        or not set(feedback.missing_dimension_ids) <= set(tasks[0]["dimensions"])
+        or tuple(tasks[0].get("overview_points", ())) != goal.overview_points
+        or not set(feedback.missing_dimension_ids) <= (set(tasks[0]["dimensions"]) | set(goal.overview_points))
         or any(tasks[0]["question"].count(aspect) != 1 for aspect in feedback.missing_aspects)
     ):
         raise ValueError("KNOWLEDGE_EVIDENCE_GAP_GOAL_MISMATCH")

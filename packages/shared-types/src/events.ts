@@ -93,7 +93,7 @@ export interface RouteEvent {
   type: "route";
   route: RouteName;
   reason: string;
-  flags: Record<string, unknown>;
+  flags: Record<string, unknown> & { answer_view_expected?: boolean };
   clarification?: RouteClarification | null;
   terminal_stage?: RouteTerminalStage | null;
 }
@@ -230,7 +230,13 @@ export interface SupervisorTaskStateProjectionV1 {
   content_hash: string;
 }
 export const executionOperationActors = ["supervisor", "sales", "logistics", "rag"] as const;
+export type BusinessObservationV1 =
+  | { kind: "orders" | "shipments" | "excerpts" | "metrics" | "monthly_rows"; count: number; unmatched?: null }
+  | { kind: "matches"; count: number; unmatched: number };
+
 export interface ExecutionOperationProgressV2 {
+  observation?: BusinessObservationV1 | null;
+  record_only?: boolean;
   operation_id: string;
   actor?: (typeof executionOperationActors)[number] | null;
   parent_operation_id?: string | null;
