@@ -2606,7 +2606,9 @@ class GoalRoutingService:
                 and not local.missing_requirements
                 and not local.conflicts
                 and select_lf_metric_request(local.metric_id).subject_ref == "sales_order"
-                and not sales_review.review(envelope.query_input.raw_query)
+                and not sales_review.review(
+                    envelope.query_input.raw_query, local.comparison_period is not None
+                )
             ):
                 return GoalRoutingResult(
                     status="reject",

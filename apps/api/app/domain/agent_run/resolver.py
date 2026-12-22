@@ -1398,6 +1398,11 @@ class DeterministicResolver:
                 time = resolve_time_expression(
                     mask_order_identifiers(calendar_text),
                     reference_date=self._reference_date,
+                    before_metric_mask=(
+                        mask_order_identifiers(condition_text)
+                        if calendar_text != condition_text
+                        else None
+                    ),
                     require_contiguous_months=bind_analysis and analytics,
                     compact_same_year_ranges=self._compact_date_range_enabled,
                     relative_periods=self._relative_time_enabled,

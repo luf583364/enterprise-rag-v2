@@ -412,7 +412,7 @@ class SalesReviewWindow:
     """One turn only. A pending decision or a repair uses the remaining attempt."""
 
     after_reply: bool = False
-    review: Callable[[str], bool] | None = None
+    review: Callable[[str, bool], bool] | None = None
 
 
 class SemanticUnderstander(Protocol):

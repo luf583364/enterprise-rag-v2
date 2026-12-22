@@ -1188,10 +1188,10 @@ class LlmSemanticUnderstander:
                 return verdict.intent if not verdict.segments else None
             return verdict
 
-    def review_sales_scope(self, query: str) -> bool:
+    def review_sales_scope(self, query: str, has_comparison: bool) -> bool:
         from app.domain.observability.sink import observe_stage
         from app.domain.query_routing.semantic_task_context import (
-            AnalysisScopeV1,
+            SalesScopeReviewV1,
             check_analysis_json,
             sales_review_prompt,
         )
@@ -1202,18 +1202,17 @@ class LlmSemanticUnderstander:
                     sales_review_prompt(query), EvidencePack(query=query, items=[])
                 )
                 check_analysis_json(raw)
-                verdict = AnalysisScopeV1.model_validate_json(raw, strict=True)
+                verdict = SalesScopeReviewV1.model_validate_json(raw, strict=True)
             except (EgressPolicyDenied, PermissionError):
                 raise
             except Exception:
                 diagnosis["reason_code"] = "LF_ANALYSIS_SCOPE_REVIEW_UNAVAILABLE"
                 return False
+            confirmed = verdict.agrees_with(has_comparison=has_comparison)
             diagnosis["reason_code"] = (
-                "LF_ANALYSIS_SCOPE_CONFIRMED"
-                if verdict.permits_candidate
-                else "LF_ANALYSIS_SCOPE_UNCONFIRMED"
+                "LF_ANALYSIS_SCOPE_CONFIRMED" if confirmed else "LF_ANALYSIS_SCOPE_UNCONFIRMED"
             )
-            return verdict.permits_candidate
+            return confirmed
 
     def interpret_reply(
         self,

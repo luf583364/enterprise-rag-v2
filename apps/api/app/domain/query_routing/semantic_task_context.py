@@ -116,9 +116,22 @@ class AnalysisScopeV1(_ClosedModel):
         )
 
 
+class SalesScopeReviewV1(AnalysisScopeV1):
+    """Independent veto. The review never supplies a missing comparison period."""
+
+    operation: Literal["single_period", "period_change", "uncertain"]
+
+    def agrees_with(self, *, has_comparison: bool) -> bool:
+        return self.permits_candidate and self.operation == (
+            "period_change" if has_comparison else "single_period"
+        )
+
+
 _ANALYSIS_SCOPE_GUIDANCE = (
     "analysis_scope逐项保留本轮限制。execution：要求当前动作填requested，暂缓、禁止或尚待同意填deferred。"
-    "period：时间条件无未决边界填intact，已指定区间但缺起止或长度填incomplete。完全未提期间可填intact，服务器仍须核准日期。"
+    "period只判断用户有没有留下未定的区间边界。完整日历单位、可按请求日期或主期定位的相对期间、"
+    "已明确的相对比较关系均为intact，无需推算绝对日期。已指定区间但缺起止或长度填incomplete。"
+    "未提期间、仅缺比较基准时填intact，由服务器核准或追问。"
     "population：只需授权范围整体汇总或逐月结果填whole，需筛选对象、拆组或排名填restricted。"
     "任一项不能判断填uncertain。即使已写入objective也须分别填写。"
 )
@@ -131,8 +144,10 @@ def sales_review_prompt(query: str) -> str:
         "是否有任一起止条件不能确定，按整个授权范围合计或逐月汇总是否会漏掉对象限制。"
         "明确的改期或同期比较按其相对关系判断，无需推算历史日期。"
         + _ANALYSIS_SCOPE_GUIDANCE
-        + "仅返回以下结构的 JSON 对象，不附说明。\n"
-        + json.dumps(AnalysisScopeV1.model_json_schema(), ensure_ascii=False)
+        + "operation按原问所需计算判断。要求两个期间之间的差额、变化率或方向填period_change，"
+        "即使比较基准未给出也如此。一个期间内求值、逐月列值、月均或与固定阈值比较填single_period。"
+        "无法区分填uncertain。仅返回以下结构的 JSON 对象，不附说明。\n"
+        + json.dumps(SalesScopeReviewV1.model_json_schema(), ensure_ascii=False)
         + "\n本轮原问："
         + json.dumps(query, ensure_ascii=False)
     )

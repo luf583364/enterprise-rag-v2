@@ -134,6 +134,119 @@ def test_complete_month_endpoints_do_not_count_as_an_open_start():
     assert period and (period.start, period.end) == (date(2017, 3, 1), date(2017, 5, 31))
 
 
+@pytest.mark.parametrize("compact", [False, True])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2024年二月的前十天",
+        "2025年第一季度的前十天",
+        "2019年三季度后两周",
+        "2018年上半年的最后七天",
+        "2019年四月的第二个星期",
+        "2018年6月的下旬",
+        "2016年二月的十五号",
+        "2017年七月的月初",
+        "2018年五月的前三个交易日",
+        "上上个季度",
+        "上上个月的实际应付金额",
+    ],
+)
+def test_whole_month_request_cannot_drop_part_of_a_calendar_operand(text, compact):
+    result = resolve_time_expression(
+        text,
+        reference_date=REFERENCE_DATE,
+        require_contiguous_months=True,
+        relative_periods=True,
+        compact_same_year_ranges=compact,
+    )
+    assert result.missing_slots and not result.time_range and not result.comparison_time_range
+
+
+@pytest.mark.parametrize(
+    "text,operation,months",
+    [
+        ("上上个季度", "previous_quarter", 3),
+        ("请换到下下一个自然季度", "next_quarter", 3),
+        ("下一季度的前十天", "next_quarter", 3),
+        ("上季度最后五个工作日", "previous_quarter", 3),
+        ("改成2024年二月的前十天", "replace_year_month", 1),
+        ("改看今年的三月后半月", "replace_year_month", 1),
+        ("四月的头一周", "replace_month", 1),
+        ("前前一个月", "previous_month", 1),
+        ("下个月的第十天", "next_month", 1),
+    ],
+)
+def test_followup_requires_the_entire_calendar_operand(text, operation, months):
+    result = followup_months(
+        text, operation, date(2024, 1, 1), date(2024, 1 + months, 1), reference_date=REFERENCE_DATE
+    )
+    assert result.missing_slots and not result.time_range and not result.comparison_time_range
+
+
+@pytest.mark.parametrize(
+    "wording,operation,months,expected",
+    [
+        ("看一下上个季度的销售额，按月列示", "previous_quarter", 3, "2020年第一季度"),
+        ("核对上个月的实际应付金额", "previous_month", 1, "2020年三月"),
+        ("改成去年二月份的销售额", "replace_year_month", 1, "2019年二月"),
+    ],
+)
+def test_whole_month_checks_still_allow_complete_periods(wording, operation, months, expected):
+    expected_range = _analytics_period(expected).time_range
+    assert expected_range and _analytics_period(wording).time_range == expected_range
+    result = followup_months(
+        wording,
+        operation,
+        date(2020, 4, 1),
+        date(2020, 4 + months, 1),
+        reference_date=REFERENCE_DATE,
+    )
+    assert result.time_range == expected_range
+
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("改成今年的二月", "2020年2月"),
+        ("改成2021年的二月", "2021年2月"),
+        ("换成去年的元月份", "2019年1月"),
+        ("换成二〇一七年的九月份", "2017年9月"),
+    ],
+)
+def test_context_month_correction_keeps_relative_year_for_request_clock(text, expected):
+    from app.domain.context.agent import ConversationQueryAgent
+    from app.schemas.chat import ChatTurn
+
+    plan = ConversationQueryAgent.explicit_context_plan(
+        text, [ChatTurn(role="user", content="2023年7月销售额")]
+    )
+    assert plan and plan.action == "rewrite" and plan.effective_query.endswith("销售额")
+    assert (
+        _analytics_period(plan.effective_query).time_range == _analytics_period(expected).time_range
+    )
+
+
+@pytest.mark.parametrize(
+    "previous,edit",
+    [
+        ("2017年一月销售额", "改成今年的二月的前三天"),
+        ("2017年一月销售额", "换成今年的二月和三月"),
+        ("2017年一月销售额", "换成2019年的十三月"),
+        ("2017年一月和2018年四月销售额", "换成2019年的五月"),
+        ("2017年第二季度销售额", "改成今年的二月"),
+        ("2017年一月至三月销售额", "改成今年的二月"),
+    ],
+)
+def test_month_edit_does_not_relax_non_month_or_ambiguous_replacements(previous, edit):
+    from app.domain.context.agent import ConversationQueryAgent
+    from app.schemas.chat import ChatTurn
+
+    plan = ConversationQueryAgent.explicit_context_plan(
+        edit, [ChatTurn(role="user", content=previous)]
+    )
+    assert plan and plan.action == "clarify" and not plan.effective_query
+
+
 @pytest.mark.parametrize(
     "text,start,expected",
     [

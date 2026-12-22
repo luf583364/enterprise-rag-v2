@@ -41,7 +41,7 @@ class Generator:
     def __init__(self, tasks, replies=()):
         self.tasks, self.replies = iter(tasks), iter(replies)
         self.calls = []
-        self.sales_review = requested_scope()
+        self.sales_review = requested_scope() | {"operation": "single_period"}
 
     def generate(self, prompt, evidence):
         self.calls.append(prompt)

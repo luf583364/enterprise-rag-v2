@@ -28,6 +28,7 @@ def route(
     governed=False,
     expect_clarify=False,
     clarification=False,
+    review_operation="single_period",
 ):
     service, model, _, sessions, envelope, packet = runtime(
         query,
@@ -35,6 +36,7 @@ def route(
         replies=decisions or [decision() for _ in replies],
     )
     service._goal_routing._analysis_clarification_enabled = clarification
+    model.sales_review["operation"] = review_operation
     service._goal_routing._understanding._understander._analysis_clarification_enabled = (
         clarification
     )

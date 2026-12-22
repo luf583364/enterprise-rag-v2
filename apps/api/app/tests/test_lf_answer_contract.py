@@ -197,7 +197,7 @@ def test_reporting_unit_preserves_exact_verified_number(monkeypatch, provider):
 @pytest.mark.parametrize("metric", ["实际应付金额", "销售订单数", "销售总额"])
 def test_period_roles_are_independent_of_metric_position(metric):
     query = f"2025年三月的{metric}相比2024年十二月有何差别"
-    _, h = route(query, clarification=True)
+    _, h = route(query, clarification=True, review_operation="period_change")
     b = h.route.goals[0].analysis_binding
     assert b.primary_period.start == date(2025, 3, 1)
     assert b.comparison_period.start == date(2024, 12, 1)
@@ -324,7 +324,14 @@ def test_signed_difference_and_rate_require_a_positive_base(monkeypatch, provide
         month = str(start)[:7]
         return [(month, Decimal(baseline if month == "2025-02" else 4))]
 
-    result = project(monkeypatch, provider, "2025年4月比2025年2月实际应付金额变化多少", None, rows)
+    result = project(
+        monkeypatch,
+        provider,
+        "2025年4月比2025年2月实际应付金额变化多少",
+        None,
+        rows,
+        review_operation="period_change",
+    )
     assert f"{4 - baseline} CNY" in result.text
     if baseline > 0:
         assert "-50.00%" in result.text
@@ -474,6 +481,8 @@ def _completed_analysis(
             operation="total", presentation="standard"
         )
     dialog = Talk(initial, review=False, extra=(followup,))
+    if comparison:
+        dialog.model.sales_review["operation"] = "period_change"
     dialog.router._relative_time_enabled = True
     dialog.router._analysis_clarification_enabled = enabled
     if denied:
@@ -775,10 +784,10 @@ def test_completed_calendar_edits_recheck_access_and_bind_whole_period(
         no_query(_completed_analysis(reply, operation, initial=initial, **opts)[1])
 
 
-def project(monkeypatch, provider, query, answer, rows):
+def project(monkeypatch, provider, query, answer, rows, *, review_operation="single_period"):
     task = proposal(query, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["analysis_answer"] = answer
-    service, h = route(query, task=task, clarification=True)
+    service, h = route(query, task=task, clarification=True, review_operation=review_operation)
     capture = Mock(wraps=goal_business_evidence.build_goal_business_evidence)
     monkeypatch.setattr(goal_business_evidence, "build_goal_business_evidence", capture)
     business = deliver(SimpleNamespace(service=service), h, rows, provider)
@@ -1250,10 +1259,14 @@ def test_ambiguous_or_oversized_sales_candidate_cannot_replace_a_deferral(duplic
     _blocked_before_sales_execution(query, raw)
 
 
-def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True):
+def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True, comparison=False):
     from app.tests.test_semantic_task_context import runtime
 
-    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task = proposal(
+        query,
+        "business.comparison" if comparison else "business.descriptive_analysis",
+        output="comparison" if comparison else "summary",
+    )
     task["requirements"][0]["objective"] = "opaque first-round opinion"
     tasks = [task]
     if repair:
@@ -1261,6 +1274,8 @@ def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True):
     service, model, _, _, envelope, packet = runtime(query, tasks=tasks)
     model.sales_review = verdict
     routing = service._goal_routing
+    routing._compact_date_range_enabled = True
+    routing._relative_time_enabled = True
     routing._analysis_clarification_enabled = enabled
     routing._understanding._understander._analysis_clarification_enabled = enabled
     routing.attach_data_query_rule_guard(
@@ -1278,7 +1293,7 @@ def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True):
     [
         ("2023年七月销售额按网点排出末三名", _FULL_SCOPE | {"population": "restricted"}),
         ("2025年五月的实际应付金额等审批完再取", _FULL_SCOPE | {"execution": "deferred"}),
-        ("从2024年三月开始算一阵子的销售订单数", _FULL_SCOPE | {"period": "incomplete"}),
+        ("核算2024年三月的销售订单数", _FULL_SCOPE | {"period": "incomplete"}),
         ("核算2024年12月销售额", _FULL_SCOPE | {"period": "uncertain"}),
         ("核算2024年12月销售额", {"population": "whole"}),
         (
@@ -1291,11 +1306,65 @@ def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True):
 def test_independent_sales_review_can_only_veto(query, verdict):
     from app.tests.test_analysis_proposal import no_query
 
+    if isinstance(verdict, dict):
+        verdict = verdict | {"operation": "single_period"}
     result, calls = _sales_recheck(query, verdict)
     no_query(result)
     assert len(calls) == 2
     assert query in calls[1] and "opaque first-round opinion" not in calls[1]
     assert "sales_amount_total" not in calls[1] and "semantic-task-candidate" not in calls[1]
+
+
+@pytest.mark.parametrize(
+    "text,comparison,check",
+    [
+        ("2022年第三季度的实际应付金额净变动多少", False, _FULL_SCOPE),
+        (
+            "2022年第三季度的实际应付金额净变动多少",
+            False,
+            _FULL_SCOPE | {"operation": "period_change"},
+        ),
+        ("2024年5月销售额同比", True, _FULL_SCOPE | {"operation": "single_period"}),
+        ("2024年5月销售额", False, _FULL_SCOPE | {"operation": "uncertain"}),
+    ],
+)
+def test_sales_review_rejects_unproven_or_mismatched_period_operation(text, comparison, check):
+    from app.tests.test_analysis_proposal import no_query
+
+    result, calls = _sales_recheck(text, check, comparison=comparison)
+    no_query(result)
+    assert len(calls) == 2
+    assert "opaque first-round opinion" not in calls[1]
+    assert result.reason_codes == ("SEMANTIC_UNCERTAIN",)
+
+
+def test_checked_comparison_keeps_both_verified_periods():
+    result, calls = _sales_recheck(
+        "2024年5月销售额同比", _FULL_SCOPE | {"operation": "period_change"}, comparison=True
+    )
+    assert len(calls) == 2
+    goal = result.multi_goal_handoff.route.goals[0]
+    assert goal.analysis_binding.primary_period.start == date(2024, 5, 1)
+    assert goal.analysis_binding.comparison_period.start == date(2023, 5, 1)
+
+
+def test_unfinished_range_does_not_spend_review():
+    from app.tests.test_analysis_proposal import no_query
+
+    result, calls = _sales_recheck("从2024年三月开始算一阵子的销售订单数", TimeoutError())
+    no_query(result)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "query",
+    ["2024年三月实际应付金额到底有多少元", "2024年三月销售总额到达多少元"],
+)
+def test_removing_metric_does_not_join_calendar_and_question(query):
+    result, calls = _sales_recheck(query, _FULL_SCOPE | {"operation": "single_period"})
+    assert len(calls) == 2
+    binding = result.multi_goal_handoff.route.goals[0].analysis_binding
+    assert binding.primary_period.bounds == (date(2024, 3, 1), date(2024, 4, 1))
 
 
 def test_independent_sales_review_only_spends_an_unused_attempt():
@@ -1307,7 +1376,7 @@ def test_independent_sales_review_only_spends_an_unused_attempt():
         no_query(result)
         assert len(calls) == 1
     for opts, expected in (({}, 2), ({"repair": True}, 2), ({"enabled": False}, 1)):
-        result, calls = _sales_recheck(query, _FULL_SCOPE, **opts)
+        result, calls = _sales_recheck(query, _FULL_SCOPE | {"operation": "single_period"}, **opts)
         assert len(calls) == expected
         if opts.get("repair"):
             assert "上次候选未通过校验" in calls[1]
