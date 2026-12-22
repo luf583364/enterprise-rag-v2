@@ -1121,7 +1121,10 @@ async def run_chat_stream(
                     if capability_unavailable
                     else report_support_message
                     if report_support_message is not None
-                    else "当前请求未通过路由校验，请调整问题后重试。"
+                    else {
+                        "LF_ANALYTICS_SCOPE_UNSUPPORTED": "无法按这组条件统计，本次未查询数据。请核对统计范围。",
+                        "LF_ANALYTICS_METRIC_NOT_APPROVED": "无法确认统计口径，本次未查询数据。请指定一个可用指标。",
+                    }.get(rejection.rejection_code, "当前请求未通过路由校验，请调整问题后重试。")
                     if request_unsupported
                     else "当前授权范围无法完成该请求。"
                 )

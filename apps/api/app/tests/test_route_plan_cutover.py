@@ -480,24 +480,48 @@ def test_unsupported_projects_to_non_retryable_capability_rejection(monkeypatch,
 
 
 @pytest.mark.parametrize(
-    ("reason", "message"),
+    ("reason", "handling_action", "message"),
     [
         (
             "DATA_QUERY_RULE_FORBIDDEN",
+            None,
             "当前账号没有这项数据查询规则的使用权限，请联系管理员核对来源和规则授权。",
         ),
         (
             "DATA_QUERY_RULE_UNAVAILABLE",
+            "unavailable",
             "这项数据查询规则暂不可用，请联系管理员核对规则启用状态和数据来源。",
+        ),
+        (
+            "LF_ANALYTICS_SCOPE_UNSUPPORTED",
+            "unsupported",
+            "无法按这组条件统计，本次未查询数据。请核对统计范围。",
+        ),
+        (
+            "LF_ANALYTICS_METRIC_NOT_APPROVED",
+            "unsupported",
+            "无法确认统计口径，本次未查询数据。请指定一个可用指标。",
+        ),
+        (
+            "LF_ANALYTICS_METRIC_NOT_APPROVED",
+            None,
+            "当前授权范围无法完成该请求。",
+        ),
+        (
+            "UNRECOGNIZED_REJECTION",
+            "unsupported",
+            "当前请求未通过路由校验，请调整问题后重试。",
         ),
     ],
 )
-def test_rule_routing_rejection_explains_failure_without_execution(monkeypatch, reason, message):
+def test_rule_routing_rejection_explains_failure_without_execution(
+    monkeypatch, reason, handling_action, message
+):
     _enable_shared_context(monkeypatch)
     routed = _clarify().model_copy(
         update={
             "status": "reject",
-            "handling_action": None if reason == "DATA_QUERY_RULE_FORBIDDEN" else "unavailable",
+            "handling_action": handling_action,
             "reason_codes": (reason,),
             "missing_requirements": (),
         }
@@ -523,13 +547,14 @@ def test_rule_routing_rejection_explains_failure_without_execution(monkeypatch, 
         observability_sink=sink,
     )
     assert _answer_text(events) == message
+    assert sink.queries[0].disposition == "reject"
     assert sink.queries[0].execution_invoked is False
     assert sink.queries[0].retrieval_invoked is False
     assert sink.queries[0].authorization_outcome == (
-        "denied" if reason == "DATA_QUERY_RULE_FORBIDDEN" else "unavailable"
+        "denied" if handling_action is None else "unavailable"
     )
     assert sink.queries[0].terminal_stage == (
-        "authorization" if reason == "DATA_QUERY_RULE_FORBIDDEN" else "routing"
+        "authorization" if handling_action is None else "routing"
     )
     assert reason in events[1].flags["reason_codes"]
     assert isinstance(events[-1], DoneEvent)
