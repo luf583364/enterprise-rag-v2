@@ -163,6 +163,19 @@ At most 512 original characters and
   projects to identical complete calculation terms without any model hint,
   those terms suffice. The parser cannot change a model-declared filter or
   supply a missing semantic field.
+* For independently projectable input **without** an explicit all-rows
+  declaration, the remaining review attempt may check one of two candidate
+  errors. Either the role sequence omits only punctuation fragments while
+  retaining all other roles and the correct operation, or all roles match
+  and a sum with requested order details or payable amounts was labelled
+  `other`. Both errors together are ineligible. The first proposal must
+  identify the selected attachment, sales amount and all rows, with no
+  conditions, filters or unresolved requirements. The independent reviewer
+  receives the original question, no prior reply or file contents. Only
+  a fresh complete classification that binds to the same strict projection
+  permits calculation. Neither missing labels nor operations are filled
+  in locally. Disagreement, failed review or an exhausted repair budget
+  requires clarification. No extra attempt or replay format is introduced.
 * Otherwise the user must explicitly declare all rows. A standalone field
   `全部订单` or `所有订单`, separated by punctuation or line breaks, can
   provide that declaration. Embedded substrings do not count. Scope

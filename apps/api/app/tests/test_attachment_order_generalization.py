@@ -12,7 +12,7 @@ from app.domain.query_routing.attachment_order_question import (
     attachment_order_question,
 )
 from app.domain.query_routing.route_plan import GoalSpec
-from app.tests.test_attachment_order_calculation import _run
+from app.tests.test_attachment_order_calculation import ORDERS, _run
 from app.tests.test_p6_attachment_single_goal_recovery import _candidate, _case
 from app.tests.test_semantic_task_context import Generator, proposal
 
@@ -2379,6 +2379,147 @@ def test_matching_independent_operands_do_not_need_a_second_model_or_explicit_sc
     assert result.goals[0].attachment_order_question == expected
 
 
+@pytest.mark.parametrize("compact", [True, False])
+@pytest.mark.parametrize(
+    "query,first,complete",
+    [
+        (
+            ORDERS,
+            _semantic_labels(
+                ["source", "period", "request", "metric", "request", "unit", "request"],
+                operation="other",
+            ),
+            ["source", "period", "request", "metric", "request", "unit", "request"],
+        ),
+        (
+            "只用这份附件，2026年7月销售额是多少万元？",
+            _semantic_labels(["source", "period", "metric", "request", "unit"]),
+            ["source", "request", "period", "metric", "request", "unit", "request"],
+        ),
+        (
+            "这份文件，2036年1月销售额是多少万元？",
+            _semantic_labels(["source", "period", "metric", "request", "unit"]),
+            ["source", "request", "period", "metric", "request", "unit", "request"],
+        ),
+        (
+            "2037年11月，销售额环比？",
+            _semantic_labels(["period", "request", "metric", "mom"]),
+            ["period", "request", "metric", "mom", "request"],
+        ),
+        (
+            "2038年3月销售金额和实际应付金额",
+            _semantic_labels(["period", "metric", "request"], operation="other"),
+            ["period", "metric", "request"],
+        ),
+        (
+            "统计2032年2月销售额及订单编号",
+            _semantic_labels(["request", "period", "metric", "request"], operation="other"),
+            ["request", "period", "metric", "request"],
+        ),
+    ],
+)
+def test_independent_order_review_recovers_only_complete_matching_terms(
+    query, first, complete, compact
+):
+    expected = attachment_order_question(query)
+    assert expected
+    result, calls = _role_route(query, first, compact=compact, second=_semantic_labels(complete))
+    assert len(calls) == 2 and "独立核验" in calls[1] and query in calls[1]
+    assert "order_intent" not in calls[1] and "whole_input" not in calls[1]
+    assert result.status == "proceed"
+    (goal,) = result.goals
+    assert goal.standalone_query == query and goal.attachment_order_question == expected
+    assert GoalSpec.model_validate_json(goal.model_dump_json()) == goal
+
+
+@pytest.mark.parametrize(
+    "query,roles,operation",
+    [
+        ("2034年5月销售额", ["period", "metric"], "other"),
+        ("2034年5月销售额及订单号", ["period", "metric", "request"], "compare"),
+        ("2034年5月销售额及订单号", ["metric", "period", "request"], "other"),
+        ("2034年5月销售额及订单号", ["period", "metric"], "sum"),
+        ("2034年5月，销售额及订单号", ["period", "metric", "request"], "other"),
+        ("2034年5月 销售额", ["period", "metric"], "sum"),
+        ("2034年5月的销售额？", ["period", "metric", "request"], "sum"),
+        ("2034年5月销售额？", ["period", "condition"], "sum"),
+        ("2034年5月销售额？", ["period", "metric", "request", "request"], "sum"),
+        ("2034年5月销售额？", ["period", "metric"], "compare"),
+        ("附件，" * 17 + "2034年5月销售额及订单号", [], "other"),
+        ("只看北区2034年5月销售额？", ["request", "period", "metric"], "sum"),
+        ("全部订单，2034年5月销售额？", ["request", "period", "metric"], "sum"),
+    ],
+)
+def test_independent_order_review_never_repairs_missing_business_conditions(
+    query, roles, operation
+):
+    result, calls = _role_route(query, _semantic_labels(roles, operation=operation))
+    assert result.status == "clarify" and not result.goals[0].attachment_order_question
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("first", [True, False])
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"source": "other"},
+        {"measure": "other"},
+        {"unresolved": [1]},
+        {"filters": [2]},
+    ],
+)
+def test_independent_order_review_cannot_erase_either_opinion(first, change):
+    initial = _semantic_labels(["period", "metric"], **(change if first else {}))
+    final = _semantic_labels(["period", "metric", "request"], **({} if first else change))
+    result, calls = _role_route("2050-03销售额？", initial, second=final)
+    assert len(calls) == (1 if first else 2)
+    assert result.status == "clarify" and not result.goals[0].attachment_order_question
+
+
+@pytest.mark.parametrize(
+    "second",
+    [
+        "{",
+        _semantic_labels(["period", "metric"]),
+        _semantic_labels(["period", "metric", "request"], operation="other"),
+        _semantic_labels(["period", "metric", "request"]) | {"row_scope": "filtered"},
+        _semantic_labels(["metric", "period", "request"]),
+        _semantic_labels(["period", "metric", "condition"]),
+    ],
+)
+def test_independent_order_review_fails_closed_and_shares_repair_budget(second):
+    first = _semantic_labels(["period", "metric"])
+    result, calls = _role_route("2050-03销售额？", first, second=second)
+    assert len(calls) == 2 and result.status == "clarify"
+    assert not result.goals[0].attachment_order_question
+    exhausted, calls = _role_route("2050-03销售额？", first, repair=True)
+    assert len(calls) == 2 and "独立核验" not in calls[1]
+    assert exhausted.status == "clarify" and not exhausted.goals[0].attachment_order_question
+
+
+def test_independent_order_review_preserves_source_rows_and_supplemental_payable(
+    tmp_path, monkeypatch
+):
+    query = "2038年9月销售额、实际应付金额和订单编号"
+    roles = ["period", "metric", "request"]
+    task = _candidate(query)
+    task["goal_candidates"][0].update(order_intent=_semantic_labels(roles, operation="other"))
+    provider = Generator([task, _semantic_labels(roles)])
+    model = LlmSemanticUnderstander(provider, contract_version="v2", order_calculation_enabled=True)
+    monkeypatch.setattr("app.tests.test_p6_attachment_chat_recovery._Model", lambda _: model)
+    path = tmp_path / "independent.csv"
+    path.write_text(
+        "order_id,sale_date,sales_amount_cny,actual_payable_cny\n"
+        "W01,2038-09-08,80000,70000\nW02,2038-09-11,20000,20000\nW03,2038-10-01,510000,490000\n",
+        encoding="utf8",
+    )
+    answer = _run(tmp_path, monkeypatch, query, path)
+    assert len(provider.calls) == 2 and "独立核验" in provider.calls[1]
+    assert all("independent.csv" not in prompt and "W01" not in prompt for prompt in provider.calls)
+    assert "销售额合计 10 万元" in answer and "实际应付合计 9 万元" in answer
+    assert "第2行，订单 W01" in answer and "第3行，订单 W02" in answer and "W03" not in answer
+
+
 def test_even_independent_math_cannot_override_the_model_filter():
     q = "查2041年2月销售额合计"
     assert attachment_order_question(q)
@@ -2392,13 +2533,19 @@ def test_even_independent_math_cannot_override_the_model_filter():
 
 
 @pytest.mark.parametrize("compact", [True, False])
-@pytest.mark.parametrize("query,roles", [
-    ("按客户分解2038年9月销售额同比变化", ["request", "period", "metric", "yoy", "request"]),
-    ("2035年3月销售额、实际应付金额和订单编号", ["period", "metric", "request"]),
-    ("调查2032年11月销售额环比增长原因", ["request", "period", "metric", "mom", "request"]),
-    ("2034年1月至4月共四个月销售额合计", ["period", "request", "metric", "request"]),
-    ("按客户所属销售区域拆分2029年1月销售额环比变化", ["request", "period", "metric", "mom", "request"]),
-])
+@pytest.mark.parametrize(
+    "query,roles",
+    [
+        ("按客户分解2038年9月销售额同比变化", ["request", "period", "metric", "yoy", "request"]),
+        ("2035年3月销售额、实际应付金额和订单编号", ["period", "metric", "request"]),
+        ("调查2032年11月销售额环比增长原因", ["request", "period", "metric", "mom", "request"]),
+        ("2034年1月至4月共四个月销售额合计", ["period", "request", "metric", "request"]),
+        (
+            "按客户所属销售区域拆分2029年1月销售额环比变化",
+            ["request", "period", "metric", "mom", "request"],
+        ),
+    ],
+)
 def test_verified_extra_outputs_survive_semantic_routing(query, roles, compact):
     expected = attachment_order_question(query)
     assert expected
