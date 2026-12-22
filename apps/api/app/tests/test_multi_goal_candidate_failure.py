@@ -63,13 +63,51 @@ def test_default_scope_with_no_active_authorized_documents_stays_closed(tmp_path
 
 
 def test_v2_prompt_defines_nested_enums_and_valid_delivery_shape():
+    from app.domain.query_routing.attachment_order_question import OrderIntentProposal
+    from app.domain.query_routing.semantic_task_context import task_prompt
+
     query = "分别查询制度和周报中的事实并注明来源"
     prompt = build_understanding_prompt(query, [], contract_version="v2")
+    attachment = build_understanding_prompt(
+        query, [], contract_version="v2", attachment_context=True, order_calculation_enabled=True
+    )
+    sales = task_prompt(
+        query, "[]", ("business.descriptive_analysis",), analysis_clarification_enabled=True
+    )
+    assert "monthly_mean" not in prompt and "OrderRoleLabels" not in prompt
+    # Old verbatim proposals remain readable, but current prompts only request role labels.
+    legacy = OrderIntentProposal.model_validate(
+        dict(
+            period="四月",
+            metric="销售额",
+            operation="compare",
+            comparisons=["同比", "环比"],
+            segments=[
+                dict(role=role, text="样本")
+                for role in ("period", "metric", "basis", "unit", "source", "request")
+            ],
+        )
+    )
+    assert legacy.model_validate_json(legacy.model_dump_json()) == legacy
+    assert "OrderIntentProposal" not in attachment and "OrderSegment" not in attachment
+    legacy_values = {
+        "sum",
+        legacy.operation,
+        *legacy.comparisons,
+        *(s.role for s in legacy.segments),
+    }
     schema = UnderstandingCandidateV2.model_json_schema()
-    for definition in schema["$defs"].values():
+    for name, definition in schema["$defs"].items():
+        advertised = {
+            "AnalysisAnswerV1": sales,
+            "OrderRoleLabels": attachment,
+            "OrderSemantics": attachment,
+            "OrderIntentProposal": legacy_values,
+            "OrderSegment": legacy_values,
+        }.get(name, prompt)
         for field in definition.get("properties", {}).values():
             for value in field.get("enum", field.get("items", {}).get("enum", [])):
-                assert value in prompt
+                assert value in advertised, (name, value)
     delivery = json.JSONDecoder().raw_decode(prompt.split("普通问答使用 ", 1)[1])[0]
     assert DeliverableSpec.model_validate(delivery).response_mode == "answer_only"
     assert "不能仅因来源名称含报告或周报就请求生成报告" in prompt
