@@ -360,7 +360,7 @@ def task_prompt(
     review_instruction = ""
     if analysis_clarification_enabled and not (attachment_context or knowledge_context):
         review_instruction = (
-            "用户在单一月份明确列出多个合计指标、要求从中任选一项时，先用一个business.descriptive_analysis目标，"
+            "用户要求从单月多个明确合计指标中选一项时，即使暂缓取数，仍用一个business.descriptive_analysis目标发起选择，不取数。"
             "metric_alternatives按用户原序逐个给指标名称的原文区间，不填metric约束。要求同时查多项、筛选或比较时禁止使用。"
             "先区分比较对象。两个期间的同一指标用business.comparison，日期分别锚定原文，"
             "相对基期以主期为准，不猜具体日期。一个期间与固定数值比较用business.descriptive_analysis，"
@@ -436,7 +436,7 @@ def task_prompt(
         "多主体的同一事实查询可用一个目标，subjects保留每个主体。主体简称有歧义时标记needs_identity_confirmation。"
         f"业务汇总仅在原文明确且无筛选歧义时用constraints的metric，value_candidate从目录选ID，span指当前目标原文指标。目录{lf_metric_choices()}。不明口径不猜。"
         "普通回答目标的subjects/constraints留空，作品名、公开概念和用户提供的句子保留在需求原文中，不是待核验的企业主体。"
-        "‘只讨论、先别查、不执行’约束当前动作：仍需解释或讨论时保留普通回答，不创建被禁止的执行目标；仅取消既有任务才标记取消。"
+        "区分暂缓执行和撤销任务。保留仍要求的澄清或讨论，单纯解释用普通回答，禁止执行被否定的动作。仅明确撤销整个任务用CANCELLED_BY_USER。"
         "没有能力、取消或不确定的需求goal_type=null并填写unmapped_reason，不能降成普通问答。"
         "取消只看本轮明确指令。单独的条件没有可承接任务时用SEMANTIC_UNCERTAIN，不复活历史任务。"
         "所有span只给当前输入Unicode字符区间[start,end)，不填写text_sha256，哈希由服务器生成；全部片段与共享条件必须覆盖全部文字；"

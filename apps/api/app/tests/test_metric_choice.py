@@ -31,6 +31,16 @@ def choose(talk, query="第二项", position="第二项", name=None, **kw):
     return talk.send(query, "select_metric", **spans(query, position, name), **kw)
 
 
+def test_deferred_lookup_preserves_the_requested_choice_until_cancelled():
+    query = "暂缓读取数据，把2025年4月的实际应付金额与销售额列成选项供我挑一个。"
+    talk = Talk(query, review=False, alternatives=LABELS[::-1])
+    no_query(talk.first)
+    assert "1. 实际应付金额，2. 销售额" in talk.first.clarification.safe_question
+    token = talk.resume()
+    no_query(talk.send("整个任务取消", "cancel", resume=token))
+    no_query(choose(talk, resume=token))
+
+
 def test_repeat_then_resume_with_empty_message_history(provider):
     talk = menu()
     first = talk.first.clarification
