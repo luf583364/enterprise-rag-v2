@@ -100,7 +100,9 @@ def test_verified_rows_share_one_table_keep_sources_and_roundtrip_through_delive
 
 
 def test_distinct_conditions_keep_separate_headers_in_text_and_view():
-    view, plain = project(HEADER + "| A | 1 |", HEADER.replace("计量单位", "换算单位") + "| B | 2 |")
+    view, plain = project(
+        HEADER + "| A | 1 |", HEADER.replace("计量单位", "换算单位") + "| B | 2 |"
+    )
     assert plain.count("| 类型 | 单位 |") == 2
     assert [b.label for b in view.blocks if b.kind == "data_table"] == ["计量单位", "换算单位"]
 
@@ -111,7 +113,10 @@ def test_same_table_aligns_permuted_fields_without_moving_row_references():
     sources = [{"file_id": "weather", "table_id": "stations"}] * 2
     view, text = project(first, second, sources=sources)
     (table,) = [b for b in view.blocks if b.kind == "data_table"]
-    assert [[c.value for c in row.cells] for row in table.rows] == [["东", "-3", "1.20"], ["西", "7", "0"]]
+    assert [[c.value for c in row.cells] for row in table.rows] == [
+        ["东", "-3", "1.20"],
+        ["西", "7", "0"],
+    ]
     assert all(c.citation_ids == ("ref-2",) for c in table.rows[1].cells)
     assert text.count("| 站点 |") == 1 and "| 西 | 7 | 0 〔2〕 |" in text
     for other, query, source in (
@@ -123,19 +128,24 @@ def test_same_table_aligns_permuted_fields_without_moving_row_references():
         assert sum(b.kind == "data_table" for b in split.blocks) == 2
 
 
-@pytest.mark.parametrize("source", [
-    {"file_id": "other", "table_id": "t"},
-    {"file_id": "same", "table_id": "other"},
-    {},
-])
+@pytest.mark.parametrize(
+    "source",
+    [
+        {"file_id": "other", "table_id": "t"},
+        {"file_id": "same", "table_id": "other"},
+        {},
+    ],
+)
 def test_matching_headers_cannot_bridge_different_source_tables(source):
     view, plain = project(
-        HEADER + "| A | 1 |", HEADER + "| B | 2 |",
+        HEADER + "| A | 1 |",
+        HEADER + "| B | 2 |",
         sources=[{"file_id": "same", "table_id": "t"}, source],
     )
     assert plain.count("| 类型 | 单位 |") == 2
     assert [b.citation_ids for b in view.blocks if b.kind == "data_table"] == [
-        ("ref-1",), ("ref-2",)
+        ("ref-1",),
+        ("ref-2",),
     ]
 
 
@@ -158,30 +168,58 @@ def facts(*groups, query="项目情况", intent="answer", restrictions=()):
         for text in group:
             key = str(len(claims) + 1)
             ids.append("claim-" + key)
-            claims.append(GoalDeliveryClaimV1(
-                claim_id=ids[-1], text=text, subject_ids=(f"s{i}",),
-                evidence_ids=("ev-" + key,), citation_ids=("ref-" + key,),
-            ))
-        subjects.append(SubjectFactResultV1(
-            subject_id=f"s{i}", display_label=f"项目{i}",
-            outcome="verified" if ids else "insufficient", verified_claim_ids=tuple(ids),
-            reason_codes=("GOAL_ANALYSIS_VERIFIED", *(restrictions[i - 1] if restrictions else ()))
-            if ids else ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
-        ))
+            claims.append(
+                GoalDeliveryClaimV1(
+                    claim_id=ids[-1],
+                    text=text,
+                    subject_ids=(f"s{i}",),
+                    evidence_ids=("ev-" + key,),
+                    citation_ids=("ref-" + key,),
+                )
+            )
+        subjects.append(
+            SubjectFactResultV1(
+                subject_id=f"s{i}",
+                display_label=f"项目{i}",
+                outcome="verified" if ids else "insufficient",
+                verified_claim_ids=tuple(ids),
+                reason_codes=(
+                    "GOAL_ANALYSIS_VERIFIED",
+                    *(restrictions[i - 1] if restrictions else ()),
+                )
+                if ids
+                else ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
+            )
+        )
     entry = GoalDeliveryEntryV3(
-        ordinal=1, goal_id="g", requirement_id="req", standalone_query=query,
-        output_intent=intent, outcome="ready" if all(groups) else "partial",
-        reason_codes=("GOAL_SUBJECT_FACTS_ASSESSED",), subject_results=tuple(subjects),
-        subject_ids=tuple(s.subject_id for s in subjects), claims=tuple(claims),
+        ordinal=1,
+        goal_id="g",
+        requirement_id="req",
+        standalone_query=query,
+        output_intent=intent,
+        outcome="ready" if all(groups) else "partial",
+        reason_codes=("GOAL_SUBJECT_FACTS_ASSESSED",),
+        subject_results=tuple(subjects),
+        subject_ids=tuple(s.subject_id for s in subjects),
+        claims=tuple(claims),
         limitation_codes=("DOCUMENT_CONTENT_DATE_UNREVIEWED",),
     )
     return GoalDeliveryProjectionV3.build(
-        request_id="r1", trace_id="r1", actor_id="actor", release_id="release",
-        delivery_request_hash="a" * 64, outcome="partial", entries=(entry,),
-        citation_catalog=tuple(CitationCatalogItemV1(
-            evidence_id=c.evidence_ids[0], citation_id=c.citation_ids[0], source_type="chunk"
-        ) for c in claims),
-        projected_at=datetime.now(UTC), reason_codes=("GOAL_DELIVERY_PARTIAL",),
+        request_id="r1",
+        trace_id="r1",
+        actor_id="actor",
+        release_id="release",
+        delivery_request_hash="a" * 64,
+        outcome="partial",
+        entries=(entry,),
+        citation_catalog=tuple(
+            CitationCatalogItemV1(
+                evidence_id=c.evidence_ids[0], citation_id=c.citation_ids[0], source_type="chunk"
+            )
+            for c in claims
+        ),
+        projected_at=datetime.now(UTC),
+        reason_codes=("GOAL_DELIVERY_PARTIAL",),
     )
 
 
@@ -206,7 +244,9 @@ def test_short_fact_table_shares_only_identical_verified_notices(measurement):
 
 
 def test_table_keeps_distinct_limits_and_gaps_on_their_own_rows():
-    projection = facts(["长12米。"], ["长9米。"], restrictions=((), ("DOCUMENT_MEASUREMENT_UNCONFIRMED",)))
+    projection = facts(
+        ["长12米。"], ["长9米。"], restrictions=((), ("DOCUMENT_MEASUREMENT_UNCONFIRMED",))
+    )
     text = render_goal_delivery_text(projection)
     assert "| 查询主体 | 核验结果 | 资料与时间限制 |" in text
     first, second = text.splitlines()[-2:]
@@ -237,7 +277,9 @@ def test_single_short_fact_vs_parallel_facts_and_explicit_prose():
     assert render_goal_delivery_text(projection) == text and projection.model_dump_json() == before
     assert "- 日期" not in render_goal_delivery_text(facts(values, query="纯文字说明"))
     assert "| 查询主体 |" in render_goal_delivery_text(facts(["甲"], ["乙"], intent="comparison"))
-    assert "|" not in render_goal_delivery_text(facts(["甲"], ["乙"], query="分点比较", intent="comparison"))
+    assert "|" not in render_goal_delivery_text(
+        facts(["甲"], ["乙"], query="分点比较", intent="comparison")
+    )
 
 
 @pytest.mark.parametrize("query,count", [("介绍服务", 3), ("分条介绍", 2), ("用一段话说明", 3)])
@@ -281,7 +323,11 @@ def test_repeated_fact_keeps_original_citations_and_signed_copy():
     assert text.count("项目1已完成验收") == 1
     assert "项目1已完成验收。〔1〕〔2〕" in text and "项目1仅通过初审。〔3〕" in text
     view = project_goal_delivery_answer_view(projection, locale="zh-CN", timezone="Asia/Shanghai")
-    assert view.blocks[0].body == text and view.blocks[0].citation_ids == ("ref-1", "ref-2", "ref-3")
+    assert view.blocks[0].body == text and view.blocks[0].citation_ids == (
+        "ref-1",
+        "ref-2",
+        "ref-3",
+    )
     assert projection.model_dump_json() == original
     assert render_goal_claim_text(projection, canonical=True) == signed
 
@@ -325,7 +371,9 @@ def test_common_relation_keeps_independent_facts_and_bound_references():
 
 @pytest.mark.parametrize("query", ["按原顺序说明", "请先列依据再给结论"])
 def test_user_order_overrides_conclusion_first(query):
-    text = render_goal_delivery_text(facts(["依据：记录已关闭。", "结论：验收已完成。"], query=query))
+    text = render_goal_delivery_text(
+        facts(["依据：记录已关闭。", "结论：验收已完成。"], query=query)
+    )
     assert text.index("依据：") < text.index("结论：")
 
 
@@ -333,7 +381,9 @@ def test_conclusion_precedes_support_without_moving_the_warning_or_renumbering_r
     conclusion = "### 核心结论\nB 的计量单位不同。"
     rows = [HEADER + "| A | 小时 |", HEADER + "| B | 半天 |"]
     projection = facts([*rows, conclusion])
-    projected = project_goal_delivery_answer_view(projection, locale="zh-CN", timezone="Asia/Shanghai")
+    projected = project_goal_delivery_answer_view(
+        projection, locale="zh-CN", timezone="Asia/Shanghai"
+    )
     for view, text in [
         project(*rows, conclusion),
         (projected, render_goal_delivery_text(projection)),
@@ -346,7 +396,14 @@ def test_conclusion_precedes_support_without_moving_the_warning_or_renumbering_r
 
 
 def test_expected_repetitions_conditions_and_procedure_order_are_not_discarded():
-    values = ["限温 20℃。", "限温 20℉。", "限温 20℃，仅适用于甲类。", PROCEDURE, PROCEDURE, "结论：须审批。"]
+    values = [
+        "限温 20℃。",
+        "限温 20℉。",
+        "限温 20℃，仅适用于甲类。",
+        PROCEDURE,
+        PROCEDURE,
+        "结论：须审批。",
+    ]
     text = render_goal_delivery_text(facts(values))
     assert all(v in text for v in values)
     assert text.count(PROCEDURE) == 2 and text.index(PROCEDURE) < text.index("结论：")
@@ -376,9 +433,15 @@ def test_distinct_dimensions_and_repeated_business_rows_stay_separate():
     value = "型号：A，数量：5"
     first, second = facts([value, value]).entries[0].claims
     entry = GoalDeliveryEntryV2(
-        ordinal=1, goal_id="g", requirement_id="req", standalone_query="查看明细",
-        output_intent="answer", outcome="ready", reason_codes=("GOAL_DELIVERY_READY",),
-        claims=(first, second), limitation_codes=("RECORD_RETRIEVAL_COVERAGE_LIMITED",),
+        ordinal=1,
+        goal_id="g",
+        requirement_id="req",
+        standalone_query="查看明细",
+        output_intent="answer",
+        outcome="ready",
+        reason_codes=("GOAL_DELIVERY_READY",),
+        claims=(first, second),
+        limitation_codes=("RECORD_RETRIEVAL_COVERAGE_LIMITED",),
     )
     numbers = {"ref-1": 1, "ref-2": 2}
     assert render_goal_delivery_entry(entry, numbers).count(value) == 2
@@ -398,9 +461,16 @@ def test_nested_rows_stay_with_their_subject_and_never_occupy_an_outer_cell():
     assert text.count("| 类型 | 单位 |") == 2 and "| 查询主体 |" not in text
     assert [b.kind for b in view.blocks] == ["summary", "data_table", "summary", "data_table"]
     assert [b.binding.claim_ids for b in view.blocks if b.kind == "data_table"] == [
-        ("claim-1", "claim-2"), ("claim-3",)
+        ("claim-1", "claim-2"),
+        ("claim-3",),
     ]
-    assert text.index("项目1") < text.index("〔1〕") < text.index("〔2〕") < text.index("项目2") < text.index("〔3〕")
+    assert (
+        text.index("项目1")
+        < text.index("〔1〕")
+        < text.index("〔2〕")
+        < text.index("项目2")
+        < text.index("〔3〕")
+    )
     assert AnswerViewModelV1.model_validate_json(view.model_dump_json()) == view
 
 
@@ -422,7 +492,10 @@ def test_verified_legacy_lookup_rows_preserve_complete_values_and_exceptions():
         "半天（或4小时），另有约定的除外。",
     ]
     assert all(cell.citation_ids == ("ref-1",) for row in table.rows for cell in row.cells)
-    assert "| 项目 | 计量单位 |" in text and "| 年休假 | 半天（或4小时），另有约定的除外。 〔1〕 |" in text
+    assert (
+        "| 项目 | 计量单位 |" in text
+        and "| 年休假 | 半天（或4小时），另有约定的除外。 〔1〕 |" in text
+    )
 
 
 def test_legacy_table_with_multiple_sources_keeps_table_level_references():
@@ -477,22 +550,35 @@ def test_explicit_lists_procedures_rich_or_ambiguous_values_keep_the_verified_bo
 )
 def test_terminal_answer_preserves_status_without_repeating_question(outcome, code, kind, reason):
     entry = GoalDeliveryEntryV2(
-        ordinal=1, goal_id="goal-1", requirement_id="req",
-        standalone_query="查询上个月发货明细", output_intent="answer",
-        outcome=outcome, reason_codes=(code,),
+        ordinal=1,
+        goal_id="goal-1",
+        requirement_id="req",
+        standalone_query="查询上个月发货明细",
+        output_intent="answer",
+        outcome=outcome,
+        reason_codes=(code,),
     )
     projection = GoalDeliveryProjectionV2.build(
-        request_id="req", trace_id="req", actor_id="actor", release_id="release",
-        delivery_request_hash="a" * 64, outcome=outcome, entries=(entry,),
-        citation_catalog=(), projected_at=datetime.now(UTC),
+        request_id="req",
+        trace_id="req",
+        actor_id="actor",
+        release_id="release",
+        delivery_request_hash="a" * 64,
+        outcome=outcome,
+        entries=(entry,),
+        citation_catalog=(),
+        projected_at=datetime.now(UTC),
         reason_codes=(f"GOAL_DELIVERY_{outcome.upper()}",),
     )
     view = project_goal_delivery_answer_view(projection, locale="zh-CN", timezone="Asia/Shanghai")
     assert AnswerViewModelV1.model_validate_json(view.model_dump_json()) == view
     assert view.status == outcome and not view.citations
-    block, = view.blocks
+    (block,) = view.blocks
     assert block.kind == kind
     message = block.message if kind == "refusal" else block.items[0].message
     assert reason in message and entry.standalone_query not in message
     assert "###" not in message
-    assert any(reason in event.payload.model_dump_json() for event in delivery_chunks(view, version="delivery-stream.v2"))
+    assert any(
+        reason in event.payload.model_dump_json()
+        for event in delivery_chunks(view, version="delivery-stream.v2")
+    )

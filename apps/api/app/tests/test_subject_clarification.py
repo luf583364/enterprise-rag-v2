@@ -19,7 +19,9 @@ from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
 from app.domain.evidence.decisions import default_admission_policy
-from app.application.evidence.subject_clarification_evidence import build_subject_clarification_evidence
+from app.application.evidence.subject_clarification_evidence import (
+    build_subject_clarification_evidence,
+)
 from app.tests.test_multi_goal_runtime_handoff import _handoff_runtime, _Retrieval
 
 
@@ -997,8 +999,11 @@ def test_chat_emits_resumable_clarification_instead_of_failure(tmp_path, monkeyp
     monkeypatch.setattr(chat_service, "datetime", FixtureDateTime)
     monkeypatch.setattr(chat_service.get_settings().flags, "execution_progress_sse_v1", progress)
     events = _collect(
-        ChatRequest(message=handoff.envelope.query_input.raw_query, kb_id="kb-a",
-                    execution_progress_version="execution-task-progress.v2" if progress else None),
+        ChatRequest(
+            message=handoff.envelope.query_input.raw_query,
+            kb_id="kb-a",
+            execution_progress_version="execution-task-progress.v2" if progress else None,
+        ),
         query_envelope=handoff.envelope,
         route_plan_service=service,
         goal_orchestration_runtime=runtime,
@@ -1171,7 +1176,9 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
                     "claims": [
                         {
                             "subject_id": subject["subject_id"],
-                            "text": ("### 负责人\n" if multiline else "") + labels[1] + "的负责人为乙。",
+                            "text": ("### 负责人\n" if multiline else "")
+                            + labels[1]
+                            + "的负责人为乙。",
                             "risk_level": "high",
                             "evidence_ids": [payload["EVIDENCE"][0]["evidence_id"]],
                         }
@@ -1184,8 +1191,14 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
                     {
                         "claim_id": c["claim_id"],
                         "outcome": "unsupported" if blocked else "supported",
-                        **({"checks": ["unsupported" if blocked else "supported"] * len(c["parts"])}
-                           if "parts" in c else {}),
+                        **(
+                            {
+                                "checks": ["unsupported" if blocked else "supported"]
+                                * len(c["parts"])
+                            }
+                            if "parts" in c
+                            else {}
+                        ),
                         "relevance": "off_topic" if blocked else "answers_question",
                         "evidence_ids": [] if blocked else c["evidence_ids"],
                     }
