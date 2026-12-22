@@ -267,8 +267,104 @@ def test_repeat_requests_keep_model_inputs_and_source_choice_stable_without_reus
         assert len(completion.requests) == 6  # Scope failures do not reach the semantic model.
 
 
-def supported(ids, *, relevance="answers_question"):
-    return json.dumps({"outcome": "supported", "relevance": relevance, "evidence_ids": ids})
+def supported(ids, *, relevance="answers_question", checks=()):
+    return json.dumps({"outcome": "supported", "relevance": relevance, "evidence_ids": ids,
+                       **({"checks": checks} if checks else {})})
+
+
+@pytest.mark.parametrize("batched", [False, True])
+@pytest.mark.parametrize("checks,expected", [
+    (None, "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+    (["rule"], "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+    (["conflict"], "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+    (["rule", "supported", "applied", "supported"], "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+    (["rule", True, "applied"], "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID"),
+    (["rule", "rule", "conflict"], "KNOWLEDGE_ANSWER_CONFLICT"),
+    (["rule", "rule", "unsupported"], "KNOWLEDGE_SEMANTIC_NOT_ENTAILED"),
+    (["rule", "rule", "applied"], "KNOWLEDGE_SEMANTIC_ENTAILMENT_VERIFIED"),
+])
+def test_conditional_claim_requires_all_checks_even_if_summary_says_supported(batched, checks, expected):
+    rule = "密封样品可保存30天，开封后仅可保存2天。"
+    value = knowledge_input(rule, query="样品已开封，可以保存多久？")
+    conclusion = "本批适用2天。" if expected.endswith("_VERIFIED") else "本批仍可保存30天。"
+    text = rule + conclusion
+    port = Completion(answer(value, text))
+    claim, = KnowledgeQuestionAnswerStrategy(port).propose(value).claims
+    review = dict(outcome="supported", evidence_ids=["model-evidence-1"], relevance="answers_question")
+    if checks is not None:
+        review["checks"] = checks
+    port.outputs.append(json.dumps({"decisions": [dict(review, claim_id="model-claim-1")]} if batched else review))
+    verifier = KnowledgeSemanticEntailmentVerifier(port).for_analysis(value)
+    result = (verifier.verify_many((claim,), value.evidence)[0] if batched
+              else verifier.verify(claim, value.evidence))
+    assert result.reason_code == expected
+    assert bool(result.evidence_ids) == (result.outcome == "supported") == expected.endswith("_VERIFIED")
+    assert len(port.requests) == 2
+    payload = json.loads(port.requests[-1].prompt.split("\n", 1)[1])
+    item = payload["CLAIMS"][0] if batched else payload["CLAIM"]
+    assert item["parts"] == ["密封样品可保存30天，", "开封后仅可保存2天。", conclusion]
+    assert "".join(item["parts"]) == claim.text
+
+
+@pytest.mark.parametrize("text,review", [
+    ("整份报告都没有南仓数据。", {"outcome": "absence"}),
+    ("北仓已启用。整份报告都没有南仓数据。", {"outcome": "supported", "checks": ["supported", "absence"]}),
+])
+def test_absence_in_one_or_more_fragments_cannot_prove_document_wide_absence(text, review):
+    value = knowledge_input("北仓已启用。", query="两仓运营状态如何？", file_name="区域月报.docx")
+    port = Completion(answer(value, text), json.dumps(dict(
+        review, relevance="answers_question", evidence_ids=["model-evidence-1"]
+    )))
+    claim, = KnowledgeQuestionAnswerStrategy(port).propose(value).claims
+    result = KnowledgeSemanticEntailmentVerifier(port).for_analysis(value).verify(claim, value.evidence)
+    assert result.reason_code == "KNOWLEDGE_SEMANTIC_NOT_ENTAILED" and not result.evidence_ids
+
+
+def test_conflicting_clause_blocks_sibling_default_in_the_same_review():
+    value = knowledge_input("Visitor admission requires a pass. Repairs suspend admission.")
+    port = Completion()
+    texts = ["Visitors with a pass may enter.", "Repairs are underway. Visitors may still enter."]
+    ids = [value.evidence.items[0].evidence_id]
+    port.outputs.append(json.dumps({"answer_kind": "direct_answer", "missing_conditions": [],
+                                    "claims": [dict(text=text, evidence_ids=ids) for text in texts]}))
+    proposals = KnowledgeQuestionAnswerStrategy(port).propose(value)
+    port.outputs.append(json.dumps({"decisions": [
+        dict(claim_id="model-claim-1", outcome="supported", evidence_ids=ids, relevance="answers_question"),
+        dict(claim_id="model-claim-2", outcome="supported", evidence_ids=ids, relevance="answers_question",
+             checks=["supported", "conflict"]),
+    ]}))
+    verdicts = KnowledgeSemanticEntailmentVerifier(port).for_analysis(value).verify_many(
+        proposals.claims, value.evidence,
+    )
+    assert [d.reason_code for d in verdicts] == ["KNOWLEDGE_ANSWER_CONFLICT"] * 2
+    assert len(port.requests) == 2
+
+
+@pytest.mark.parametrize("complete", [True, False])
+def test_document_absence_requires_citations_covering_the_same_complete_source(complete):
+    from app.application.analysis.knowledge_semantic_analysis import _legacy_knowledge_context
+
+    value = knowledge_input("East depot.", "North depot.", "Separate depot.")
+    ctx = _legacy_knowledge_context(value, None, allow_business_records=False)
+    ids = [x.evidence_id for x in ctx.items]
+    cited = ids[:2] if complete else ids[:1]
+    port = Completion(answer(value, "The report omits opening hours.", ids=cited))
+    claim, = KnowledgeQuestionAnswerStrategy(port).propose(value).claims
+    port.outputs.append(json.dumps({"decisions": [dict(claim_id=claim.claim_id, outcome="absence",
+        evidence_ids=cited, relevance="answers_question")]}))
+    result, = KnowledgeSemanticEntailmentVerifier(port)._verify_many_documents(
+        (claim,), items=ctx.items, question=ctx.question, request_id=ctx.request_id, timeout_ms=None,
+        full_sources={ids[0]: ("logistics", "a"), ids[1]: ("logistics", "a"), ids[2]: ("other", "a")},
+    )
+    assert (result.outcome == "supported") is complete
+
+
+def test_review_boundaries_preserve_codes_decimals_and_line_endings():
+    from app.application.analysis.knowledge_semantic_analysis import _review_text
+    text = "Sensor V1.5 reads 1,200.25.\r\n压力上限0.45MPa，超过时停机。"
+    parts = _review_text(text)["parts"]
+    assert parts == ["Sensor V1.5 reads 1,200.25.\r\n", "压力上限0.45MPa，", "超过时停机。"]
+    assert "".join(parts) == text
 
 
 def test_candidate_number_feedback_uses_cited_fragments_and_preserves_source_title():
@@ -293,7 +389,7 @@ def test_question_specific_candidate_passes_independent_verification_and_snapsho
     value = knowledge_input("普通员工境内出差住宿标准为每晚300元。", "住宿报销需要提供发票。")
     completion = Completion(
         answer(value, "普通员工境内出差每晚住宿上限300元，报销需提供发票。"),
-        supported([item.evidence_id for item in value.evidence.items]),
+        supported([item.evidence_id for item in value.evidence.items], checks=["rule", "rule"]),
     )
     candidates = KnowledgeQuestionAnswerStrategy(completion).propose(value)
     verification = ClaimVerifierV2(
@@ -519,7 +615,7 @@ def test_necessary_followup_must_be_supported_by_the_actual_evidence_dimensions(
         return (
             '{"outcome":"unsupported","relevance":"off_topic","evidence_ids":[]}'
             if invented_condition
-            else supported([item.evidence_id for item in value.evidence.items])
+            else supported([item.evidence_id for item in value.evidence.items], checks=["rule", "supported"])
         )
 
     completion = Completion(answer(value, text), review)
@@ -706,7 +802,7 @@ def test_prompt_is_never_silently_truncated_or_sent_over_budget():
             "KNOWLEDGE_SEMANTIC_RESPONSE_INVALID",
         ),
         (
-            '{"outcome":"unsupported","relevance":"off_topic","evidence_ids":[]}',
+            '{"outcome":"unsupported","relevance":"off_topic","evidence_ids":[],"checks":["unsupported","unsupported"]}',
             "KNOWLEDGE_SEMANTIC_NOT_ENTAILED",
         ),
     ],
@@ -895,7 +991,7 @@ def _dynamic_answer(request):
 
 def _dynamic_support(request):
     payload = json.loads(request.prompt.split("\n", 1)[1])
-    return supported(payload["CLAIM"]["evidence_ids"])
+    return supported(payload["CLAIM"]["evidence_ids"], checks=["supported"] * len(payload["CLAIM"].get("parts", ())))
 
 
 def _primary(completion):

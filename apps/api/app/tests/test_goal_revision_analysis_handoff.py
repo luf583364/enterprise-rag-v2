@@ -462,6 +462,7 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
                         {
                             "claim_id": claim["claim_id"],
                             "outcome": "supported",
+                            **({"checks": ["supported"] * len(claim["parts"])} if "parts" in claim else {}),
                             "relevance": "answers_question",
                             "evidence_ids": claim["evidence_ids"],
                         }

@@ -43,6 +43,26 @@ Verifier 重新读取封存 `GovernedEvidenceBundle`，不能信任 Strategy 声
 
 没有 Calculation Verifier 时，registered calculation 同样 fail closed。
 
+### 知识库的逐段事实核验（2026-12-22）
+
+知识库单条与批量语义核验在原来的一次 `knowledge_verify` 中核对各项断言。服务端将
+复合 Claim 的原文按顺序无损分段，用 `parts` 代替核验提示内的 `text`。相邻分段共同
+表达条件、例外、范围或表格结构时，仍按同一条 Claim 理解。分隔符只定位内容，
+不能证明一段只有一个断言。模型须核对每段里的全部断言。单段仍用 `text`。
+
+复合 Claim 的私有回执要求 `checks` 与各段逐一对应，保留原 Claim 标识和完整引用集合。
+一般规则（`rule`）与应用例外后的个案结论（`applied`）分别判断。普通事实或上下文
+须受支持（`supported`）。缺失、超量或非法回执按协议错误处理。任何不支持的断言
+（`unsupported`）均拒绝该 Claim，不拼接其余段落。冲突（`conflict`）阻断本组，
+不得按缺项保留相反结论。单段通过 `outcome` 标记冲突或全文缺失。
+
+断言整份文档未记载某项（`absence`）须先排除反证，再核对已核准的 V4 全文任务
+与所引文件的完整证据集合。片段、同名或多次命中均不构成全文证明。说明当前片段
+不足以作出判断，以及引用文档明示的禁止条款，均不等同于全文缺失。
+
+分段仅用于 Analysis 内部。原有调用次数、令牌和时间预算、公开 DTO、引用、快照和
+Delivery 保持不变。核验器若将矛盾内容误报为全部支持，结构校验本身无法证明语义正确。
+
 ## 3. Verification Result
 
 Outcome：

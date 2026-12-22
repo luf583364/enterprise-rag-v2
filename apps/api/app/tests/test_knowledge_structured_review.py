@@ -46,7 +46,7 @@ def test_true_foreign_case_with_off_topic_classification_never_reaches_snapshot(
     ids = [foreign.evidence_id]
     completion = Completion(
         answer(value, "新加坡出差若宿舍满房，酒店费用不超过300新币/天。", ids=ids),
-        supported(ids, relevance="off_topic"),
+        supported(ids, relevance="off_topic", checks=["rule", "rule"]),
     )
     proposed = KnowledgeQuestionAnswerStrategy(completion).propose(value)
     verified = ClaimVerifierV2(
@@ -73,7 +73,8 @@ def test_real_table_conditions_produce_verified_clarification_or_selected_answer
             answer_kind="direct_answer" if specific else "clarification",
             missing_conditions=() if specific else ("出差地区", "员工级别"),
         ),
-        supported(ids, relevance="answers_question" if specific else "necessary_clarification"),
+        supported(ids, relevance="answers_question" if specific else "necessary_clarification",
+                  checks=() if specific else ("rule", "supported")),
     )
     proposed = KnowledgeQuestionAnswerStrategy(completion).propose(value)
     verified = ClaimVerifierV2(
@@ -126,7 +127,7 @@ def test_mixed_bundle_explicit_option_never_sends_database_values_to_knowledge_m
         for x in value.evidence.items
         if isinstance(x.candidate.content, DocumentSupportContent)
     ]
-    completion = Completion(answer(value, ids=ids), supported(ids))
+    completion = Completion(answer(value, ids=ids), supported(ids, checks=["rule", "rule"]))
     proposed = KnowledgeQuestionAnswerStrategy(
         completion, allow_business_records=allow_business
     ).propose(value)

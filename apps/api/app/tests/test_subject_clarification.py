@@ -688,6 +688,7 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
                     {
                         "claim_id": c["claim_id"],
                         "outcome": "supported",
+                        **({"checks": ["supported"] * len(c["parts"])} if "parts" in c else {}),
                         "relevance": "answers_question",
                         "evidence_ids": c["evidence_ids"],
                     }
@@ -842,6 +843,8 @@ async def test_authorized_options_all_and_manual_use_fresh_evidence(
             if mode == "not_entailed":
                 for item in value["decisions"]:
                     item.update(outcome="unsupported", relevance="off_topic", evidence_ids=[])
+                    if "checks" in item:
+                        item["checks"] = ["unsupported"] * len(item["checks"])
             return json.dumps(value)
 
         completion = Completion(
@@ -1166,6 +1169,8 @@ async def test_fact_partial_multiple_goals_share_admission_and_fail_closed(
                     {
                         "claim_id": c["claim_id"],
                         "outcome": "unsupported" if blocked else "supported",
+                        **({"checks": ["unsupported" if blocked else "supported"] * len(c["parts"])}
+                           if "parts" in c else {}),
                         "relevance": "off_topic" if blocked else "answers_question",
                         "evidence_ids": [] if blocked else c["evidence_ids"],
                     }

@@ -235,6 +235,7 @@ class _Completion:
                     {
                         "claim_id": claim["claim_id"],
                         "outcome": "supported",
+                        **({"checks": ["supported"] * len(claim["parts"])} if "parts" in claim else {}),
                         "relevance": "answers_question",
                         "evidence_ids": claim["evidence_ids"],
                     }
