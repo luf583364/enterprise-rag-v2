@@ -9,6 +9,10 @@ import pytest
 from app.application.orchestration.bounded_chat_agent import BoundedChatAgent
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore
 from app.schemas.chat import ChatRequest
+from app.tests._configuration_surface_fixtures import (
+    local_application_config,
+    local_environment_text,
+)
 
 
 @pytest.fixture
@@ -1029,7 +1033,7 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
     )
     assert re.search(
         r"^FF_V2_BOUNDED_CHAT_AGENT_V1=(true|false)$",
-        (root / ".env").read_text(encoding="utf-8"),
+        local_environment_text(root),
         re.MULTILINE,
     )
     assert (
@@ -1039,8 +1043,5 @@ def test_flag_is_off_by_default_and_mirrored_without_enabling_shared_runtime(mon
         is False
     )
     assert isinstance(
-        yaml.safe_load(
-            (root / "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
-        )["feature_flags"]["bounded_chat_agent_v1"],
-        bool,
+        local_application_config(root)["feature_flags"]["bounded_chat_agent_v1"], bool
     )

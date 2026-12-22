@@ -23,7 +23,10 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
     import yaml
     from pydantic import ValidationError
     from app.core.config import FeatureFlags
-    from app.tests._configuration_surface_fixtures import local_application_config
+    from app.tests._configuration_surface_fixtures import (
+        application_config_surfaces,
+        local_application_config,
+    )
 
     root = Path(__file__).resolve().parents[4]
     for name in (
@@ -37,11 +40,8 @@ def test_detail_flags_default_off_and_require_existing_controls(monkeypatch):
         assert not getattr(FeatureFlags(_env_file=None), name)
         with pytest.raises(ValidationError):
             FeatureFlags(_env_file=None, **{name: True})
-        for path in (
-            "apps/api/config/application.example.yaml",
-            "apps/api/config/application.local.yaml",
-        ):
-            lines = (root / path).read_text(encoding="utf-8").splitlines()
+        for path in application_config_surfaces(root):
+            lines = path.read_text(encoding="utf-8").splitlines()
             assert name in yaml.safe_load("\n".join(lines))["feature_flags"]
             index = next(i for i, line in enumerate(lines) if line.strip().startswith(name + ":"))
             assert lines[index - 1].lstrip().startswith("#") and "依赖" in lines[index - 1]

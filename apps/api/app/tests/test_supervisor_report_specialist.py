@@ -15,6 +15,7 @@ from app.core.config import FeatureFlags, get_settings
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore, SUPERVISOR_RUNNER
 from app.schemas.events import AnswerViewEvent, DoneEvent, ReportSummaryEvent
+from app.tests._configuration_surface_fixtures import application_config_surfaces
 from app.tests.test_bounded_chat_agent import request
 from app.tests.test_goal_routing_service import (
     NOW,
@@ -198,6 +199,6 @@ def test_report_specialist_defaults_off(monkeypatch):
     assert "FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1=false" in (root / ".env.example").read_text(
         encoding="utf-8"
     )
-    for filename in ("application.local.yaml", "application.example.yaml"):
-        config = yaml.safe_load((root / "apps/api/config" / filename).read_text(encoding="utf-8"))
+    for path in application_config_surfaces(root):
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert config["feature_flags"]["supervisor_report_specialist_v1"] is False

@@ -14,6 +14,10 @@ from app.core.config import Settings
 from app.domain.observability.sink import NullSink
 from app.schemas.chat import ChatRequest
 from app.schemas.events import DoneEvent, StartEvent
+from app.tests._configuration_surface_fixtures import (
+    application_config_surfaces,
+    local_environment_text,
+)
 from app.tests.test_delivery_planner_v1 import _delivery_case
 from app.tests.test_server_memory_primary import _principal, _service
 
@@ -26,13 +30,9 @@ def test_presentation_reuse_flag_defaults_off_and_is_mirrored():
     assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env.example").read_text(
         encoding="utf8"
     )
-    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in (root / ".env").read_text(
-        encoding="utf8"
-    )
-    for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "presentation_delivery_reuse_v1: false" in (
-            root / "apps/api/config" / filename
-        ).read_text(encoding="utf8")
+    assert "FF_V2_PRESENTATION_DELIVERY_REUSE_V1=false" in local_environment_text(root)
+    for path in application_config_surfaces(root):
+        assert "presentation_delivery_reuse_v1: false" in path.read_text(encoding="utf8")
 
 
 def _view():

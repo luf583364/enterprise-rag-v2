@@ -28,6 +28,7 @@ from app.domain.analytics.sales_provider import (
     sales_scope_ref,
 )
 from app.infrastructure.db.sales_provider import ProviderBinding, SalesProviderClient
+from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
 def write_test_identity(root: Path):
@@ -323,9 +324,8 @@ def test_refresh_flag_has_explicit_mirrors_and_requires_governed_provider(monkey
         encoding="utf-8"
     )
     for profile in ("example", "local"):
-        flags = yaml.safe_load(
-            (root / f"apps/api/config/application.{profile}.yaml").read_text(encoding="utf-8")
-        )["feature_flags"]
+        path = configuration_surface_path(root, f"apps/api/config/application.{profile}.yaml")
+        flags = yaml.safe_load(path.read_text(encoding="utf-8"))["feature_flags"]
         assert key in flags
         if profile == "example":
             assert flags[key] is False

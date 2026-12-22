@@ -24,6 +24,7 @@ from app.application.query_routing.material_lookup import route_material
 from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.application.query_routing.route_plan_service import RoutePlanningResult, RoutePlanService
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import application_config_surfaces
 from app.domain.agent_run.material_lookup import (
     BASES,
     METRICS,
@@ -82,10 +83,8 @@ def test_flags():
     assert (
         "FF_V2_MATERIAL_LOOKUP_V1=false" in (root / ".env.example").read_text("utf8").splitlines()
     )
-    for kind in ("local", "example"):
-        flags = yaml.safe_load(
-            (root / f"apps/api/config/application.{kind}.yaml").read_text("utf8")
-        )["feature_flags"]
+    for path in application_config_surfaces(root):
+        flags = yaml.safe_load(path.read_text("utf8"))["feature_flags"]
         assert flags["material_lookup_v1"] is False
     with pytest.raises(ValidationError, match="material lookup"):
         FeatureFlags(

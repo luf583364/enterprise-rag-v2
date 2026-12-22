@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 from app.core.config import FeatureFlags
+from app.tests._configuration_surface_fixtures import application_config_surfaces
 
 
 ROOT = Path(__file__).resolve().parents[4]
@@ -38,10 +39,10 @@ def test_supervisor_defaults_and_config_mirrors(monkeypatch, name):
     monkeypatch.delenv(variable, raising=False)
     assert getattr(FeatureFlags(_env_file=None), name) is False
     assert dotenv_values(ROOT / ".env.example")[variable] == "false"
-    for filename in ("application.local.yaml", "application.example.yaml"):
-        config = yaml.safe_load((ROOT / "apps/api/config" / filename).read_text(encoding="utf-8"))
+    for path in application_config_surfaces(ROOT):
+        config = yaml.safe_load(path.read_text(encoding="utf-8"))
         assert config["feature_flags"][name] is (
-            filename == "application.local.yaml" and name == "bounded_supervisor_v1"
+            path.name == "application.local.yaml" and name == "bounded_supervisor_v1"
         )
 
 

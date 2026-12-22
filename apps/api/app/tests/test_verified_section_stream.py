@@ -26,6 +26,7 @@ from app.domain.agent_run.verified_section import VerifiedAnalysisSectionV1
 from app.schemas.chat import ChatRequest
 from app.schemas.events import VerifiedSectionEvent, DoneEvent, ErrorEvent
 from app.tests._analysis_v2_fixtures import attachment_input
+from app.tests._configuration_surface_fixtures import application_config_surfaces
 from app.tests.test_claim_verifier_v2 import _candidate_set, _semantic_claim
 
 
@@ -358,10 +359,8 @@ def test_new_flag_default_off_dependencies_and_mirrors():
     assert "FF_V2_VERIFIED_SECTION_SSE_V1=false" in (root / ".env.example").read_text(
         encoding="utf-8"
     )
-    for filename in ("application.local.yaml", "application.example.yaml"):
-        assert "verified_section_sse_v1: false" in (root / "apps/api/config" / filename).read_text(
-            encoding="utf-8"
-        )
+    for path in application_config_surfaces(root):
+        assert "verified_section_sse_v1: false" in path.read_text(encoding="utf-8")
 
 
 def test_normal_knowledge_chat_uses_real_five_layer_path_and_delivery_guard(monkeypatch):
