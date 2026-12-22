@@ -10,6 +10,8 @@ import json
 import hashlib
 import logging
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Annotated, Literal, Protocol, get_args
 from app.domain.observability.sink import observe_stage
 
@@ -405,6 +407,14 @@ class UnderstandingCandidate(BaseModel):
         )
 
 
+@dataclass
+class SalesReviewWindow:
+    """One turn only. A pending decision or a repair uses the remaining attempt."""
+
+    after_reply: bool = False
+    review: Callable[[str], bool] | None = None
+
+
 class SemanticUnderstander(Protocol):
     def generate(
         self,
@@ -416,6 +426,7 @@ class SemanticUnderstander(Protocol):
         knowledge_context: bool = False,
         analysis_followup_available: bool = False,
         order_review: OrderReviewWindow | None = None,
+        sales_review: SalesReviewWindow | None = None,
     ) -> str: ...
 
 
@@ -470,6 +481,7 @@ class SemanticUnderstanding:
         semantic_goals: tuple[str, ...] | None = None,
         knowledge_context: bool = False,
         order_review: OrderReviewWindow | None = None,
+        sales_review: SalesReviewWindow | None = None,
     ) -> UnderstandingCandidate | UnderstandingCandidateV2:
         if self._understander is None:
             if self._contract_version == "v2":
@@ -485,6 +497,8 @@ class SemanticUnderstanding:
             options = {}
             if semantic_goals is not None:
                 options["semantic_goals"] = semantic_goals
+                if sales_review is not None and not (attachment_context or knowledge_context):
+                    options["sales_review"] = sales_review
                 if packet.analysis_anchor and not (attachment_context or knowledge_context):
                     options["analysis_followup_available"] = True
                 if knowledge_context:

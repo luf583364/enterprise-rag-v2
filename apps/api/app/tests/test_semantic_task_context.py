@@ -41,9 +41,16 @@ class Generator:
     def __init__(self, tasks, replies=()):
         self.tasks, self.replies = iter(tasks), iter(replies)
         self.calls = []
+        self.sales_review = requested_scope()
 
     def generate(self, prompt, evidence):
         self.calls.append(prompt)
+        if prompt.startswith("独立核对本轮销售分析请求"):
+            if isinstance(self.sales_review, Exception):
+                raise self.sales_review
+            if isinstance(self.sales_review, str):
+                return self.sales_review
+            return json.dumps(self.sales_review)
         value = next(self.replies if "pending-reply-decision.v1" in prompt else self.tasks)
         return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 

@@ -415,6 +415,7 @@ class RoutePlanService:
         attachment_candidate_verification: bool = False,
         _verified_attachment_child: bool = False,
         material_lookup_available: bool = False,
+        _after_reply: bool = False,
     ) -> RoutePlanningResult:
         now = self._clock()
         if (
@@ -537,6 +538,7 @@ class RoutePlanService:
                                 target_ordinal=target.ordinal,
                                 **({"choice_labels": choice.labels} if choice else {}),
                             )
+                            _after_reply = True
                         except MultiGoalUnderstandingError:
                             return RoutePlanningResult(
                                 status="failed", reason_codes=("SEMANTIC_REPLY_UNAVAILABLE",)
@@ -791,6 +793,7 @@ class RoutePlanService:
             packet=packet,
             envelope=envelope,
             lineage=lineage,
+            **({"after_reply": True} if _after_reply else {}),
             **({"attachment_capability": True} if attachment_capability else {}),
             **({"verified_attachment_child": True} if _verified_attachment_child else {}),
             **(
@@ -1030,7 +1033,7 @@ class RoutePlanService:
                 )
                 if decision.action in {"new_question", "cancel"}:
                     self._clarification.consume_shipment_continuation(state, now)
-                    return self.plan(packet=packet, envelope=envelope)
+                    return self.plan(packet=packet, envelope=envelope, _after_reply=True)
             return RoutePlanningResult(
                 status="clarify",
                 clarification=self._clarification.repeat_shipment(state, envelope, now),

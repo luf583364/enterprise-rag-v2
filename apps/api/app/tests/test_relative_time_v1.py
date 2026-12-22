@@ -13,7 +13,7 @@ from app.core.config import FeatureFlags
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.agent_run.understanding import UnderstandingCandidate
 from app.domain.analytics.planner import AnalyticsPlanner
-from app.domain.analytics.time_model import resolve_time_expression
+from app.domain.analytics.time_model import followup_months, resolve_time_expression
 from app.domain.workspace.intent_router import WorkspaceIntentRouter
 from app.tests._configuration_surface_fixtures import (
     local_application_config,
@@ -23,6 +23,203 @@ from app.tests.test_understanding_resolver import _packet
 
 
 REFERENCE_DATE = date(2020, 4, 2)
+
+
+def _analytics_period(text, *, reference=REFERENCE_DATE, relative=True):
+    return resolve_time_expression(
+        text,
+        reference_date=reference,
+        compact_same_year_ranges=True,
+        require_contiguous_months=True,
+        relative_periods=relative,
+    )
+
+
+@pytest.mark.parametrize(
+    "wording,canonical",
+    [
+        ("二〇一六 年 的 二月份", "2016年2月"),
+        ("二零一七年的元月份", "2017年1月"),
+        ("前年 的 元月", "2018年1月"),
+        ("去年的第一个季度", "2019年1季度"),
+        ("2017 年的 Q3", "2017年第三季度"),
+        ("二〇一九年的下半年", "2019年下半年"),
+        ("今年的元月至二月", "2020年1至2月"),
+        ("2018 年的 十、十一、十二月", "2018年10月到12月"),
+        ("去年的十一月到今年的二月", "2019年11月至2020年2月"),
+    ],
+)
+def test_analytics_date_connectors_preserve_the_complete_calendar_period(wording, canonical):
+    expected = _analytics_period(canonical)
+    assert expected.time_range and not expected.missing_slots
+    actual = _analytics_period(f"核对{wording}的销售额")
+    assert actual.time_range == expected.time_range
+    assert not actual.missing_slots and not actual.comparison_time_range
+
+
+@pytest.mark.parametrize("wording", ["上个季度", "上一季度", "上一完整季度", "上一个自然季度"])
+def test_previous_whole_quarter_obeys_local_year_rollover(wording):
+    reference = date(2024, 1, 1)
+    result = _analytics_period(wording, reference=reference)
+    assert result.time_range == _analytics_period("2023年第四季度").time_range
+    assert _analytics_period(wording, reference=reference, relative=False).time_range is None
+
+
+@pytest.mark.parametrize(
+    "expression,primary,base",
+    [
+        ("二〇一九年的第四季度同比", "2019年第四季度", "2018年第四季度"),
+        ("去年第二季度与上年同期相比", "2019年第二季度", "2018年第二季度"),
+        ("上一个季度同比", "2020年第一季度", "2019年第一季度"),
+        ("2017 年的第一季度环比", "2017年第一季度", "2016年第四季度"),
+    ],
+)
+def test_quarter_comparison_uses_full_calendar_blocks(expression, primary, base):
+    result = _analytics_period(expression)
+    assert result.time_range == _analytics_period(primary).time_range
+    assert result.comparison_time_range == _analytics_period(base).time_range
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "2019年的三月和五月",
+        "二〇一九年的十三月",
+        "2019年的元月到",
+        "2019年的十月起",
+        "2019年的二月或者2018年",
+        "2018年或2019年的四月",
+        "2018年的九月到待定日期",
+        "2018年的十一月下旬",
+        "2018年的元月十五号",
+        "2019年的二月不含二月份",
+        "不取2019年的元月",
+        "不是2019年的第三季度",
+        "排除2019年的下半年",
+        "二〇一九年的农历元月",
+        "第三季度同比",
+        "上个季度和本季度同比",
+        "上一个季度一月一行",
+        "2018年第三季度同比环比",
+        "2018年第三季度不要同比",
+        "2018年第二季度同月同比与2016年12月",
+        "2018年第一季度到第三季度同比",
+        "2018年的第三季度和十月",
+    ],
+)
+def test_analytics_date_normalization_preserves_unresolved_conditions(text):
+    result = _analytics_period(text)
+    assert result.missing_slots and not result.time_range and not result.comparison_time_range
+
+
+def test_analysis_period_connector_survives_a_pending_reply():
+    from app.tests.test_multi_goal_route_plan_v6 import route
+
+    _, handoff = route("想看实际应付金额", "核算二〇一八年的九月份吧", clarification=True)
+    binding = handoff.route.goals[0].analysis_binding
+    assert binding.primary_period.bounds == (date(2018, 9, 1), date(2018, 10, 1))
+
+
+def test_analysis_period_keeps_incomplete_current_quarter_out_of_full_months():
+    from app.domain.query_routing.analysis_binding import AnalysisPeriodV1
+
+    result = _analytics_period("本季度的销售订单")
+    assert result.time_range and result.time_range.end == REFERENCE_DATE
+    with pytest.raises(ValueError):
+        AnalysisPeriodV1.from_range(result.time_range)
+
+
+def test_complete_month_endpoints_do_not_count_as_an_open_start():
+    period = _analytics_period("从2017年的三月起到五月").time_range
+    assert period and (period.start, period.end) == (date(2017, 3, 1), date(2017, 5, 31))
+
+
+@pytest.mark.parametrize(
+    "text,start,expected",
+    [
+        ("换到今年的二月", date(2018, 12, 1), date(2020, 2, 1)),
+        ("去年的元月份", date(2017, 4, 1), date(2019, 1, 1)),
+        ("请改用二〇一五年九月", date(2016, 2, 1), date(2015, 9, 1)),
+    ],
+)
+def test_month_correction_requires_an_explicit_year_and_month(text, start, expected):
+    after = (
+        date(start.year + 1, 1, 1) if start.month == 12 else date(start.year, start.month + 1, 1)
+    )
+    result = followup_months(
+        text, "replace_year_month", start, after, reference_date=REFERENCE_DATE
+    )
+    assert result.time_range and result.time_range.start == expected
+    assert result.time_range == _analytics_period(text).time_range
+
+
+@pytest.mark.parametrize(
+    "text,operation,start,end,target",
+    [
+        ("请看下一季度", "next_quarter", date(2016, 10, 1), date(2017, 1, 1), "2017年第一季度"),
+        ("同一年的下个季度", "next_quarter", date(2018, 4, 1), date(2018, 7, 1), "2018年第三季度"),
+        (
+            "回到上一个自然季度",
+            "previous_quarter",
+            date(2019, 1, 1),
+            date(2019, 4, 1),
+            "2018年第四季度",
+        ),
+    ],
+)
+def test_adjacent_quarter_uses_the_verified_anchor(text, operation, start, end, target):
+    result = followup_months(text, operation, start, end, reference_date=REFERENCE_DATE)
+    assert result.time_range == _analytics_period(target).time_range
+    assert result.comparison_time_range is None
+
+
+@pytest.mark.parametrize(
+    "text,operation,start,end",
+    [
+        ("下季度", "previous_quarter", "2016-10-01", "2017-01-01"),
+        ("同年下季度", "next_quarter", "2016-10-01", "2017-01-01"),
+        ("下一季度或者上一季度", "next_quarter", "2016-10-01", "2017-01-01"),
+        ("上一个季度", "previous_quarter", "2017-02-01", "2017-05-01"),
+        ("上一季度", "previous_quarter", "2017-01-03", "2017-04-02"),
+        ("上一个季度", "previous_quarter", "2017-01-01", "2017-02-01"),
+        ("上个月", "previous_quarter", "2017-01-01", "2017-04-01"),
+        ("下一季度", "next_month", "2017-01-01", "2017-04-01"),
+        ("上季度的2月", "previous_quarter", "2017-01-01", "2017-04-01"),
+        ("上季度同比", "previous_quarter", "2017-01-01", "2017-04-01"),
+        ("下个季度的第二个月", "next_quarter", "2017-01-01", "2017-04-01"),
+        ("下季度起", "next_quarter", "2017-01-01", "2017-04-01"),
+        ("下季度之前", "next_quarter", "2017-01-01", "2017-04-01"),
+        ("明年下季度", "next_quarter", "2017-01-01", "2017-04-01"),
+        ("不要看下一季度", "next_quarter", "2017-01-01", "2017-04-01"),
+        ("今年四月", "replace_year_month", "2017-01-01", "2017-04-01"),
+        ("去年", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("六月", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("今年2至3月", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("2018年6月或2019年7月", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("今年元月上旬", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("去年11月12号", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("去年元月底", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("去年11月不再查", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("2018年3月第七天", "replace_year_month", "2017-01-01", "2017-02-01"),
+        ("今年四月", "replace_year_month", "2017-01-02", "2017-02-02"),
+    ],
+)
+def test_unconfirmed_calendar_correction_keeps_period_missing(text, operation, start, end):
+    result = followup_months(
+        text,
+        operation,
+        date.fromisoformat(start),
+        date.fromisoformat(end),
+        reference_date=REFERENCE_DATE,
+    )
+    assert result.missing_slots and not result.time_range and not result.comparison_time_range
+
+
+def test_relative_year_cannot_be_filled_from_the_old_result_or_the_system_clock():
+    result = followup_months(
+        "换成去年的十一月", "replace_year_month", date(2018, 3, 1), date(2018, 4, 1)
+    )
+    assert result.missing_slots and not result.time_range
 
 
 @pytest.mark.parametrize(

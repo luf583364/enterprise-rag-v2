@@ -1386,7 +1386,10 @@ class DeterministicResolver:
                     raise MultiGoalUnderstandingError("LF_FOLLOWUP_SCOPE_INVALID")
                 time = (
                     followup_months(
-                        calendar_text, goal.analysis_followup, *anchor.primary_period.bounds
+                        calendar_text,
+                        goal.analysis_followup,
+                        *anchor.primary_period.bounds,
+                        reference_date=self._reference_date,
                     )
                     if anchor
                     else TimeResolution(missing_slots=["time_range"])

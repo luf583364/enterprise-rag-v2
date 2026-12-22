@@ -45,7 +45,16 @@ def test_count_is_not_a_document_type(phrase):
 
 
 @pytest.mark.parametrize(
-    "value,amount", [("人民币12.8万元", "128000"), ("六十四万元", "640000"), ("两千三百元", "2300")]
+    "value,amount",
+    [
+        ("人民币12.8万元", "128000"),
+        ("六十四万元", "640000"),
+        ("两千三百元", "2300"),
+        ("人民币三十二万六千元", "326000"),
+        ("十万零四十元", "100040"),
+        ("两亿三千零四万零九元", "230040009"),
+        ("一亿零三万六千元", "100036000"),
+    ],
 )
 def test_exact_decimal_has_one_source(value, amount):
     from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
@@ -123,7 +132,22 @@ def test_quarter_metric_correction_then_year_clears_its_dependents():
 
 
 @pytest.mark.parametrize(
-    "text", ["两千三元", "五百零六十元", "十二百元", "人民币3单", "三点五万元"]
+    "text",
+    [
+        "两千三元",
+        "五百零六十元",
+        "十二百元",
+        "人民币3单",
+        "三点五万元",
+        "一万三元",
+        "一万零三千元",
+        "一亿三万元",
+        "三万万元",
+        "一万两亿元",
+        "二万零元",
+        "负五万六千元",
+        "一万三千元/笔",
+    ],
 )
 def test_threshold_never_guesses_missing_places_or_units(text):
     from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
@@ -133,6 +157,29 @@ def test_threshold_never_guesses_missing_places_or_units(text):
     )
     with pytest.raises(ValueError):
         answer.limit(text, "sales_amount_total")
+
+
+@pytest.mark.parametrize(
+    "query,threshold,operator",
+    [
+        ("订单数超过两万六千单或低于一千单", "两万六千单", "gt"),
+        ("订单数超过两万六千单，还差一单吗", "两万六千单", "gt"),
+        ("订单数至少两万六千单", "两万六千单", "gt"),
+        ("订单数低于两万六千单", "两万六千单", "ge"),
+        ("订单数超过68单", "68单", "ge"),
+    ],
+)
+def test_threshold_keeps_all_source_quantities_and_operators(query, threshold, operator):
+    from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
+
+    answer = AnalysisAnswerV1(
+        operation="threshold",
+        presentation="brief",
+        operator=operator,
+        threshold=threshold,
+    )
+    with pytest.raises(ValueError):
+        answer.limit(query, "sales_order_count")
 
 
 def test_reporting_unit_preserves_exact_verified_number(monkeypatch, provider):
@@ -396,12 +443,12 @@ def _completed_analysis(
     previous=True,
     threshold=None,
     context_plan=None,
+    initial="2025年12月销售额，简要说",
 ):
     from app.domain.context.tool import ConversationContextTool
     from app.domain.query_routing.analysis_binding import AnalysisAnchorV1
     from app.schemas.chat import ChatTurn
 
-    initial = "2025年12月销售额，简要说"
     task = proposal(initial, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["analysis_answer"] = dict(operation="total", presentation="brief")
     if threshold:
@@ -446,7 +493,7 @@ def _completed_analysis(
         query_plan=context_plan,
         full_history=[
             ChatTurn(role="user", content=initial),
-            ChatTurn(role="assistant", content="2025年12月销售额为25元。"),
+            ChatTurn(role="assistant", content="该期间销售额为25元。"),
         ],
     )
     if previous:
@@ -688,6 +735,46 @@ def test_completed_followup_must_not_guess_or_reuse_authority(text, extra):
     no_query(result)
 
 
+@pytest.mark.parametrize(
+    "initial,reply,operation,bounds",
+    [
+        (
+            "2023年7月销售额",
+            "更正为2021年二月份",
+            "replace_year_month",
+            (date(2021, 2, 1), date(2021, 3, 1)),
+        ),
+        (
+            "2024年第一季度销售额",
+            "上一季度呢",
+            "previous_quarter",
+            (date(2023, 10, 1), date(2024, 1, 1)),
+        ),
+        (
+            "2023年第四季度销售额",
+            "那下一个季度呢",
+            "next_quarter",
+            (date(2024, 1, 1), date(2024, 4, 1)),
+        ),
+    ],
+)
+def test_completed_calendar_edits_recheck_access_and_bind_whole_period(
+    initial, reply, operation, bounds
+):
+    from app.tests.test_analysis_proposal import no_query
+
+    dialog, result, _, env = _completed_analysis(reply, operation, initial=initial)
+    h = result.multi_goal_handoff
+    assert h and h.route.disposition == "proceed", result.reason_codes
+    goal = h.route.goals[0]
+    assert goal.analysis_binding.primary_period.bounds == bounds
+    assert goal.analysis_binding.metric_id == "sales_amount_total"
+    assert goal.analysis_binding.comparison_period is None
+    assert dialog.guard.call_args.args == (env, ("sales_amount_total",))
+    for opts in ({"enabled": False}, {"previous": False}, {"denied": True}):
+        no_query(_completed_analysis(reply, operation, initial=initial, **opts)[1])
+
+
 def project(monkeypatch, provider, query, answer, rows):
     task = proposal(query, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["analysis_answer"] = answer
@@ -731,6 +818,14 @@ def test_exact_threshold(monkeypatch, provider, operator, label, expected):
     )
     out = project(monkeypatch, provider, SCOPE + "是否" + label + "9.50元", answer, ROWS)
     assert expected in out.text and "【" in out.text and "|" not in out.text
+
+
+@pytest.mark.parametrize("threshold", ["十万一千元", "101000元"])
+def test_compound_threshold_matches_decimal_boundary(monkeypatch, provider, threshold):
+    rows = [("2024-12", Decimal("30952.69")), ("2025-01", Decimal("70047.31"))]
+    answer = dict(operation="threshold", presentation="brief", operator="ge", threshold=threshold)
+    out = project(monkeypatch, provider, SCOPE + "是否不少于" + threshold, answer, rows)
+    assert out.outcome == "ready" and "已达到" in out.text and "【" in out.text
 
 
 def test_only_months(monkeypatch, provider):
@@ -1153,3 +1248,77 @@ def test_ambiguous_or_oversized_sales_candidate_cannot_replace_a_deferral(duplic
     else:
         raw = raw.ljust(65_537)
     _blocked_before_sales_execution(query, raw)
+
+
+def _sales_recheck(query, verdict, *, deny=False, repair=False, enabled=True):
+    from app.tests.test_semantic_task_context import runtime
+
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task["requirements"][0]["objective"] = "opaque first-round opinion"
+    tasks = [task]
+    if repair:
+        tasks.insert(0, task | {"confidence": 5.0})
+    service, model, _, _, envelope, packet = runtime(query, tasks=tasks)
+    model.sales_review = verdict
+    routing = service._goal_routing
+    routing._analysis_clarification_enabled = enabled
+    routing._understanding._understander._analysis_clarification_enabled = enabled
+    routing.attach_data_query_rule_guard(
+        Mock(side_effect=PermissionError if deny else None),
+        enable_single_lf_projection=True,
+        goal_analytics_available=True,
+    )
+    service._multi_goal_execution_enabled = True
+    result = service.plan(packet=packet, envelope=envelope)
+    return result, model.calls
+
+
+@pytest.mark.parametrize(
+    "query,verdict",
+    [
+        ("2023年七月销售额按网点排出末三名", _FULL_SCOPE | {"population": "restricted"}),
+        ("2025年五月的实际应付金额等审批完再取", _FULL_SCOPE | {"execution": "deferred"}),
+        ("从2024年三月开始算一阵子的销售订单数", _FULL_SCOPE | {"period": "incomplete"}),
+        ("核算2024年12月销售额", _FULL_SCOPE | {"period": "uncertain"}),
+        ("核算2024年12月销售额", {"population": "whole"}),
+        (
+            "核算2024年12月销售额",
+            '{"execution":"deferred","execution":"requested","period":"intact","population":"whole"}',
+        ),
+        ("核算2024年12月销售额", TimeoutError()),
+    ],
+)
+def test_independent_sales_review_can_only_veto(query, verdict):
+    from app.tests.test_analysis_proposal import no_query
+
+    result, calls = _sales_recheck(query, verdict)
+    no_query(result)
+    assert len(calls) == 2
+    assert query in calls[1] and "opaque first-round opinion" not in calls[1]
+    assert "sales_amount_total" not in calls[1] and "semantic-task-candidate" not in calls[1]
+
+
+def test_independent_sales_review_only_spends_an_unused_attempt():
+    from app.tests.test_analysis_proposal import no_query
+
+    query = "核算2023年八月的销售额"
+    for opts in ({"deny": True}, {}):
+        result, calls = _sales_recheck(query if opts else "查实际应付金额", TimeoutError(), **opts)
+        no_query(result)
+        assert len(calls) == 1
+    for opts, expected in (({}, 2), ({"repair": True}, 2), ({"enabled": False}, 1)):
+        result, calls = _sales_recheck(query, _FULL_SCOPE, **opts)
+        assert len(calls) == expected
+        if opts.get("repair"):
+            assert "上次候选未通过校验" in calls[1]
+        goal = result.multi_goal_handoff.route.goals[0]
+        assert goal.analysis_binding.primary_period.bounds == (date(2023, 8, 1), date(2023, 9, 1))
+
+
+def test_new_question_after_pending_decision_never_gets_a_third_call():
+    query = "改问2024年二月的销售额"
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    talk = Talk(extra=[task])
+    result = talk.send(query, "new_question")
+    assert result.multi_goal_handoff.route.goals[0].analysis_binding
+    assert len(talk.model.calls) == 3  # First turn, reply decision, then new question.

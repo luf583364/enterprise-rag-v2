@@ -29,7 +29,7 @@ from __future__ import annotations
 import json
 import re
 import logging
-from typing import Literal, Protocol, runtime_checkable
+from typing import TYPE_CHECKING, Literal, Protocol, runtime_checkable
 
 from app.domain.context.resolver import has_independent_subject_predicate
 from app.domain.context.query_plan import (
@@ -62,6 +62,9 @@ from app.domain.query_routing.intent_taxonomy import (
 )
 from app.domain.retrieval.evidence import EvidencePack
 from app.schemas.chat import ChatTurn
+
+if TYPE_CHECKING:
+    from app.domain.agent_run.understanding import SalesReviewWindow
 
 _MAX_TURN_CHARS = 200
 _MAX_HISTORY_CHARS = 2000
@@ -831,6 +834,7 @@ class LlmSemanticUnderstander:
         knowledge_context: bool = False,
         analysis_followup_available: bool = False,
         order_review: OrderReviewWindow | None = None,
+        sales_review: SalesReviewWindow | None = None,
     ) -> str:
         if order_review is not None:
             order_review.review = None
@@ -866,7 +870,8 @@ class LlmSemanticUnderstander:
             uncertain = False
             cut_ids: tuple[int, ...] = ()
             partition_goals: tuple[str, ...] = ()
-            for attempt in range(2):
+            after_reply = sales_review is not None and sales_review.after_reply
+            for attempt in range(1 if after_reply else 2):
                 raw = str(self._generate(prompt, EvidencePack(query=query, items=[])))
                 with observe_stage(
                     "routing.semantic_candidate_validation",
@@ -994,7 +999,7 @@ class LlmSemanticUnderstander:
                             + (":" + issue["reason"] if "reason" in issue else "")
                             for issue in issues
                         )
-                        if attempt:
+                        if attempt or after_reply:
                             if unavailable is not None:
                                 return unavailable.model_dump_json()
                             if uncertain:
@@ -1067,6 +1072,13 @@ class LlmSemanticUnderstander:
                             continue
                         if not attempt and order_review is not None:
                             order_review.review = self.review_order_scope
+                        if (
+                            not attempt
+                            and not after_reply
+                            and require_scope
+                            and sales_review is not None
+                        ):
+                            sales_review.review = self.review_sales_scope
                         return candidate.model_dump_json()
             raise AssertionError("bounded semantic repair exhausted")
         evidence = EvidencePack(query=query, items=[])
@@ -1175,6 +1187,33 @@ class LlmSemanticUnderstander:
             if verdict.verdict == "framing_only":
                 return verdict.intent if not verdict.segments else None
             return verdict
+
+    def review_sales_scope(self, query: str) -> bool:
+        from app.domain.observability.sink import observe_stage
+        from app.domain.query_routing.semantic_task_context import (
+            AnalysisScopeV1,
+            check_analysis_json,
+            sales_review_prompt,
+        )
+
+        with observe_stage("routing.sales_scope_review") as diagnosis:
+            try:
+                raw = self._generate(
+                    sales_review_prompt(query), EvidencePack(query=query, items=[])
+                )
+                check_analysis_json(raw)
+                verdict = AnalysisScopeV1.model_validate_json(raw, strict=True)
+            except (EgressPolicyDenied, PermissionError):
+                raise
+            except Exception:
+                diagnosis["reason_code"] = "LF_ANALYSIS_SCOPE_REVIEW_UNAVAILABLE"
+                return False
+            diagnosis["reason_code"] = (
+                "LF_ANALYSIS_SCOPE_CONFIRMED"
+                if verdict.permits_candidate
+                else "LF_ANALYSIS_SCOPE_UNCONFIRMED"
+            )
+            return verdict.permits_candidate
 
     def interpret_reply(
         self,

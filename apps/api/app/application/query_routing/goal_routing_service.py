@@ -94,6 +94,7 @@ from app.domain.agent_run.understanding import (
     GoalUnderstandingCandidateV2,
     MultiGoalUnderstandingError,
     RequirementSpanV1,
+    SalesReviewWindow,
     requested_export_formats,
     SemanticUnderstanding,
     SlotCandidate,
@@ -467,6 +468,7 @@ class GoalRoutingService:
         attachment_capability: bool = False,
         attachment_candidate_verification: bool = False,
         verified_attachment_child: bool = False,
+        after_reply: bool = False,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1 | AttachmentShipmentSelection:
         if attachment_candidate_verification and (
             not attachment_capability or not self._attachment_full_text_analysis_enabled
@@ -630,6 +632,11 @@ class GoalRoutingService:
             envelope=envelope,
         )
         order_review = OrderReviewWindow()
+        sales_review = (
+            SalesReviewWindow(after_reply=after_reply)
+            if self.review_enabled and self._semantic_task_context_enabled
+            else None
+        )
         try:
             prepared = self._prepare_candidate(
                 packet,
@@ -638,6 +645,7 @@ class GoalRoutingService:
                 lineage=lineage,
                 sales=sales,
                 order_review=order_review,
+                sales_review=sales_review,
                 attachment_capability=attachment_capability,
                 attachment_candidate_verification=attachment_candidate_verification,
                 verified_attachment_child=verified_attachment_child,
@@ -738,6 +746,7 @@ class GoalRoutingService:
                         packet=packet,
                         envelope=envelope,
                         lineage=lineage,
+                        sales_review=sales_review,
                     )
                 _record_candidate(lineage, candidate)
                 candidate = direct_candidate
@@ -2419,6 +2428,7 @@ class GoalRoutingService:
         lineage: TraceLineageRecorder | None,
         typed_reply: bool | None = None,
         report_period=None,
+        sales_review: SalesReviewWindow | None = None,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
         if not self._authorized_scope_enabled:
             return GoalRoutingResult(
@@ -2578,6 +2588,30 @@ class GoalRoutingService:
                     status="reject",
                     handling_action="unavailable",
                     reason_codes=("DATA_QUERY_RULE_UNAVAILABLE",),
+                )
+        # A second reading can veto only a complete, already authorized proposal.
+        if (
+            sales_review is not None
+            and sales_review.review is not None
+            and len(resolved.goal_resolutions) == 1
+            and not candidate.unmapped_requirements
+            and candidate.desired_output != "report"
+            and not candidate.deliverable_spec.export_formats
+        ):
+            local = resolved.goal_resolutions[0]
+            if (
+                local.analysis_version
+                and local.metric_id
+                and local.time_scope
+                and not local.missing_requirements
+                and not local.conflicts
+                and select_lf_metric_request(local.metric_id).subject_ref == "sales_order"
+                and not sales_review.review(envelope.query_input.raw_query)
+            ):
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unsupported",
+                    reason_codes=("SEMANTIC_UNCERTAIN",),
                 )
         _record_candidate(lineage, resolved.candidate)
         if lineage is not None:
@@ -2951,6 +2985,7 @@ class GoalRoutingService:
         preference: RoutingPreferenceDecision,
         *,
         order_review: OrderReviewWindow,
+        sales_review: SalesReviewWindow | None = None,
         sales: AttachmentSalesQuestion | None = None,
         lineage: TraceLineageRecorder | None = None,
         attachment_capability: bool = False,
@@ -3226,6 +3261,7 @@ class GoalRoutingService:
                             ),
                             "knowledge_context": preference.reason_code
                             == "EXPLICIT_KNOWLEDGE_SCOPE_SELECTED",
+                            "sales_review": sales_review,
                         }
                         if self._semantic_task_context_enabled
                         else {}

@@ -70,8 +70,14 @@ list/summary/comparison 等输出意图不变；零工具下游守卫、业务�
 关停开关后恢复原提示，不要求旧候选提供新字段。若仍收到明确限制，不得忽略并执行。
 原有已核准计划重放、待办快照及签名格式保持不变。
 知识库、临时附件和报表专用入口不增加该字段。该限制只在 Query Routing 内使用，
-不改公开 API、SSE、共享类型及前端。沿用现有调用上限，不增加模型复核轮次。
-即使三项均为准入值，模型仍有可能漏掉未在其他确定性字段中表达的条件，需用新的独立样本检验。
+不改公开 API、SSE、共享类型及前端。
+
+2026-12-22 补充。仅在原开关开启、首轮成功、单一销售分析目标的指标、期间和来源已通过原校验、
+无缺项及冲突时，允许把本轮剩余的一次语义调用用于独立核对。只提交当前原问和固定的
+`AnalysisScopeV1` 说明，不提交历史、候选摘要、工具参数或数据。复核只能否决。三项必须均为准入值，
+响应无效、超时或不一致时停止。首轮用了格式纠错或本轮已经判断过续答时，不再发起复核。
+每轮最多两次。缺项、待选方案、报表、物流、知识库、附件及多个目标均不占用这次复核。
+复核后仍须经原计划、授权与证据校验。两次调用可能共同误判，验收按实际工具参数计分。
 
 ### 可选的自然月答复要求
 
@@ -152,7 +158,15 @@ cancel取消整个当前请求，关闭pending并生成既有取消需求的非�
 
 同一开关下，单目标仅缺比较基期时，`PendingReplyDecisionV1.action=drop_comparison` 表示明确撤回比较、保留已核准的主月和指标，只填目标序号，不带槽值。取消整个任务仍用 cancel，独立换题仍用 new_question。唯一已展示方案的 correct + metric 可附加 `presentation=monthly_only`，不改变计算操作。
 
-已完成的单目标分析允许在任务候选上标记 `analysis_followup`，取值为 replace_month、previous_month、next_month、prior_year_comparison 或 replace_threshold。前三项仅限单月，第四项重新查询上轮完整期间及上年同期。最后一项仅限刚完成的达标判断，必须同时提交本轮完整的 threshold 条件。候选不提交历史绑定。程序核对当轮原文、服务端条件及新授权。无此标记走原路径。详见[月度续答](route_plan_v6.md#单目标月度续答)。
+已完成的单目标分析允许在任务候选上标记 `analysis_followup`。候选不提交历史绑定。程序核对当轮原文、服务端条件及新授权。无此标记走原路径。详见[月度续答](route_plan_v6.md#单目标月度续答)。
+
+| 操作 | 上轮条件与本轮要求 |
+| --- | --- |
+| replace_month、previous_month、next_month | 上轮单月合计。本轮明确同年改月或相邻月方向 |
+| replace_year_month | 上轮单月合计。本轮年、月均明确。相对年份按请求时区核对 |
+| previous_quarter、next_quarter | 上轮为对齐自然季度的完整三个月合计，本轮明确前一季或后一季 |
+| prior_year_comparison | 重新查询上轮完整期间及上年同期 |
+| replace_threshold | 刚完成的达标判断，必须同时提交本轮完整的 threshold 条件 |
 
 单项达标判断缺目标值时保留任务和已知槽，`analysis_answer` 的 operation 为 threshold，operator 和 threshold 同时为空。单目标待补条件的 `PendingReplyDecisionV1` 仅在 supplement 时允许以下两种互斥的可选提议。
 

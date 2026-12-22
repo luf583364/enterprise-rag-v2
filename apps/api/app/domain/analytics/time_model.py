@@ -184,6 +184,8 @@ def resolve_time_expression(
         normalized = _analysis_calendar_text(
             normalized, reference_date if relative_periods else None
         )
+        if _incomplete_calendar_operand(normalized):
+            return TimeResolution(missing_slots=["time_range"])
         if not _BASELINE_ROLE.search(normalized):
             enumeration = _enumerated_months(normalized)
             if enumeration is not None:
@@ -248,6 +250,11 @@ def resolve_time_expression(
         return TimeResolution(granularity=granularity, missing_slots=["time_range"])
 
     if require_contiguous_months and compact_same_year_ranges:
+        quarter_result = _analysis_quarter(
+            normalized, reference_date, granularity, relative_periods
+        )
+        if quarter_result is not None:
+            return quarter_result
         comparison = _month_comparison_with_baseline(normalized, granularity)
         if comparison is not None:
             return comparison
@@ -345,15 +352,8 @@ def resolve_time_expression(
         if not (quarter.group(1) or quarter.group(3)):
             return TimeResolution(granularity=granularity, missing_slots=["year"])
         year = int(quarter.group(1) or quarter.group(3))
-        raw_quarter = quarter.group(2) or quarter.group(4)
-        quarter_number = int(raw_quarter) if raw_quarter.isdigit() else _QUARTERS[raw_quarter]
-        start_month = (quarter_number - 1) * 3 + 1
         return TimeResolution(
-            time_range=TimeRange(
-                period_type="quarter",
-                start=date(year, start_month, 1),
-                end=date(year, start_month + 2, calendar.monthrange(year, start_month + 2)[1]),
-            ),
+            time_range=_named_quarter(quarter, year),
             granularity=granularity,
         )
 
@@ -481,6 +481,10 @@ _BASELINE_ROLE = re.compile(r"基准(?:月|期)?|基期|对照期|参照期")
 
 
 _PREVIOUS_MONTH = re.compile(r"上(?:一?个)?(?:自然)?月")
+_ADJACENT_QUARTER = re.compile(r"(?P<direction>[上下])一?个?(?:完整的?)?(?:自然)?季度")
+_PARTIAL_PERIOD_TAIL = re.compile(
+    r"\s*(?:起|开始|[到至~—–-]|[之以][前后]|[初末底]|[上中下]旬|第?[一二三四五六七八九十廿\d]+[日号天])"
+)
 _NEGATED_PERIOD = re.compile(r"不|别(?=\s*[^\s，。！？,.!?])|勿|非|取消|排除")
 _MONTH_OFFSET = re.compile(
     r"(?P<annual>同比|(?:上年|去年)(?:同月|同期))|环比|"
@@ -504,7 +508,7 @@ def month_comparison_base(primary: TimeRange, relation: str) -> TimeRange | None
 
 _YEAR_DIGITS = str.maketrans("〇零一二三四五六七八九", "00123456789")
 _HAN_YEAR = re.compile(
-    r"(?<![近前共满第〇零一二三四五六七八九])(?:[一二][〇零一二三四五六七八九]{3}|[〇零一二三四五六七八九]{2})年"
+    r"(?<![近前共满第〇零一二三四五六七八九])(?:[一二][〇零一二三四五六七八九]{3}|[〇零一二三四五六七八九]{2})\s*年"
 )
 _YEAR_OFFSETS = {"今年": 0, "本年": 0, "去年": -1, "前年": -2}
 _PENDING_YEAR = re.compile(
@@ -513,6 +517,10 @@ _PENDING_YEAR = re.compile(
     )
 )
 _MONTH_NUMBER = r"(?:\d{1,2}|[一二三四五六七八九十]{1,3})"
+_ANALYSIS_YEAR_PREFIX = re.compile(
+    rf"(?P<year>(?<!\d)(?:19|20)\d{{2}}\s*年|{'|'.join(_YEAR_OFFSETS)})\s*(?:的\s*)?"
+    rf"(?:(?P<january>元)(?=\s*月)|(?=(?:第\s*)?{_MONTH_NUMBER}\s*(?:月|季|[、,，及和与至到~—–-])|[上下]\s*半年|[Qq]\s*[1-4]))"
+)
 _MONTH_LIST = re.compile(
     rf"(?<!\d)(?P<year>(?:19|20)\d{{2}})年\s*"
     rf"(?P<items>(?:{_MONTH_NUMBER}\s*月?\s*[、,，及和与]\s*)+{_MONTH_NUMBER})"
@@ -528,18 +536,100 @@ def _has_subperiod_hint(text: str) -> bool:
 
 def _analysis_calendar_text(text: str, reference: date | None) -> str:
     """Normalize calendar tokens only, retaining every operand and its order."""
+
+    def year_prefix(match: re.Match[str]) -> str:
+        year = match["year"]
+        if year in _YEAR_OFFSETS:
+            if reference is None:
+                return match[0]
+            year = f"{reference.year + _YEAR_OFFSETS[year]}年"
+        return "".join(year.split()) + ("1" if match["january"] else "")
+
     text = _HAN_YEAR.sub(
         lambda m: _normalize_two_digit_years(m[0].translate(_YEAR_DIGITS)),
         text,
     )
     text = re.sub(r"(?:第([一二三四1-4])|头[一1])个季度", lambda m: f"第{m[1] or '一'}季度", text)
-    if reference:
-        text = re.sub(
-            rf"(今年|本年|去年|前年)(?=\s*(?:第?{_MONTH_NUMBER}\s*(?:月|季|[、,，及和与至到~—–-])|[上下]半年))",
-            lambda m: f"{reference.year + _YEAR_OFFSETS[m[0]]}年",
-            text,
-        )
-    return text
+    text = _ANALYSIS_YEAR_PREFIX.sub(year_prefix, text)
+    # Only the calendar projection loses this redundant range marker.
+    return re.sub(r"(?<=月)\s*起\s*(?=[至到])", "", text)
+
+
+def _incomplete_calendar_operand(text: str) -> bool:
+    """A normalized period must not swallow an open end or a conflicting year."""
+    months = list(_MONTH_RE.finditer(text))
+    if any(not m[2].isdigit() and m[2] not in _CHINESE_MONTHS for m in months):
+        return True
+    periods = [*months, *_QUARTER_RE.finditer(text), *_HALF_YEAR_RE.finditer(text)]
+    if len(periods) != 1:
+        return False
+    operand = periods[0]
+    before, after = text[: operand.start()], text[operand.end() :]
+    if _PARTIAL_PERIOD_TAIL.match(after):
+        return True
+    if not operand[1]:
+        return False
+    remainder = _MONTH_OFFSET.sub(" ", before + " " + after)
+    clause = re.split(r"[,，。;；!?！？]", before)[-1]
+    return bool(_PENDING_YEAR.search(remainder) or _NEGATED_PERIOD.search(clause))
+
+
+def _named_quarter(match: re.Match[str], year: int) -> TimeRange:
+    number = match[2] or match[4]
+    return _calendar_quarter(year, 3 * (int(number) if number.isdigit() else _QUARTERS[number]))
+
+
+def _analysis_quarter(
+    text: str,
+    reference: date,
+    granularity: TimeGranularity | None,
+    relative: bool,
+) -> TimeResolution | None:
+    """Resolve a single whole quarter before a fallback can discard its comparison."""
+    previous = _ADJACENT_QUARTER.search(text)
+    match = previous or _QUARTER_RE.search(text)
+    if not match:
+        return None
+    unresolved = TimeResolution(granularity=granularity, missing_slots=["time_range"])
+    remainder = text[: match.start()] + " " + text[match.end() :]
+    offsets = list(_MONTH_OFFSET.finditer(remainder))
+    if not previous and _QUARTER_RE.search(remainder):
+        # Two explicit operands have their own direction and interval rules.
+        return unresolved if offsets else None
+    other = _MONTH_OFFSET.sub(" ", remainder)
+    if contains_calendar_condition(other) or _ADJACENT_QUARTER.search(other):
+        return unresolved
+    if not previous and not offsets:
+        return None
+    if _NEGATED_PERIOD.search(text) or len(offsets) > 1:
+        return unresolved
+    if previous:
+        if (
+            not relative
+            or previous["direction"] != "上"
+            or _PARTIAL_PERIOD_TAIL.match(text[previous.end() :])
+            or _has_subperiod_hint(other)
+        ):
+            return unresolved
+        anchor = _shift_month(reference.replace(day=1), -3)
+        primary = _calendar_quarter(anchor.year, anchor.month)
+    else:
+        year = match[1] or match[3]
+        if not year:
+            return TimeResolution(granularity=granularity, missing_slots=["year"])
+        primary = _named_quarter(match, int(year))
+    baseline = None
+    if offsets:
+        relation = offsets[0]
+        if relation["prior"] or relation[0].endswith("同月"):
+            return unresolved
+        if not relative and relation[0] not in {"同比", "环比"}:
+            return unresolved
+        anchor = _shift_month(primary.start, -12 if relation["annual"] else -3)
+        baseline = _calendar_quarter(anchor.year, anchor.month)
+    return TimeResolution(
+        time_range=primary, comparison_time_range=baseline, granularity=granularity
+    )
 
 
 def _enumerated_months(text: str) -> TimeResolution | None:
@@ -776,9 +866,7 @@ def _paired_calendar_periods(
         periods = []
         for match, year in ((first, int(first_year)), (second, int(second_year or first_year))):
             if pattern is _QUARTER_RE:
-                value = match.group(2) or match.group(4)
-                quarter = int(value) if value.isdigit() else _QUARTERS[value]
-                periods.append(_calendar_quarter(year, (quarter - 1) * 3 + 1))
+                periods.append(_named_quarter(match, year))
             else:
                 periods.append(
                     TimeRange(
@@ -1315,14 +1403,24 @@ def changes_calendar(text: str) -> bool:
     return bool(
         contains_calendar_condition(text)
         or _ADJACENT_MONTH.search(text)
+        or _ADJACENT_QUARTER.search(text)
         or _MONTH_OFFSET.search(text)
         or _PENDING_YEAR.search(text)
     )
 
 
-def followup_months(text: str, operation: str, start: date, end_exclusive: date) -> TimeResolution:
+def followup_months(
+    text: str,
+    operation: str,
+    start: date,
+    end_exclusive: date,
+    *,
+    reference_date: date | None = None,
+) -> TimeResolution:
     """Resolve a single calendar change relative to a previously verified interval."""
     missing = TimeResolution(missing_slots=["time_range"])
+    if start.day != 1 or end_exclusive.day != 1 or end_exclusive <= start:
+        return missing
     count = (end_exclusive.year - start.year) * 12 + end_exclusive.month - start.month
     if operation == "replace_threshold":
         if changes_calendar(text):
@@ -1354,16 +1452,30 @@ def followup_months(text: str, operation: str, start: date, end_exclusive: date)
             start=_shift_month(start, -12),
             end=_shift_month(end_exclusive, -12) - timedelta(days=1),
         )
+    elif operation in {"previous_quarter", "next_quarter"}:
+        if count != 3 or (start.month - 1) % 3:
+            return missing
+        operand = _ADJACENT_QUARTER.search(text)
+        if not operand or (operand["direction"] == "上") != (operation == "previous_quarter"):
+            return missing
+        shifted = _shift_month(start, -3 if operand["direction"] == "上" else 3)
+        primary = _calendar_quarter(shifted.year, shifted.month)
+        baseline = None
     elif count == 1:
         baseline = None
-        if operation == "replace_month":
+        if operation in {"replace_month", "replace_year_month"}:
+            explicit_year = operation == "replace_year_month"
+            if explicit_year:
+                text = _analysis_calendar_text(_normalize_two_digit_years(text), reference_date)
+                if _incomplete_calendar_operand(text):
+                    return missing
             months = list(_MONTH_RE.finditer(text))
-            if len(months) != 1 or months[0][1]:
+            if len(months) != 1 or bool(months[0][1]) != explicit_year:
                 return missing
             operand = months[0]
             if not operand[2].isdigit() and operand[2] not in _CHINESE_MONTHS:
                 return missing
-            primary = _calendar_month(start.year, _parse_month(operand[2]))
+            primary = _calendar_month(int(operand[1] or start.year), _parse_month(operand[2]))
         else:
             adjacent = list(_ADJACENT_MONTH.finditer(text))
             if len(adjacent) != 1:
@@ -1377,13 +1489,21 @@ def followup_months(text: str, operation: str, start: date, end_exclusive: date)
     else:
         return missing
     rest = text[: operand.start()] + " " + text[operand.end() :]
+    if operation in {"previous_quarter", "next_quarter", "replace_year_month"}:
+        # A same-year qualifier must also hold after a quarter crosses Dec/Jan.
+        if primary.start.year == start.year:
+            rest = re.sub(r"同一?年", "", rest)
+        if (
+            "年" in rest
+            or _has_subperiod_hint(rest)
+            or _NEGATED_PERIOD.search(rest)
+            or _PARTIAL_PERIOD_TAIL.match(text[operand.end() :])
+        ):
+            return missing
     if (
         operation != "prior_year_comparison"
         and re.search(r"\d", rest)
-        or contains_calendar_condition(rest)
-        or _ADJACENT_MONTH.search(rest)
-        or _MONTH_OFFSET.search(rest)
-        or _PENDING_YEAR.search(rest)
+        or changes_calendar(rest)
         or _MONTH_DAY_RE.search(text)
         or _NEGATED_PERIOD.search(text[: operand.start()])
     ):

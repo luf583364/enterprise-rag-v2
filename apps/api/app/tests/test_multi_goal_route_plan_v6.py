@@ -75,7 +75,11 @@ def route(
             query_plan=plan,
         )
         result = service.plan(envelope=current, packet=followup, continuation=resume)
-    assert all("pending-reply-decision.v1" in p for p in model.calls[1:])
+    if replies:
+        assert all("pending-reply-decision.v1" in p for p in model.calls[1:])
+    elif len(model.calls) > 1:
+        assert clarification and len(model.calls) == 2
+        assert model.calls[1].startswith("独立核对本轮销售分析请求")
     if expect_clarify:
         assert result.status == "clarify" and result.clarification, result.reason_codes
         handoff = result.multi_goal_handoff

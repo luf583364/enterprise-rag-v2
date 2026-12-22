@@ -51,7 +51,14 @@ class AnalysisPeriodV1(ContractModel):
 
 
 AnalysisFollowup = Literal[
-    "replace_month", "previous_month", "next_month", "prior_year_comparison", "replace_threshold"
+    "replace_month",
+    "replace_year_month",
+    "previous_month",
+    "next_month",
+    "previous_quarter",
+    "next_quarter",
+    "prior_year_comparison",
+    "replace_threshold",
 ]
 
 
@@ -165,17 +172,21 @@ class AnalysisAnswerV1(ContractModel):
         """Only a complete new predicate can reuse the previous measure and period."""
         if self.operation != "threshold" or self.needs_threshold:
             raise ValueError("LF_THRESHOLD_REQUIRED")
-        self.limit(query, metric_id)
+        self.limit(query, metric_id, require_operator=True)
         rest = query.replace(self.threshold, " ")
         if not unchanged_monthly_measure(rest, metric_id) or re.search(r"\d", rest):
             raise ValueError("LF_THRESHOLD_SCOPE_CONFLICT")
+        return rest
+
+    def _check_operator(self, query: str, *, required: bool) -> None:
         # The model interprets the predicate. Explicit inequalities and equality
         # boundaries in the user's text must agree with the proposed operator.
         signs = {match.lastgroup for match in _BOUNDARY.finditer(query)}
         inclusive = _INCLUSIVE.search(query)
         exclusive = _EXCLUSIVE.search(query)
         if (
-            not signs
+            required
+            and not signs
             and not (inclusive or exclusive)
             or signs
             and signs != {self.operator}
@@ -185,7 +196,6 @@ class AnalysisAnswerV1(ContractModel):
             and self.operator not in {"gt", "lt"}
         ):
             raise ValueError("LF_THRESHOLD_OPERATOR_CONFLICT")
-        return rest
 
     def _literal(self, query: str) -> re.Match[str] | None:
         matches = list(_LIMIT.finditer(query))
@@ -201,7 +211,14 @@ class AnalysisAnswerV1(ContractModel):
             and self._literal(candidate) is not None
         )
 
-    def limit(self, query: str, metric_id: str, *, reply_ref: str | None = None) -> Decimal:
+    def limit(
+        self,
+        query: str,
+        metric_id: str,
+        *,
+        reply_ref: str | None = None,
+        require_operator: bool = False,
+    ) -> Decimal:
         """Read the single original literal. A model-supplied numeric value is never used."""
         if reply_ref is not None:
             if not self.threshold or reply_ref != self.threshold_ref:
@@ -215,16 +232,36 @@ class AnalysisAnswerV1(ContractModel):
             raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
         if literal["currency"] and unit != "元":
             raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
-        scale = {"万": 10000, "千": 1000, "亿": 100000000}.get(literal["scale"], 1)
+        self._check_operator(query, required=require_operator)
         value = literal["value"].replace(",", "")
-        number = Decimal(value) if value[0].isdigit() else _chinese_integer(value)
-        return number * scale
+        if not value[0].isdigit():
+            return _chinese_integer(value + literal["scale"])
+        return Decimal(value) * {"万": 10000, "千": 1000, "亿": 100000000}.get(literal["scale"], 1)
 
 
 def _chinese_integer(value: str) -> Decimal:
-    """Parse one unambiguous base-10000 group. Reject colloquial omitted places."""
+    """Read descending base-10000 groups without guessing omitted places."""
     if value == "零":
         return Decimal(0)
+    groups = re.fullmatch(r"(?:([^亿万]+)亿)?(?:([^亿万]+)万)?([^亿万]+)?", value)
+    if not groups:
+        raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
+    total, last_scale = 0, None
+    for group, scale in zip(groups.groups(), (100000000, 10000, 1), strict=True):
+        if not group:
+            continue
+        amount = _chinese_group(group.removeprefix("零")) * scale
+        # Across a group boundary, a skipped decimal place also requires an explicit zero.
+        if not amount or group.startswith("零") != (
+            last_scale is not None and amount * 10 < last_scale
+        ):
+            raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
+        total += amount
+        last_scale = scale
+    return Decimal(total)
+
+
+def _chinese_group(value: str) -> int:
     value = value.replace("两", "二")
     if value.startswith("十"):
         value = "一" + value
@@ -244,7 +281,7 @@ def _chinese_integer(value: str) -> Decimal:
         last = place
         total += digits.index(token[2]) * place
         value = value[token.end() :]
-    return Decimal(total)
+    return total
 
 
 _BOUNDARY = re.compile(
@@ -263,7 +300,7 @@ _LIMIT_UNITS = {
 }
 _LIMIT = re.compile(
     r"(?<![\d,.+\-负零一二两三四五六七八九十百千万亿点])(?P<currency>人民币\s*)?"
-    r"(?P<value>(?:\d{1,3}(?:,\d{3}){1,5}|\d{1,18})(?:\.\d{1,6})?|[零一二两三四五六七八九十百千]{1,10})"
+    r"(?P<value>(?:\d{1,3}(?:,\d{3}){1,5}|\d{1,18})(?:\.\d{1,6})?|[零一二两三四五六七八九十百千万亿]{1,26})"
     r"\s*(?P<scale>[千亿万]?)\s*(?P<unit>元|笔|单|吨)(?![/／])"
 )
 
