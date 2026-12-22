@@ -16,10 +16,16 @@ from app.tests.test_route_clarification_diagnostics import _runtime
 from app.tests.test_multi_goal_slot_continuation import _reply
 
 
+def requested_scope():
+    return dict(execution="requested", period="intact", population="whole")
+
+
 def proposal(query, goal="business.order.lookup", *, output=None, reason=None):
     if output is None:
         output = "answer" if goal == "conversation.social_reply" else "list"
     item = dict(goal_type=goal, span=dict(start=0, end=len(query)), output_intent=output)
+    if goal in {"business.descriptive_analysis", "business.comparison"}:
+        item["analysis_scope"] = requested_scope()
     if reason:
         item["unmapped_reason"] = reason
     return dict(
@@ -482,6 +488,8 @@ def test_leave_duration_can_exclude_role_from_source_span_without_erasing_calend
 
 
 def decision(action="supplement", **kwargs):
+    if action in {"supplement", "correct", "accept_proposal", "select_metric", "drop_comparison"}:
+        kwargs.setdefault("analysis_scope", requested_scope())
     return {
         "schema_version": "pending-reply-decision.v1",
         "action": action,

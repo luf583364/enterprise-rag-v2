@@ -839,6 +839,7 @@ class LlmSemanticUnderstander:
         if semantic_goals is not None:
             from app.domain.query_routing.semantic_task_context import (
                 adapt_task_candidate,
+                check_analysis_json,
                 expand_attachment_input,
                 task_prompt,
                 SemanticTaskCandidateV1,
@@ -848,6 +849,9 @@ class LlmSemanticUnderstander:
             from pydantic import ValidationError
 
             history = _history_text(memory)
+            require_scope = self._analysis_clarification_enabled and not (
+                attachment_context or knowledge_context
+            )
             prompt = task_prompt(
                 query,
                 history,
@@ -871,6 +875,8 @@ class LlmSemanticUnderstander:
                 ) as diagnosis:
                     try:
                         if cut_ids:
+                            if require_scope:
+                                check_analysis_json(raw)
                             raw = _expand_requirement_partition(
                                 raw, query, cut_ids, partition_goals
                             )
@@ -880,8 +886,26 @@ class LlmSemanticUnderstander:
                             and not knowledge_context
                         ):
                             raw = expand_attachment_input(raw, query)
-                        candidate = adapt_task_candidate(raw, query, semantic_goals)
+                        candidate = adapt_task_candidate(
+                            raw,
+                            query,
+                            semantic_goals,
+                            require_analysis_scope=require_scope,
+                        )
                     except (ValueError, ValidationError) as exc:
+                        # A rejected operation cannot become executable through format repair.
+                        if (
+                            isinstance(exc, MultiGoalUnderstandingError)
+                            and exc.code == "LF_ANALYSIS_SCOPE_UNCONFIRMED"
+                        ) or (
+                            isinstance(exc, ValidationError)
+                            and any(
+                                "analysis_scope" in issue["loc"]
+                                for issue in exc.errors(include_input=False, include_context=False)
+                            )
+                        ):
+                            diagnosis["reason_code"] = "LF_ANALYSIS_SCOPE_UNCONFIRMED"
+                            raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN") from exc
                         if (
                             isinstance(exc, MultiGoalUnderstandingError)
                             and exc.code == "SEMANTIC_UNCERTAIN"
@@ -1163,6 +1187,7 @@ class LlmSemanticUnderstander:
     ):
         from app.domain.query_routing.semantic_task_context import (
             PendingReplyDecisionV1,
+            check_analysis_json,
             reply_prompt,
         )
 
@@ -1170,9 +1195,14 @@ class LlmSemanticUnderstander:
             reply_prompt(query, goal_types, missing, target_ordinal, choice_labels=choice_labels),
             EvidencePack(query=query, items=[]),
         )
+        require_scope = self._analysis_clarification_enabled and bool(
+            choice_labels or "analysis_clarification" in missing
+        )
+        if require_scope:
+            check_analysis_json(str(raw))
         decision = PendingReplyDecisionV1.model_validate_json(str(raw))
         decision.verified_text(query, expected_ordinal=target_ordinal)
-        if decision.confidence < 0.6:
+        if decision.confidence < 0.6 or not decision.permits_reply(require_scope=require_scope):
             return PendingReplyDecisionV1(
                 schema_version="pending-reply-decision.v1",
                 action="uncertain",

@@ -20,6 +20,7 @@
 | goal_type | 当前语义目录中 Goal，或 null（须有 unmapped_reason） |
 | span | 当前有效输入的 Unicode start/end，服务端验边界与原有覆盖规则 |
 | objective | 可选摘要；不代替原文 |
+| analysis_scope | 分析澄清开启时，常规销售分析候选必填本轮执行意愿、期间完整性和统计范围，见下文 |
 | order_intent | 单附件全文分析可选。开启逐单核算时提供 roles、row_scope 和 semantics，约束见 [RoutePlan](route_plan_v1.md#optional-order-calculation-intent)。模型无权单独确认全量范围。 |
 | overview_points | 开放式主体介绍可选最多三个互补的核验要点，来自服务端枚举。具体事实和限定方面的提问沿用原问题。 |
 | output_intent | 原有 answer/list/summary/comparison/export/report/document_catalog |
@@ -42,6 +43,35 @@ list/summary/comparison 等输出意图不变；零工具下游守卫、业务�
 仅有一个普通回答需求时，其 span 必须覆盖当前有效输入的完整非空范围，包括句末标点。
 遗漏首尾内容以内部 `ORDINARY_REPLY_SOURCE_SPAN_INCOMPLETE` 进入同一修正预算，持续不合法仍拒绝；
 不自动补写范围、不删除标点，不放宽下游严格准入。企业和复合需求继续使用原覆盖规则。
+
+### 销售分析执行前核验
+
+启用 `FF_V2_SUPERVISOR_ANALYSIS_CLARIFICATION_V1` 时，常规语义入口新产生的每个
+`business.descriptive_analysis`、`business.comparison` 需求都必须携带 `analysis_scope`。
+字段只在模型候选准入时使用。服务端独立核对指标、绝对期间、权限、绑定、版本和来源。
+
+| 字段 | 准入值 | 停止值 |
+| --- | --- | --- |
+| execution | requested，用户请求当前动作 | deferred，用户要求等待或禁止执行，或 uncertain |
+| period | intact，所提期间没有未决的边界 | incomplete，区间缺一端或长度，或 uncertain |
+| population | whole，按获准范围整体或逐月汇总 | restricted，有对象限定、分组或排名，或 uncertain |
+
+未提时间可以标 intact，服务器仍要追问缺失的日期。请求列选项或准备提案时，requested 仅指准备动作，
+原有待确认、展示凭据和重新授权门禁保持有效。模型字段不能授权取数，也不能写入工具参数。
+候选缺项、未知值、负面判断均停止整批本次执行，不能借候选格式纠错改写限制。
+本入口在解析前检查 65,536 字符上限和重复键，避免用后值覆盖先前的否定。
+本次不完整的时间条件须完整重述，不能仅凭其中一个月份签发绑定。
+
+同一开关下，分析续答中的 supplement、correct、accept_proposal、select_metric 和 drop_comparison
+也需核对本轮的三个条件。未获核准时保留不确定或拒绝结果，禁止执行。取消和解释保持原有行为。
+换题可以省略该字段，另起的新分析仍须独立核验。已明确限制的续答不能通过换题重新解释为立即查询。
+服务器自有的裸指标补槽不使用模型候选。
+
+关停开关后恢复原提示，不要求旧候选提供新字段。若仍收到明确限制，不得忽略并执行。
+原有已核准计划重放、待办快照及签名格式保持不变。
+知识库、临时附件和报表专用入口不增加该字段。该限制只在 Query Routing 内使用，
+不改公开 API、SSE、共享类型及前端。沿用现有调用上限，不增加模型复核轮次。
+即使三项均为准入值，模型仍有可能漏掉未在其他确定性字段中表达的条件，需用新的独立样本检验。
 
 ### 可选的自然月答复要求
 

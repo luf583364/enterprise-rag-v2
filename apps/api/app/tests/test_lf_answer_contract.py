@@ -798,9 +798,17 @@ def test_threshold_requires_an_exact_unambiguous_original_unit(value, query):
 
 
 def test_disabled_prompt_has_no_answer_contract():
-    from app.domain.query_routing.semantic_task_context import task_prompt
+    from app.domain.query_routing.semantic_task_context import reply_prompt, task_prompt
 
     args = ("业务数据", "[]", ("business.descriptive_analysis",))
+    assert "analysis_scope" not in task_prompt(*args)
+    assert "analysis_scope" in task_prompt(*args, analysis_clarification_enabled=True)
+    for context in ("attachment_context", "knowledge_context"):
+        assert "analysis_scope" not in task_prompt(
+            *args, analysis_clarification_enabled=True, **{context: True}
+        )
+    assert "analysis_scope" not in reply_prompt("补充", args[2], ("time_scope",), 1)
+    assert "analysis_scope" in reply_prompt("补充", args[2], ("analysis_clarification",), 1)
     assert "analysis_answer" not in task_prompt(*args)
     assert "analysis_answer" in task_prompt(*args, analysis_clarification_enabled=True)
     assert "analysis_followup" not in task_prompt(*args, analysis_clarification_enabled=True)
@@ -972,3 +980,176 @@ def test_metric_replacement_outside_visible_period_does_not_execute():
     )
     assert result.clarification
     assert result.multi_goal_handoff.route.goals[0].analysis_binding is None
+
+
+_FULL_SCOPE = {"execution": "requested", "period": "intact", "population": "whole"}
+
+
+def _blocked_before_sales_execution(query, task, *, enabled=True):
+    from app.tests.test_analysis_proposal import no_query
+    from app.tests.test_semantic_task_context import runtime
+
+    # A second generation would silently replace the restricted request by a plain total.
+    replacement = proposal(query, "business.descriptive_analysis", output="summary")
+    service, model, _, _, envelope, packet = runtime(query, tasks=[task, replacement])
+    routing = service._goal_routing
+    routing._analysis_clarification_enabled = enabled
+    routing._understanding._understander._analysis_clarification_enabled = enabled
+    routing.attach_data_query_rule_guard(
+        Mock(), enable_single_lf_projection=True, goal_analytics_available=True
+    )
+    service._multi_goal_execution_enabled = True
+    no_query(service.plan(packet=packet, envelope=envelope))
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "query,change",
+    [
+        ("待交接结束再统计2025年三月的销售订单数", {"execution": "deferred"}),
+        ("2025年四月的销售额要不要现在取我还没定", {"execution": "uncertain"}),
+        ("从2025年五月一直累计到交接日的实际应付金额", {"period": "incomplete"}),
+        ("2025年六月附近那段的销售额", {"period": "uncertain"}),
+        ("2025年七月销售额仅按签约地列出最末两位", {"population": "restricted"}),
+        ("2025年八月销售额只算双方约好的那批", {"population": "uncertain"}),
+    ],
+)
+def test_non_executable_sales_condition_survives_candidate_validation(query, change):
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task["requirements"][0]["analysis_scope"] = _FULL_SCOPE | change
+    _blocked_before_sales_execution(query, task)
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [
+        None,
+        {},
+        {"execution": "requested", "period": "intact"},
+        _FULL_SCOPE | {"execution": True},
+        _FULL_SCOPE | {"period": "estimated"},
+        _FULL_SCOPE | {"population": None},
+        _FULL_SCOPE | {"override": True},
+        _FULL_SCOPE | {"execution": "deferred", "population": "restricted"},
+    ],
+)
+def test_missing_or_invalid_scope_cannot_be_repaired_into_a_query(scope):
+    query = "查2025年九月的实际应付金额"
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    item = task["requirements"][0]
+    if scope is None:
+        item.pop("analysis_scope", None)
+    else:
+        item["analysis_scope"] = scope
+    _blocked_before_sales_execution(query, task)
+
+
+def test_comparison_scope_is_checked_before_repair_of_a_different_requirement():
+    first = "核对2025年六月销售额。"
+    second = "先搁置2025年三月和二月的销售订单数对比。"
+    query = first + second
+    task = proposal(first, "business.descriptive_analysis", output="summary")
+    task["requirements"][0]["span"]["end"] -= 2  # Repairable gap in the first goal.
+    item = proposal(second, "business.comparison", output="comparison")["requirements"][0]
+    item.update(
+        span={"start": len(first), "end": len(query)},
+        analysis_scope=_FULL_SCOPE | {"execution": "deferred"},
+    )
+    task["requirements"].append(item)
+    _blocked_before_sales_execution(query, task)
+
+
+def test_sales_scope_is_required_only_for_new_enabled_candidates():
+    query = "核算2025年三月的实际应付金额"
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task["requirements"][0].pop("analysis_scope", None)
+    _, previous = route(query, task=task)
+    task["requirements"][0]["analysis_scope"] = _FULL_SCOPE
+    _, current = route(query, task=task, clarification=True)
+    assert previous.route.goals[0].analysis_binding == current.route.goals[0].analysis_binding
+    assert "analysis_scope" not in current.route.model_dump_json()
+
+
+@pytest.mark.parametrize(
+    "action", ["supplement", "correct", "accept_proposal", "select_metric", "drop_comparison"]
+)
+def test_negative_execution_scope_blocks_a_pending_action(action):
+    from app.tests.test_analysis_proposal import no_query
+
+    fields = {}
+    if action == "supplement":
+        talk = Talk("查一下实际应付金额", review=False)
+        reply = "2025年六月"
+    elif action == "drop_comparison":
+        talk = Talk("2025年四月销售额相比原先差多少", review=False)
+        reply = "撤销对比，仅报四月的数"
+    elif action == "select_metric":
+        talk = Talk(
+            "2025年六月的销售额和销售订单数选一个",
+            review=False,
+            alternatives=("销售额", "销售订单数"),
+        )
+        reply = "第二项"
+        fields["position_span"] = {"start": 0, "end": len(reply)}
+    elif action == "correct":
+        talk = Talk()
+        reply = "只看十月"
+        fields.update(slot_type="time_scope", value_span={"start": 2, "end": 4})
+    else:
+        talk = Talk()
+        reply = "按这个方案"
+    assert talk.first.clarification
+    no_query(
+        talk.send(reply, action, analysis_scope=_FULL_SCOPE | {"execution": "deferred"}, **fields)
+    )
+    assert len(talk.model.calls) == 2
+
+
+@pytest.mark.parametrize(
+    "scope",
+    [None, _FULL_SCOPE | {"period": "incomplete"}, _FULL_SCOPE | {"population": "restricted"}],
+)
+def test_confirmation_must_cover_the_current_reply(scope):
+    from app.tests.test_analysis_proposal import no_query
+
+    talk = Talk()
+    assert talk.first.clarification.proposal_ref
+    result = talk.send("按这个范围统计", "accept_proposal", analysis_scope=scope)
+    no_query(result)
+    assert result.status == "clarify"
+    assert len(talk.model.calls) == 2
+
+
+def test_explicit_deferral_survives_switch_rollback():
+    query = "先不用统计2025年六月的销售额"
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task["requirements"][0]["analysis_scope"] = _FULL_SCOPE | {"execution": "deferred"}
+    _blocked_before_sales_execution(query, task, enabled=False)
+
+
+def test_new_topic_cannot_clear_a_deferral_in_the_same_reply():
+    from app.tests.test_analysis_proposal import no_query
+
+    query = "换成2025年五月销售额，先放着"
+    talk = Talk(extra=[proposal(query, "business.descriptive_analysis", output="summary")])
+    result = talk.send(
+        query, "new_question", analysis_scope=_FULL_SCOPE | {"execution": "deferred"}
+    )
+    no_query(result)
+    assert result.status == "clarify"
+    assert len(talk.model.calls) == 2
+
+
+@pytest.mark.parametrize("duplicate", [True, False])
+def test_ambiguous_or_oversized_sales_candidate_cannot_replace_a_deferral(duplicate):
+    import json
+
+    query = "2025年一月销售订单数暂时不必统计"
+    task = proposal(query, "business.descriptive_analysis", output="summary")
+    task["requirements"][0]["analysis_scope"] = _FULL_SCOPE | {"execution": "deferred"}
+    raw = json.dumps(task)
+    if duplicate:
+        raw = raw.replace('"deferred"', '"deferred", "execution": "requested"')
+    else:
+        raw = raw.ljust(65_537)
+    _blocked_before_sales_execution(query, raw)
