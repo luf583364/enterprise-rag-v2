@@ -26,7 +26,9 @@ from app.application.orchestration.execution_evidence_shadow import (
     capture_capability_result,
 )
 from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
-from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+from app.application.conversation.legacy_execution_intent_adapter import (
+    LegacyExecutionIntentAdapter,
+)
 from app.domain.context.resolver import resolve_context
 from app.domain.evidence.normalizers import default_normalizer_registry
 from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied

@@ -84,7 +84,9 @@ class GoalResultReadmissionTool(Protocol):
     def membership_receipt_for(self, result: GoalToolResultV1) -> GoalMembershipReceiptV1: ...
 
     async def readmit_result(
-        self, result: GoalToolResultV1, receipt: GoalMembershipReceiptV1,
+        self,
+        result: GoalToolResultV1,
+        receipt: GoalMembershipReceiptV1,
     ) -> None: ...
 
 
@@ -121,8 +123,9 @@ class GoalToolExecutionContext:
         try:
             GoalExecutionPlanCompilationV1.model_validate(self.compilation.model_dump(mode="json"))
             route_type = (
-                RoutePlanV6 if type(self.route) is RoutePlanV6 else
-                RoutePlanV5
+                RoutePlanV6
+                if type(self.route) is RoutePlanV6
+                else RoutePlanV5
                 if type(self.route) is RoutePlanV5
                 else RoutePlanV4
                 if type(self.route) is RoutePlanV4
@@ -135,7 +138,8 @@ class GoalToolExecutionContext:
         resolution = self.compilation.resolution
         if (
             self.compilation.plan is None
-            or self.route.schema_version not in {"route-plan.v3", "route-plan.v4", "route-plan.v5", "route-plan.v6"}
+            or self.route.schema_version
+            not in {"route-plan.v3", "route-plan.v4", "route-plan.v5", "route-plan.v6"}
             or canonical_sha256(self.route) != resolution.route_plan_hash
             or self.route.route_plan_id != resolution.route_plan_id
             or self.route.revision != resolution.route_plan_revision

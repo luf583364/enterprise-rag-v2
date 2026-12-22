@@ -86,7 +86,8 @@ def build_goal_supplement_delivery_request(
     )
     payload = {
         name: getattr(base, name)
-        for name in type(base).model_fields if name not in {"schema_version", "content_hash"}
+        for name in type(base).model_fields
+        if name not in {"schema_version", "content_hash"}
     }
     return GoalDeliveryRequestV7.build(
         **payload,

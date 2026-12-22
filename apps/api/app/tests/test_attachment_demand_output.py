@@ -1,23 +1,37 @@
 """Controlled candidate/verification tests; these do not claim real-model quality."""
+
 import json
 from datetime import timedelta
 
 import pytest
 
-from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
-from app.application.delivery.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
-from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
-from app.application.delivery.answer_view_projector_v1 import DeterministicAnswerViewProjectorV1, attachment_compatibility_text
+from app.application.analysis.attachment_full_text_analysis import (
+    AttachmentFullTextAnalysisCoordinator,
+)
+from app.application.delivery.attachment_full_text_delivery import (
+    AttachmentFullTextDeliveryCoordinator,
+)
+from app.application.analysis.attachment_semantic_analysis_strategy import (
+    AttachmentSemanticAnalysisStrategy,
+)
+from app.application.delivery.answer_view_projector_v1 import (
+    DeterministicAnswerViewProjectorV1,
+    attachment_compatibility_text,
+)
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.application.delivery.delivery_incremental_stream_v1 import delivery_chunks
 from app.application.delivery.delivery_planner_v1 import _attachment_finding_groups
 from app.domain.agent_run.analysis_handoff import AnalysisHandoffRequestV2
 from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
 from app.domain.agent_run.attachment_request_coverage import (
-    AttachmentRequestCoverageV1, AttachmentRequirementCoverageV1, request_coverage_units,
+    AttachmentRequestCoverageV1,
+    AttachmentRequirementCoverageV1,
+    request_coverage_units,
 )
 from app.domain.agent_run.attachment_document_template import (
-    ATTACHMENT_OUTPUT_POLICY_VERSION, AttachmentDocumentContentV2, document_content,
+    ATTACHMENT_OUTPUT_POLICY_VERSION,
+    AttachmentDocumentContentV2,
+    document_content,
 )
 from app.domain.agent_run.claims import ClaimScopeV2, EvidenceReferenceV2, VerifiedClaimV2
 from app.tests._evidence_ingress_fixtures import NOW
@@ -45,46 +59,86 @@ REQUESTS = [
 
 def case(query, shape, material=MATERIALS[0], *, reject=False, coverage_missing=False):
     payload = _payload()
-    payload = payload.model_copy(update={"excerpts": (payload.excerpts[0].model_copy(update={
-        "file_name": material[0], "text": material[1], "char_end": len(material[1]),
-    }),)})
+    payload = payload.model_copy(
+        update={
+            "excerpts": (
+                payload.excerpts[0].model_copy(
+                    update={
+                        "file_name": material[0],
+                        "text": material[1],
+                        "char_end": len(material[1]),
+                    }
+                ),
+            )
+        }
+    )
     original = _request(payload=payload)
     directive = original.directive.model_copy(update={"resolved_query": query})
-    request = AnalysisHandoffRequestV2.create(**{
-        **original.model_dump(mode="python"), "directive": directive,
-        "directive_decision": original.directive_decision.model_copy(update={"directive_ref": directive.to_ref()}),
-    })
+    request = AnalysisHandoffRequestV2.create(
+        **{
+            **original.model_dump(mode="python"),
+            "directive": directive,
+            "directive_decision": original.directive_decision.model_copy(
+                update={"directive_ref": directive.to_ref()}
+            ),
+        }
+    )
     eid = request.evidence.items[0].evidence_id
     first, second = material[1].split("。")[:2]
 
     def document(role, slot, body, title="", audience=""):
-        return {"role": role, "evidence_ids": [eid], "document": {
-            "slot": slot, "body": body, "title": title, "audience": audience,
-        }}
+        return {
+            "role": role,
+            "evidence_ids": [eid],
+            "document": {
+                "slot": slot,
+                "body": body,
+                "title": title,
+                "audience": audience,
+            },
+        }
 
     facts = [document("finding", "finding", first + "。")]
     if shape == "parallel":
-        facts = [document("finding", "finding", part + "。") for part in material[1].split("。") if part]
+        facts = [
+            document("finding", "finding", part + "。") for part in material[1].split("。") if part
+        ]
     if shape in {"summary", "diagnosis", "report"}:
         facts.append(document("finding", "finding", second + "。"))
     if shape == "summary":
         facts.append(document("overview", "conclusion", "材料明确了期限及资料条件。"))
     if shape in {"diagnosis", "report"}:
-        facts.append(document("action", "recommendation", "建议提前核对资料是否齐全。", audience="读者"))
+        facts.append(
+            document("action", "recommendation", "建议提前核对资料是否齐全。", audience="读者")
+        )
     if shape == "report":
         facts[0]["document"]["title"] = "范围与期限"
         facts[1]["document"]["title"] = "要求及限制"
     if shape == "table":
-        facts = [{"role": "finding", "evidence_ids": [eid], "record_set": {
-            "title": "要求", "columns": ["项目", "要求"], "rows": [["期限", first], ["条件", second]],
-        }}]
+        facts = [
+            {
+                "role": "finding",
+                "evidence_ids": [eid],
+                "record_set": {
+                    "title": "要求",
+                    "columns": ["项目", "要求"],
+                    "rows": [["期限", first], ["条件", second]],
+                },
+            }
+        ]
     if shape == "dsh":
         facts = [
             document("overview", "conclusion", "材料规定了验收期限和暂停条件。"),
             document("overview", "overview", "本说明涉及采购验收。", title="文件概览"),
-            {"role": "finding", "evidence_ids": [eid], "record_set": {
-                "title": "内容总结", "columns": ["事项", "规定"], "rows": [["期限", first], ["条件", second]],
-            }},
+            {
+                "role": "finding",
+                "evidence_ids": [eid],
+                "record_set": {
+                    "title": "内容总结",
+                    "columns": ["事项", "规定"],
+                    "rows": [["期限", first], ["条件", second]],
+                },
+            },
             document("finding", "finding", second + "。", title="核心发现"),
             document("action", "recommendation", "建议先核对资料是否齐全。", audience="读者"),
         ]
@@ -96,37 +150,60 @@ def case(query, shape, material=MATERIALS[0], *, reject=False, coverage_missing=
             return AttachmentRequestCoverageV1(
                 analysis_input_hash=analysis_input.analysis_input_hash,
                 candidate_set_hash=candidates.candidate_set_hash,
-                items=tuple(AttachmentRequirementCoverageV1(
-                    requirement_id=key, requirement=text,
-                    status="unfulfilled" if coverage_missing else "answered",
-                    explanation="Controlled missing requirement" if coverage_missing else None,
-                    claim_ids=tuple(c.claim_id for c in candidates.claims
-                        if c.verification_mode in {"semantic_entailment", "premise_bound_interpretation"}),
-                ) for key, text in request_coverage_units(analysis_input.directive)),
+                items=tuple(
+                    AttachmentRequirementCoverageV1(
+                        requirement_id=key,
+                        requirement=text,
+                        status="unfulfilled" if coverage_missing else "answered",
+                        explanation="Controlled missing requirement" if coverage_missing else None,
+                        claim_ids=tuple(
+                            c.claim_id
+                            for c in candidates.claims
+                            if c.verification_mode
+                            in {"semantic_entailment", "premise_bound_interpretation"}
+                        ),
+                    )
+                    for key, text in request_coverage_units(analysis_input.directive)
+                ),
             )
 
     analysis = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(completion, document_template_enabled=True),
-        verifier=ClaimVerifierV2(semantic_verifier=CheckedVerifier(reject_step=first + "。" if reject else None)),
+        verifier=ClaimVerifierV2(
+            semantic_verifier=CheckedVerifier(reject_step=first + "。" if reject else None)
+        ),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert query in completion.requests[0].prompt
     if analysis.artifact is None:
         return analysis, None
-    delivered = AttachmentFullTextDeliveryCoordinator(projector=DeterministicAnswerViewProjectorV1(
-        attachment_document_template_enabled=True)).deliver(request.evidence, analysis.artifact,
-        locale="zh-CN", timezone="Asia/Shanghai", observed_at=NOW + timedelta(seconds=4))
+    delivered = AttachmentFullTextDeliveryCoordinator(
+        projector=DeterministicAnswerViewProjectorV1(attachment_document_template_enabled=True)
+    ).deliver(
+        request.evidence,
+        analysis.artifact,
+        locale="zh-CN",
+        timezone="Asia/Shanghai",
+        observed_at=NOW + timedelta(seconds=4),
+    )
     if not reject and not coverage_missing:
-        assert delivered.answer_view is not None, (delivered.reason_codes, analysis.analysis_output.limitations)
+        assert delivered.answer_view is not None, (
+            delivered.reason_codes,
+            analysis.analysis_output.limitations,
+        )
     return analysis, delivered.answer_view
 
 
 @pytest.mark.parametrize("material", MATERIALS)
 @pytest.mark.parametrize("query,shape", REQUESTS)
-def test_user_task_survives_candidate_verification_delivery_stream_and_history(query, shape, material):
+def test_user_task_survives_candidate_verification_delivery_stream_and_history(
+    query, shape, material
+):
     analysis, view = case(query, shape, material)
     assert view is not None, analysis.reason_codes
     assert view.status == "ready"
-    assert any(c.capability_id == ATTACHMENT_OUTPUT_POLICY_VERSION and c.enabled for c in view.capabilities)
+    assert any(
+        c.capability_id == ATTACHMENT_OUTPUT_POLICY_VERSION and c.enabled for c in view.capabilities
+    )
     assert not view.artifacts
     assert all(b.kind not in {"artifact", "actions"} for b in view.blocks)
     text = attachment_compatibility_text(view)
@@ -144,7 +221,9 @@ def test_user_task_survives_candidate_verification_delivery_stream_and_history(q
     chunks = list(delivery_chunks(view, version="delivery-stream.v2"))
     assert chunks[0].payload.capabilities == view.capabilities
     whole = [e.payload.block for e in chunks if e.payload.operation == "block"]
-    assert whole == [b for b in view.blocks if b.kind in {"key_findings", "limitations", "citations", "refusal"}]
+    assert whole == [
+        b for b in view.blocks if b.kind in {"key_findings", "limitations", "citations", "refusal"}
+    ]
 
 
 def test_parallel_attachment_facts_keep_individual_bindings_in_one_list():
@@ -156,13 +235,16 @@ def test_parallel_attachment_facts_keep_individual_bindings_in_one_list():
     assert group.binding.claim_ids == tuple(i.claim_id for i in group.items)
     # Original excerpts also appear in the snapshot as coverage evidence, not findings.
     verified = analysis.artifact.snapshot_result.snapshot.verified_claims
-    assert group.binding.claim_ids == tuple(c.claim_id for c in verified if document_content(c.text))
+    assert group.binding.claim_ids == tuple(
+        c.claim_id for c in verified if document_content(c.text)
+    )
     assert len(verified) > len(group.items)
     assert all(i.citation_ids == group.citation_ids and i.evidence_ids for i in group.items)
     assert "\n".join("- " + v for v in values) in attachment_compatibility_text(view)
     assert type(view).model_validate_json(view.model_dump_json()) == view
     assert group in [
-        e.payload.block for e in delivery_chunks(view, version="delivery-stream.v2")
+        e.payload.block
+        for e in delivery_chunks(view, version="delivery-stream.v2")
         if e.payload.operation == "block"
     ]
 
@@ -177,10 +259,15 @@ def test_numbered_steps_in_attachments_are_not_turned_into_another_list():
 def test_attachment_lists_do_not_bridge_other_sections_scopes_or_sources():
     def fact(index, *, source="a", subject="area", title=""):
         return VerifiedClaimV2(
-            claim_id=f"c{index}", statement_kind="fact",
-            text=AttachmentDocumentContentV2(slot="finding", title=title, body=f"开放时间为{index}点。").claim_text,
+            claim_id=f"c{index}",
+            statement_kind="fact",
+            text=AttachmentDocumentContentV2(
+                slot="finding", title=title, body=f"开放时间为{index}点。"
+            ).claim_text,
             scope=ClaimScopeV2(subject_refs=(subject,)),
-            evidence_refs=(EvidenceReferenceV2(evidence_id=source, evidence_hash="a" * 64, requirement_id="r"),),
+            evidence_refs=(
+                EvidenceReferenceV2(evidence_id=source, evidence_hash="a" * 64, requirement_id="r"),
+            ),
         )
 
     def groups(claims, *, chat=True, exclude=None):

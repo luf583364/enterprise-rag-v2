@@ -16,8 +16,12 @@ from app.application.query_routing.controlled_data_query_service import (
     ControlledDataQueryService,
 )
 from app.application.access.effective_capability_service import AuthorizationContext
-from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
-from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
 from app.application.data_services.lf_analytics_request import select_lf_metric_request
 from app.application.access.resource_authorization_runtime_service import (
     ResourceAuthorizationRuntimeService,
@@ -152,7 +156,8 @@ def test_typed_query_uses_existing_scope_validator_and_primary_without_memory_or
         raise AssertionError("structured query must not reparse natural language")
 
     monkeypatch.setattr(
-        "app.application.query_routing.analysis_directive_service.select_lf_analytics_request", forbidden
+        "app.application.query_routing.analysis_directive_service.select_lf_analytics_request",
+        forbidden,
     )
 
     class Primary:

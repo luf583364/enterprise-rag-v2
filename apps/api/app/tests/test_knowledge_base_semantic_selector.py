@@ -442,17 +442,20 @@ def test_snapshot_pruning_retains_only_a_unique_explicit_routing_term(query, ter
     assert selected == tuple(m for m in matches if m.kb_id in expected)
 
 
-@pytest.mark.parametrize("query,only_grade_source", [
-    ("X70 与 Z99 的透光率", True),
-    ("X70 与 Z99 的透光率以及采购条件", False),
-    ("X70 与 Z99 的透光率和采购", False),
-    ("X70 与 Z99", False),
-    ("X70 与 Z99S 的透光率", False),
-    ("X70、Z99 及 C30 的透光率", False),
-    ("X70 的透光率", False),
-    ("X70 与 Z99 的透光率\n公司简介", False),
-    ("不要比较 X70 与 Z99 的透光率", False),
-])
+@pytest.mark.parametrize(
+    "query,only_grade_source",
+    [
+        ("X70 与 Z99 的透光率", True),
+        ("X70 与 Z99 的透光率以及采购条件", False),
+        ("X70 与 Z99 的透光率和采购", False),
+        ("X70 与 Z99", False),
+        ("X70 与 Z99S 的透光率", False),
+        ("X70、Z99 及 C30 的透光率", False),
+        ("X70 的透光率", False),
+        ("X70 与 Z99 的透光率\n公司简介", False),
+        ("不要比较 X70 与 Z99 的透光率", False),
+    ],
+)
 def test_single_profile_requires_all_exact_grades_and_an_independent_term(query, only_grade_source):
     a = _match("kb-a", score=0.8)
     b = _match("kb-b", score=0.76).model_copy(update={"routing_terms": ("X70", "Z99", "透光率")})
@@ -461,7 +464,9 @@ def test_single_profile_requires_all_exact_grades_and_an_independent_term(query,
         actual = selector.select(
             profile_index_version_ids_by_kb={kb: f"index-{kb}" for kb in kbs},
             expected_profile_version_ids_by_kb={kb: f"profile-{kb}" for kb in kbs},
-            query=query, allowed_kb_ids=kbs, top_k=2,
+            query=query,
+            allowed_kb_ids=kbs,
+            top_k=2,
         )
         assert actual == ((b,) if only_grade_source and len(kbs) == 2 else (a, b))
 

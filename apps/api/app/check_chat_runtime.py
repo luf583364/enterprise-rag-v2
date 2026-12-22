@@ -1,4 +1,5 @@
 """Exercise the enabled chat dependencies without touching a session or model."""
+
 import asyncio
 
 from app.core.config import get_settings

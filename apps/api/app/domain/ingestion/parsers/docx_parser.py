@@ -70,9 +70,14 @@ class DocxParserReal:
                 )
                 if blocks and level is None and _ANSWER_START.match(text):
                     question = blocks[-1]
-                    if question.kind == "paragraph" and (
-                        question.text.endswith(("?", "？")) or _QUESTION_START.match(question.text)
-                    ) and not _ANSWER_START.match(question.text):
+                    if (
+                        question.kind == "paragraph"
+                        and (
+                            question.text.endswith(("?", "？"))
+                            or _QUESTION_START.match(question.text)
+                        )
+                        and not _ANSWER_START.match(question.text)
+                    ):
                         block.heading_path = [*question.heading_path, question.text]
                         question.heading_path = block.heading_path
                 blocks.append(block)

@@ -1,4 +1,5 @@
 """Explicit grouping grain, distinct from the requested calendar date range."""
+
 import re
 
 _GRAINS = {

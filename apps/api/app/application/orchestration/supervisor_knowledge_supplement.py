@@ -37,7 +37,10 @@ def build_knowledge_supplement_action(
     if len(feedbacks) != 1 or len(gaps) != 1:
         raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_GAP_NOT_UNIQUE")
     action = KnowledgeSupplementRequestV1.from_material(
-        feedbacks[0], gaps[0], material, compilation,
+        feedbacks[0],
+        gaps[0],
+        material,
+        compilation,
     )
     saved = state.get("knowledge_supplement_action")
     if saved is not None and saved != action.model_dump(mode="json"):
@@ -55,8 +58,7 @@ class SupervisorKnowledgeSupplement:
             self.original.check()
             state = self.original.store.read(self.original.run_id)
         self.original.store.require_live(state)
-        if (state.get("attempt", 0) != self.attempt
-                or state["status"] in {"completed", "failed"}):
+        if state.get("attempt", 0) != self.attempt or state["status"] in {"completed", "failed"}:
             raise ExecutionScopeViolation("AGENT_ATTEMPT_CHANGED")
 
     def _entry(self, saved):
@@ -80,10 +82,13 @@ class SupervisorKnowledgeSupplement:
         if entry is None:
             return resumed
         return replace(
-            resumed, supplement_result=GoalToolResultV1.model_validate(entry["result"]),
+            resumed,
+            supplement_result=GoalToolResultV1.model_validate(entry["result"]),
             supplement_membership_receipt=(
                 GoalMembershipReceiptV1.model_validate(entry["membership_receipt"])
-                if entry.get("membership_receipt") is not None else None),
+                if entry.get("membership_receipt") is not None
+                else None
+            ),
         )
 
     async def select_ready(self, context, ready, completed):
@@ -103,7 +108,8 @@ class SupervisorKnowledgeSupplement:
             if self._entry(saved) is not None:
                 raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_ALREADY_ATTEMPTED")
             saved.setdefault("supplements", {})[self.action.feedback.goal_id] = {
-                "action": self.action.model_dump(mode="json"), "in_flight": True,
+                "action": self.action.model_dump(mode="json"),
+                "in_flight": True,
             }
 
         self.original.store.change(self.original.run_id, reserve)
@@ -126,7 +132,8 @@ class SupervisorKnowledgeSupplement:
             if entry is None or not entry["in_flight"]:
                 raise ExecutionScopeViolation("KNOWLEDGE_SUPPLEMENT_NOT_DISPATCHED")
             entry.update(
-                in_flight=False, result=result.model_dump(mode="json"),
+                in_flight=False,
+                result=result.model_dump(mode="json"),
                 membership_receipt=receipt.model_dump(mode="json") if receipt else None,
             )
             saved["used_calls"] = budget.total_calls

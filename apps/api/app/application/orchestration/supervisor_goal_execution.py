@@ -44,8 +44,10 @@ class SupervisorGoalExecution:
         saved = state.get("supervisor_goal_execution")
         if saved is None or saved.get("schema_version") != "supervisor-goal-execution.v1":
             raise ValueError("SUPERVISOR_EXECUTION_VERSION_UNSUPPORTED")
-        if (saved["compilation_hash"] != context.compilation.content_hash
-                or saved["grant_hash"] != context.grant.grant_hash):
+        if (
+            saved["compilation_hash"] != context.compilation.content_hash
+            or saved["grant_hash"] != context.grant.grant_hash
+        ):
             raise ExecutionScopeViolation("SUPERVISOR_EXECUTION_BINDING_CHANGED")
         return saved
 
@@ -53,16 +55,24 @@ class SupervisorGoalExecution:
         self.check()
         state = self._require_attempt_live()
         if state.get("supervisor_goal_execution") is None:
+
             def initialize(current):
                 self._require_attempt_live(current)
                 current["supervisor_goal_execution"] = {
                     "schema_version": "supervisor-goal-execution.v1",
                     "compilation_hash": context.compilation.content_hash,
-                    "grant_hash": context.grant.grant_hash, "started_at": at.isoformat(),
-                    "results": {}, "membership_receipts": {}, "in_flight": [],
-                    "in_flight_goals": {}, "dispatch_batches": 0,
-                    "used_calls": 0, "calls_by_tool": {}, "reuse_count": 0,
+                    "grant_hash": context.grant.grant_hash,
+                    "started_at": at.isoformat(),
+                    "results": {},
+                    "membership_receipts": {},
+                    "in_flight": [],
+                    "in_flight_goals": {},
+                    "dispatch_batches": 0,
+                    "used_calls": 0,
+                    "calls_by_tool": {},
+                    "reuse_count": 0,
                 }
+
             self.store.change(self.run_id, initialize)
             return None
         saved = self._checkpoint(state, context)
@@ -76,8 +86,9 @@ class SupervisorGoalExecution:
             if result.status in {"ok", "empty"}:
                 if result.capability_id not in {SALES_DETAIL, SHIPMENT_DETAIL, "knowledge_search"}:
                     raise ExecutionScopeViolation("SUPERVISOR_RESULT_READMISSION_REQUIRED")
-                if (not result.source_versions
-                        or result.source_versions != source_versions.get(result.goal_id)):
+                if not result.source_versions or result.source_versions != source_versions.get(
+                    result.goal_id
+                ):
                     raise ExecutionScopeViolation("SUPERVISOR_RESULT_SOURCE_CHANGED")
                 if result.capability_id == "knowledge_search" and result.status == "ok":
                     raw_receipt = saved.get("membership_receipts", {}).get(result.node_id)
@@ -87,10 +98,13 @@ class SupervisorGoalExecution:
             results.append(result)
         started = datetime.fromisoformat(saved["started_at"])
         calls = saved["calls_by_tool"]
-        if (started.utcoffset() != at.utcoffset() or started > at
-                or saved["used_calls"] != sum(calls.values())
-                or not set(calls) <= {node.tool_name for node in context.compilation.plan.nodes}
-                or saved["used_calls"] < sum(result.status in {"ok", "empty"} for result in results)):
+        if (
+            started.utcoffset() != at.utcoffset()
+            or started > at
+            or saved["used_calls"] != sum(calls.values())
+            or not set(calls) <= {node.tool_name for node in context.compilation.plan.nodes}
+            or saved["used_calls"] < sum(result.status in {"ok", "empty"} for result in results)
+        ):
             raise ValueError("SUPERVISOR_EXECUTION_BUDGET_CHANGED")
         return GoalExecutionResume(tuple(results), calls, started, receipts)
 
@@ -99,12 +113,17 @@ class SupervisorGoalExecution:
         goals = {goal.goal_id: goal for goal in context.route.goals}
         scopes = {scope.node_id: scope for scope in context.compilation.node_scopes}
         self._completed = tuple(self._result_projection(result) for result in completed)
-        self._ready = tuple({
-            "goal_id": scopes[node.node_id].goal_id,
-            "goal_type": goals[scopes[node.node_id].goal_id].goal_type,
-            "specialist": _SPECIALISTS.get(goals[scopes[node.node_id].goal_id].goal_type, "registered-capability"),
-            "depends_on_goal_ids": [scopes[parent].goal_id for parent in node.depends_on],
-        } for node in ready)
+        self._ready = tuple(
+            {
+                "goal_id": scopes[node.node_id].goal_id,
+                "goal_type": goals[scopes[node.node_id].goal_id].goal_type,
+                "specialist": _SPECIALISTS.get(
+                    goals[scopes[node.node_id].goal_id].goal_type, "registered-capability"
+                ),
+                "depends_on_goal_ids": [scopes[parent].goal_id for parent in node.depends_on],
+            }
+            for node in ready
+        )
         self._selection = asyncio.get_running_loop().create_future()
         self._changed.set()
         return await self._selection
@@ -147,18 +166,25 @@ class SupervisorGoalExecution:
                     saved.setdefault("membership_receipts", {})[result.node_id] = (
                         membership_receipts[result.node_id].model_dump(mode="json")
                     )
-                if result.status in {"ok", "empty"} and result.capability_id in {SALES_DETAIL, SHIPMENT_DETAIL}:
+                if result.status in {"ok", "empty"} and result.capability_id in {
+                    SALES_DETAIL,
+                    SHIPMENT_DETAIL,
+                }:
                     versions = result.source_versions
-                    if (versions.get("rule") != result.capability_id or not versions.get("definition")
-                            or not versions.get("revision")):
+                    if (
+                        versions.get("rule") != result.capability_id
+                        or not versions.get("definition")
+                        or not versions.get("revision")
+                    ):
                         raise ValueError("SUPERVISOR_RULE_PROOF_MISSING")
                     bindings = state.setdefault("supervisor_lf_bindings", {})
                     prior = bindings.get(result.capability_id)
                     if prior is not None and prior != versions:
                         raise ExecutionScopeViolation("SUPERVISOR_RESULT_SOURCE_CHANGED")
                     bindings[result.capability_id] = dict(versions)
-            saved["in_flight"] = [identity for identity in saved["in_flight"]
-                                  if identity not in saved["results"]]
+            saved["in_flight"] = [
+                identity for identity in saved["in_flight"] if identity not in saved["results"]
+            ]
             saved["in_flight_goals"] = {
                 node_id: goal_id
                 for node_id, goal_id in saved.get("in_flight_goals", {}).items()
@@ -172,27 +198,38 @@ class SupervisorGoalExecution:
             nodes = {node.node_id: node for node in context.compilation.plan.nodes}
             for result in results:
                 node = nodes[result.node_id]
-                if (node.capability_id in TRACE_QUERIES and result.capability_id == node.capability_id
-                        and result.request_id == context.grant.request_id
-                        and result.actor_id == context.grant.actor_id and result.release_id == context.grant.release_id
-                        and result.parent_grant_hash == context.grant.grant_hash):
+                if (
+                    node.capability_id in TRACE_QUERIES
+                    and result.capability_id == node.capability_id
+                    and result.request_id == context.grant.request_id
+                    and result.actor_id == context.grant.actor_id
+                    and result.release_id == context.grant.release_id
+                    and result.parent_grant_hash == context.grant.grant_hash
+                ):
                     self.on_activity(query_activity(self.run_id, self.attempt, node, result))
         self._completed = tuple(self._result_projection(result) for result in results)
 
     @staticmethod
     def _result_projection(result):
-        return {"goal_id": result.goal_id, "status": result.status,
-                "result_ref": result.content_hash, "error_code": result.error_code}
+        return {
+            "goal_id": result.goal_id,
+            "status": result.status,
+            "result_ref": result.content_hash,
+            "error_code": result.error_code,
+        }
 
     def observation(self, *, reused=()):
         saved = self.store.read(self.run_id).get("supervisor_goal_execution", {})
         return {
-            "status": "goals_ready", "verified": False,
-            "ready_goals": list(self._ready), "completed": list(self._completed),
-            "reused": list(reused), "used_calls": saved.get("used_calls", 0),
+            "status": "goals_ready",
+            "verified": False,
+            "ready_goals": list(self._ready),
+            "completed": list(self._completed),
+            "reused": list(reused),
+            "used_calls": saved.get("used_calls", 0),
             "next_action": "Select goal_ids only from ready_goals using execute_plan_goals. "
-                "Results are execution receipts, not verified answers. Keep every original requirement. "
-                "An empty ready set or a tool success does not authorize final delivery.",
+            "Results are execution receipts, not verified answers. Keep every original requirement. "
+            "An empty ready set or a tool success does not authorize final delivery.",
         }
 
     async def advance(self, goal_ids, invoke):
@@ -218,15 +255,21 @@ class SupervisorGoalExecution:
         completed = {item["goal_id"]: item for item in self._completed}
         requested = set(goal_ids)
         if requested <= completed.keys():
+
             def retain_reuse(state):
                 self._require_attempt_live(state)
                 state["supervisor_goal_execution"].update(
-                    reuse_count=state["supervisor_goal_execution"]["reuse_count"] + 1)
+                    reuse_count=state["supervisor_goal_execution"]["reuse_count"] + 1
+                )
+
             self.store.change(self.run_id, retain_reuse)
             return self.observation(reused=tuple(completed[identity] for identity in goal_ids))
         if not requested <= ready:
-            return {**self.observation(), "status": "invalid_parameters",
-                    "reason_code": "GOAL_CONTROL_SELECTION_NOT_READY"}
+            return {
+                **self.observation(),
+                "status": "invalid_parameters",
+                "reason_code": "GOAL_CONTROL_SELECTION_NOT_READY",
+            }
         self._changed.clear()
         self._ready = ()
         self._selection.set_result(tuple(goal_ids))

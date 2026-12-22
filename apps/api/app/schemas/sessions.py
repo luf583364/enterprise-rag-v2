@@ -11,7 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
-from app.domain.network_policy.contracts import NetworkAvailabilityV1, NetworkPreferenceV1, SessionNetworkBindingV1
+from app.domain.network_policy.contracts import (
+    NetworkAvailabilityV1,
+    NetworkPreferenceV1,
+    SessionNetworkBindingV1,
+)
 from app.schemas.events import AgentFilesEvent, OfficeSkillRunEventV1
 from app.domain.agent_run.task_progress_v2 import ExecutionTaskProgressV2
 from app.domain.agent_run.supervisor_progress import (
@@ -141,7 +145,9 @@ class MessageDTO(BaseModel):
     session_id: str
     role: Literal["user", "assistant"]
     content: str
-    citations: list[dict[str, Any]] | None = None  # Preserve canonical legacy or versioned citation objects.
+    citations: list[dict[str, Any]] | None = (
+        None  # Preserve canonical legacy or versioned citation objects.
+    )
     structured_result: MessageStructuredResultDTO | None = None
     request_id: str | None = None  # joins a message to its observability trace
     ordinal: int | None = None

@@ -20,7 +20,9 @@ class UnsupportedDocument(ValueError):
 
 
 class ParserRouter:
-    def __init__(self, parsers: list[DocumentParser] | None = None, *, allow_csv: bool = False) -> None:
+    def __init__(
+        self, parsers: list[DocumentParser] | None = None, *, allow_csv: bool = False
+    ) -> None:
         # Text-first default parsers only. Structured/OCR PDF parsers are future
         # opt-in paths until their parse() implementations exist.
         self._parsers = (

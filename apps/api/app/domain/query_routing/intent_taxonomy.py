@@ -27,13 +27,17 @@ def document_point_difference(query: str) -> str | None:
         r"(?:比|较)(?:前者|第一份)(?:高|低|相差|增加|减少|上升|下降)(?:了)?多少(?:个)?百分点[？?。]?",
         re.sub(r"[ \t]+", "", query.strip()),
     )
-    if not match or re.search(r"全文|综合|总结|不要|不必|无需|最新|现行|目前|当前|预测|分别", query):
+    if not match or re.search(
+        r"全文|综合|总结|不要|不必|无需|最新|现行|目前|当前|预测|分别", query
+    ):
         return None
     return match["metric"]
 
 
 def historical_market_lookup(
-    query: str, *, reference_year: int | None = None,
+    query: str,
+    *,
+    reference_year: int | None = None,
 ) -> tuple[str, int, int, tuple[str, str]] | None:
     """Read the reported change for two markets in one completed annual report."""
     match = re.fullmatch(
@@ -46,17 +50,23 @@ def historical_market_lookup(
     if not match:
         return None
     year, base = int(match["year"]), int(match["base"])
-    if year >= (reference_year if reference_year is not None else datetime.now(UTC).year) or base != year - 1:
+    if (
+        year >= (reference_year if reference_year is not None else datetime.now(UTC).year)
+        or base != year - 1
+    ):
         return None
     markets = (match["first"], match["second"])
     if markets[0] == markets[1] or any(re.search(r"和|与|及|市场|报告", name) for name in markets):
         return None
-    if any(re.search(
-        r"最新|现在|当前|目前|近期|最近|截至|截止|今年|去年|前年|明年|本年|上年|未来|"
-        r"预测|预计|预估|趋势|展望|计划|目标|有效|现行|统计|同期|同比|环比|季度|半年|"
-        r"月|日|周|以来|之前|之后|累计|除外|仅限|不含|不要|忽略|剔除|限定|仅看|另查",
-        value,
-    ) for value in (match["title"], *markets)):
+    if any(
+        re.search(
+            r"最新|现在|当前|目前|近期|最近|截至|截止|今年|去年|前年|明年|本年|上年|未来|"
+            r"预测|预计|预估|趋势|展望|计划|目标|有效|现行|统计|同期|同比|环比|季度|半年|"
+            r"月|日|周|以来|之前|之后|累计|除外|仅限|不含|不要|忽略|剔除|限定|仅看|另查",
+            value,
+        )
+        for value in (match["title"], *markets)
+    ):
         return None
     return match["title"], year, base, markets
 
@@ -88,7 +98,9 @@ def document_field_request(query: str) -> DocumentFieldRequest | None:
         match["fields"],
     ):
         return None
-    return DocumentFieldRequest("measurement" if match["measurement"] else "fields", match["fields"])
+    return DocumentFieldRequest(
+        "measurement" if match["measurement"] else "fields", match["fields"]
+    )
 
 
 def document_field_lookup(query: str) -> Literal["fields", "measurement"] | None:
@@ -97,10 +109,14 @@ def document_field_lookup(query: str) -> Literal["fields", "measurement"] | None
 
 
 def bound_point_difference(goal) -> str | None:
-    if (goal.goal_type == "knowledge.question_answer" and goal.output_intent == "answer"
-            and goal.document_answer_purpose == "document_content"
-            and len(goal.subjects) == 2 and not goal.depends_on_goal_ids
-            and all(NAMED_FILE_REFERENCE_RE.fullmatch(f"《{s.display_label}》") for s in goal.subjects)):
+    if (
+        goal.goal_type == "knowledge.question_answer"
+        and goal.output_intent == "answer"
+        and goal.document_answer_purpose == "document_content"
+        and len(goal.subjects) == 2
+        and not goal.depends_on_goal_ids
+        and all(NAMED_FILE_REFERENCE_RE.fullmatch(f"《{s.display_label}》") for s in goal.subjects)
+    ):
         return document_point_difference(goal.standalone_query)
     return None
 
@@ -161,6 +177,7 @@ QUERY_SOURCE_BOUNDARY_RULES = (
     "此分类不授予资料访问权限，也不改变用户明确选择的资源范围。\n"
 )
 
+
 def requests_requirement_explanation(query: str) -> bool:
     """Recognize an explicit explain-only control request, outside quoted material."""
     text = re.sub(r'“[^”]*”|‘[^’]*’|「[^」]*」|"[^"\n]*"|`[^`]*`', "", query)
@@ -171,8 +188,13 @@ def requests_requirement_explanation(query: str) -> bool:
     if hold and not re.search(r"查询|检索|执行|查找|只查|读取|导出|生成", hold[1]):
         return True
     # An export prohibition alone does not prohibit reading/querying facts.
-    prohibition = re.search(r"(?:先|暂时)?(?:不要|别|无需|不必)(?:查询|检索|执行|查找|读取|读文件)", text)
-    explanation = re.search(r"(?:只|仅)(?:告诉我|解释|复述|说明)[^。！？\n]{0,60}(?:需求|理解|怎样|如何|怎么|方案|步骤|流程|方法|思路)", text)
+    prohibition = re.search(
+        r"(?:先|暂时)?(?:不要|别|无需|不必)(?:查询|检索|执行|查找|读取|读文件)", text
+    )
+    explanation = re.search(
+        r"(?:只|仅)(?:告诉我|解释|复述|说明)[^。！？\n]{0,60}(?:需求|理解|怎样|如何|怎么|方案|步骤|流程|方法|思路)",
+        text,
+    )
     affirmative = re.search(r"(?:请直接|现在就|只查|继续查询|同时(?:查询|检索|读取|执行))", text)
     return bool(prohibition and explanation and not affirmative)
 

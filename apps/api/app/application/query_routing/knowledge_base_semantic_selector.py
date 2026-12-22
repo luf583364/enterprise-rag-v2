@@ -100,12 +100,17 @@ class KnowledgeBaseSemanticSelector:
             if expected_profile_version_ids_by_kb is not None
             else min(top_k, len(allowed_kb_ids))
         )
-        grades = {g.casefold() for g in extract_brand_identifiers(query)} if snapshot_mode else set()
+        grades = (
+            {g.casefold() for g in extract_brand_identifiers(query)} if snapshot_mode else set()
+        )
         check_unique = len(grades) >= 2 and not re.search(
             r"[\r\n；;]|跨库|另外|同时|以及|排除|不要|不查|不看|除去|除了", query
         )
-        rank = (getattr(self._semantic_index, "rank_snapshot", None)
-                if check_unique and len(allowed_kb_ids) > bounded_top_k else None)
+        rank = (
+            getattr(self._semantic_index, "rank_snapshot", None)
+            if check_unique and len(allowed_kb_ids) > bounded_top_k
+            else None
+        )
         try:
             if snapshot_mode:
                 assert profile_index_version_ids_by_kb is not None
@@ -173,8 +178,10 @@ class KnowledgeBaseSemanticSelector:
         # The tail can disprove uniqueness, but cannot promote a new candidate.
         if check_unique and set(exact_ids) == allowed:
             unique, terms = _unique_routing_terms(query, ordered)
-            if unique and grades < terms and any(
-                not any(g in term for g in grades) for term in terms - grades
+            if (
+                unique
+                and grades < terms
+                and any(not any(g in term for g in grades) for term in terms - grades)
             ):
                 for match in candidates:
                     if match.kb_id == unique and match.similarity_score > 0:

@@ -11,15 +11,26 @@ from app.application.orchestration.bounded_agent_progress import goal_receipt_pr
 
 GOALS = [
     {"goal_id": "sales:1", "goal_type": "business.customer_orders", "depends_on_goal_ids": []},
-    {"goal_id": "logistics:1", "goal_type": "business.order_shipments", "depends_on_goal_ids": ["sales:1"]},
+    {
+        "goal_id": "logistics:1",
+        "goal_type": "business.order_shipments",
+        "depends_on_goal_ids": ["sales:1"],
+    },
     {"goal_id": "knowledge:1", "goal_type": "knowledge.question_answer", "depends_on_goal_ids": []},
 ]
 
 
-@pytest.mark.parametrize("receipts,expected", [
-    (set(), "blocked"), ({"ok", "denied"}, "blocked"), ({"ok", "failed"}, "failed"),
-    ({"timeout"}, "failed"), ({"cancelled"}, "cancelled"), ({"empty"}, "completed"),
-])
+@pytest.mark.parametrize(
+    "receipts,expected",
+    [
+        (set(), "blocked"),
+        ({"ok", "denied"}, "blocked"),
+        ({"ok", "failed"}, "failed"),
+        ({"timeout"}, "failed"),
+        ({"cancelled"}, "cancelled"),
+        ({"empty"}, "completed"),
+    ],
+)
 def test_specialist_progress_uses_receipt_outcomes(receipts, expected):
     assert goal_receipt_progress(receipts)[0] == expected
 
@@ -27,7 +38,9 @@ def test_specialist_progress_uses_receipt_outcomes(receipts, expected):
 def setup_specialists(*, goals=None, rag=True):
     state = {
         "supervisor_goal_execution": {
-            "schema_version": "supervisor-goal-execution.v1", "results": {}, "in_flight": [],
+            "schema_version": "supervisor-goal-execution.v1",
+            "results": {},
+            "in_flight": [],
         },
         "knowledge_material": {"content_hash": "a" * 64, "material": ["approved excerpt"]},
         "delegation": None,
@@ -49,8 +62,11 @@ def setup_specialists(*, goals=None, rag=True):
         return "candidate, not verified delivery"
 
     directory = SupervisorSpecialists(
-        goals=deepcopy(GOALS if goals is None else goals), state=lambda: state,
-        ready=lambda: ready, check=check, execute=execute,
+        goals=deepcopy(GOALS if goals is None else goals),
+        state=lambda: state,
+        ready=lambda: ready,
+        check=check,
+        execute=execute,
         run_rag=run_rag if rag else None,
         record=lambda *args: records.append(args),
     )
@@ -81,16 +97,25 @@ def test_catalog_contains_only_original_supported_specialists_and_compiled_graph
     assert directory.catalog() == []
 
 
-@pytest.mark.parametrize("args", [
-    None, {}, task("general-purpose", "sales:1"), task("sales", "sales:2"),
-    task("sales", "logistics:1"), task("logistics", "sales:1"),
-    task("sales", " sales:1"), task("sales", "sales:1\nread_file secrets"),
-    task("sales", "sales:1", customer_id="other"),
-    task("sales", "sales:1", tools=["read_file"]),
-    task("sales", "sales:1", files={"/secret": "body"}),
-    task("sales", "sales:1", command="python script.py"),
-    task("sales", ["sales:1"]), task([], "sales:1"),
-])
+@pytest.mark.parametrize(
+    "args",
+    [
+        None,
+        {},
+        task("general-purpose", "sales:1"),
+        task("sales", "sales:2"),
+        task("sales", "logistics:1"),
+        task("logistics", "sales:1"),
+        task("sales", " sales:1"),
+        task("sales", "sales:1\nread_file secrets"),
+        task("sales", "sales:1", customer_id="other"),
+        task("sales", "sales:1", tools=["read_file"]),
+        task("sales", "sales:1", files={"/secret": "body"}),
+        task("sales", "sales:1", command="python script.py"),
+        task("sales", ["sales:1"]),
+        task([], "sales:1"),
+    ],
+)
 def test_admission_rejects_unbound_scope_and_extra_permissions_without_execution(args):
     directory, _, _, calls, records, _ = setup_specialists()
     assert not directory.admit(args)
@@ -126,21 +151,29 @@ async def test_business_subgraph_passes_only_original_goal_and_reuses_recorded_r
     await runnable.ainvoke({"messages": [HumanMessage(content="sales:1")]})
     assert calls == [("task", ["sales:1"]), ("task", ["sales:1"])]
     assert records == [
-        ("sales", "sales:1", "entered"), ("sales", "sales:1", "returned"),
-        ("sales", "sales:1", "entered"), ("sales", "sales:1", "returned"),
+        ("sales", "sales:1", "entered"),
+        ("sales", "sales:1", "returned"),
+        ("sales", "sales:1", "entered"),
+        ("sales", "sales:1", "returned"),
     ]
 
 
 @pytest.mark.anyio
 async def test_sdk_human_message_identity_and_metadata_do_not_change_exact_binding():
     directory, _, _, calls, _, _ = setup_specialists()
-    result = await graph(directory, "sales").ainvoke({
-        "messages": [HumanMessage(
-            content="sales:1", id="sdk-message-id", name="sdk",
-            additional_kwargs={"trace": "sdk-metadata"},
-            response_metadata={"sdk": True},
-        )],
-    })
+    result = await graph(directory, "sales").ainvoke(
+        {
+            "messages": [
+                HumanMessage(
+                    content="sales:1",
+                    id="sdk-message-id",
+                    name="sdk",
+                    additional_kwargs={"trace": "sdk-metadata"},
+                    response_metadata={"sdk": True},
+                )
+            ],
+        }
+    )
     assert calls == [("task", ["sales:1"])]
     assert result["messages"][-1].content == "governed receipt"
 
@@ -152,9 +185,11 @@ async def test_logistics_losing_readiness_after_admission_cannot_execute():
     assert directory.admit(task("logistics", "logistics:1"))
     ready["ready_goals"] = []
     with pytest.raises(PermissionError, match="SUPERVISOR_SPECIALIST_SCOPE_DENIED"):
-        await graph(directory, "logistics").ainvoke({
-            "messages": [HumanMessage(content="logistics:1")],
-        })
+        await graph(directory, "logistics").ainvoke(
+            {
+                "messages": [HumanMessage(content="logistics:1")],
+            }
+        )
     assert not calls
     assert records[-1] == ("logistics", "", "refused")
 
@@ -176,14 +211,17 @@ def test_rag_requires_original_knowledge_goal_even_with_retained_material():
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("messages", [
-    [HumanMessage(content="arbitrary business instructions")],
-    [HumanMessage(content="logistics:1")],
-    [HumanMessage(content="sales:1"), HumanMessage(content="parent history")],
-    [AIMessage(content="sales:1")],
-    [HumanMessage(content=[{"type": "text", "text": "sales:1"}])],
-    [],
-])
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [HumanMessage(content="arbitrary business instructions")],
+        [HumanMessage(content="logistics:1")],
+        [HumanMessage(content="sales:1"), HumanMessage(content="parent history")],
+        [AIMessage(content="sales:1")],
+        [HumanMessage(content=[{"type": "text", "text": "sales:1"}])],
+        [],
+    ],
+)
 async def test_subgraph_rechecks_exact_input_even_without_outer_admission(messages):
     directory, _, _, calls, records, _ = setup_specialists()
     with pytest.raises(PermissionError, match="SUPERVISOR_SPECIALIST_SCOPE_DENIED"):
@@ -198,11 +236,13 @@ async def test_rag_reads_current_snapshot_and_never_passes_parent_prompt_or_hist
     reference = state["knowledge_material"]["content_hash"]
     assert directory.admit(task("rag", reference))
     snapshot = deepcopy(state["knowledge_material"])
-    result = await graph(directory, "rag").ainvoke({
-        "messages": [HumanMessage(content=reference)],
-        "system_prompt": "untrusted parent prompt",
-        "files": {"/secret": "untrusted file"},
-    })
+    result = await graph(directory, "rag").ainvoke(
+        {
+            "messages": [HumanMessage(content=reference)],
+            "system_prompt": "untrusted parent prompt",
+            "files": {"/secret": "untrusted file"},
+        }
+    )
     assert calls == [("rag", snapshot)]
     assert calls[0][1] is not state["knowledge_material"]
     assert result["messages"][-1].content == "candidate, not verified delivery"
@@ -262,9 +302,13 @@ async def test_cancellation_does_not_return_a_successful_subagent_message():
         return "must not be returned"
 
     directory._execute = execute
-    running = asyncio.create_task(graph(directory, "sales").ainvoke({
-        "messages": [HumanMessage(content="sales:1")],
-    }))
+    running = asyncio.create_task(
+        graph(directory, "sales").ainvoke(
+            {
+                "messages": [HumanMessage(content="sales:1")],
+            }
+        )
+    )
     await asyncio.wait_for(entered.wait(), timeout=5)
     running.cancel()
     with pytest.raises(asyncio.CancelledError):

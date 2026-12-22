@@ -132,9 +132,13 @@ class GlmOcrEngine:
                 payload,
                 self._timeout_seconds,
             )
-            recognized.extend(_normalize_response(
-                response, requested_start_page=page_number, source_image=provider_input,
-            ))
+            recognized.extend(
+                _normalize_response(
+                    response,
+                    requested_start_page=page_number,
+                    source_image=provider_input,
+                )
+            )
 
         by_page: dict[int, OcrPage] = {}
         for page in recognized:
@@ -328,20 +332,30 @@ def _normalize_response(
                     matrix, merged = _html_table_to_matrix(content)
                 except GlmOcrError as exc:
                     recovered = _recover_extra_empty_cells(
-                        content, element, source_image if page_count == 1 else None,
+                        content,
+                        element,
+                        source_image if page_count == 1 else None,
                     )
                     if recovered is None:
-                        _logger.warning("OCR_TABLE_GRID_INCONSISTENT page=%s table_index=%s",
-                                        base_page + offset, element_index)
+                        _logger.warning(
+                            "OCR_TABLE_GRID_INCONSISTENT page=%s table_index=%s",
+                            base_page + offset,
+                            element_index,
+                        )
                         raise NeedsOcrError(
                             "NEEDS_OCR: OCR_TABLE_GRID_INCONSISTENT，表格列结构未确认，请核对原页",
                             pages={base_page + offset},
                         ) from exc
                     matrix, merged, repaired_rows = recovered
-                    _logger.info("ocr_table_empty_cells_realigned", extra={
-                        "page": base_page + offset, "table_index": element_index,
-                        "repaired_rows": repaired_rows, "method": "source_ruled_grid",
-                    })
+                    _logger.info(
+                        "ocr_table_empty_cells_realigned",
+                        extra={
+                            "page": base_page + offset,
+                            "table_index": element_index,
+                            "repaired_rows": repaired_rows,
+                            "method": "source_ruled_grid",
+                        },
+                    )
                 if matrix:
                     structured_html.append(content)
                     tables.append(
@@ -376,8 +390,12 @@ def _adjacent_table_caption(elements: list[dict[str, Any]], index: int) -> str |
     if index == 0:
         return None
     previous, table = elements[index - 1], elements[index]
-    label = str(previous.get("native_label") or previous.get("label") or previous.get("type") or "").lower()
-    text = unescape(re.sub(r"<[^>]*>", " ", str(previous.get("content") or previous.get("text") or "")))
+    label = str(
+        previous.get("native_label") or previous.get("label") or previous.get("type") or ""
+    ).lower()
+    text = unescape(
+        re.sub(r"<[^>]*>", " ", str(previous.get("content") or previous.get("text") or ""))
+    )
     text = " ".join(text.split()).strip("#* ")
     if not text or label not in {"table_caption", "table_title", "figure_title", "figure_caption"}:
         return None
@@ -388,9 +406,12 @@ def _adjacent_table_caption(elements: list[dict[str, Any]], index: int) -> str |
     boxes = [previous.get("bbox_2d"), table.get("bbox_2d")]
     if boxes == [None, None]:
         return text if explicit else None
-    if not all(isinstance(box, list) and len(box) == 4 and all(
-        isinstance(v, (int, float)) and math.isfinite(v) for v in box
-    ) for box in boxes):
+    if not all(
+        isinstance(box, list)
+        and len(box) == 4
+        and all(isinstance(v, (int, float)) and math.isfinite(v) for v in box)
+        for box in boxes
+    ):
         return None
     a, b = boxes
     if a[2] <= a[0] or a[3] <= a[1] or b[2] <= b[0] or b[3] <= b[1]:
@@ -485,9 +506,13 @@ def _positive_int(value: str | None) -> int:
 
 
 def _recover_extra_empty_cells(
-    html: str, element: dict[str, Any], source_image: str | None,
+    html: str,
+    element: dict[str, Any],
+    source_image: str | None,
 ) -> tuple[list[list[str]], list[MergedRange], list[int]] | None:
-    if not isinstance(source_image, str) or not source_image.startswith(("data:image/png;base64,", "data:image/jpeg;base64,")):
+    if not isinstance(source_image, str) or not source_image.startswith(
+        ("data:image/png;base64,", "data:image/jpeg;base64,")
+    ):
         return None
     parser = _TableParser()
     parser.feed(html)
@@ -497,10 +522,13 @@ def _recover_extra_empty_cells(
     header_count = max(span for _, span, _ in parser.rows[0])
     body = parser.rows[header_count:]
     # Only surplus empty cells are recoverable; missing text and body merges are not.
-    if (not body or any(len(row) < columns for row in body)
-            or sum(len(row) == columns for row in body) < 2
-            or not any(len(row) > columns for row in body)
-            or any(rs != 1 or cs != 1 for row in body for _, rs, cs in row)):
+    if (
+        not body
+        or any(len(row) < columns for row in body)
+        or sum(len(row) == columns for row in body) < 2
+        or not any(len(row) > columns for row in body)
+        or any(rs != 1 or cs != 1 for row in body for _, rs, cs in row)
+    ):
         return None
     size = (element.get("width"), element.get("height"))
     if not all(type(v) is int and v > 0 for v in size):
@@ -515,7 +543,11 @@ def _recover_extra_empty_cells(
     from app.infrastructure.ocr.ruled_table_alignment import ruled_body_occupancy
 
     occupied = ruled_body_occupancy(
-        image, image_size=size, box=box, columns=columns, body_rows=len(body),
+        image,
+        image_size=size,
+        box=box,
+        columns=columns,
+        body_rows=len(body),
     )
     if occupied is None:
         return None
@@ -543,10 +575,18 @@ def _recover_extra_empty_cells(
         values = iter(text for text, _, _ in row if text.strip())
         repaired.append([(next(values) if flag else "", 1, 1) for flag in flags])
         repaired_rows.append(row_index)
-    rebuilt = "<table>" + "".join(
-        "<tr>" + "".join(f'<td rowspan="{rs}" colspan="{cs}">{escape(text)}</td>'
-                           for text, rs, cs in row) + "</tr>" for row in repaired
-    ) + "</table>"
+    rebuilt = (
+        "<table>"
+        + "".join(
+            "<tr>"
+            + "".join(
+                f'<td rowspan="{rs}" colspan="{cs}">{escape(text)}</td>' for text, rs, cs in row
+            )
+            + "</tr>"
+            for row in repaired
+        )
+        + "</table>"
+    )
     try:
         matrix, merged = _html_table_to_matrix(rebuilt)
     except GlmOcrError:
@@ -593,8 +633,7 @@ def _html_table_to_matrix(html: str) -> tuple[list[list[str]], list[MergedRange]
     max_col = max((column for _, column in occupied), default=-1)
     # Missing cells are not empty cells. Padding a ragged OCR row invents alignment.
     if len(grid) != len(parser.rows) or any(
-        (row, column) not in occupied
-        for row in range(len(grid)) for column in range(max_col + 1)
+        (row, column) not in occupied for row in range(len(grid)) for column in range(max_col + 1)
     ):
         raise GlmOcrError("OCR_TABLE_GRID_INCONSISTENT")
     matrix = [

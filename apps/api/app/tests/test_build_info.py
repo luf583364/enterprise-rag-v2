@@ -43,22 +43,29 @@ def test_opted_in_worker_captures_loaded_config_bound_db_and_trace(tmp_path, mon
             container = get_container()
             sink = container.observability_sink
             now = utc_now_iso()
-            sink.record_span(SpanRecord(
-                trace_id="diagnostic-test", name="runtime.identity.test", start_ts=now, end_ts=now,
-            ))
+            sink.record_span(
+                SpanRecord(
+                    trace_id="diagnostic-test",
+                    name="runtime.identity.test",
+                    start_ts=now,
+                    end_ts=now,
+                )
+            )
             [span] = sink.read_request_spans("diagnostic-test")
             assert span.build_id == identity["build_id"]
             assert client.get("/health").json() == {"status": "ok", "version": app.__version__}
-        assert identity["process"]["creation_token"] == build_info.process_start(
-            identity["process"]["pid"]
-        )[0]
+        assert (
+            identity["process"]["creation_token"]
+            == build_info.process_start(identity["process"]["pid"])[0]
+        )
         assert identity["startup_feature_flags"]["FF_V2_OBSERVABILITY"] is True
         assert identity["database"]["process_binding_proven"] is True
         assert Path(identity["database"]["path"]) == database_file
         assert identity["database"]["migration_revisions"] is None
-        assert identity["yaml_files_loaded_sha256"][str(config_file.resolve())] == hashlib.sha256(
-            config_file.read_bytes()
-        ).hexdigest()
+        assert (
+            identity["yaml_files_loaded_sha256"][str(config_file.resolve())]
+            == hashlib.sha256(config_file.read_bytes()).hexdigest()
+        )
         assert identity["startup_loaded_app_modules"]["app.main"]["loaded_function_code_sha256"]
     finally:
         get_container.cache_clear()
@@ -76,9 +83,14 @@ def test_identity_preflight_refuses_overwriting_evidence(tmp_path, monkeypatch):
 def test_non_opted_in_spans_keep_the_previous_jsonl_shape(tmp_path):
     sink = JsonlSink(tmp_path)
     now = utc_now_iso()
-    sink.record_span(SpanRecord(
-        trace_id="legacy", name="chat.route", start_ts=now, end_ts=now,
-        build_id="sha256:" + "a" * 64,
-    ))
+    sink.record_span(
+        SpanRecord(
+            trace_id="legacy",
+            name="chat.route",
+            start_ts=now,
+            end_ts=now,
+            build_id="sha256:" + "a" * 64,
+        )
+    )
     assert "build_id" not in json.loads((tmp_path / "spans.jsonl").read_text(encoding="utf-8"))
     assert sink.read_request_spans("legacy")[0].build_id is None

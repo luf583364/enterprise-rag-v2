@@ -37,22 +37,25 @@ from app.tests.test_network_source_service import _grant, _meta
 
 def _rule(h, **changes):
     binding = _call(h, h.context, h.raw).binding
-    return AttachmentModelPreauthorizationRuleV1(**{
-        "policy_id": "synthetic-attachment-policy",
-        "revision": 1,
-        "approval_ref": "synthetic-deployment-approval",
-        "workspace_id": h.context.workspace_id,
-        "data_profile_version": h.context.data_profile_version,
-        "destination_id": binding.destination_id,
-        "destination_revision": binding.destination_revision,
-        "purposes": ("answer",),
-        **changes,
-    })
+    return AttachmentModelPreauthorizationRuleV1(
+        **{
+            "policy_id": "synthetic-attachment-policy",
+            "revision": 1,
+            "approval_ref": "synthetic-deployment-approval",
+            "workspace_id": h.context.workspace_id,
+            "data_profile_version": h.context.data_profile_version,
+            "destination_id": binding.destination_id,
+            "destination_revision": binding.destination_revision,
+            "purposes": ("answer",),
+            **changes,
+        }
+    )
 
 
 def _employee(h):
     h.actor = h.current = replace(
-        h.current, role_keys=("viewer",),
+        h.current,
+        role_keys=("viewer",),
         capability_keys=frozenset({"network.external_model.use"}),
     )
     assert not h.current.has_capability("network.egress_grant.manage")
@@ -75,48 +78,73 @@ def capture_transport(monkeypatch):
 
         def getresponse(self):
             body = io.BytesIO(b'{"result":"synthetic-only"}')
-            return SimpleNamespace(status=200, getheader=lambda _name, default=None: default,
-                                   read1=body.read1, close=body.close)
+            return SimpleNamespace(
+                status=200,
+                getheader=lambda _name, default=None: default,
+                read1=body.read1,
+                close=body.close,
+            )
 
         def close(self):
             pass
 
-    monkeypatch.setattr(http, "_resolve", lambda *_: [
-        (socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))
-    ])
+    monkeypatch.setattr(
+        http, "_resolve", lambda *_: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("8.8.8.8", 443))]
+    )
     monkeypatch.setattr(http, "_PinnedHTTPSConnection", Connection)
     return captured
 
 
 def _send(h, call):
-    destination = next(item for item in h.models.destinations
-                       if item.destination_id == call.binding.destination_id)
+    destination = next(
+        item for item in h.models.destinations if item.destination_id == call.binding.destination_id
+    )
     return http.GovernedHttpClient().request_json(
-        destination, destination.base_url, payload={"text": call.input_text.get_secret_value()},
+        destination,
+        destination.base_url,
+        payload={"text": call.input_text.get_secret_value()},
         authorize=lambda: h.network.authorize_call(call),
     )
 
 
 @pytest.mark.parametrize("derived", [False, True], ids=["original", "extracted"])
 def test_employee_without_grant_uses_real_owned_source_and_captured_transport(
-    original, capture_transport, derived, monkeypatch,
+    original,
+    capture_transport,
+    derived,
+    monkeypatch,
 ):
     h = original
     source = h.sources.attachment_source(_ready(h)) if derived else h.raw
     _employee(h)
     h.network.attachment_preauthorizations = lambda: (_rule(h),)
-    monkeypatch.setattr(h.network_store, "list_grants",
-                        lambda *_a, **_kw: pytest.fail("preauthorized source queried grants"))
+    monkeypatch.setattr(
+        h.network_store,
+        "list_grants",
+        lambda *_a, **_kw: pytest.fail("preauthorized source queried grants"),
+    )
     assert _send(h, _call(h, h.context, source)) == {"result": "synthetic-only"}
     assert len(capture_transport) == 1
     with h.sessions() as session:
         assert session.scalars(select(EgressGrantRow)).all() == []
 
 
-@pytest.mark.parametrize("change", [
-    "policy_off", "workspace", "profile", "recipient", "purpose", "no_model_permission",
-    "wrong_original_ref", "file_tampered", "file_revoked", "out_of_scope", "credentials",
-])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "policy_off",
+        "workspace",
+        "profile",
+        "recipient",
+        "purpose",
+        "no_model_permission",
+        "wrong_original_ref",
+        "file_tampered",
+        "file_revoked",
+        "out_of_scope",
+        "credentials",
+    ],
+)
 def test_denial_reaches_no_transport(original, capture_transport, change):
     h = original
     _employee(h)
@@ -133,9 +161,13 @@ def test_denial_reaches_no_transport(original, capture_transport, change):
     elif change == "no_model_permission":
         h.current = replace(h.current, capability_keys=frozenset())
     elif change == "wrong_original_ref":
-        call = call.model_copy(update={"input_sources": (
-            h.raw.model_copy(update={"source_id": "original:att_" + "f" * 32}),
-        )})
+        call = call.model_copy(
+            update={
+                "input_sources": (
+                    h.raw.model_copy(update={"source_id": "original:att_" + "f" * 32}),
+                )
+            }
+        )
     elif change == "file_tampered":
         path = h.original_root / h.original_record.attachment_ref / "original.txt"
         path.write_bytes(b"Unapproved replacement of original contents")
@@ -144,14 +176,18 @@ def test_denial_reaches_no_transport(original, capture_transport, change):
     elif change == "out_of_scope":
         h.sources.original_scope_contains = lambda *_: False
     elif change == "credentials":
-        call = call.model_copy(update={"input_text": SecretStr("Authorization: Bearer abcdefghijklmnopqrstuvwxyz")})
+        call = call.model_copy(
+            update={"input_text": SecretStr("Authorization: Bearer abcdefghijklmnopqrstuvwxyz")}
+        )
     h.network.attachment_preauthorizations = lambda: () if change == "policy_off" else (rule,)
     with pytest.raises(NetworkPolicyError):
         _send(h, call)
     assert capture_transport == []
 
 
-def test_login_preparation_cannot_override_current_revocation(original, capture_transport, monkeypatch):
+def test_login_preparation_cannot_override_current_revocation(
+    original, capture_transport, monkeypatch
+):
     h = original
     _employee(h)
     h.network.attachment_preauthorizations = lambda: (_rule(h),)
@@ -170,7 +206,9 @@ def test_login_preparation_cannot_override_current_revocation(original, capture_
 
 
 def test_preauthorization_metadata_audit_failure_blocks_transport(
-    original, capture_transport, monkeypatch,
+    original,
+    capture_transport,
+    monkeypatch,
 ):
     from app.infrastructure.persistence.sqlite_network_policy_store import NetworkPolicyStoreError
 
@@ -197,13 +235,20 @@ def test_attachment_policy_does_not_launder_database_parent(original, capture_tr
     database = _source("database_record", "database-origin")
     summary = _source("conversation_turn", "derived-summary")
     facts = (
-        SourceAuthorizationV1(source=summary, parents=(h.raw, database), in_request_scope=True,
-                              currently_readable=True, lineage_resolved=True),
-        SourceAuthorizationV1(source=database, in_request_scope=True,
-                              currently_readable=True, lineage_resolved=True),
+        SourceAuthorizationV1(
+            source=summary,
+            parents=(h.raw, database),
+            in_request_scope=True,
+            currently_readable=True,
+            lineage_resolved=True,
+        ),
+        SourceAuthorizationV1(
+            source=database, in_request_scope=True, currently_readable=True, lineage_resolved=True
+        ),
     )
     h.network.source_authorizations = lambda call: h.sources.source_authorizations(
-        call, conversation_sources=facts,
+        call,
+        conversation_sources=facts,
     )
     call = _call(h, h.context, h.raw).model_copy(update={"input_sources": (h.raw, summary)})
     with pytest.raises(NetworkPolicyError, match="egress_source_denied"):
@@ -212,7 +257,9 @@ def test_attachment_policy_does_not_launder_database_parent(original, capture_tr
 
 
 def test_grant_lookup_cost_is_removed_without_skipping_source_and_identity_checks(
-    original, monkeypatch, record_property,
+    original,
+    monkeypatch,
+    record_property,
 ):
     h = original
     h.sources.create_grant(h.network_scope, _grant(h, h.raw), **_meta(h))
@@ -252,8 +299,12 @@ def test_grant_lookup_cost_is_removed_without_skipping_source_and_identity_check
                 started = perf_counter()
                 assert h.network.authorize_call(call).outcome == "allow"
                 durations.append(round((perf_counter() - started) * 1000, 3))
-            result[label] = {**counts, "calls": 8, "ms_samples": durations,
-                             "median_ms": round(median(durations), 3)}
+            result[label] = {
+                **counts,
+                "calls": 8,
+                "ms_samples": durations,
+                "median_ms": round(median(durations), 3),
+            }
     finally:
         event.remove(h.engine, "before_cursor_execute", count_sql)
     assert result["legacy_exact_grant"]["grant_queries"] == 8
@@ -274,8 +325,17 @@ def test_preauthorization_outlives_fifteen_minutes_without_extending_call_budget
     call = call.model_copy(update={"deadline": NOW + timedelta(minutes=30)})
     assert auth.expires_at > later
     assert not facts.grants
-    assert authorize_egress(call, facts, actor=actor, auth_session=auth, now=later).outcome == "allow"
+    assert (
+        authorize_egress(call, facts, actor=actor, auth_session=auth, now=later).outcome == "allow"
+    )
     expired_call = call.model_copy(update={"deadline": later})
-    assert authorize_egress(
-        expired_call, facts, actor=actor, auth_session=auth, now=later,
-    ).reason_code == "egress_budget_exceeded"
+    assert (
+        authorize_egress(
+            expired_call,
+            facts,
+            actor=actor,
+            auth_session=auth,
+            now=later,
+        ).reason_code
+        == "egress_budget_exceeded"
+    )

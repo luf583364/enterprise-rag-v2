@@ -1,4 +1,5 @@
 """Nonblocking advisory lock released by the OS when the holder exits."""
+
 from contextlib import contextmanager
 import os
 from pathlib import Path

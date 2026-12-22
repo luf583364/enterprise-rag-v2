@@ -443,8 +443,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         if typed_analysis and (continuation_source is not None or final_authorization is not None):
             raise ValueError("LF_ANALYTICS_SOURCE_INVALID")
         plan_type = (
-            RoutePlanV6 if typed_analysis else
-            RoutePlanV5
+            RoutePlanV6
+            if typed_analysis
+            else RoutePlanV5
             if final_authorization is not None
             else RoutePlanV4
             if continuation_source is not None
@@ -453,6 +454,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
         plan = plan_type.model_validate(raw)
         self._validate_registry_version(plan)
         from app.domain.agent_run.understanding import resolved_candidate_delivery
+
         if (
             plan.request_ref.request_id != envelope.request_context.request_id
             or plan.request_ref.trace_id != envelope.request_context.trace_id
@@ -464,7 +466,10 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             or packet.envelope.release_id != envelope.runtime_snapshot.release_id
             or plan.query_resolution.effective_query != packet.effective_query
             or plan.scope.scope_intent.requested_resource_refs != envelope.requested_resources
-            or plan.delivery_intent != resolved_candidate_delivery(resolved.candidate, envelope.delivery_preference, packet.effective_query)
+            or plan.delivery_intent
+            != resolved_candidate_delivery(
+                resolved.candidate, envelope.delivery_preference, packet.effective_query
+            )
             or plan.policy_summary.policy_snapshot_version
             != envelope.runtime_snapshot.configuration_version
         ):
@@ -534,7 +539,9 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             transition.subject_selection.require(
                 state=previous_pending_state, resolved=resolved, packet=packet, grant=grant
             )
-            from app.application.query_routing.route_clarification_service import _require_goal_scope_ceiling
+            from app.application.query_routing.route_clarification_service import (
+                _require_goal_scope_ceiling,
+            )
 
             _require_goal_scope_ceiling(transition.subject_selection.context, grant)
         if transition is not None and (
@@ -672,13 +679,11 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or clarification.max_attempts != pending_state.max_attempts
                 or clarification.expires_at != pending_state.expires_at
                 or clarification.metric_choice_ref != metric_choice_ref(pending_state)
-                or pending_state.metric_choice_hash != (
-                    canonical_sha256(resolved.metric_choice) if resolved.metric_choice else None
-                )
+                or pending_state.metric_choice_hash
+                != (canonical_sha256(resolved.metric_choice) if resolved.metric_choice else None)
                 or clarification.proposal_ref != display_ref(pending_state)
-                or pending_state.proposal_binding_hash != (
-                    resolved.analysis_proposal.binding_hash if resolved.analysis_proposal else None
-                )
+                or pending_state.proposal_binding_hash
+                != (resolved.analysis_proposal.binding_hash if resolved.analysis_proposal else None)
                 or clarification.safe_question
                 != goal_slot_question(
                     pending_state,
@@ -904,40 +909,67 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             if typed_analysis:
                 if (goal.goal_type in ANALYSIS_GOALS) != bool(local.analysis_version):
                     raise ValueError("LF_ANALYTICS_BINDING_SCOPE_INVALID")
-                reply_refs = [ref for ref in local.resolved_slot_refs if ref.startswith("slot:threshold:")]
+                reply_refs = [
+                    ref for ref in local.resolved_slot_refs if ref.startswith("slot:threshold:")
+                ]
                 if local.threshold_reply or reply_refs:
                     answer = local.threshold_reply
-                    if (not answer or reply_refs != [answer.threshold_ref] or not source.analysis_answer
-                            or not source.analysis_answer.needs_threshold or len(plan.goals) != 1
-                            or not previous_pending_state or transition is None or pending_state
-                            or previous_pending_state.missing_requirements != ("threshold",)
-                            or answer.presentation != source.analysis_answer.presentation):
+                    if (
+                        not answer
+                        or reply_refs != [answer.threshold_ref]
+                        or not source.analysis_answer
+                        or not source.analysis_answer.needs_threshold
+                        or len(plan.goals) != 1
+                        or not previous_pending_state
+                        or transition is None
+                        or pending_state
+                        or previous_pending_state.missing_requirements != ("threshold",)
+                        or answer.presentation != source.analysis_answer.presentation
+                    ):
                         raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
                     answer.verify_threshold_edit(envelope.query_input.raw_query, local.metric_id)
                 expected = AnalysisBindingV1.from_resolved(
                     local, goal_id=goal.goal_id, requirement_id=goal.requirement_id
                 )
                 choice = resolved.metric_choice
-                prior_hash = previous_pending_state.metric_choice_hash if previous_pending_state else None
+                prior_hash = (
+                    previous_pending_state.metric_choice_hash if previous_pending_state else None
+                )
                 if choice or source.metric_alternatives or prior_hash or resolved.metric_selection:
-                    if (not choice or len(plan.goals) != 1 or choice.goal_id != goal.goal_id
-                            or choice.labels != source.metric_alternatives or not local.time_scope
-                            or choice.period != AnalysisPeriodV1.from_range(local.time_scope)
-                            or local.comparison_period or local.confirmed_proposal_hash or resolved.analysis_proposal):
+                    if (
+                        not choice
+                        or len(plan.goals) != 1
+                        or choice.goal_id != goal.goal_id
+                        or choice.labels != source.metric_alternatives
+                        or not local.time_scope
+                        or choice.period != AnalysisPeriodV1.from_range(local.time_scope)
+                        or local.comparison_period
+                        or local.confirmed_proposal_hash
+                        or resolved.analysis_proposal
+                    ):
                         raise ValueError("LF_METRIC_CHOICE_MISMATCH")
                     if pending_state:
                         if previous_pending_state or resolved.metric_selection or local.metric_id:
                             raise ValueError("LF_METRIC_CHOICE_MISMATCH")
-                    elif (not transition or not local.metric_id or prior_hash != canonical_sha256(choice)
-                          or choice.resolve(envelope.query_input.raw_query, resolved.metric_selection) != local.metric_id):
+                    elif (
+                        not transition
+                        or not local.metric_id
+                        or prior_hash != canonical_sha256(choice)
+                        or choice.resolve(envelope.query_input.raw_query, resolved.metric_selection)
+                        != local.metric_id
+                    ):
                         raise ValueError("LF_METRIC_CHOICE_MISMATCH")
                 if local.confirmed_proposal_hash and (
-                    previous_pending_state is None or previous_pending_state.proposal_binding_hash != local.confirmed_proposal_hash
-                    or len(plan.goals) != 1 or pending_state is not None or transition is None
+                    previous_pending_state is None
+                    or previous_pending_state.proposal_binding_hash != local.confirmed_proposal_hash
+                    or len(plan.goals) != 1
+                    or pending_state is not None
+                    or transition is None
                 ):
                     raise ValueError("LF_ANALYTICS_PROPOSAL_MISMATCH")
                 if goal.analysis_binding != expected or (
-                    goal.goal_type in ANALYSIS_GOALS and expected is None
+                    goal.goal_type in ANALYSIS_GOALS
+                    and expected is None
                     and (pending_goal is None or pending_goal.status == "ready")
                 ):
                     raise ValueError("LF_ANALYTICS_BINDING_MISMATCH")

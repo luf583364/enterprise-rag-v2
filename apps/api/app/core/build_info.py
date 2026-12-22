@@ -23,7 +23,9 @@ def configured_identity_path() -> Path | None:
         return None
     path = Path(value)
     if not path.is_absolute() or not path.parent.is_dir():
-        raise ValueError("V2_RUNTIME_IDENTITY_FILE needs an absolute path in an existing private directory")
+        raise ValueError(
+            "V2_RUNTIME_IDENTITY_FILE needs an absolute path in an existing private directory"
+        )
     if path.exists() or path.is_symlink():
         raise FileExistsError("V2_RUNTIME_IDENTITY_FILE must name a fresh file")
     return path
@@ -123,7 +125,9 @@ def _loaded_modules() -> dict:
         result[name] = {
             "path": str(path),
             "file_sha256_at_startup": _digest(path.read_bytes()) if path.is_file() else None,
-            "loaded_function_code_sha256": _digest(_canonical(sorted(functions))) if functions else None,
+            "loaded_function_code_sha256": _digest(_canonical(sorted(functions)))
+            if functions
+            else None,
             "loaded_function_count": len(functions),
         }
     return result
@@ -141,29 +145,42 @@ def _bound_database(container) -> dict:
             if name == "main"
         )
         tables = set(
-            connection.exec_driver_sql("SELECT name FROM sqlite_master WHERE type='table'").scalars()
+            connection.exec_driver_sql(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            ).scalars()
         )
         return {
             "process_binding_proven": True,
             "path": path,
             "journal_mode": connection.exec_driver_sql("PRAGMA journal_mode").scalar_one(),
             "migration_revisions": (
-                sorted(connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars())
-                if "alembic_version" in tables else None
+                sorted(
+                    connection.exec_driver_sql("SELECT version_num FROM alembic_version").scalars()
+                )
+                if "alembic_version" in tables
+                else None
             ),
             "model_access_releases": (
-                [dict(row) for row in connection.exec_driver_sql(
-                    "SELECT activation_revision, json_extract(state_payload, '$.active_release_id') "
-                    "AS release_id FROM model_access_workspaces ORDER BY workspace_id, data_profile_id"
-                ).mappings()]
-                if "model_access_workspaces" in tables else None
+                [
+                    dict(row)
+                    for row in connection.exec_driver_sql(
+                        "SELECT activation_revision, json_extract(state_payload, '$.active_release_id') "
+                        "AS release_id FROM model_access_workspaces ORDER BY workspace_id, data_profile_id"
+                    ).mappings()
+                ]
+                if "model_access_workspaces" in tables
+                else None
             ),
             "network_policy_revisions": (
-                [dict(row) for row in connection.exec_driver_sql(
-                    "SELECT data_profile_version, revision FROM network_policy_state "
-                    "ORDER BY workspace_id, data_profile_version"
-                ).mappings()]
-                if "network_policy_state" in tables else None
+                [
+                    dict(row)
+                    for row in connection.exec_driver_sql(
+                        "SELECT data_profile_version, revision FROM network_policy_state "
+                        "ORDER BY workspace_id, data_profile_version"
+                    ).mappings()
+                ]
+                if "network_policy_state" in tables
+                else None
             ),
         }
 
@@ -183,20 +200,26 @@ def write_runtime_identity(path: Path, *, settings, config, container) -> str:
             versions[package] = version(package)
         except PackageNotFoundError:
             versions[package] = None
-    build_id = "sha256:" + _digest(_canonical({
-        "version": __version__,
-        "installed_packages": versions,
-        "git_commit": git["commit"] if git else None,
-        "modules": {
-            name: (item["file_sha256_at_startup"], item["loaded_function_code_sha256"])
-            for name, item in modules.items()
-        },
-    }))
+    build_id = "sha256:" + _digest(
+        _canonical(
+            {
+                "version": __version__,
+                "installed_packages": versions,
+                "git_commit": git["commit"] if git else None,
+                "modules": {
+                    name: (item["file_sha256_at_startup"], item["loaded_function_code_sha256"])
+                    for name, item in modules.items()
+                },
+            }
+        )
+    )
     flags = {
         f"FF_V2_{name.upper()}": value
         for name, value in settings.flags.model_dump().items()
-        if isinstance(value, bool) or (
-            name == "resource_authorization_runtime_mode" and value in {"legacy", "shadow", "enforce"}
+        if isinstance(value, bool)
+        or (
+            name == "resource_authorization_runtime_mode"
+            and value in {"legacy", "shadow", "enforce"}
         )
     }
     command = (
@@ -225,10 +248,14 @@ def write_runtime_identity(path: Path, *, settings, config, container) -> str:
         "startup_loaded_app_modules": modules,
         "startup_feature_flags": flags,
         "yaml_files_loaded_sha256": config._source_file_hashes,
-        "effective_configuration_projection_sha256": _digest(_canonical(_safe_configuration(config))),
+        "effective_configuration_projection_sha256": _digest(
+            _canonical(_safe_configuration(config))
+        ),
         "database": _bound_database(container),
         "runtime_release_id": container.release_id,
-        "base_registry_source_binding_version": source_binding_version(container.agent_run_registry),
+        "base_registry_source_binding_version": source_binding_version(
+            container.agent_run_registry
+        ),
         "limitations": [
             "File hashes are read at startup after import. Function hashes cover loaded code objects, "
             "not complete module execution or later lazy imports.",
@@ -240,7 +267,10 @@ def write_runtime_identity(path: Path, *, settings, config, container) -> str:
     }
     # Publish atomically without replacing another worker's evidence.
     with NamedTemporaryFile(
-        dir=path.parent, encoding="utf-8", mode="w", delete=False,
+        dir=path.parent,
+        encoding="utf-8",
+        mode="w",
+        delete=False,
     ) as file:
         temp = Path(file.name)
         try:

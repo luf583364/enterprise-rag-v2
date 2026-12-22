@@ -27,8 +27,12 @@ from app.application.knowledge_base.knowledge_base_profile_index_builder import 
 from app.application.knowledge_base.knowledge_base_profile_semantic_index import (
     FileSystemKnowledgeBaseProfileSemanticIndex,
 )
-from app.application.query_routing.knowledge_base_semantic_selector import KnowledgeBaseSemanticSelector
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.query_routing.knowledge_base_semantic_selector import (
+    KnowledgeBaseSemanticSelector,
+)
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resource_selection import (

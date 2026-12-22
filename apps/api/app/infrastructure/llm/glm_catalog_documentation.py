@@ -7,10 +7,15 @@ from app.domain.network_policy.targets import DestinationPolicy
 
 OVERVIEW_URL = "https://docs.bigmodel.cn/cn/guide/start/model-overview.md"
 OVERVIEW_DESTINATION = DestinationPolicy(
-    destination_id="glm-public-model-overview", destination_revision=1,
-    display_name="智谱公开模型概览", network_mode="connected", base_url=OVERVIEW_URL,
+    destination_id="glm-public-model-overview",
+    destination_revision=1,
+    display_name="智谱公开模型概览",
+    network_mode="connected",
+    base_url=OVERVIEW_URL,
 )
-_MODEL = re.compile(r"\[([A-Za-z0-9][A-Za-z0-9.-]{0,119})\]\((?:https://docs\.bigmodel\.cn)?/cn/guide/models/[^\s)]+\)")
+_MODEL = re.compile(
+    r"\[([A-Za-z0-9][A-Za-z0-9.-]{0,119})\]\((?:https://docs\.bigmodel\.cn)?/cn/guide/models/[^\s)]+\)"
+)
 _TOKENS = re.compile(r"([1-9]\d{0,8})([KM]?)", re.IGNORECASE)
 
 

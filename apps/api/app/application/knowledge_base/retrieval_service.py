@@ -189,7 +189,9 @@ class RetrievalService:
             _guard_rerank_input()
             retrieved_count = len(pack.items)
             rerank_result = self._rerank_with_trace(query, pack.items, policy_bounded=False)
-            reranked = _prioritize_subject_evidence(rerank_result.items, required_subjects, effective_top_k)
+            reranked = _prioritize_subject_evidence(
+                rerank_result.items, required_subjects, effective_top_k
+            )
             if self._identifier_hybrid_enabled:
                 reranked = prioritize_identifier_matches(
                     query,
@@ -253,7 +255,9 @@ class RetrievalService:
         )
         retrieved = list(pack.items)
         rerank_input = self._selector.for_rerank(
-            _prioritize_subject_evidence(retrieved, required_subjects, min(budget.rerank_top_n, budget.context_top_n)),
+            _prioritize_subject_evidence(
+                retrieved, required_subjects, min(budget.rerank_top_n, budget.context_top_n)
+            ),
             budget,
         )
         identifier_context_tokens = max(
@@ -271,7 +275,10 @@ class RetrievalService:
         _guard_rerank_input()
         rerank_result = self._rerank_with_trace(query, rerank_input.items)
         reranked = self._context_order(
-            query, rerank_result.items, required_subjects, budget.context_top_n,
+            query,
+            rerank_result.items,
+            required_subjects,
+            budget.context_top_n,
             () if request_context and request_context.vector_only else retrieved,
         )
         reranked = _cover_bound_documents(reranked, ((kb_id, effective_metadata_filter),))
@@ -493,11 +500,13 @@ class RetrievalService:
         if required_subjects:
             # Preserve evidence of each required subject from the authorized recall pool.
             anchors = _subject_evidence(
-                list(unique_candidates.values()), required_subjects,
+                list(unique_candidates.values()),
+                required_subjects,
                 min(budget.context_top_n, global_top_n - len(protected)),
             )
             protected.update(
-                evidence_identity_key(item, require_lineage=require_knowledge_base_lineage) for item in anchors
+                evidence_identity_key(item, require_lineage=require_knowledge_base_lineage)
+                for item in anchors
             )
         rrf_started = time.monotonic()
         fused = reciprocal_rank_fusion(
@@ -522,11 +531,18 @@ class RetrievalService:
 
         rerank_result = self._rerank_with_trace(query, deduped)
         reranked = self._context_order(
-            query, rerank_result.items, required_subjects, budget.context_top_n,
-            rankings[raw_results[0].kb_id] if len(raw_results) == 1 and not raw_results[0].vector_only else (),
+            query,
+            rerank_result.items,
+            required_subjects,
+            budget.context_top_n,
+            rankings[raw_results[0].kb_id]
+            if len(raw_results) == 1 and not raw_results[0].vector_only
+            else (),
         )
 
-        reranked = _cover_bound_documents(reranked, ((raw.kb_id, raw.metadata_filter) for raw in raw_results))
+        reranked = _cover_bound_documents(
+            reranked, ((raw.kb_id, raw.metadata_filter) for raw in raw_results)
+        )
         coverage_started = time.monotonic()
         selected = self._selector.for_context(reranked, budget)
         identifier_rows_completed = False
@@ -652,10 +668,18 @@ class RetrievalService:
     ) -> list[EvidenceItem]:
         # Protect the planner's complementary pair only if both survived reranking.
         # Exact subjects, identifiers and bound files retain their higher priority.
-        if self._identifier_hybrid_enabled and limit >= 2 and len(recall) >= 2 and len(items) > limit:
+        if (
+            self._identifier_hybrid_enabled
+            and limit >= 2
+            and len(recall) >= 2
+            and len(items) > limit
+        ):
             a, b = recall[:2]
-            if (a.source_type == b.source_type == "chunk" and a.kb_id == b.kb_id
-                    and complementary_term_hits(query, a.kb_id, a.text, b.text)):
+            if (
+                a.source_type == b.source_type == "chunk"
+                and a.kb_id == b.kb_id
+                and complementary_term_hits(query, a.kb_id, a.text, b.text)
+            ):
                 pair = {evidence_identity_key(a), evidence_identity_key(b)}
                 if pair.issubset(evidence_identity_key(i) for i in items):
                     items = sorted(items, key=lambda i: evidence_identity_key(i) not in pair)
@@ -813,27 +837,44 @@ class RetrievalService:
             documents = filters.pop("file_id_in")
             share, extra = divmod(top_k, len(documents))
             if not share:
-                raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
+                raise KnowledgeBaseSnapshotError(
+                    "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+                )
             context = request_context or self.prepare_request_context(query)
             packs = []
             for index, document_id in enumerate(documents):
                 part = self._plan(
-                    query, kb_id, company=company, top_k=share + (index < extra),
+                    query,
+                    kb_id,
+                    company=company,
+                    top_k=share + (index < extra),
                     metadata_filter=filters | {"file_id": document_id},
-                    pinned_artifacts=pinned_artifacts, request_context=context,
+                    pinned_artifacts=pinned_artifacts,
+                    request_context=context,
                 )
-                if (part.partial_result or part.failed_resource_ids
-                        or packs and part.index_version != packs[0].index_version):
+                if (
+                    part.partial_result
+                    or part.failed_resource_ids
+                    or packs
+                    and part.index_version != packs[0].index_version
+                ):
                     raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_VIOLATION")
                 packs.append(part)
-            items = [item for group in zip_longest(*(part.items for part in packs))
-                     for item in group if item is not None][:top_k]
-            return packs[0].model_copy(update={
-                "items": items, "vector_hits": len(items),
-                "dense_latency_ms": sum(p.dense_latency_ms for p in packs),
-                "lexical_latency_ms": sum(p.lexical_latency_ms for p in packs),
-                "hybrid_latency_ms": sum(p.hybrid_latency_ms for p in packs),
-            })
+            items = [
+                item
+                for group in zip_longest(*(part.items for part in packs))
+                for item in group
+                if item is not None
+            ][:top_k]
+            return packs[0].model_copy(
+                update={
+                    "items": items,
+                    "vector_hits": len(items),
+                    "dense_latency_ms": sum(p.dense_latency_ms for p in packs),
+                    "lexical_latency_ms": sum(p.lexical_latency_ms for p in packs),
+                    "hybrid_latency_ms": sum(p.hybrid_latency_ms for p in packs),
+                }
+            )
         pinned_kwargs: dict[str, object] = {}
         if pinned_artifacts is not None:
             pinned_kwargs = {
@@ -910,7 +951,8 @@ class RetrievalService:
                         {
                             item.document_id
                             for item in inspection.content_version_manifest
-                            if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
+                            if item.enabled
+                            and item.document_id not in snapshot_ref.excluded_document_ids
                         }
                     )
                 )
@@ -1027,7 +1069,9 @@ class RetrievalService:
         return artifacts
 
 
-def _subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+def _subject_evidence(
+    items: list[EvidenceItem], subjects: tuple[str, ...], limit: int
+) -> list[EvidenceItem]:
     missing = set(subjects)
     matches = []
     for item in items:
@@ -1040,7 +1084,9 @@ def _subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limi
     return matches
 
 
-def _prioritize_subject_evidence(items: list[EvidenceItem], subjects: tuple[str, ...], limit: int) -> list[EvidenceItem]:
+def _prioritize_subject_evidence(
+    items: list[EvidenceItem], subjects: tuple[str, ...], limit: int
+) -> list[EvidenceItem]:
     anchors = _subject_evidence(items, subjects, limit)
     if not anchors:
         return items
@@ -1087,10 +1133,14 @@ def _with_authorized_document_filter(kb_id, metadata_filter, grant, bindings):
     if "file_id" not in result:
         if len(documents) == 1:
             result["file_id"] = documents[0]
-        elif len(documents) <= 16 and all(isinstance(doc, str) and doc.strip() for doc in documents):
+        elif len(documents) <= 16 and all(
+            isinstance(doc, str) and doc.strip() for doc in documents
+        ):
             result["file_id_in"] = documents
         else:
-            raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED")
+            raise KnowledgeBaseSnapshotError(
+                "KNOWLEDGE_BASE_DOCUMENT_SCOPE_CARDINALITY_UNSUPPORTED"
+            )
     return result
 
 

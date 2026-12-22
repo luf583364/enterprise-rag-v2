@@ -232,8 +232,7 @@ def resolve_period_selection_v2(
         )
     explicit_month = re.search(r"(?<!\d)(\d{4})[年/-](\d{1,2})月?(?![\d/-])", text)
     named_month = (
-        named_calendar_month_start(text, today)
-        if not dates and not explicit_month else None
+        named_calendar_month_start(text, today) if not dates and not explicit_month else None
     )
     natural = []
     for names, kind, months in (

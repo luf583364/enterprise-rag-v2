@@ -15,7 +15,9 @@ from app.api.reports import (
 )
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
@@ -172,7 +174,8 @@ def test_chat_exhausted_report_budget_preserves_each_remaining_report(monkeypatc
     monkeypatch.setattr("app.application.conversation.chat_service.datetime", Clock)
     # Replace only Chat's presentation timer, not the original executor's deadline clock.
     monkeypatch.setattr(
-        "app.application.conversation.chat_service.time", SimpleNamespace(monotonic=lambda: elapsed.value)
+        "app.application.conversation.chat_service.time",
+        SimpleNamespace(monotonic=lambda: elapsed.value),
     )
     runtime = CurrentOrchestrationRuntime(
         PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: NOW),

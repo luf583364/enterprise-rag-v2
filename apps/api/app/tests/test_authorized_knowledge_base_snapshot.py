@@ -13,7 +13,9 @@ from app.application.execution.authorized_resource_routing_service import (
     AuthorizedResourceRoutingError,
     AuthorizedResourceRoutingService,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.documents import KnowledgeBaseContentVersion
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
@@ -314,9 +316,16 @@ def test_snapshot_routing_rejects_selector_output_without_snapshot_ref() -> None
 def test_archive_purge_enforces_retention_and_cleans_exclusive_versions(tmp_path: Path) -> None:
     from unittest.mock import patch
 
-    from app.application.ingestion.index_rebuild_service import FileSystemKnowledgeBaseCandidateIndexArtifactStore
-    from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import FileSystemProfileIndexArtifactStore
-    from app.infrastructure.persistence.sqlite_knowledge_base_purge import PurgeBlocked, SqliteKnowledgeBasePurge
+    from app.application.ingestion.index_rebuild_service import (
+        FileSystemKnowledgeBaseCandidateIndexArtifactStore,
+    )
+    from app.application.knowledge_base.knowledge_base_profile_index_artifact_store import (
+        FileSystemProfileIndexArtifactStore,
+    )
+    from app.infrastructure.persistence.sqlite_knowledge_base_purge import (
+        PurgeBlocked,
+        SqliteKnowledgeBasePurge,
+    )
     from app.infrastructure.storage.file_store import FileStore
 
     engine = make_engine(f"sqlite:///{tmp_path / 'purge.db'}")
@@ -336,13 +345,17 @@ def test_archive_purge_enforces_retention_and_cleans_exclusive_versions(tmp_path
     files = FileStore(tmp_path / "raw")
     blob = files.save_revision_blob("kb-a", b"same content")
     other = files.save_revision_blob("other-kb", b"same content")
-    candidates = FileSystemKnowledgeBaseCandidateIndexArtifactStore(tmp_path / "indexes", vector_store=None)
+    candidates = FileSystemKnowledgeBaseCandidateIndexArtifactStore(
+        tmp_path / "indexes", vector_store=None
+    )
     profiles = FileSystemProfileIndexArtifactStore(tmp_path / "profiles")
     cleanup = SqliteKnowledgeBasePurge(sessions, files, candidates, profiles)
     target = candidates.archive_artifact("document", record.release.document_index_version_id)
     target.parent.mkdir(parents=True)
     target.write_text("fixture")
-    with patch("app.infrastructure.persistence.sqlite_knowledge_base_purge.datetime", wraps=datetime) as clock:
+    with patch(
+        "app.infrastructure.persistence.sqlite_knowledge_base_purge.datetime", wraps=datetime
+    ) as clock:
         clock.now.return_value = NOW + timedelta(days=10)
         with pytest.raises(PurgeBlocked, match="保留"):
             cleanup.run("kb-a", 1, "admin")

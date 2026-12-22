@@ -18,11 +18,13 @@ class Completion:
 
     def complete(self, request):
         self.calls.append(request)
-        return json.dumps({
-            "official_required": self.official_required,
-            "official_domain": self.official_domain,
-            "selections": self.selections,
-        })
+        return json.dumps(
+            {
+                "official_required": self.official_required,
+                "official_domain": self.official_domain,
+                "selections": self.selections,
+            }
+        )
 
 
 def test_selects_question_relevant_evidence_instead_of_first_hit():
@@ -41,10 +43,12 @@ def test_selects_question_relevant_evidence_instead_of_first_hit():
 def test_two_points_can_come_from_two_supported_excerpts():
     analysis_input = _public_web_analysis_input()
     snippet = next(i for i in analysis_input.evidence.items if i.candidate.content.rank == 1)
-    completion = Completion([
-        {"evidence_id": snippet.evidence_id, "excerpt": "Search summary"},
-        {"evidence_id": snippet.evidence_id, "excerpt": "only."},
-    ])
+    completion = Completion(
+        [
+            {"evidence_id": snippet.evidence_id, "excerpt": "Search summary"},
+            {"evidence_id": snippet.evidence_id, "excerpt": "only."},
+        ]
+    )
     candidates = WebSearchAnswerAnalysis(completion).propose(analysis_input)
     assert len(ClaimVerifierV2().verify(analysis_input, candidates).verified_claims) == 2
     assert "PUBLIC_WEB_SNIPPET_ONLY" in candidates.limitations
@@ -54,9 +58,13 @@ def test_two_points_can_come_from_two_supported_excerpts():
 def test_fabricated_or_paraphrased_text_is_not_released(excerpt):
     analysis_input = _public_web_analysis_input()
     item = next(i for i in analysis_input.evidence.items if i.candidate.content.rank == 1)
-    candidates = WebSearchAnswerAnalysis(Completion([
-        {"evidence_id": item.evidence_id, "excerpt": excerpt},
-    ])).propose(analysis_input)
+    candidates = WebSearchAnswerAnalysis(
+        Completion(
+            [
+                {"evidence_id": item.evidence_id, "excerpt": excerpt},
+            ]
+        )
+    ).propose(analysis_input)
     assert candidates.outcome == "unsupported"
     assert not candidates.claims
     assert "WEB_SEARCH_ANSWER_UNCONFIRMED" in candidates.reason_codes
@@ -65,9 +73,15 @@ def test_fabricated_or_paraphrased_text_is_not_released(excerpt):
 def test_official_domain_mismatch_cannot_be_released_as_official():
     analysis_input = _public_web_analysis_input()
     item = next(i for i in analysis_input.evidence.items if i.candidate.content.rank == 1)
-    candidates = WebSearchAnswerAnalysis(Completion([
-        {"evidence_id": item.evidence_id, "excerpt": "Search summary only."},
-    ], official_required=True, official_domain="example.org")).propose(analysis_input)
+    candidates = WebSearchAnswerAnalysis(
+        Completion(
+            [
+                {"evidence_id": item.evidence_id, "excerpt": "Search summary only."},
+            ],
+            official_required=True,
+            official_domain="example.org",
+        )
+    ).propose(analysis_input)
     assert not candidates.claims
 
 
@@ -79,17 +93,28 @@ def test_no_reliable_evidence_is_explicit_unconfirmed_not_first_hit_fallback():
 
 def test_model_cannot_remove_explicit_official_source_requirement():
     source = _public_web_analysis_input()
-    source = source.model_copy(update={"directive": source.directive.model_copy(
-        update={"resolved_query": "Find official documentation"},
-    )})
+    source = source.model_copy(
+        update={
+            "directive": source.directive.model_copy(
+                update={"resolved_query": "Find official documentation"},
+            )
+        }
+    )
     item = next(i for i in source.evidence.items if i.candidate.content.rank == 1)
-    answer = WebSearchAnswerAnalysis(Completion([
-        {"evidence_id": item.evidence_id, "excerpt": "Search summary only."},
-    ])).propose(source)
+    answer = WebSearchAnswerAnalysis(
+        Completion(
+            [
+                {"evidence_id": item.evidence_id, "excerpt": "Search summary only."},
+            ]
+        )
+    ).propose(source)
     assert not answer.claims
 
 
-@pytest.mark.parametrize("response", ["not json", '{"selections":[]}', '{"official_required":false,"selections":[],"extra":1}'])
+@pytest.mark.parametrize(
+    "response",
+    ["not json", '{"selections":[]}', '{"official_required":false,"selections":[],"extra":1}'],
+)
 def test_invalid_model_output_fails_closed(response):
     completion = Completion([])
     completion.complete = lambda request: response
@@ -100,6 +125,7 @@ def test_invalid_model_output_fails_closed(response):
 
 def test_policy_denial_is_not_disguised_as_missing_search_results():
     from app.domain.network_policy.errors import EgressPolicyDenied
+
     completion = Completion([])
 
     def deny(request):

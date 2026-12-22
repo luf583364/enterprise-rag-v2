@@ -70,7 +70,9 @@ def test_empty_database_upgrade_creates_release_schema(tmp_path: Path) -> None:
     assert _alembic_version(db_path) == ScriptDirectory.from_config(cfg).get_current_head()
 
 
-def test_purge_migration_preserves_archived_ids_and_refuses_unsafe_downgrade(tmp_path: Path) -> None:
+def test_purge_migration_preserves_archived_ids_and_refuses_unsafe_downgrade(
+    tmp_path: Path,
+) -> None:
     db_path = tmp_path / "archive.db"
     cfg = _alembic_config(db_path)
     command.upgrade(cfg, "20261209_0062")

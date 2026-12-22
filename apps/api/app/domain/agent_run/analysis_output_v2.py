@@ -12,7 +12,14 @@ from datetime import date, datetime
 from decimal import Decimal
 from typing import Literal, TypeAlias
 
-from pydantic import Field, StrictBool, StrictInt, field_validator, model_validator, model_serializer
+from pydantic import (
+    Field,
+    StrictBool,
+    StrictInt,
+    field_validator,
+    model_validator,
+    model_serializer,
+)
 from app.domain.agent_run.analytics_explanation import AnalyticsExplanationV1
 from app.domain.agent_run.claims import VerifiedClaimV2
 from app.domain.agent_run.analytics_explanation import analysis_finding_claims
@@ -307,11 +314,20 @@ class _AnalysisOutputPayloadV2(ContractModel):
     @model_validator(mode="after")
     def _v1_outcome_semantics_and_v2_refs_are_closed(self) -> "_AnalysisOutputPayloadV2":
         if self.findings:
-            if self.verified_snapshot is None or self.findings != analysis_finding_claims(self.verified_snapshot, self.explanation):
+            if self.verified_snapshot is None or self.findings != analysis_finding_claims(
+                self.verified_snapshot, self.explanation
+            ):
                 raise ValueError("Analysis findings must exactly match verified calculations")
-            view_calculations = {cell.calculation_id for view in self.verified_data_views
-                                 for row in view.rows for cell in row.cells}
-            if any(item.calculation_ref is not None and item.calculation_ref not in view_calculations for item in self.findings):
+            view_calculations = {
+                cell.calculation_id
+                for view in self.verified_data_views
+                for row in view.rows
+                for cell in row.cells
+            }
+            if any(
+                item.calculation_ref is not None and item.calculation_ref not in view_calculations
+                for item in self.findings
+            ):
                 raise ValueError("Analysis finding requires a verified DataView")
         if self.explanation is not None:
             if self.verified_snapshot is None:
@@ -558,14 +574,21 @@ def _cell_value_is_verified(
     if cell.calculation_id is not None:
         calculation = calculations.get(cell.calculation_id)
         if calculation is not None and view.title_key.startswith("analysis.summary."):
-            observations = tuple(evidence_items[key].candidate.content.observation
-                                 for key in calculation.input_evidence_ids)
-            metric_versions = {(item.metric_id, item.metric_definition_version) for item in observations}
-            if (metric_versions != {(cell.metric_id, cell.metric_definition_version)}
-                    or column.semantic_field_id != cell.metric_id or column.unit != calculation.unit
-                    or column.column_id != calculation.formula_id
-                    or cell.period_start != min(item.period_start for item in observations)
-                    or cell.period_end != max(item.period_end for item in observations)):
+            observations = tuple(
+                evidence_items[key].candidate.content.observation
+                for key in calculation.input_evidence_ids
+            )
+            metric_versions = {
+                (item.metric_id, item.metric_definition_version) for item in observations
+            }
+            if (
+                metric_versions != {(cell.metric_id, cell.metric_definition_version)}
+                or column.semantic_field_id != cell.metric_id
+                or column.unit != calculation.unit
+                or column.column_id != calculation.formula_id
+                or cell.period_start != min(item.period_start for item in observations)
+                or cell.period_end != max(item.period_end for item in observations)
+            ):
                 return False
         return bool(
             calculation is not None

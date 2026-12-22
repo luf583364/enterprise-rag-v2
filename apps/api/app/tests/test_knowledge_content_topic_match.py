@@ -27,10 +27,12 @@ def _topic_runtime(tmp_path, monkeypatch, labels):
             (("介绍 " + " 和 ".join(labels), "knowledge.question_answer"),)
         )
         goal = candidate.goal_candidates[0].model_copy(
-            update={"subject_mentions": tuple(
-                SubjectMentionV1(subject_id=f"topic-{index}", label=label)
-                for index, label in enumerate(labels)
-            )}
+            update={
+                "subject_mentions": tuple(
+                    SubjectMentionV1(subject_id=f"topic-{index}", label=label)
+                    for index, label in enumerate(labels)
+                )
+            }
         )
         candidate = type(candidate).model_validate(
             {**candidate.model_dump(mode="json"), "goal_candidates": [goal.model_dump(mode="json")]}
@@ -186,23 +188,29 @@ def test_topic_rule_defaults_off(monkeypatch):
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize(("title", "question", "output", "condition"), [
-    ("产品手册2024.pdf", "介绍公司", "answer", ""),
-    ("产品手册2024.pdf", "介绍公司", "answer", "，按2026年的情况"),
-    ("产品手册2024.pdf", "介绍公司", "answer", "，按最新版本"),
-    ("检验规范2024.png", "解释取样方式", "answer", ""),
-    ("流程图.JPG", "说明办理顺序", "answer", ""),
-    ("报销细则.jpeg", "介绍材料", "answer", "，按2026年的情况"),
-    ("材料性能对照.xlsx", "查询型号 SCF55 的线密度", "answer", ""),
-    ("材料性能对照.xlsx", "列出型号 SCF55 的所有规格", "list", ""),
-    ("工程概述.docx", "和《建设进度.docx》分别说明产线长度", "answer", ""),
-])
+@pytest.mark.parametrize(
+    ("title", "question", "output", "condition"),
+    [
+        ("产品手册2024.pdf", "介绍公司", "answer", ""),
+        ("产品手册2024.pdf", "介绍公司", "answer", "，按2026年的情况"),
+        ("产品手册2024.pdf", "介绍公司", "answer", "，按最新版本"),
+        ("检验规范2024.png", "解释取样方式", "answer", ""),
+        ("流程图.JPG", "说明办理顺序", "answer", ""),
+        ("报销细则.jpeg", "介绍材料", "answer", "，按2026年的情况"),
+        ("材料性能对照.xlsx", "查询型号 SCF55 的线密度", "answer", ""),
+        ("材料性能对照.xlsx", "列出型号 SCF55 的所有规格", "list", ""),
+        ("工程概述.docx", "和《建设进度.docx》分别说明产线长度", "answer", ""),
+    ],
+)
 async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_conditions(
     tmp_path, monkeypatch, title, question, output, condition
 ):
     from app.tests import test_multi_goal_route_entry_v1 as routing
     from app.tests import test_multi_goal_runtime_handoff as runtime_module
-    from app.tests.test_multi_goal_document_identity import _record_with_documents, _with_document_subjects
+    from app.tests.test_multi_goal_document_identity import (
+        _record_with_documents,
+        _with_document_subjects,
+    )
     from app.tests.test_authorized_knowledge_base_snapshot import FakeSnapshotSource
     from app.tests.test_knowledge_revision_full_text import GOALS
 
@@ -214,21 +222,28 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
 
     def case():
         candidate, envelope, packet = _query_context(
-            ((f"仅根据《{title}》{question}{condition}，不使用其他文件", "knowledge.question_answer"),)
+            (
+                (
+                    f"仅根据《{title}》{question}{condition}，不使用其他文件",
+                    "knowledge.question_answer",
+                ),
+            )
         )
         candidate = _with_document_subjects(candidate, packet.effective_query, titles)
         goal = candidate.goal_candidates[0].model_copy(
             update={"output_intent": output, "document_answer_purpose": "document_content"}
         )
-        envelope = envelope.model_copy(update={
-            "requested_resources": RequestedResources(selection_mode="all_authorized")
-        })
+        envelope = envelope.model_copy(
+            update={"requested_resources": RequestedResources(selection_mode="all_authorized")}
+        )
         return candidate.model_copy(update={"goal_candidates": (goal,)}), envelope, packet
 
-    source = FakeSnapshotSource((
-        _record_with_documents("kb-a", (("doc-a", title, True),)),
-        _record_with_documents("kb-b", (("doc-b", second, True),)),
-    ))
+    source = FakeSnapshotSource(
+        (
+            _record_with_documents("kb-a", (("doc-a", title, True),)),
+            _record_with_documents("kb-b", (("doc-b", second, True),)),
+        )
+    )
     source.read_authorized_release_records = lambda ids: tuple(
         record for record in source.records if record.knowledge_base.kb_id in ids
     )
@@ -249,8 +264,10 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
     outcome = await runtime.execute_goal_handoff(handoff, max_calls=2, max_elapsed_ms=20_000)
     assert sorted(kb for kb, _ in retrieval.calls) == sorted(kb for kb, _ in pairs)
     context = outcome.admission_context
-    assert {(item.exact_document_binding.kb_id, item.exact_document_binding.document_id)
-            for item in context.items} == pairs
+    assert {
+        (item.exact_document_binding.kb_id, item.exact_document_binding.document_id)
+        for item in context.items
+    } == pairs
     assert all(item.observed_subject_refs for item in context.items)
     # The undated excerpt policy covers direct answers, not completeness of a list.
     eligible = not condition and output == "answer"
@@ -260,15 +277,25 @@ async def test_named_file_answer_binds_source_before_retrieval_and_keeps_time_co
     )
     assembler = EvidenceAssembler(default_normalizer_registry())
     processing = assembler.ingest_goal_documents(
-        outcome.batch, compilation=outcome.compilation, grant=handoff.grant,
-        scopes=outcome.knowledge_scopes, assessed_at=NOW + timedelta(seconds=2),
-        admission_context=context, route=handoff.route,
+        outcome.batch,
+        compilation=outcome.compilation,
+        grant=handoff.grant,
+        scopes=outcome.knowledge_scopes,
+        assessed_at=NOW + timedelta(seconds=2),
+        admission_context=context,
+        route=handoff.route,
     )
-    admission = EvidenceAdmissionGate(default_admission_policy(
-        policy_snapshot_version=context.runtime_ref.policy_snapshot_version
-    )).admit_goal_documents(
-        processing, admission_context=context, batch=outcome.batch, grant=handoff.grant,
-        route=handoff.route, scopes=outcome.knowledge_scopes,
+    admission = EvidenceAdmissionGate(
+        default_admission_policy(
+            policy_snapshot_version=context.runtime_ref.policy_snapshot_version
+        )
+    ).admit_goal_documents(
+        processing,
+        admission_context=context,
+        batch=outcome.batch,
+        grant=handoff.grant,
+        route=handoff.route,
+        scopes=outcome.knowledge_scopes,
         assessed_at=NOW + timedelta(seconds=2),
     )
     governance = assembler.assemble_goal_governance(processing, admission, context, handoff.route)

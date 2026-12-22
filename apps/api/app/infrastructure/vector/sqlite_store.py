@@ -222,13 +222,18 @@ class SqliteVectorStore(VectorStore):
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
 
     def query_terms(self, collection, query, terms, *, top_k, where):
-        statement = select(VectorRecordRow).where(VectorRecordRow.collection == collection,
-            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)))
+        statement = select(VectorRecordRow).where(
+            VectorRecordRow.collection == collection,
+            or_(*(VectorRecordRow.text.contains(term, autoescape=True) for term in terms)),
+        )
         statement = _scope_statement(statement, _where_kb_id(where))
         try:
             with self._sessions() as session:
-                records = (_to_record(row) for row in session.scalars(statement)
-                           if _matches(row.metadata_json or {}, where))
+                records = (
+                    _to_record(row)
+                    for row in session.scalars(statement)
+                    if _matches(row.metadata_json or {}, where)
+                )
                 return term_candidates(records, query, terms, top_k)
         except OperationalError as exc:
             raise RetrievalOperationalError("RETRIEVAL_READ_FAILURE") from exc
@@ -247,8 +252,10 @@ class SqliteVectorStore(VectorStore):
         try:
             with self._sessions() as session:
                 statement = select(
-                    VectorRecordRow.record_id, VectorRecordRow.kb_id,
-                    VectorRecordRow.text, VectorRecordRow.metadata_json,
+                    VectorRecordRow.record_id,
+                    VectorRecordRow.kb_id,
+                    VectorRecordRow.text,
+                    VectorRecordRow.metadata_json,
                 ).where(VectorRecordRow.collection == collection)
                 statement = _scope_statement(statement, _where_kb_id(where))
                 rows = session.execute(
@@ -357,19 +364,23 @@ class SqliteVectorStore(VectorStore):
         self, collection: str, record_ids: tuple[str, ...], *, kb_id: str
     ) -> list[VectorRecord]:
         with self._sessions() as session:
-            rows = session.scalars(select(VectorRecordRow).where(
-                VectorRecordRow.collection == collection,
-                VectorRecordRow.kb_id == kb_id,
-                VectorRecordRow.record_id.in_(record_ids),
-            ))
+            rows = session.scalars(
+                select(VectorRecordRow).where(
+                    VectorRecordRow.collection == collection,
+                    VectorRecordRow.kb_id == kb_id,
+                    VectorRecordRow.record_id.in_(record_ids),
+                )
+            )
             return [_to_record(row) for row in rows]
 
     def inspect_collection(self, collection: str) -> VectorCollectionArtifactInspection:
         with self._sessions() as session:
             rows = session.execute(
                 select(
-                    VectorRecordRow.record_id, VectorRecordRow.kb_id,
-                    VectorRecordRow.text, VectorRecordRow.metadata_json,
+                    VectorRecordRow.record_id,
+                    VectorRecordRow.kb_id,
+                    VectorRecordRow.text,
+                    VectorRecordRow.metadata_json,
                     VectorRecordRow.embedding_fingerprint,
                     func.coalesce(
                         func.json_type(VectorRecordRow.embedding_json) != "null", False
@@ -418,17 +429,24 @@ class SqliteVectorStore(VectorStore):
     ) -> list[ScoredRecord]:
         with self._sessions() as session:
             statement = select(
-                VectorRecordRow.record_id, VectorRecordRow.kb_id,
-                VectorRecordRow.text, VectorRecordRow.metadata_json,
+                VectorRecordRow.record_id,
+                VectorRecordRow.kb_id,
+                VectorRecordRow.text,
+                VectorRecordRow.metadata_json,
             ).where(VectorRecordRow.collection == collection)
             statement = _scope_statement(statement, _where_kb_id(where))
             rows = session.execute(
                 statement.order_by(VectorRecordRow.kb_id, VectorRecordRow.record_id)
             ).all()
         rows = [row for row in rows if _matches(row.metadata_json or {}, where)]
-        scored = [ScoredRecord(record=_to_record(row), score=score) for row, score in zip(
-            rows, lexical_scores(text, [row.text for row in rows]), strict=True,
-        )]
+        scored = [
+            ScoredRecord(record=_to_record(row), score=score)
+            for row, score in zip(
+                rows,
+                lexical_scores(text, [row.text for row in rows]),
+                strict=True,
+            )
+        ]
         return limit_recall_candidates(scored, text, top_k)
 
     def _query_by_embedding(

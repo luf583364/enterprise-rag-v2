@@ -10,7 +10,10 @@ from fastapi.testclient import TestClient
 from app.api.auth import get_identity_service, require_authenticated
 from app.api.observability import _query_conversation, router
 from app.application.bootstrap.container import get_container
-from app.application.access.effective_capability_service import AuthorizationContext, CapabilityDenied
+from app.application.access.effective_capability_service import (
+    AuthorizationContext,
+    CapabilityDenied,
+)
 from app.application.conversation.session_message_service import SessionMessageService
 from app.core.flags import require_flag
 from app.domain.authorization.capabilities import AUDIT_READ_CAPABILITY

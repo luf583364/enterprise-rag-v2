@@ -43,7 +43,9 @@ from app.domain.query_routing.query_envelope import (
     QUERY_ENVELOPE_V3_SCHEMA_VERSION,
 )
 from app.domain.query_routing.route_plan import (
-    ROUTE_PLAN_SCHEMA_VERSION, ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION,
+    ROUTE_PLAN_SCHEMA_VERSION,
+    ROUTE_PLAN_V3_SCHEMA_VERSION,
+    ROUTE_PLAN_V6_SCHEMA_VERSION,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrant
 
@@ -112,7 +114,8 @@ class _GovernedAnalyticsExecutionInputPayloadV2(ContractModel):
             raise ValueError("Execution input QueryEnvelope ref must bind the authorized request")
         route_schema = self.route_plan_ref.artifact_schema_version
         if route_schema != ROUTE_PLAN_SCHEMA_VERSION and not (
-            route_schema in {ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION} and grant.parent_grant_hash
+            route_schema in {ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION}
+            and grant.parent_grant_hash
         ):
             raise ValueError("Execution input RoutePlan ref must use the approved schema")
         if spec.data_profile_refs != (profile.to_ref(),):

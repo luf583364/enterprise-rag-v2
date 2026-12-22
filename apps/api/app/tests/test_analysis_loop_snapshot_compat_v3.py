@@ -42,12 +42,18 @@ def _comparison(snapshot):
     ids = tuple(item.evidence_id for item in evidence)
     calculations = (
         CalculationLineageV3(
-            calculation_id="change:absolute", formula_id="period_absolute_change",
-            input_evidence_ids=ids, result_decimal=absolute, unit=baseline.unit_code,
+            calculation_id="change:absolute",
+            formula_id="period_absolute_change",
+            input_evidence_ids=ids,
+            result_decimal=absolute,
+            unit=baseline.unit_code,
         ),
         CalculationLineageV3(
-            calculation_id="change:percent", formula_id="period_percent_change",
-            input_evidence_ids=ids, result_decimal=percent, unit="percent",
+            calculation_id="change:percent",
+            formula_id="period_percent_change",
+            input_evidence_ids=ids,
+            result_decimal=percent,
+            unit="percent",
         ),
     )
     return _replace(snapshot, calculations=calculations)
@@ -66,8 +72,12 @@ def summed_snapshot(loop_snapshot):
 
 def test_legacy_snapshot_bytes_hash_and_ref_are_unchanged():
     snapshot = VerifiedAnalysisSnapshotV3.create(**_snapshot_values())
-    assert snapshot.content_hash == "4d722e245bdf2c3c663edf68b55775a1c87712bd4c8268fc105dedf7a89150c1"
-    assert snapshot.snapshot_hash == "468feeb92a11f07b65377aaddfea64c2e97ffd51e7fc487caef3646494611256"
+    assert (
+        snapshot.content_hash == "4d722e245bdf2c3c663edf68b55775a1c87712bd4c8268fc105dedf7a89150c1"
+    )
+    assert (
+        snapshot.snapshot_hash == "468feeb92a11f07b65377aaddfea64c2e97ffd51e7fc487caef3646494611256"
+    )
     assert snapshot.to_ref().artifact_hash == snapshot.content_hash
     assert VerifiedAnalysisSnapshotV3.model_validate_json(snapshot.model_dump_json()) == snapshot
 
@@ -82,8 +92,10 @@ def test_v3_input_reuses_structural_facts_verifier_snapshot_and_output(monkeypat
     assert snapshot.sufficiency_decision_ref == analysis_input.sufficiency_decision_ref
     assert VerifiedAnalysisSnapshotV3.model_validate_json(snapshot.model_dump_json()) == snapshot
     output = AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
-        verified_snapshot=snapshot, analysis_output_id="output:multi-source",
-        outcome="deliverable", reason_codes=("SYNTHETIC_ANALYSIS_VERIFIED",),
+        verified_snapshot=snapshot,
+        analysis_output_id="output:multi-source",
+        outcome="deliverable",
+        reason_codes=("SYNTHETIC_ANALYSIS_VERIFIED",),
         produced_at=analysis_input.handoff_at,
     )
     assert output.schema_version == "analysis-output-envelope.v2"
@@ -101,18 +113,31 @@ def test_period_sum_consumes_each_selected_original_fact_once(monkeypatch, windo
     assert calculation.result_decimal == Decimal("78")
     assert len(calculation.input_evidence_ids) == 12
     assert calculation.input_evidence_ids == tuple(item.evidence_id for item in items)
-    assert calculation.input_observation_hashes == tuple(item.candidate.observation_member_hash for item in items)
-    assert calculation.input_observation_refs == tuple(item.candidate.content.observation.observation_id for item in items)
+    assert calculation.input_observation_hashes == tuple(
+        item.candidate.observation_member_hash for item in items
+    )
+    assert calculation.input_observation_refs == tuple(
+        item.candidate.content.observation.observation_id for item in items
+    )
     assert VerifiedAnalysisSnapshotV3.model_validate_json(result.model_dump_json()) == result
 
 
 def test_period_comparison_accepts_two_exact_members_of_verified_source_group(monkeypatch):
     snapshot = _snapshot(_input(monkeypatch))
     result = _comparison(snapshot)
-    assert tuple(item.result_decimal for item in result.calculations) == (Decimal("1"), Decimal("16.6667"))
+    assert tuple(item.result_decimal for item in result.calculations) == (
+        Decimal("1"),
+        Decimal("16.6667"),
+    )
     items = result.analysis_input.evidence.items[5:7]
-    assert items[0].candidate.content.observation.source_query_ref != items[1].candidate.content.observation.source_query_ref
-    assert all(item.input_evidence_ids == tuple(source.evidence_id for source in items) for item in result.calculations)
+    assert (
+        items[0].candidate.content.observation.source_query_ref
+        != items[1].candidate.content.observation.source_query_ref
+    )
+    assert all(
+        item.input_evidence_ids == tuple(source.evidence_id for source in items)
+        for item in result.calculations
+    )
     assert VerifiedAnalysisSnapshotV3.model_validate_json(result.model_dump_json()) == result
 
 
@@ -134,7 +159,9 @@ def test_snapshot_rejects_mixed_or_unknown_embedded_input(loop_snapshot, schema)
 def test_snapshot_rejects_individually_valid_wrong_version_refs(loop_snapshot, field, schema):
     ref = getattr(loop_snapshot, field)
     with pytest.raises(ValueError):
-        _replace(loop_snapshot, **{field: ref.model_copy(update={"artifact_schema_version": schema})})
+        _replace(
+            loop_snapshot, **{field: ref.model_copy(update={"artifact_schema_version": schema})}
+        )
 
 
 def test_all_input_consumers_deeply_revalidate_copied_v3_models(loop_snapshot):
@@ -147,7 +174,8 @@ def test_all_input_consumers_deeply_revalidate_copied_v3_models(loop_snapshot):
         verify_analysis_facts_v3(bad, candidates)
     with pytest.raises(ValueError):
         VerifiedAnalysisSnapshotV3.create_from_analysis_input(
-            analysis_input=bad, candidates=candidates,
+            analysis_input=bad,
+            candidates=candidates,
             verification_result_ref=loop_snapshot.verification_result_ref,
             verified_snapshot_id="snapshot:copied-input-rejected",
         )
@@ -161,10 +189,14 @@ def test_resealed_source_group_cannot_omit_an_original_spec(loop_snapshot):
     altered = coverage.model_copy(update={"source_query_refs": coverage.source_query_refs[:1]})
     bundle = value.evidence.model_copy(update={"requirement_coverage": (altered,)})
     with pytest.raises(ValueError):
-        AnalysisInputV3.create(**(value.model_dump() | {"evidence": bundle, "evidence_bundle_ref": bundle.to_ref()}))
+        AnalysisInputV3.create(
+            **(value.model_dump() | {"evidence": bundle, "evidence_bundle_ref": bundle.to_ref()})
+        )
 
 
-@pytest.mark.parametrize("mutation", ["missing_month", "member_hash", "unit", "value", "order", "duplicate"])
+@pytest.mark.parametrize(
+    "mutation", ["missing_month", "member_hash", "unit", "value", "order", "duplicate"]
+)
 def test_period_sum_keeps_member_month_decimal_and_unit_checks(summed_snapshot, mutation):
     (original,) = summed_snapshot.calculations
     values = original.model_dump()
@@ -180,7 +212,12 @@ def test_period_sum_keeps_member_month_decimal_and_unit_checks(summed_snapshot, 
     elif mutation == "order":
         values.update({field: tuple(reversed(getattr(original, field))) for field in member_fields})
     else:
-        values.update({field: (getattr(original, field)[0], *getattr(original, field)[:-1]) for field in member_fields})
+        values.update(
+            {
+                field: (getattr(original, field)[0], *getattr(original, field)[:-1])
+                for field in member_fields
+            }
+        )
     with pytest.raises(ValueError):
         _replace(summed_snapshot, calculations=(values,))
 
@@ -192,7 +229,9 @@ def test_overlap_alias_cannot_replace_selected_original_calculation_member(monke
     alias = snapshot.analysis_input.evidence.fact_selections[9].alias_evidence_ids[0]
     replaced = (*calculation.input_evidence_ids[:9], alias, *calculation.input_evidence_ids[10:])
     with pytest.raises(ValueError):
-        _replace(summed, calculations=(calculation.model_copy(update={"input_evidence_ids": replaced}),))
+        _replace(
+            summed, calculations=(calculation.model_copy(update={"input_evidence_ids": replaced}),)
+        )
 
 
 @pytest.mark.parametrize("mutation", ["value", "order", "unit"])
@@ -214,11 +253,14 @@ def test_comparison_keeps_exact_decimal_order_and_unit_checks(loop_snapshot, mut
 @pytest.mark.parametrize("schema", ["analysis-input.v2", "analysis-input.v99"])
 def test_output_rejects_ref_version_outside_exact_embedded_snapshot(loop_snapshot, schema):
     values = {
-        "analysis_output_id": "output:mixed-ref", "outcome": "deliverable",
+        "analysis_output_id": "output:mixed-ref",
+        "outcome": "deliverable",
         "reason_codes": ("SYNTHETIC_REF_REJECTION",),
         "produced_at": loop_snapshot.analysis_input.handoff_at,
     }
-    output = AnalysisOutputEnvelopeV2.create_from_verified_snapshot(verified_snapshot=loop_snapshot, **values)
+    output = AnalysisOutputEnvelopeV2.create_from_verified_snapshot(
+        verified_snapshot=loop_snapshot, **values
+    )
     ref = output.analysis_input_ref.model_copy(update={"artifact_schema_version": schema})
     with pytest.raises(ValueError):
         AnalysisOutputEnvelopeV2.create(**(output.model_dump() | {"analysis_input_ref": ref}))

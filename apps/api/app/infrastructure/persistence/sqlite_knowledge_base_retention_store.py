@@ -749,7 +749,9 @@ def _aware_datetime(value: object) -> datetime:
     return parsed
 
 
-def citation_reference_exists(session: object, *, kb_id: str, release_id: str | None = None) -> bool:
+def citation_reference_exists(
+    session: object, *, kb_id: str, release_id: str | None = None
+) -> bool:
     rows = session.scalars(select(PrivateServerCitationCatalogRow)).all()
     for row in rows:
         payload = row.payload_json

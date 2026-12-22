@@ -1,4 +1,5 @@
 """Write and verify bounded XLSX exports with source coordinates."""
+
 from __future__ import annotations
 
 import io
@@ -23,22 +24,28 @@ MAX_OUTPUT_CELLS = 100_000
 
 def _headers(values) -> tuple[str, ...]:
     columns = tuple(values)
-    if (any(not isinstance(v, str) or not v.strip() for v in columns)
-            or len(set(columns)) != len(columns)):
+    if any(not isinstance(v, str) or not v.strip() for v in columns) or len(set(columns)) != len(
+        columns
+    ):
         raise ValueError("table_headers_ambiguous")
     return columns
 
 
-def write_table_candidate(tables: Mapping[str, Table], *,
-                          number_formats: Mapping[tuple[str, int, str], str] | None = None) -> bytes:
+def write_table_candidate(
+    tables: Mapping[str, Table], *, number_formats: Mapping[tuple[str, int, str], str] | None = None
+) -> bytes:
     """New values-only XLSX + baseline/original row locations, not full cell lineage.
 
     This is mode A, not a replacement for a baseline workbook copy. Its bytes
     remain unverified until the task's Evidence/Analysis checks have succeeded.
     """
-    if (not tables or len(tables) > 31 or "来源明细" in tables
-            or len({name.casefold() for name in tables}) != len(tables)
-            or sum(len(t.rows) for t in tables.values()) + 1 > MAX_ROWS):
+    if (
+        not tables
+        or len(tables) > 31
+        or "来源明细" in tables
+        or len({name.casefold() for name in tables}) != len(tables)
+        or sum(len(t.rows) for t in tables.values()) + 1 > MAX_ROWS
+    ):
         raise ValueError("table_output_budget_or_names_invalid")
     cells, text_bytes = 0, 0
     for name, table in tables.items():
@@ -73,7 +80,9 @@ def write_table_candidate(tables: Mapping[str, Table], *,
                         ws.cell(row_number, column).number_format = fmt
                 lineage.append((name, row_number, row.source_ref, row.sheet, row.row_number))
         provenance = book.create_sheet("来源明细")
-        _write_row(provenance, 1, ("结果工作表", "结果行", "基准或原记录引用", "原记录工作表", "原记录行"))
+        _write_row(
+            provenance, 1, ("结果工作表", "结果行", "基准或原记录引用", "原记录工作表", "原记录行")
+        )
         for index, values in enumerate(lineage, 2):
             _write_row(provenance, index, values)
         for ws in book.worksheets:
@@ -119,9 +128,14 @@ def write_table_candidate(tables: Mapping[str, Table], *,
 
 def _write_row(sheet, row_number: int, values) -> None:
     for index, value in enumerate(values, 1):
-        if (value is not None and type(value) not in (str, bool, int, float, date, datetime, time)
-                or type(value) is float and not isfinite(value)
-                or isinstance(value, str) and len(value) > 32767):
+        if (
+            value is not None
+            and type(value) not in (str, bool, int, float, date, datetime, time)
+            or type(value) is float
+            and not isfinite(value)
+            or isinstance(value, str)
+            and len(value) > 32767
+        ):
             raise ValueError("table_output_value_unsupported")
         cell = sheet.cell(row_number, index, value)
         if isinstance(value, str):

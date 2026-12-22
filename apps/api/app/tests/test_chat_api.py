@@ -59,14 +59,26 @@ async def test_retired_skill_selection_never_reaches_chat_execution(field):
     from app.api.chat import chat
     from app.schemas.chat import ChatRequest
 
-    request = ChatRequest(message="Retired feature", **{
-        field: {"pin": {"skill_id": "old.skill", "revision": 1,
-                        "skill_version": "1.0.0", "content_hash": "a" * 64}},
-    })
-    settings = SimpleNamespace(flags=SimpleNamespace(
-        bounded_chat_agent_v1=True, attachment_shipment_continuation_v1=False,
-        query_envelope_v1=False,
-    ))
+    request = ChatRequest(
+        message="Retired feature",
+        **{
+            field: {
+                "pin": {
+                    "skill_id": "old.skill",
+                    "revision": 1,
+                    "skill_version": "1.0.0",
+                    "content_hash": "a" * 64,
+                }
+            },
+        },
+    )
+    settings = SimpleNamespace(
+        flags=SimpleNamespace(
+            bounded_chat_agent_v1=True,
+            attachment_shipment_continuation_v1=False,
+            query_envelope_v1=False,
+        )
+    )
     with pytest.raises(HTTPException) as exc:
         await chat(request, role="employee", container=None, settings=settings, principal=None)
     assert exc.value.status_code == 410

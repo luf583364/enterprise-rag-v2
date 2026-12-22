@@ -14,27 +14,41 @@ from app.tests.test_web_search_execution_tool import _network_context
 
 def setup_completion(monkeypatch, *, deny_at=None):
     source = _public_web_analysis_input()
-    context = _network_context().model_copy(update={
-        "request_id": source.request_ref.request_id, "trace_id": source.request_ref.trace_id,
-        "actor_id": source.request_ref.actor_id,
-        "authorization_revision": source.scope_grant_ref.authorization_revision,
-        "release_id": source.runtime_ref.release_id,
-        "source_binding_version": source.runtime_ref.source_binding_version,
-        "data_profile_version": source.runtime_ref.runtime_data_profile_version,
-    })
+    context = _network_context().model_copy(
+        update={
+            "request_id": source.request_ref.request_id,
+            "trace_id": source.request_ref.trace_id,
+            "actor_id": source.request_ref.actor_id,
+            "authorization_revision": source.scope_grant_ref.authorization_revision,
+            "release_id": source.runtime_ref.release_id,
+            "source_binding_version": source.runtime_ref.source_binding_version,
+            "data_profile_version": source.runtime_ref.runtime_data_profile_version,
+        }
+    )
     model = adapter()
     policy_binding = PurposeDestinationBindingV1(
-        model_access_release_id=context.model_access_release_id, purpose="answer", network_mode="connected",
-        connection_id=model._connection.connection_id, connection_revision=model._connection.revision,
-        model_entry_id=model._model.model_entry_id, model_revision=model._model.revision,
-        destination_id=model._destination.destination_id, destination_revision=model._destination.destination_revision,
+        model_access_release_id=context.model_access_release_id,
+        purpose="answer",
+        network_mode="connected",
+        connection_id=model._connection.connection_id,
+        connection_revision=model._connection.revision,
+        model_entry_id=model._model.model_entry_id,
+        model_revision=model._model.revision,
+        destination_id=model._destination.destination_id,
+        destination_revision=model._destination.destination_revision,
     )
 
     def model_binding(purpose, method, selected):
-        assert (purpose, method, selected) == ("answer", "web_search", context.answer_model_entry_id)
+        assert (purpose, method, selected) == (
+            "answer",
+            "web_search",
+            context.answer_model_entry_id,
+        )
         return model._connection, model._model, model._binding
 
-    snapshot = SimpleNamespace(model_binding=model_binding, policy_bindings=lambda *args: (policy_binding,))
+    snapshot = SimpleNamespace(
+        model_binding=model_binding, policy_bindings=lambda *args: (policy_binding,)
+    )
     calls = []
 
     def authorize(call, *, source_authorizations):
@@ -45,13 +59,29 @@ def setup_completion(monkeypatch, *, deny_at=None):
         if len(calls) == deny_at:
             raise EgressPolicyDenied("source_revoked")
 
-    network = SimpleNamespace(models=SimpleNamespace(
-        load=lambda release: snapshot, destination=lambda connection: model._destination,
-        secret=lambda snapshot, connection: "synthetic-secret",
-    ), authorize_call=authorize)
-    client = FakeClient({"choices": [{"message": {"content": '{"selections":[]}'}, "finish_reason": "stop"}]})
-    monkeypatch.setattr("app.infrastructure.web_search.answer_completion.GovernedHttpClient", lambda **kwargs: client)
-    return PublishedWebAnswerCompletion(network, context, source), calls, client, source, context, network
+    network = SimpleNamespace(
+        models=SimpleNamespace(
+            load=lambda release: snapshot,
+            destination=lambda connection: model._destination,
+            secret=lambda snapshot, connection: "synthetic-secret",
+        ),
+        authorize_call=authorize,
+    )
+    client = FakeClient(
+        {"choices": [{"message": {"content": '{"selections":[]}'}, "finish_reason": "stop"}]}
+    )
+    monkeypatch.setattr(
+        "app.infrastructure.web_search.answer_completion.GovernedHttpClient",
+        lambda **kwargs: client,
+    )
+    return (
+        PublishedWebAnswerCompletion(network, context, source),
+        calls,
+        client,
+        source,
+        context,
+        network,
+    )
 
 
 def test_published_answer_uses_exact_public_evidence_and_rechecks_at_transport(monkeypatch):
@@ -76,4 +106,6 @@ def test_revocation_stops_before_provider_request(monkeypatch, deny_at):
 def test_different_request_cannot_reuse_public_evidence(monkeypatch):
     _, _, _, source, context, network = setup_completion(monkeypatch)
     with pytest.raises(NetworkPolicyError):
-        PublishedWebAnswerCompletion(network, context.model_copy(update={"request_id": "other-request"}), source)
+        PublishedWebAnswerCompletion(
+            network, context.model_copy(update={"request_id": "other-request"}), source
+        )

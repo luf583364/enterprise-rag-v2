@@ -27,12 +27,20 @@ from app.infrastructure.storage.file_store import FileStore
 
 # Child records precede their parents. Audit, grants and registry rows never cascade.
 _OWNED = (
-    t.KnowledgeBaseChangeJobRow, t.KnowledgeBaseReleaseRow,
-    t.KnowledgeBaseProfileIndexMemberRow, t.KnowledgeBaseProfileDraftRow,
-    t.KnowledgeBaseProfileVersionRow, t.IndexVersionRow,
-    t.KnowledgeBaseTableFactIndexVersionRow, t.KnowledgeBaseContentManifestItemRow,
-    t.KnowledgeBaseContentVersionRow, t.DocumentRevisionRow, t.KnowledgeBaseDocumentRow,
-    t.VectorRecordRow, t.TableFactRow, t.IngestionJobRow,
+    t.KnowledgeBaseChangeJobRow,
+    t.KnowledgeBaseReleaseRow,
+    t.KnowledgeBaseProfileIndexMemberRow,
+    t.KnowledgeBaseProfileDraftRow,
+    t.KnowledgeBaseProfileVersionRow,
+    t.IndexVersionRow,
+    t.KnowledgeBaseTableFactIndexVersionRow,
+    t.KnowledgeBaseContentManifestItemRow,
+    t.KnowledgeBaseContentVersionRow,
+    t.DocumentRevisionRow,
+    t.KnowledgeBaseDocumentRow,
+    t.VectorRecordRow,
+    t.TableFactRow,
+    t.IngestionJobRow,
 )
 
 
@@ -41,8 +49,10 @@ class PurgeBlocked(ValueError):
 
 
 def _stamp(path: Path) -> str | None:
-    if any(parent.is_symlink() or (hasattr(parent, "is_junction") and parent.is_junction())
-           for parent in path.parents):
+    if any(
+        parent.is_symlink() or (hasattr(parent, "is_junction") and parent.is_junction())
+        for parent in path.parents
+    ):
         raise PurgeBlocked("文件路径存在链接，无法安全清理。")
     try:
         info = path.lstat()
@@ -60,31 +70,46 @@ def _check_references(session: Session, kb_id: str) -> None:
         if session.scalar(select(model.kb_id).where(model.kb_id == kb_id).limit(1)):
             raise PurgeBlocked("仍有关联的发布、审核或证据记录，不能彻底删除。")
     grant = t.KnowledgeBaseAccessGrantRow
-    if session.scalar(select(grant.grant_id).where(
-        grant.knowledge_base_id == kb_id, grant.status != "REVOKED"
-    ).limit(1)) or session.scalar(select(t.UserPreferenceRow.default_kb_id).where(
-        t.UserPreferenceRow.default_kb_id == kb_id
-    ).limit(1)):
+    if session.scalar(
+        select(grant.grant_id)
+        .where(grant.knowledge_base_id == kb_id, grant.status != "REVOKED")
+        .limit(1)
+    ) or session.scalar(
+        select(t.UserPreferenceRow.default_kb_id)
+        .where(t.UserPreferenceRow.default_kb_id == kb_id)
+        .limit(1)
+    ):
         raise PurgeBlocked("仍有访问授权或默认设置，请先恢复知识库并解除关联。")
-    if citation_reference_exists(session, kb_id=kb_id) or session.scalar(text("""
+    if citation_reference_exists(session, kb_id=kb_id) or session.scalar(
+        text("""
         SELECT 1 FROM chat_messages AS m, json_tree(m.citations_json) AS c
         WHERE c.key IN ('kb_id','knowledge_base_id') AND c.value = :kb
         UNION ALL
         SELECT 1 FROM evidence_packs AS e, json_tree(e.items_json) AS item
         WHERE item.key IN ('kb_id','knowledge_base_id') AND item.value = :kb LIMIT 1
-    """), {"kb": kb_id}):
+    """),
+        {"kb": kb_id},
+    ):
         raise PurgeBlocked("历史会话仍在引用此知识库。")
     _check_pending_jobs(session, kb_id)
 
 
 def _check_pending_jobs(session: Session, kb_id: str) -> None:
-    if session.scalar(select(t.KnowledgeBaseChangeJobRow.kb_id).where(
-        t.KnowledgeBaseChangeJobRow.kb_id == kb_id,
-        t.KnowledgeBaseChangeJobRow.status.in_(("queued", "running")),
-    ).limit(1)) or session.scalar(select(t.IngestionJobRow.kb_id).where(
-        t.IngestionJobRow.kb_id == kb_id,
-        t.IngestionJobRow.status.not_in(("ready", "failed", "needs_ocr")),
-    ).limit(1)):
+    if session.scalar(
+        select(t.KnowledgeBaseChangeJobRow.kb_id)
+        .where(
+            t.KnowledgeBaseChangeJobRow.kb_id == kb_id,
+            t.KnowledgeBaseChangeJobRow.status.in_(("queued", "running")),
+        )
+        .limit(1)
+    ) or session.scalar(
+        select(t.IngestionJobRow.kb_id)
+        .where(
+            t.IngestionJobRow.kb_id == kb_id,
+            t.IngestionJobRow.status.not_in(("ready", "failed", "needs_ocr")),
+        )
+        .limit(1)
+    ):
         raise PurgeBlocked("仍有未完成的文件任务。")
 
 
@@ -93,10 +118,18 @@ def _check_deadline(row: object, now: datetime) -> None:
         return
     if getattr(row, "status", None) == "building":
         raise PurgeBlocked("仍有版本正在构建。")
-    start = getattr(row, "ready_at", None) or getattr(row, "created_at", None) or getattr(row, "approved_at", None)
+    start = (
+        getattr(row, "ready_at", None)
+        or getattr(row, "created_at", None)
+        or getattr(row, "approved_at", None)
+    )
     baseline = datetime.fromisoformat(start)
     deadline = datetime.fromisoformat(row.retain_until)
-    if not baseline.tzinfo or not deadline.tzinfo or deadline < baseline + KNOWLEDGE_BASE_RETENTION_PERIOD:
+    if (
+        not baseline.tzinfo
+        or not deadline.tzinfo
+        or deadline < baseline + KNOWLEDGE_BASE_RETENTION_PERIOD
+    ):
         raise PurgeBlocked("版本保留期限异常，不能彻底删除。")
     if deadline > now:
         raise PurgeBlocked(f"仍有版本在保留期内，至少保留至 {deadline.date()}。")
@@ -112,16 +145,20 @@ class SqliteKnowledgeBasePurge:
 
     def _plan(self, session: Session, kb_id: str, now: datetime):
         _check_references(session, kb_id)
-        if any(other != kb_id and other.casefold() == kb_id.casefold()
-               for other in session.scalars(select(t.KnowledgeBaseRow.kb_id))):
+        if any(
+            other != kb_id and other.casefold() == kb_id.casefold()
+            for other in session.scalars(select(t.KnowledgeBaseRow.kb_id))
+        ):
             raise PurgeBlocked("知识库 ID 存在同名路径，不能安全清理。")
         member = t.KnowledgeBaseProfileIndexMemberRow
-        profiles = sorted(session.scalars(
-            select(member.profile_index_version_id).where(member.kb_id == kb_id)
-        ))
-        if session.scalar(select(member.kb_id).where(
-            member.profile_index_version_id.in_(profiles), member.kb_id != kb_id
-        ).limit(1)):
+        profiles = sorted(
+            session.scalars(select(member.profile_index_version_id).where(member.kb_id == kb_id))
+        )
+        if session.scalar(
+            select(member.kb_id)
+            .where(member.profile_index_version_id.in_(profiles), member.kb_id != kb_id)
+            .limit(1)
+        ):
             raise PurgeBlocked("其他知识库仍在使用共享画像索引。")
         paths = []
         legacy = []
@@ -141,7 +178,10 @@ class SqliteKnowledgeBasePurge:
                 _check_deadline(row, now)
                 if model is t.KnowledgeBaseReleaseRow:
                     plan = self.retention.inspect_locked(
-                        session, kb_id=kb_id, release_id=row.release_id, now=now,
+                        session,
+                        kb_id=kb_id,
+                        release_id=row.release_id,
+                        now=now,
                         request_retention_window=DEFAULT_REQUEST_RETENTION_WINDOW,
                     )
                     if plan.blocker_codes:
@@ -157,9 +197,13 @@ class SqliteKnowledgeBasePurge:
                         paths.append(self.candidates.archive_artifact("document", row.index_id))
                     else:
                         table_id = row.table_fact_index_version_id
-                        if session.scalar(select(model.kb_id).where(
-                            model.table_fact_index_version_id == table_id, model.kb_id != kb_id
-                        ).limit(1)):
+                        if session.scalar(
+                            select(model.kb_id)
+                            .where(
+                                model.table_fact_index_version_id == table_id, model.kb_id != kb_id
+                            )
+                            .limit(1)
+                        ):
                             raise PurgeBlocked("表格索引仍被其他知识库引用。")
                         paths.append(self.candidates.archive_artifact("table", table_id))
         paths.extend(self.files.archive_files(kb_id, legacy))
@@ -173,23 +217,31 @@ class SqliteKnowledgeBasePurge:
             item.kb_id == kb_id, item.document_id == document_id
         )
         _check_pending_jobs(session, kb_id)
-        if session.scalar(select(t.IngestionJobRow.job_id).where(
-            t.IngestionJobRow.kb_id == kb_id, t.IngestionJobRow.file_id == document_id
-        ).limit(1)):
+        if session.scalar(
+            select(t.IngestionJobRow.job_id)
+            .where(t.IngestionJobRow.kb_id == kb_id, t.IngestionJobRow.file_id == document_id)
+            .limit(1)
+        ):
             raise PurgeBlocked("旧版原件仍有关联，请先完成旧版数据清理。")
-        for release in session.scalars(select(t.KnowledgeBaseReleaseRow).where(
-            t.KnowledgeBaseReleaseRow.kb_id == kb_id,
-            t.KnowledgeBaseReleaseRow.content_version_id.in_(versions),
-        )):
+        for release in session.scalars(
+            select(t.KnowledgeBaseReleaseRow).where(
+                t.KnowledgeBaseReleaseRow.kb_id == kb_id,
+                t.KnowledgeBaseReleaseRow.content_version_id.in_(versions),
+            )
+        ):
             if kb.active_release_id == release.release_id:
                 raise PurgeBlocked("当前发布仍引用此文件，请先发布不含该文件的版本。")
             plan = self.retention.inspect_locked(
-                session, kb_id=kb_id, release_id=release.release_id, now=now,
+                session,
+                kb_id=kb_id,
+                release_id=release.release_id,
+                now=now,
                 request_retention_window=DEFAULT_REQUEST_RETENTION_WINDOW,
             )
             if plan.blocker_codes:
                 raise PurgeBlocked("历史发布仍在保留期内或有关联引用。")
-        if session.scalar(text("""
+        if session.scalar(
+            text("""
             SELECT 1 FROM chat_messages AS m, json_tree(m.citations_json) AS c
             WHERE c.key IN ('document_id','file_id') AND c.value = :doc
             UNION ALL
@@ -198,14 +250,20 @@ class SqliteKnowledgeBasePurge:
             UNION ALL
             SELECT 1 FROM private_server_citation_catalogs AS p, json_tree(p.payload_json) AS l
             WHERE l.key IN ('document_id','file_id') AND l.value = :doc LIMIT 1
-        """), {"doc": document_id}):
+        """),
+            {"doc": document_id},
+        ):
             raise PurgeBlocked("历史对话或证据仍在引用此文件。")
 
         paths = set()
-        for model in (t.KnowledgeBaseContentVersionRow, t.IndexVersionRow, t.KnowledgeBaseTableFactIndexVersionRow):
-            for row in session.scalars(select(model).where(
-                model.kb_id == kb_id, model.content_version_id.in_(versions)
-            )):
+        for model in (
+            t.KnowledgeBaseContentVersionRow,
+            t.IndexVersionRow,
+            t.KnowledgeBaseTableFactIndexVersionRow,
+        ):
+            for row in session.scalars(
+                select(model).where(model.kb_id == kb_id, model.content_version_id.in_(versions))
+            ):
                 _check_deadline(row, now)
                 if model is t.KnowledgeBaseContentVersionRow:
                     continue
@@ -215,25 +273,34 @@ class SqliteKnowledgeBasePurge:
                     paths.add(self.candidates.archive_artifact("document", row.index_id))
                 else:
                     table_id = row.table_fact_index_version_id
-                    if session.scalar(select(model.kb_id).where(
-                        model.table_fact_index_version_id == table_id, model.kb_id != kb_id
-                    ).limit(1)):
+                    if session.scalar(
+                        select(model.kb_id)
+                        .where(model.table_fact_index_version_id == table_id, model.kb_id != kb_id)
+                        .limit(1)
+                    ):
                         raise PurgeBlocked("表格索引仍由其他知识库使用。")
                     paths.add(self.candidates.archive_artifact("table", table_id))
         revision = t.DocumentRevisionRow
         originals = set()
-        for row in session.scalars(select(revision).where(
-            revision.kb_id == kb_id, revision.document_id == document_id
-        )):
+        for row in session.scalars(
+            select(revision).where(revision.kb_id == kb_id, revision.document_id == document_id)
+        ):
             _check_deadline(row, now)
-            if session.scalar(select(revision.document_id).where(
-                revision.kb_id == kb_id, revision.document_id != document_id,
-                revision.content_hash == row.content_hash,
-                ~revision.document_id.in_(select(t.KnowledgeBaseFilePurgeRow.document_id).where(
-                    t.KnowledgeBaseFilePurgeRow.kb_id == kb_id,
-                    t.KnowledgeBaseFilePurgeRow.completed_at.is_not(None),
-                )),
-            ).limit(1)):
+            if session.scalar(
+                select(revision.document_id)
+                .where(
+                    revision.kb_id == kb_id,
+                    revision.document_id != document_id,
+                    revision.content_hash == row.content_hash,
+                    ~revision.document_id.in_(
+                        select(t.KnowledgeBaseFilePurgeRow.document_id).where(
+                            t.KnowledgeBaseFilePurgeRow.kb_id == kb_id,
+                            t.KnowledgeBaseFilePurgeRow.completed_at.is_not(None),
+                        )
+                    ),
+                )
+                .limit(1)
+            ):
                 raise PurgeBlocked("同一原件仍由其他文件引用。")
             path, _ = self.files._validated_revision_target(
                 kb_id, row.storage_ref, expected_content_hash=row.content_hash
@@ -248,7 +315,9 @@ class SqliteKnowledgeBasePurge:
         return {path: stamp for path in paths | originals if (stamp := _stamp(path))}
 
     def purge_file(self, kb_id, document_id, source_version, confirm_name, actor):
-        from app.infrastructure.persistence.sqlite_knowledge_base_change_store import _deleted_files_query
+        from app.infrastructure.persistence.sqlite_knowledge_base_change_store import (
+            _deleted_files_query,
+        )
 
         receipt_type = t.KnowledgeBaseFilePurgeRow
         for final in (False, True):
@@ -258,9 +327,14 @@ class SqliteKnowledgeBasePurge:
                     raise PurgeBlocked("请先升级文件归档数据库。")
                 kb = session.get(t.KnowledgeBaseRow, kb_id)
                 deleted = session.execute(_deleted_files_query(kb_id, document_id)).one_or_none()
-                if (not kb or kb.status != "active" or kb.emergency_disabled or not deleted
-                        or deleted.display_name != confirm_name
-                        or deleted.source_content_version_id != source_version):
+                if (
+                    not kb
+                    or kb.status != "active"
+                    or kb.emergency_disabled
+                    or not deleted
+                    or deleted.display_name != confirm_name
+                    or deleted.source_content_version_id != source_version
+                ):
                     raise PurgeBlocked("文件名或归档版本不匹配，请刷新后重试。")
                 now = datetime.now(UTC)
                 receipt = session.get(receipt_type, (kb_id, document_id))
@@ -268,33 +342,53 @@ class SqliteKnowledgeBasePurge:
                     raise PurgeBlocked("该文件已彻底删除。")
                 stamps = self._file_targets(session, kb, document_id, now)
                 if not final and not receipt:
-                    session.add(receipt_type(
-                        kb_id=kb_id, document_id=document_id, actor_id=actor,
-                        source_content_version_id=source_version,
-                        file_stamps=sorted(stamps.values()), started_at=now.isoformat(),
-                    ))
+                    session.add(
+                        receipt_type(
+                            kb_id=kb_id,
+                            document_id=document_id,
+                            actor_id=actor,
+                            source_content_version_id=source_version,
+                            file_stamps=sorted(stamps.values()),
+                            started_at=now.isoformat(),
+                        )
+                    )
                     session.commit()
                     continue
-                if (not receipt or receipt.source_content_version_id != source_version
-                        or not set(stamps.values()).issubset(receipt.file_stamps)):
+                if (
+                    not receipt
+                    or receipt.source_content_version_id != source_version
+                    or not set(stamps.values()).issubset(receipt.file_stamps)
+                ):
                     raise PurgeBlocked("文件已发生变化，清理已停止。")
                 if not final:
                     continue
                 for model in (t.VectorRecordRow, t.TableFactRow):
-                    session.execute(delete(model).where(model.kb_id == kb_id, model.file_id == document_id))
+                    session.execute(
+                        delete(model).where(model.kb_id == kb_id, model.file_id == document_id)
+                    )
                 for path, expected in stamps.items():
                     if _stamp(path) != expected:
                         raise PurgeBlocked("文件发生变化，清理已停止。")
                     path.unlink()
                 receipt.completed_at = now.isoformat()
                 record = AuditRecord(
-                    request_id=uuid.uuid4().hex, actor_id=actor, db_slot="knowledge_base",
-                    query_id=document_id, query_type="admin_file_purge", outcome="ok",
-                    reason="purge_archived_file", row_count=1, latency_ms=0,
+                    request_id=uuid.uuid4().hex,
+                    actor_id=actor,
+                    db_slot="knowledge_base",
+                    query_id=document_id,
+                    query_type="admin_file_purge",
+                    outcome="ok",
+                    reason="purge_archived_file",
+                    row_count=1,
+                    latency_ms=0,
                 )
-                session.add(t.OutboxRow(
-                    kind="audit", payload_json=record.model_dump(mode="json"), created_at=record.ts,
-                ))
+                session.add(
+                    t.OutboxRow(
+                        kind="audit",
+                        payload_json=record.model_dump(mode="json"),
+                        created_at=record.ts,
+                    )
+                )
                 session.commit()
 
     def run(self, kb_id: str, version: int, actor: str) -> None:
@@ -315,28 +409,45 @@ class SqliteKnowledgeBasePurge:
                 receipt = session.get(t.KnowledgeBasePurgeRow, kb_id)
                 if not final and kb.status == "archived" and receipt is None:
                     kb.status = "purging"
-                    session.add(t.KnowledgeBasePurgeRow(
-                        kb_id=kb_id, actor_id=actor, plan_hash=digest, profile_ids=profiles,
-                        file_stamps=sorted(stamps.values()), started_at=now.isoformat(),
-                    ))
+                    session.add(
+                        t.KnowledgeBasePurgeRow(
+                            kb_id=kb_id,
+                            actor_id=actor,
+                            plan_hash=digest,
+                            profile_ids=profiles,
+                            file_stamps=sorted(stamps.values()),
+                            started_at=now.isoformat(),
+                        )
+                    )
                     session.commit()
                     continue
-                if (kb.status != "purging" or not receipt or receipt.completed_at
-                        or receipt.plan_hash != digest or receipt.profile_ids != profiles
-                        or not set(stamps.values()).issubset(receipt.file_stamps)):
+                if (
+                    kb.status != "purging"
+                    or not receipt
+                    or receipt.completed_at
+                    or receipt.plan_hash != digest
+                    or receipt.profile_ids != profiles
+                    or not set(stamps.values()).issubset(receipt.file_stamps)
+                ):
                     raise PurgeBlocked("清理目标已变化，已停止操作。")
                 if not final:
                     continue
                 kb.status = "purge_commit"
                 session.flush()
-                session.execute(delete(t.IngestLogRow).where(t.IngestLogRow.job_id.in_(
-                    select(t.IngestionJobRow.job_id).where(t.IngestionJobRow.kb_id == kb_id)
-                )))
+                session.execute(
+                    delete(t.IngestLogRow).where(
+                        t.IngestLogRow.job_id.in_(
+                            select(t.IngestionJobRow.job_id).where(t.IngestionJobRow.kb_id == kb_id)
+                        )
+                    )
+                )
                 for model in _OWNED:
                     session.execute(delete(model).where(model.kb_id == kb_id))
-                session.execute(delete(t.KnowledgeBaseProfileIndexVersionRow).where(
-                    t.KnowledgeBaseProfileIndexVersionRow.profile_index_version_id.in_(profiles)
-                ))
+                session.execute(
+                    delete(t.KnowledgeBaseProfileIndexVersionRow).where(
+                        t.KnowledgeBaseProfileIndexVersionRow.profile_index_version_id.in_(profiles)
+                    )
+                )
                 for path, expected in stamps.items():
                     if _stamp(path) != expected:
                         raise PurgeBlocked("文件已变化，已停止清理。")
@@ -350,11 +461,21 @@ class SqliteKnowledgeBasePurge:
                 kb.updated_at = receipt.completed_at = now.isoformat()
                 kb.row_version += 1
                 record = AuditRecord(
-                    request_id=uuid.uuid4().hex, actor_id=actor, db_slot="knowledge_base",
-                    query_id=kb_id, query_type="admin_kb_purge", outcome="ok",
-                    reason="purge_archived", row_count=1, latency_ms=0,
+                    request_id=uuid.uuid4().hex,
+                    actor_id=actor,
+                    db_slot="knowledge_base",
+                    query_id=kb_id,
+                    query_type="admin_kb_purge",
+                    outcome="ok",
+                    reason="purge_archived",
+                    row_count=1,
+                    latency_ms=0,
                 )
-                session.add(t.OutboxRow(
-                    kind="audit", payload_json=record.model_dump(mode="json"), created_at=record.ts,
-                ))
+                session.add(
+                    t.OutboxRow(
+                        kind="audit",
+                        payload_json=record.model_dump(mode="json"),
+                        created_at=record.ts,
+                    )
+                )
                 session.commit()

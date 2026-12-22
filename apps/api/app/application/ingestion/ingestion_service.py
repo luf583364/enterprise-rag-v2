@@ -35,7 +35,11 @@ from app.domain.ingestion.normalization import (
     NormalizedDocumentV1,
     resolve_parser_identity,
 )
-from app.domain.ingestion.parsers.base import NeedsOcrError, XlsxTableBoundaryError, XlsxTableBoundaryReview
+from app.domain.ingestion.parsers.base import (
+    NeedsOcrError,
+    XlsxTableBoundaryError,
+    XlsxTableBoundaryReview,
+)
 from app.domain.ingestion.parsers.router import ParserRouter
 from app.domain.ingestion.parsers.text_parser import TextDecodeError
 from app.domain.retrieval.metadata import CHUNK_METADATA_SCHEMA_VERSION
@@ -152,7 +156,11 @@ class IngestionService:
         self._retrieval_verifier = retrieval_verifier or RetrievalVerifier(vector_store)
 
     def preview_chunks(
-        self, job: IngestionJob, content: bytes, *, local_parser_router: ParserRouter,
+        self,
+        job: IngestionJob,
+        content: bytes,
+        *,
+        local_parser_router: ParserRouter,
         artifact_binding: IngestionArtifactBindingV1 | None = None,
     ) -> IngestionEvidenceBuildResult:
         with TemporaryDirectory(prefix="kb-chunk-preview-") as directory:
@@ -160,19 +168,30 @@ class IngestionService:
             path.write_bytes(content)
             normalized = self._parse_document(job, str(path), local_parser_router)
         return self._evidence_builder.build(
-            normalized, job, artifact_binding=artifact_binding, build_table_facts=False,
+            normalized,
+            job,
+            artifact_binding=artifact_binding,
+            build_table_facts=False,
         )
 
     def _parse_document(
-        self, job: IngestionJob, path: str, router: ParserRouter,
+        self,
+        job: IngestionJob,
+        path: str,
+        router: ParserRouter,
     ) -> NormalizedDocumentV1:
         parser = router.select(job.content_type, job.file_name)
         parser_name, parser_version = resolve_parser_identity(parser)
         parsed = parser.parse(
-            path, file_id=job.file_id, file_name=job.file_name, content_type=job.content_type,
+            path,
+            file_id=job.file_id,
+            file_name=job.file_name,
+            content_type=job.content_type,
         )
         return self._normalizer.normalize(
-            parsed, parser_name=parser_name, parser_version=parser_version,
+            parsed,
+            parser_name=parser_name,
+            parser_version=parser_version,
         )
 
     def ingest(
@@ -218,7 +237,8 @@ class IngestionService:
             if parsed.pdf_ocr_pages:
                 ocr_text_pages = {block.page for block in parsed.blocks if block.kind == "ocr_text"}
                 indexed_ocr_pages = {
-                    record.metadata.get("page") for record in evidence.records
+                    record.metadata.get("page")
+                    for record in evidence.records
                     if record.metadata.get("page") in ocr_text_pages
                     or record.metadata.get("chunk_type") in {"table_text", "table_row"}
                 }
@@ -318,7 +338,9 @@ class IngestionService:
                 quality_stats=evidence.quality_stats if evidence else None,
                 reason=reason,
                 text_decode_failed=isinstance(exc, TextDecodeError),
-                xlsx_boundary_review=exc.review if isinstance(exc, XlsxTableBoundaryError) else None,
+                xlsx_boundary_review=exc.review
+                if isinstance(exc, XlsxTableBoundaryError)
+                else None,
             )
 
     def collection_for_kb(self, kb_id: str | None) -> str:

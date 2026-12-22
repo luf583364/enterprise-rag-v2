@@ -20,7 +20,7 @@ def requires_attachment_only(query: str) -> bool:
     """Recognize an explicit source restriction, not any mention of a file."""
     compact = "".join(query.split())
     return any(
-        not re.search(r"(?:不(?:要|能|可|用|是)?|别|无需|禁止|并非)$", compact[:match.start()])
+        not re.search(r"(?:不(?:要|能|可|用|是)?|别|无需|禁止|并非)$", compact[: match.start()])
         for match in _ATTACHMENT_ONLY.finditer(compact)
     )
 
@@ -80,10 +80,18 @@ _DOCUMENT_SUMMARY = re.compile(
 )
 
 
-def requests_document_summary(query: str, *, multiple_sources: bool = False, include_brief: bool = True) -> bool:
+def requests_document_summary(
+    query: str, *, multiple_sources: bool = False, include_brief: bool = True
+) -> bool:
     match = _DOCUMENT_SUMMARY.fullmatch(query.strip().rstrip("。.!！").rstrip())
-    return bool(match and (include_brief or not match['brief']) and (not multiple_sources or
-        (not match['filename'] and (match['all_sources'] or match['all_english']))))
+    return bool(
+        match
+        and (include_brief or not match["brief"])
+        and (
+            not multiple_sources
+            or (not match["filename"] and (match["all_sources"] or match["all_english"]))
+        )
+    )
 
 
 @dataclass(frozen=True, slots=True)

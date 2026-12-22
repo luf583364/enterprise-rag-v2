@@ -197,17 +197,22 @@ def case():
     return req, SimpleNamespace(goal=goal)
 
 
-@pytest.mark.parametrize("reply,reason", [
-    ({"first": True, "second": True, "outcome": "complete"}, None),
-    ({"first": False, "second": True, "outcome": "complete"}, "INCOMPLETE"),
-    ({"first": True, "second": True, "outcome": "incomplete"}, "INCOMPLETE"),
-    ({"first": True, "second": True, "outcome": "conflicting"}, "CONFLICT"),
-    ({"first": True, "second": True, "outcome": "complete", "extra": 1}, "COVERAGE_INVALID"),
-    ({"first": True, "second": "true", "outcome": "complete"}, "COVERAGE_INVALID"),
-    ({"outcome": "complete"}, "COVERAGE_INVALID"),
-])
+@pytest.mark.parametrize(
+    "reply,reason",
+    [
+        ({"first": True, "second": True, "outcome": "complete"}, None),
+        ({"first": False, "second": True, "outcome": "complete"}, "INCOMPLETE"),
+        ({"first": True, "second": True, "outcome": "incomplete"}, "INCOMPLETE"),
+        ({"first": True, "second": True, "outcome": "conflicting"}, "CONFLICT"),
+        ({"first": True, "second": True, "outcome": "complete", "extra": 1}, "COVERAGE_INVALID"),
+        ({"first": True, "second": "true", "outcome": "complete"}, "COVERAGE_INVALID"),
+        ({"outcome": "complete"}, "COVERAGE_INVALID"),
+    ],
+)
 def test_joint_fields_coverage_keeps_disjoint_provenance(case, reply, reason):
-    from app.application.analysis.knowledge_semantic_analysis import KnowledgeSemanticEntailmentVerifier
+    from app.application.analysis.knowledge_semantic_analysis import (
+        KnowledgeSemanticEntailmentVerifier,
+    )
     from app.tests.test_knowledge_semantic_analysis import Completion
 
     request, entry = case
@@ -217,21 +222,34 @@ def test_joint_fields_coverage_keeps_disjoint_provenance(case, reply, reason):
     )
     entry.directive = SimpleNamespace(
         resolved_query="《a》和《b》分别写的厂区和投运年份是什么？",
-        dimension_requirements=(), dimension_ids=(),
+        dimension_requirements=(),
+        dimension_ids=(),
     )
     groups = []
-    for item, text in zip(request.evidence_view.items, ("厂区在北岸", "投运年份为2012年"), strict=True):
-        sid, = item.subject_refs
+    for item, text in zip(
+        request.evidence_view.items, ("厂区在北岸", "投运年份为2012年"), strict=True
+    ):
+        (sid,) = item.subject_refs
         item.requirement_id = "req"
         item.evidence_id = "e" + sid
         item.evidence_hash = sid * 64
-        groups.append((VerifiedClaimV2(
-            claim_id="private-" + sid, statement_kind="fact", text=text,
-            scope=ClaimScopeV2(subject_refs=(sid,)),
-            evidence_refs=(EvidenceReferenceV2(
-                evidence_id=item.evidence_id, requirement_id="req", evidence_hash=item.evidence_hash,
-            ),),
-        ),))
+        groups.append(
+            (
+                VerifiedClaimV2(
+                    claim_id="private-" + sid,
+                    statement_kind="fact",
+                    text=text,
+                    scope=ClaimScopeV2(subject_refs=(sid,)),
+                    evidence_refs=(
+                        EvidenceReferenceV2(
+                            evidence_id=item.evidence_id,
+                            requirement_id="req",
+                            evidence_hash=item.evidence_hash,
+                        ),
+                    ),
+                ),
+            )
+        )
     completion = Completion(json.dumps(reply))
     verifier = KnowledgeSemanticEntailmentVerifier(completion)
     mismatch = "KNOWLEDGE_ANSWER_COVERAGE_SCOPE_MISMATCH"
@@ -244,7 +262,7 @@ def test_joint_fields_coverage_keeps_disjoint_provenance(case, reply, reason):
     assert verifier.assess_paired_coverage(request, entry, *groups) == (
         "KNOWLEDGE_ANSWER_" + reason if reason else None
     )
-    call, = completion.requests
+    (call,) = completion.requests
     assert all(value in call.prompt for value in ("北岸", "2012年", "a.pdf", "b.pdf"))
     assert "private-" not in call.prompt
 

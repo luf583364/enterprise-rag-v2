@@ -62,10 +62,14 @@ class GoalAnalysisResultV1(ContractModel):
     def _closed(self):
         calculations = {c.calculation_id: c.input_evidence_ids for c in self.calculations}
         used = [claim for claim in self.verified_claims if claim.calculation_ref is not None]
-        if (len(calculations) != len(self.calculations)
-                or set(calculations) != {c.calculation_ref for c in used}
-                or any(calculations[c.calculation_ref] != tuple(r.evidence_id for r in c.evidence_refs)
-                       for c in used)):
+        if (
+            len(calculations) != len(self.calculations)
+            or set(calculations) != {c.calculation_ref for c in used}
+            or any(
+                calculations[c.calculation_ref] != tuple(r.evidence_id for r in c.evidence_refs)
+                for c in used
+            )
+        ):
             raise ValueError("Goal Analysis calculation must bind its exact input evidence")
         refs = {ref.evidence_id for claim in self.verified_claims for ref in claim.evidence_refs}
         rejected_refs = {
@@ -143,8 +147,7 @@ class GoalAnalysisBatchV1(ContractModel):
             self.request_id != self.trace_id
             or self.handoff_at.tzinfo is None
             or self.handoff_at.utcoffset() is None
-            or tuple(entry.ordinal for entry in self.entries)
-            != self._expected_ordinals()
+            or tuple(entry.ordinal for entry in self.entries) != self._expected_ordinals()
             or len({entry.goal_id for entry in self.entries if entry.goal_id is not None})
             != sum(entry.goal_id is not None for entry in self.entries)
             or len({entry.requirement_id for entry in self.entries}) != len(self.entries)
@@ -161,7 +164,10 @@ class GoalAnalysisBatchV1(ContractModel):
             raise ValueError("Goal Analysis batch is not closed")
         known = {entry.goal_id for entry in self.entries}
         dependencies = {entry.goal_id: entry.depends_on_goal_ids for entry in self.entries}
-        if any(not set(items) <= known | self._external_dependency_ids() for items in dependencies.values()):
+        if any(
+            not set(items) <= known | self._external_dependency_ids()
+            for items in dependencies.values()
+        ):
             raise ValueError("Goal Analysis dependency is unknown")
         visiting: set[str] = set()
         visited: set[str] = set()

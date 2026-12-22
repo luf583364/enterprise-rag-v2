@@ -16,7 +16,10 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from app.domain.generation.evidence_table import spreadsheet_section_anchor, spreadsheet_section_for_row
+from app.domain.generation.evidence_table import (
+    spreadsheet_section_anchor,
+    spreadsheet_section_for_row,
+)
 from app.domain.knowledge_base.documents import ContentVersionManifestItem
 from app.domain.knowledge_base.errors import KnowledgeBaseSnapshotError
 from app.domain.knowledge_base.snapshots import KnowledgeBaseSnapshotRef
@@ -136,12 +139,19 @@ class RetrievalPlanner:
                 excluded = set(snapshot_ref.excluded_document_ids)
                 if not excluded < manifest_by_document.keys():
                     raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_DOCUMENT_SCOPE_UNAVAILABLE")
-                candidate_facts = tuple(fact for fact in candidate_facts if fact.file_id not in excluded)
+                candidate_facts = tuple(
+                    fact for fact in candidate_facts if fact.file_id not in excluded
+                )
         vector_only = request_context is not None and request_context.vector_only
-        detected = None if vector_only else company or self._detect_company(
-            query,
-            kb_id,
-            facts=candidate_facts if pinned else None,
+        detected = (
+            None
+            if vector_only
+            else company
+            or self._detect_company(
+                query,
+                kb_id,
+                facts=candidate_facts if pinned else None,
+            )
         )
 
         items: list[EvidenceItem] = []
@@ -242,15 +252,20 @@ class RetrievalPlanner:
             if terms:
                 lexical_started = time.monotonic()
                 lexical_hits = self._vector.query_terms(
-                    resolved_index_binding.collection, query, terms, where=where,
+                    resolved_index_binding.collection,
+                    query,
+                    terms,
+                    where=where,
                     top_k=min(2, max(1, top_k // 2)),
                 )
                 extra = self._available_records(lexical_hits, kb_id, strict_identity=pinned)
                 # Keep dense candidates from the original question alongside exact terminology.
                 by_id = {hit.record.id: hit for hit in scored}
                 matched_ids = {hit.record.id for hit in extra}
-                scored = ([by_id.get(hit.record.id, hit) for hit in extra]
-                          + [hit for hit in scored if hit.record.id not in matched_ids])[:top_k]
+                scored = (
+                    [by_id.get(hit.record.id, hit) for hit in extra]
+                    + [hit for hit in scored if hit.record.id not in matched_ids]
+                )[:top_k]
                 lexical_latency_ms += max(0, int((time.monotonic() - lexical_started) * 1000))
         if (metadata_filter or "file_id_in" in where) and any(
             not matches_vector_metadata(hit.record.metadata, where) for hit in scored
@@ -332,7 +347,8 @@ class RetrievalPlanner:
         if index_binding.index_version != snapshot_ref.document_index_version_id:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
         manifest = {
-            item.document_id: item for item in content_version_manifest
+            item.document_id: item
+            for item in content_version_manifest
             if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
         }
         allowed = set(document_chunk_ids)
@@ -397,7 +413,8 @@ class RetrievalPlanner:
         if index_binding.index_version != snapshot_ref.document_index_version_id:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_TABLE_CONTEXT_BINDING_MISMATCH")
         manifest = {
-            item.document_id: item for item in content_version_manifest
+            item.document_id: item
+            for item in content_version_manifest
             if item.enabled and item.document_id not in snapshot_ref.excluded_document_ids
         }
         allowed = set(document_chunk_ids)
@@ -406,7 +423,10 @@ class RetrievalPlanner:
             section = spreadsheet_section_anchor(anchor)
             lineage = anchor.knowledge_base_lineage
             if (
-                section is None or lineage is None or not anchor.table_id or not anchor.row_id
+                section is None
+                or lineage is None
+                or not anchor.table_id
+                or not anchor.row_id
                 or anchor.file_id not in manifest
             ):
                 continue
@@ -421,7 +441,9 @@ class RetrievalPlanner:
         where = {"kb_id": snapshot_ref.kb_id, "enabled": True, "source_type": "xlsx"}
         where.update(_validated_metadata_filter(metadata_filter))
         context = {}
-        records = self._vector.list_by_ids(index_binding.collection, tuple(targets), kb_id=snapshot_ref.kb_id)
+        records = self._vector.list_by_ids(
+            index_binding.collection, tuple(targets), kb_id=snapshot_ref.kb_id
+        )
         for record in records:
             anchor = targets.get(record.id)
             if anchor is None or record.metadata.get("chunk_type") != "table_text":
@@ -558,12 +580,16 @@ def _validated_metadata_filter(value: dict[str, object] | None) -> dict[str, obj
     if unknown:
         raise ValueError(f"unsupported retrieval metadata filters: {sorted(unknown)}")
     if "file_id_in" in value and (
-        not isinstance(value["file_id_in"], tuple) or not value["file_id_in"]
+        not isinstance(value["file_id_in"], tuple)
+        or not value["file_id_in"]
         or any(not isinstance(doc, str) or not doc.strip() for doc in value["file_id_in"])
     ):
         raise ValueError("invalid document selection")
-    if "source_span_in" in value and (not isinstance(value["source_span_in"], (list, tuple))
-            or not value["source_span_in"] or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])):
+    if "source_span_in" in value and (
+        not isinstance(value["source_span_in"], (list, tuple))
+        or not value["source_span_in"]
+        or any(not isinstance(s, str) or not s.strip() for s in value["source_span_in"])
+    ):
         raise ValueError("invalid source span selection")
     return {key: item for key, item in value.items() if item is not None}
 

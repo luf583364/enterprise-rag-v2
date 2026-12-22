@@ -5,7 +5,9 @@ from types import SimpleNamespace
 import pytest
 
 from app.application.orchestration.supervisor_task_plan import (
-    SupervisorTaskPlanV1, build_supervisor_state, prepare_supervisor_plan,
+    SupervisorTaskPlanV1,
+    build_supervisor_state,
+    prepare_supervisor_plan,
 )
 from app.application.orchestration import bounded_agent_online as online
 from app.application.conversation.server_memory_service import (
@@ -37,8 +39,14 @@ def original_plan(tmp_path, monkeypatch):
         session_id=handoff.envelope.conversation_context.conversation_session_id,
     )
     planning = RoutePlanningResult(status="planned", multi_goal_handoff=handoff)
-    return handoff, request, SupervisorTaskPlanV1.build(
-        envelope=handoff.envelope, packet=handoff.packet, planning=planning,
+    return (
+        handoff,
+        request,
+        SupervisorTaskPlanV1.build(
+            envelope=handoff.envelope,
+            packet=handoff.packet,
+            planning=planning,
+        ),
     )
 
 
@@ -65,9 +73,11 @@ def test_tampered_plan_or_different_context_cannot_be_reused(original_plan):
     serialized["packet"]["effective_query"] = "altered"
     with pytest.raises(ValueError, match="SUPERVISOR_PLAN_CHANGED"):
         SupervisorTaskPlanV1.model_validate(serialized)
-    changed_envelope = handoff.envelope.model_copy(update={"query_input": handoff.envelope.query_input.model_copy(
-        update={"raw_query": "changed"}
-    )})
+    changed_envelope = handoff.envelope.model_copy(
+        update={
+            "query_input": handoff.envelope.query_input.model_copy(update={"raw_query": "changed"})
+        }
+    )
     with pytest.raises(PermissionError, match="SUPERVISOR_PLAN_REQUEST_CHANGED"):
         plan.require_current(changed_envelope, request)
     with pytest.raises(PermissionError, match="SUPERVISOR_PLAN_REQUEST_CHANGED"):
@@ -97,7 +107,10 @@ async def test_prepare_stops_after_one_routing_read_before_any_execution(origina
         return
 
     captured = await prepare_supervisor_plan(
-        request, envelope=handoff.envelope, legacy=original_runtime, kwargs={},
+        request,
+        envelope=handoff.envelope,
+        legacy=original_runtime,
+        kwargs={},
         check=lambda: calls.append("guard"),
     )
     assert captured == plan and calls.count("route") == 1
@@ -142,39 +155,71 @@ def coordination_history(original_plan):
     events = []
     for ordinal in range(2):
         model_id = f"op-{ordinal + 1:016x}"
-        operations.append({
-            "operation_id": model_id, "kind": "analyze", "status": "running",
-        })
-        events.append({"type": "task_progress", "progress": {
-            "phase": "planning", "status": "running",
-            "operations": [dict(item) for item in operations],
-        }})
+        operations.append(
+            {
+                "operation_id": model_id,
+                "kind": "analyze",
+                "status": "running",
+            }
+        )
+        events.append(
+            {
+                "type": "task_progress",
+                "progress": {
+                    "phase": "planning",
+                    "status": "running",
+                    "operations": [dict(item) for item in operations],
+                },
+            }
+        )
         operations[-1]["status"] = "completed"
-        events.append({"type": "task_progress", "progress": {
-            "phase": "analysis", "status": "running",
-            "operations": [dict(item) for item in operations],
-        }})
-        operations.append({
-            "operation_id": f"op-{ordinal + 3:016x}",
-            "kind": "query", "status": "running",
-        })
-        events.append({"type": "task_progress", "progress": {
-            "phase": "execution", "status": "running",
-            "operations": [dict(item) for item in operations],
-        }})
+        events.append(
+            {
+                "type": "task_progress",
+                "progress": {
+                    "phase": "analysis",
+                    "status": "running",
+                    "operations": [dict(item) for item in operations],
+                },
+            }
+        )
+        operations.append(
+            {
+                "operation_id": f"op-{ordinal + 3:016x}",
+                "kind": "query",
+                "status": "running",
+            }
+        )
+        events.append(
+            {
+                "type": "task_progress",
+                "progress": {
+                    "phase": "execution",
+                    "status": "running",
+                    "operations": [dict(item) for item in operations],
+                },
+            }
+        )
         if ordinal == 0:
             operations[-1]["status"] = "completed"
-            events.append({"type": "task_progress", "progress": {
-                "phase": "execution", "status": "running",
-                "operations": [dict(item) for item in operations],
-            }})
+            events.append(
+                {
+                    "type": "task_progress",
+                    "progress": {
+                        "phase": "execution",
+                        "status": "running",
+                        "operations": [dict(item) for item in operations],
+                    },
+                }
+            )
     return {
         "run_id": "a" * 64,
         "attempt": 1,
         "status": "running",
         "supervisor_plan": plan.model_dump(mode="json"),
         "supervisor_goal_execution": {
-            "results": {}, "in_flight": ["node-1"],
+            "results": {},
+            "in_flight": ["node-1"],
             "in_flight_goals": {"node-1": goal_id},
         },
         "events": events,
@@ -184,8 +229,13 @@ def coordination_history(original_plan):
 def test_coordination_history_never_completes_business_stages(coordination_history):
     state = coordination_history
     assert [event["progress"]["phase"] for event in state["events"]] == [
-        "planning", "analysis", "execution", "execution",
-        "planning", "analysis", "execution",
+        "planning",
+        "analysis",
+        "execution",
+        "execution",
+        "planning",
+        "analysis",
+        "execution",
     ]
     for count in range(1, len(state["events"]) + 1):
         history = state | {"events": state["events"][:count]}
@@ -193,7 +243,8 @@ def test_coordination_history_never_completes_business_stages(coordination_histo
         for current in ({}, {"phase": progress["phase"], "status": progress["status"]}):
             projection = build_supervisor_state(history, request_id="request-1", **current)
             assert (
-                projection.evidence_status, projection.analysis_status,
+                projection.evidence_status,
+                projection.analysis_status,
                 projection.delivery_status,
             ) == ("pending", "pending", "pending")
             assert projection.goals[0].status == "running"
@@ -201,43 +252,75 @@ def test_coordination_history_never_completes_business_stages(coordination_histo
 
 @pytest.mark.parametrize("terminal", ["cancelled", "failed"])
 def test_coordination_stop_does_not_complete_stages_or_leave_goal_running(
-    coordination_history, terminal,
+    coordination_history,
+    terminal,
 ):
     state = coordination_history | {"status": terminal}
     projection = build_supervisor_state(
-        state, request_id="request-1", phase="execution", status=terminal,
+        state,
+        request_id="request-1",
+        phase="execution",
+        status=terminal,
     )
     assert projection.goals[0].status == terminal
     assert (
-        projection.evidence_status, projection.analysis_status, projection.delivery_status,
+        projection.evidence_status,
+        projection.analysis_status,
+        projection.delivery_status,
     ) == ("pending", "pending", "pending")
 
 
 def test_real_business_stages_after_coordination_keep_completion(coordination_history):
     state = coordination_history
     for phase in ("evidence", "analysis", "delivery"):
-        state["events"].append({"type": "task_progress", "progress": {
-            "phase": phase, "status": "running",
-            "operations": [{"operation_id": "op-0000000000000010",
-                            "kind": "verify", "status": "running"}],
-        }})
+        state["events"].append(
+            {
+                "type": "task_progress",
+                "progress": {
+                    "phase": phase,
+                    "status": "running",
+                    "operations": [
+                        {
+                            "operation_id": "op-0000000000000010",
+                            "kind": "verify",
+                            "status": "running",
+                        }
+                    ],
+                },
+            }
+        )
         projection = build_supervisor_state(state, request_id="request-1")
         assert getattr(projection, f"{phase}_status") == "running"
-    state["events"].append({"type": "task_progress", "progress": {
-        "phase": "delivery", "status": "completed",
-    }})
+    state["events"].append(
+        {
+            "type": "task_progress",
+            "progress": {
+                "phase": "delivery",
+                "status": "completed",
+            },
+        }
+    )
     projection = build_supervisor_state(state, request_id="request-1")
     assert (
-        projection.evidence_status, projection.analysis_status, projection.delivery_status,
+        projection.evidence_status,
+        projection.analysis_status,
+        projection.delivery_status,
     ) == ("completed", "completed", "completed")
 
 
 @pytest.mark.parametrize("terminal", ["cancelled", "failed"])
 def test_real_analysis_stop_is_preserved_in_history(coordination_history, terminal):
     state = coordination_history | {"status": terminal}
-    state["events"] = [*state["events"], {"type": "task_progress", "progress": {
-        "phase": "analysis", "status": terminal,
-    }}]
+    state["events"] = [
+        *state["events"],
+        {
+            "type": "task_progress",
+            "progress": {
+                "phase": "analysis",
+                "status": terminal,
+            },
+        },
+    ]
     projection = build_supervisor_state(state, request_id="request-1")
     assert projection.analysis_status == terminal
     assert projection.delivery_status == "pending"
@@ -246,9 +329,16 @@ def test_real_analysis_stop_is_preserved_in_history(coordination_history, termin
 @pytest.mark.parametrize("terminal", ["cancelled", "failed"])
 def test_delivery_stop_does_not_complete_unobserved_stages(coordination_history, terminal):
     state = coordination_history | {"status": terminal}
-    state["events"] = [*state["events"], {"type": "task_progress", "progress": {
-        "phase": "delivery", "status": terminal,
-    }}]
+    state["events"] = [
+        *state["events"],
+        {
+            "type": "task_progress",
+            "progress": {
+                "phase": "delivery",
+                "status": terminal,
+            },
+        },
+    ]
     projection = build_supervisor_state(state, request_id="request-1")
     assert projection.evidence_status == "pending"
     assert projection.analysis_status == "pending"
@@ -257,11 +347,18 @@ def test_delivery_stop_does_not_complete_unobserved_stages(coordination_history,
 
 def test_business_analyze_operation_is_not_mistaken_for_coordinator(coordination_history):
     state = coordination_history
-    state["events"].append({"type": "task_progress", "progress": {
-        "phase": "analysis", "status": "running",
-        "operations": [{"operation_id": "op-0000000000000020",
-                        "kind": "analyze", "status": "running"}],
-    }})
+    state["events"].append(
+        {
+            "type": "task_progress",
+            "progress": {
+                "phase": "analysis",
+                "status": "running",
+                "operations": [
+                    {"operation_id": "op-0000000000000020", "kind": "analyze", "status": "running"}
+                ],
+            },
+        }
+    )
     projection = build_supervisor_state(state, request_id="request-1")
     assert projection.analysis_status == "running"
     assert projection.evidence_status == "completed"
@@ -272,8 +369,11 @@ def test_progress_publisher_does_not_project_coordinator_as_analysis(original_pl
 
     _, _, plan = original_plan
     state = {
-        "run_id": "a" * 64, "attempt": 1, "status": "running",
-        "created_at": 1, "events": [],
+        "run_id": "a" * 64,
+        "attempt": 1,
+        "status": "running",
+        "created_at": 1,
+        "events": [],
         "supervisor_plan": plan.model_dump(mode="json"),
         "supervisor_goal_execution": {"results": {}, "in_flight_goals": {}},
     }
@@ -284,12 +384,17 @@ def test_progress_publisher_does_not_project_coordinator_as_analysis(original_pl
             return state
 
     operation = {
-        "operation_id": "op-0000000000000001", "kind": "analyze",
-        "label": "协调", "status": "running",
+        "operation_id": "op-0000000000000001",
+        "kind": "analyze",
+        "label": "协调",
+        "status": "running",
     }
     publish_progress(Store(), state["run_id"], "request-1", "planning", operation=operation)
     progress = publish_progress(
-        Store(), state["run_id"], "request-1", "planning",
+        Store(),
+        state["run_id"],
+        "request-1",
+        "planning",
         operation=operation | {"status": "completed"},
     ).progress
     assert progress.supervisor_state.evidence_status == "pending"
@@ -316,13 +421,15 @@ def test_state_projection_preserves_answer_view_delivery_outcome(
         "status": "completed",
         "supervisor_plan": plan.model_dump(mode="json"),
         "supervisor_goal_execution": {"results": {}, "in_flight": [], "in_flight_goals": {}},
-        "events": [{
-            "type": "answer_view",
-            "view_model": {
-                "status": answer_status,
-                "content_hash": "a" * 64,
-            },
-        }],
+        "events": [
+            {
+                "type": "answer_view",
+                "view_model": {
+                    "status": answer_status,
+                    "content_hash": "a" * 64,
+                },
+            }
+        ],
     }
 
     projection = build_supervisor_state(state, request_id="request-1")
@@ -340,10 +447,12 @@ def test_state_projection_marks_current_completed_phase_completed(original_plan)
         "status": "running",
         "supervisor_plan": plan.model_dump(mode="json"),
         "supervisor_goal_execution": {"results": {}, "in_flight": [], "in_flight_goals": {}},
-        "events": [{
-            "type": "task_progress",
-            "progress": {"phase": "delivery", "status": "running"},
-        }],
+        "events": [
+            {
+                "type": "task_progress",
+                "progress": {"phase": "delivery", "status": "running"},
+            }
+        ],
     }
 
     projection = build_supervisor_state(
@@ -385,10 +494,12 @@ def test_partial_permission_projection_keeps_sibling_and_history_delivery_status
             "in_flight": [],
             "in_flight_goals": {},
         },
-        "events": [{
-            "type": "answer_view",
-            "view_model": {"status": "partial", "content_hash": "c" * 64},
-        }],
+        "events": [
+            {
+                "type": "answer_view",
+                "view_model": {"status": "partial", "content_hash": "c" * 64},
+            }
+        ],
     }
 
     projection = build_supervisor_state(state, request_id="request-1")
@@ -480,20 +591,39 @@ def test_run_view_projects_persisted_plan_before_first_progress_event(original_p
     assert public["supervisor_plan"].plan_hash == plan.content_hash
     assert public["supervisor_state"].goals[0].status == "ready"
     assert public["execution_progress"] is None
+
+
 def test_interrupted_run_view_uses_committed_state_without_rewriting_progress(coordination_history):
     state = coordination_history
     request_id = "interrupted-request"
-    state.update(schema_version="bounded-chat-run.v1", session_id="session", files=[],
-                 created_at=1., updated_at=2., deadline=None, error=None, model_calls=2,
-                 attempt_start=0)
+    state.update(
+        schema_version="bounded-chat-run.v1",
+        session_id="session",
+        files=[],
+        created_at=1.0,
+        updated_at=2.0,
+        deadline=None,
+        error=None,
+        model_calls=2,
+        attempt_start=0,
+    )
     state["events"].insert(0, {"type": "start", "request_id": request_id})
     current = build_supervisor_state(state, request_id=request_id)
-    stale = type(current).build(request_id=request_id, agent_run_id=state["run_id"],
-                                attempt=state["attempt"], plan_hash=current.plan_hash,
-                                goals=current.goals, evidence_status="completed")
+    stale = type(current).build(
+        request_id=request_id,
+        agent_run_id=state["run_id"],
+        attempt=state["attempt"],
+        plan_hash=current.plan_hash,
+        goals=current.goals,
+        evidence_status="completed",
+    )
     progress = ExecutionTaskProgressV2(
-        request_id=request_id, agent_run_id=state["run_id"], sequence=7,
-        plan_revision=1, phase="execution", supervisor_state=stale,
+        request_id=request_id,
+        agent_run_id=state["run_id"],
+        sequence=7,
+        plan_revision=1,
+        phase="execution",
+        supervisor_state=stale,
     )
     state["execution_progress"] = progress.model_dump(mode="json")
 
@@ -751,8 +881,5 @@ def test_supervisor_run_progress_sse_and_history_keep_one_plan_binding(
     structured = saved.structured_result
     assert structured["supervisor_plan"]["plan_hash"] == plan.content_hash
     assert structured["supervisor_state"]["plan_hash"] == plan.content_hash
-    assert structured["execution_progress"]["supervisor_plan"]["plan_hash"] == (
-        plan.content_hash
-    )
+    assert structured["execution_progress"]["supervisor_plan"]["plan_hash"] == (plan.content_hash)
     assert structured["execution_progress"]["supervisor_state"]["request_id"] == request_id
-

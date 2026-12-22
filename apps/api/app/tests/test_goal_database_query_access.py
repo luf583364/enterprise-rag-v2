@@ -19,9 +19,13 @@ from app.application.access.goal_database_query_access import GoalDatabaseQueryA
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.execution.multi_goal_execution_plan_compiler import MultiGoalExecutionPlanCompiler
+from app.application.execution.multi_goal_execution_plan_compiler import (
+    MultiGoalExecutionPlanCompiler,
+)
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.app_config import DatabaseSlotConfig
@@ -38,7 +42,10 @@ from app.domain.agent_run.goal_continuation import (
     GoalExecutionBatchV2,
     continuation_authority_hash,
 )
-from app.application.conversation.goal_continuation_service import capture_completed_goals, goal_semantics_hash
+from app.application.conversation.goal_continuation_service import (
+    capture_completed_goals,
+    goal_semantics_hash,
+)
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import DeterministicResolver
 from app.domain.db.catalog import build_query_catalog
@@ -842,9 +849,7 @@ def test_v2_order_chat_delivers_new_execution_and_refuses_old_success(monkeypatc
     citations = next(event for event in events if isinstance(event, CitationsEvent))
     # Order numbers may also occur in goal headings, which are not result rows.
     delivered_orders = [
-        line.partition("：")[2]
-        for line in answer.splitlines()
-        if line.startswith("- ORDERNUM：")
+        line.partition("：")[2] for line in answer.splitlines() if line.startswith("- ORDERNUM：")
     ]
     assert len(sink.records) == 2
     if copied_success:

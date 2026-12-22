@@ -266,7 +266,9 @@ def test_complete_multi_document_goal_uses_existing_v2_authorization(tmp_path) -
 
 
 def _ordinary_synthesis(tmp_path, intent, *, enabled=True, kb_wide=False):
-    from app.application.query_routing.query_envelope_service import _ordinary_chat_requested_resources
+    from app.application.query_routing.query_envelope_service import (
+        _ordinary_chat_requested_resources,
+    )
     from app.schemas.chat_ingress import ChatIngressRequest
     from app.tests.test_multi_goal_document_identity import _with_document_subjects
 
@@ -421,16 +423,22 @@ def _quoted_source_case(query, title, output="answer"):
     goal = candidate.goal_candidates[0].model_copy(
         update={"output_intent": output, "document_answer_purpose": "document_content"}
     )
-    envelope = envelope.model_copy(update={"requested_resources": RequestedResources(selection_mode="all_authorized")})
+    envelope = envelope.model_copy(
+        update={"requested_resources": RequestedResources(selection_mode="all_authorized")}
+    )
     return candidate.model_copy(update={"goal_candidates": (goal,)}), envelope, packet
 
 
 @pytest.mark.parametrize("output", ["answer", "list"])
 @pytest.mark.parametrize("label", ["《产品手册》", "产品手册"])
 def test_single_explicit_source_requires_exact_name_before_a_scoped_reply(tmp_path, output, label):
-    from app.infrastructure.persistence.sqlite_goal_continuation_store import SqliteGoalContinuationStore
+    from app.infrastructure.persistence.sqlite_goal_continuation_store import (
+        SqliteGoalContinuationStore,
+    )
 
-    candidate, envelope, packet = _quoted_source_case("请按文件《产品手册》说明规格。", label, output)
+    candidate, envelope, packet = _quoted_source_case(
+        "请按文件《产品手册》说明规格。", label, output
+    )
     _, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
     service._multi_goal_execution_enabled = True
     service._goal_continuation_references = SqliteGoalContinuationStore(
@@ -442,11 +450,14 @@ def test_single_explicit_source_requires_exact_name_before_a_scoped_reply(tmp_pa
     assert first.multi_goal_handoff is None and first.grant is None
     assert "完整文件名" in first.clarification.safe_question
     followup = _followup(envelope)
-    followup = followup.model_copy(update={
-        "query_input": followup.query_input.model_copy(update={"raw_query": "产品手册.pdf"})
-    })
+    followup = followup.model_copy(
+        update={
+            "query_input": followup.query_input.model_copy(update={"raw_query": "产品手册.pdf"})
+        }
+    )
     resumed = service.plan(
-        packet=packet, envelope=followup,
+        packet=packet,
+        envelope=followup,
         continuation=PendingRouteResume(
             pending_route_state_id=first.clarification.pending_route_state_ref,
             resume_token=first.clarification.resume_token,
@@ -460,18 +471,21 @@ def test_single_explicit_source_requires_exact_name_before_a_scoped_reply(tmp_pa
     assert handoff.original_context.packet.effective_query == packet.effective_query
 
 
-@pytest.mark.parametrize(("query", "title", "required"), [
-    ("按《差旅制度》解释交通补助。", "《差旅制度》", False),
-    ("介绍《青山》里的主人公。", "《青山》", False),
-    ("不要按文件《材料目录》回答。", "《材料目录》", False),
-    ("根据《样本数据》华南工作表查询。", "《样本数据》", True),
-    ("查询型号 SCF55，列出《材料对照》中的规格。", "《材料对照》", True),
-    ("按《使用手册2021》介绍功能。", "《使用手册2021》", True),
-    ("仅看《展会单页》说明产能。", "《展会单页》", True),
-    ("仅看《展会单页》说明产能。", "展会单页", True),
-    ("按文件《展会单页》说明产能。", "单页", False),
-    ("不要按文件《展会单页》回答。", "展会单页", False),
-])
+@pytest.mark.parametrize(
+    ("query", "title", "required"),
+    [
+        ("按《差旅制度》解释交通补助。", "《差旅制度》", False),
+        ("介绍《青山》里的主人公。", "《青山》", False),
+        ("不要按文件《材料目录》回答。", "《材料目录》", False),
+        ("根据《样本数据》华南工作表查询。", "《样本数据》", True),
+        ("查询型号 SCF55，列出《材料对照》中的规格。", "《材料对照》", True),
+        ("按《使用手册2021》介绍功能。", "《使用手册2021》", True),
+        ("仅看《展会单页》说明产能。", "《展会单页》", True),
+        ("仅看《展会单页》说明产能。", "展会单页", True),
+        ("按文件《展会单页》说明产能。", "单页", False),
+        ("不要按文件《展会单页》回答。", "展会单页", False),
+    ],
+)
 def test_quoted_topics_require_explicit_file_use_for_confirmation(query, title, required):
     from app.application.access.authorized_scope_service import needs_goal_document_binding
 
@@ -496,21 +510,52 @@ def _derived_title_service(tmp_path, response):
     return service
 
 
-@pytest.mark.parametrize(("query", "labels", "names", "intent"), [
-    ("按《操作手册2022(3)》查阅参数。", ("操作手册2022(3)",), ("操作手册2022(3).docx",), "answer"),
-    ("文件名以20230507结尾的《行业周报》，首页写了什么？", ("文件名以20230507结尾的《行业周报》",),
-     ("行业周报：测试20230507.pdf",), "answer"),
-    ("比较行业周报《主题一》和《主题二》，后者的达标率比前者高多少个百分点？", ("主题一", "主题二"),
-     ("行业周报：主题一20230507.pdf", "行业周报：主题二20230514.pdf"), "comparison"),
-    ("《项目简报》和《宣传页》分别说输送带有多长？能否直接认定一个数为最终实测值？", ("项目简报", "宣传页"),
-     ("项目简报.docx", "宣传页.pdf"), "comparison"),
-    ("对照《公司手册2023(1)》和《20250101简报》，分别给出甲集团与乙公司的成立时间及关系。",
-     ("公司手册2023(1)", "20250101简报"), ("公司手册2023(1).docx", "20250101简报.pdf"), "comparison"),
-    ("根据《产品简章》与《测试手册》，分别列出产品高度。", ("产品简章", "测试手册"),
-     ("产品简章.docx", "测试手册.pdf"), "answer"),
-])
+@pytest.mark.parametrize(
+    ("query", "labels", "names", "intent"),
+    [
+        (
+            "按《操作手册2022(3)》查阅参数。",
+            ("操作手册2022(3)",),
+            ("操作手册2022(3).docx",),
+            "answer",
+        ),
+        (
+            "文件名以20230507结尾的《行业周报》，首页写了什么？",
+            ("文件名以20230507结尾的《行业周报》",),
+            ("行业周报：测试20230507.pdf",),
+            "answer",
+        ),
+        (
+            "比较行业周报《主题一》和《主题二》，后者的达标率比前者高多少个百分点？",
+            ("主题一", "主题二"),
+            ("行业周报：主题一20230507.pdf", "行业周报：主题二20230514.pdf"),
+            "comparison",
+        ),
+        (
+            "《项目简报》和《宣传页》分别说输送带有多长？能否直接认定一个数为最终实测值？",
+            ("项目简报", "宣传页"),
+            ("项目简报.docx", "宣传页.pdf"),
+            "comparison",
+        ),
+        (
+            "对照《公司手册2023(1)》和《20250101简报》，分别给出甲集团与乙公司的成立时间及关系。",
+            ("公司手册2023(1)", "20250101简报"),
+            ("公司手册2023(1).docx", "20250101简报.pdf"),
+            "comparison",
+        ),
+        (
+            "根据《产品简章》与《测试手册》，分别列出产品高度。",
+            ("产品简章", "测试手册"),
+            ("产品简章.docx", "测试手册.pdf"),
+            "answer",
+        ),
+    ],
+)
 def test_derived_titles_keep_original_spans_and_live_names(tmp_path, query, labels, names, intent):
-    from app.tests.test_multi_goal_document_identity import _record_with_documents, _with_document_subjects
+    from app.tests.test_multi_goal_document_identity import (
+        _record_with_documents,
+        _with_document_subjects,
+    )
 
     candidate, envelope, packet = _quoted_source_case(query, labels[0], intent)
     candidate = _with_document_subjects(candidate, query, labels)
@@ -523,24 +568,29 @@ def test_derived_titles_keep_original_spans_and_live_names(tmp_path, query, labe
     service = _derived_title_service(tmp_path, response)
     service._knowledge_snapshot_service._source.records = (
         _record_with_documents("kb-a", (("doc-a", names[0], True),)),
-        _record_with_documents("kb-b", (("doc-b", names[1] if len(names) == 2 else "其他资料.pdf", True),)),
+        _record_with_documents(
+            "kb-b", (("doc-b", names[1] if len(names) == 2 else "其他资料.pdf", True),)
+        ),
     )
     result = service.plan(packet=packet, envelope=envelope)
     assert result.status == "planned" and result.multi_goal_handoff, result.reason_codes
     handoff = result.multi_goal_handoff
-    goal, = handoff.route.goals
+    (goal,) = handoff.route.goals
     assert goal.standalone_query == query and goal.output_intent == "answer"
     assert tuple(s.display_label for s in goal.subjects) == names
-    assert handoff.grant.document_ids == ("doc-a", "doc-b")[:len(names)]
+    assert handoff.grant.document_ids == ("doc-a", "doc-b")[: len(names)]
     for mention in handoff.resolved.candidate.goal_candidates[0].subject_mentions:
-        assert query[mention.span.start:mention.span.end] == mention.label
+        assert query[mention.span.start : mention.span.end] == mention.label
 
 
-@pytest.mark.parametrize(("other", "active", "planned"), [
-    ("其他文件.pdf", True, True),
-    ("产品简介.docx", True, False),
-    ("产品简介补充.pdf", False, False),
-])
+@pytest.mark.parametrize(
+    ("other", "active", "planned"),
+    [
+        ("其他文件.pdf", True, True),
+        ("产品简介.docx", True, False),
+        ("产品简介补充.pdf", False, False),
+    ],
+)
 def test_separate_fields_require_unique_active_title_matches(tmp_path, other, active, planned):
     from app.tests.test_multi_goal_document_identity import _record_with_documents
 
@@ -548,8 +598,9 @@ def test_separate_fields_require_unique_active_title_matches(tmp_path, other, ac
     candidate, envelope, packet = _quoted_source_case(query, "产线", "comparison")
     service = _derived_title_service(tmp_path, candidate.model_dump(mode="json"))
     service._knowledge_snapshot_service._source.records = (
-        _record_with_documents("kb-a", (("doc-a", "项目简报.pdf", True),
-                                        ("doc-b", "产品简介.pdf", active))),
+        _record_with_documents(
+            "kb-a", (("doc-a", "项目简报.pdf", True), ("doc-b", "产品简介.pdf", active))
+        ),
         _record_with_documents("kb-b", (("doc-c", other, True),)),
     )
     result = service.plan(packet=packet, envelope=envelope)
@@ -558,12 +609,19 @@ def test_separate_fields_require_unique_active_title_matches(tmp_path, other, ac
         assert result.multi_goal_handoff.grant.document_ids == ("doc-a", "doc-b")
         assert result.multi_goal_handoff.route.goals[0].output_intent == "answer"
     else:
-        assert result.status == "clarify" and result.multi_goal_handoff is None and result.grant is None
+        assert (
+            result.status == "clarify"
+            and result.multi_goal_handoff is None
+            and result.grant is None
+        )
 
 
 @pytest.mark.parametrize("review", ["approved", "unreviewed", "old_hash"])
 def test_historical_market_fields_need_exact_reviewed_title(tmp_path, review):
-    from app.domain.knowledge_base.business_date_review import ReleaseDocumentReviewV4, ReviewedDocumentTitleV1
+    from app.domain.knowledge_base.business_date_review import (
+        ReleaseDocumentReviewV4,
+        ReviewedDocumentTitleV1,
+    )
     from app.tests.test_multi_goal_document_identity import _record_with_documents
 
     title = "2022年全球纺织材料市场报告"
@@ -586,30 +644,51 @@ def test_historical_market_fields_need_exact_reviewed_title(tmp_path, review):
         if kb != "kb-a" or review == "unreviewed":
             return None
         return ReleaseDocumentReviewV4(
-            kb_id=kb, release_id=release, release_manifest_hash=manifest, content_version_id=version,
-            content_manifest_hash=content, title_entries=(ReviewedDocumentTitleV1(
-                document_id="doc-a", revision_id="revision-doc-a", reviewed_at=NOW, reviewed_by="reviewer",
-                alias=title, content_hash=("a" if review == "approved" else "b") * 64,
-            ),),
+            kb_id=kb,
+            release_id=release,
+            release_manifest_hash=manifest,
+            content_version_id=version,
+            content_manifest_hash=content,
+            title_entries=(
+                ReviewedDocumentTitleV1(
+                    document_id="doc-a",
+                    revision_id="revision-doc-a",
+                    reviewed_at=NOW,
+                    reviewed_by="reviewer",
+                    alias=title,
+                    content_hash=("a" if review == "approved" else "b") * 64,
+                ),
+            ),
         )
 
     snapshot._review_reader = reviewed
     result = service.plan(packet=packet, envelope=envelope)
     if review != "approved":
-        assert result.status == "clarify" and result.multi_goal_handoff is None and result.grant is None
+        assert (
+            result.status == "clarify"
+            and result.multi_goal_handoff is None
+            and result.grant is None
+        )
         return
     assert result.status == "planned" and result.multi_goal_handoff, result.reason_codes
     handoff = result.multi_goal_handoff
     assert handoff.grant.document_ids == ("doc-a",)
-    goal, = handoff.route.goals
+    (goal,) = handoff.route.goals
     assert goal.output_intent == "answer" and goal.standalone_query == query
-    assert not goal.constraint_refs and all(req.time_scope is None for req in goal.evidence_requirements)
+    assert not goal.constraint_refs and all(
+        req.time_scope is None for req in goal.evidence_requirements
+    )
     assert [s.display_label for s in goal.subjects] == ["001年度报告.pdf"]
 
 
 @pytest.mark.parametrize("output", ["answer", "list"])
-def test_workbook_lookup_uses_file_subject_even_if_model_lists_sheet_as_second_subject(tmp_path, output):
-    from app.tests.test_multi_goal_document_identity import _record_with_documents, _with_document_subjects
+def test_workbook_lookup_uses_file_subject_even_if_model_lists_sheet_as_second_subject(
+    tmp_path, output
+):
+    from app.tests.test_multi_goal_document_identity import (
+        _record_with_documents,
+        _with_document_subjects,
+    )
     from app.domain.context.requested_fields import bound_specification_lookup
 
     query = "仅查西厂型号 QP35，列出《材料表》中它的所有规格及各自强度。"
@@ -629,7 +708,7 @@ def test_workbook_lookup_uses_file_subject_even_if_model_lists_sheet_as_second_s
     assert result.status == "planned", result.reason_codes
     handoff = result.multi_goal_handoff
     assert handoff.grant.document_ids == ("doc-a",)
-    goal, = handoff.route.goals
+    (goal,) = handoff.route.goals
     assert bound_specification_lookup(goal).sheet == "西厂"
 
 
@@ -795,7 +874,10 @@ def test_multiple_theme_mentions_without_selected_documents_do_not_claim_v2_iden
 
 def test_two_independent_goals_one_kb_use_instance_authorization(tmp_path) -> None:
     candidate, envelope, packet = _query_context(
-        (("介绍差旅报销", "knowledge.question_answer"), ("介绍费用审批", "knowledge.question_answer"))
+        (
+            ("介绍差旅报销", "knowledge.question_answer"),
+            ("介绍费用审批", "knowledge.question_answer"),
+        )
     )
     _, service, model, _, _, _ = _runtime(tmp_path, enabled=True)
     model.response = candidate.model_dump(mode="json")

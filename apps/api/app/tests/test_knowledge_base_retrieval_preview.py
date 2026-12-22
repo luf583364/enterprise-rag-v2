@@ -20,7 +20,9 @@ from app.application.access.knowledge_base_access_guard import (
     DefaultKnowledgeBaseAccessGuard,
     ScopeRegistryCurrentKnowledgeBaseAuthorizationReader,
 )
-from app.application.access.resource_authorization_runtime_service import ResourceAuthorizationRuntimeService
+from app.application.access.resource_authorization_runtime_service import (
+    ResourceAuthorizationRuntimeService,
+)
 from app.application.bootstrap.container import get_container
 from app.application.evidence.knowledge_base_evidence_membership import (
     ExactKnowledgeBaseEvidenceMembershipVerifier,
@@ -28,14 +30,19 @@ from app.application.evidence.knowledge_base_evidence_membership import (
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
     AuthorizedKnowledgeBaseSnapshotService,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import V2GrantBackedKnowledgeScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    V2GrantBackedKnowledgeScopeRegistryProvider,
+)
 from app.application.knowledge_base.retrieval_service import RetrievalService
 from app.application.ingestion.index_rebuild_service import CandidateIndexBuildError
 from app.application.model_access.model_access_service import FrozenEmbeddingSnapshotResolver
 from app.core.config import FeatureFlags, get_settings
 from app.domain.agent_run.registry import AgentRunRegistry, RolePolicy, SourceRegistration
 from app.domain.identity.models import IdentityPrincipal, UserRole, UserStatus
-from app.domain.identity.resource_authorization import AuthorizedResource, ResourceAuthorizationResult
+from app.domain.identity.resource_authorization import (
+    AuthorizedResource,
+    ResourceAuthorizationResult,
+)
 from app.domain.knowledge_base.access_grants import GrantCapability, ResourceType
 from app.domain.knowledge_base.errors import KnowledgeBaseRealtimeAccessDenied
 from app.domain.knowledge_base.ports import KnowledgeBaseDocumentAdmissionState
@@ -67,14 +74,28 @@ def preview(monkeypatch):
     monkeypatch.setenv("FF_V2_KB_RETRIEVAL_PREVIEW_V1", "true")
     now = datetime.now(UTC)
     principal = IdentityPrincipal(
-        "admin-1", "admin", "管理员", None, None, UserRole.ADMIN, False,
-        "auth-session-1", now + timedelta(hours=1),
+        "admin-1",
+        "admin",
+        "管理员",
+        None,
+        None,
+        UserRole.ADMIN,
+        False,
+        "auth-session-1",
+        now + timedelta(hours=1),
     )
     actor = AuthorizationContext(
-        actor_id=principal.user_id, actor_username=principal.username, user_status=UserStatus.ACTIVE,
-        role_keys=("admin",), capability_keys=frozenset({
-            "knowledge.kb.manage", "knowledge.query.execute", "network.external_model.use",
-        }),
+        actor_id=principal.user_id,
+        actor_username=principal.username,
+        user_status=UserStatus.ACTIVE,
+        role_keys=("admin",),
+        capability_keys=frozenset(
+            {
+                "knowledge.kb.manage",
+                "knowledge.query.execute",
+                "network.external_model.use",
+            }
+        ),
         authorization_revision=1,
     )
     record = _record("kb-a", 1)
@@ -82,69 +103,116 @@ def preview(monkeypatch):
     snapshots = AuthorizedKnowledgeBaseSnapshotService(snapshot_source)
     registry = AgentRunRegistry(
         roles={principal.role.value: RolePolicy(capabilities={"knowledge_search"})},
-        sources=[SourceRegistration(
-            source_id="source-a", source_type="knowledge", status="enabled",
-            knowledge_base_ids={"kb-a"}, document_ids={"doc-1"},
-        )],
+        sources=[
+            SourceRegistration(
+                source_id="source-a",
+                source_type="knowledge",
+                status="enabled",
+                knowledge_base_ids={"kb-a"},
+                document_ids={"doc-1"},
+            )
+        ],
     )
     runtime = RuntimeSnapshot(
-        release_id="runtime-1", configuration_version="config-1",
-        capability_registry_version="capabilities-1", standard_business_model_version="business-1",
-        data_profile_version="profile-1", source_binding_version=source_binding_version(registry),
+        release_id="runtime-1",
+        configuration_version="config-1",
+        capability_registry_version="capabilities-1",
+        standard_business_model_version="business-1",
+        data_profile_version="profile-1",
+        source_binding_version=source_binding_version(registry),
     )
     vector = InMemoryVectorStore()
     metadata = dict(
-        kb_id="kb-a", file_id="doc-1", document_id="doc-1", file_name="培训制度.pdf", page=4,
-        revision_id="revision-1", revision_content_hash=CONTENT_HASH,
-        content_version_id=record.content_version.content_version_id, enabled=True,
+        kb_id="kb-a",
+        file_id="doc-1",
+        document_id="doc-1",
+        file_name="培训制度.pdf",
+        page=4,
+        revision_id="revision-1",
+        revision_content_hash=CONTENT_HASH,
+        content_version_id=record.content_version.content_version_id,
+        enabled=True,
     )
-    vector.upsert("collection-release-12", [
-        VectorRecord(id="chunk-collection-release-12", text="普通承包商可安排4小时复训。", metadata=metadata),
-        VectorRecord(id="hidden-kb", text="跨库内容4小时复训", metadata={**metadata, "kb_id": "kb-b"}),
-        VectorRecord(id="hidden-doc", text="未授权文档4小时复训", metadata={
-            **metadata, "file_id": "doc-2", "document_id": "doc-2"
-        }),
-    ])
+    vector.upsert(
+        "collection-release-12",
+        [
+            VectorRecord(
+                id="chunk-collection-release-12",
+                text="普通承包商可安排4小时复训。",
+                metadata=metadata,
+            ),
+            VectorRecord(
+                id="hidden-kb", text="跨库内容4小时复训", metadata={**metadata, "kb_id": "kb-b"}
+            ),
+            VectorRecord(
+                id="hidden-doc",
+                text="未授权文档4小时复训",
+                metadata={**metadata, "file_id": "doc-2", "document_id": "doc-2"},
+            ),
+        ],
+    )
     embedder = Mock()
     embedder.embed_query.side_effect = AssertionError("preview must not send query to a model")
     vector._embedder = embedder
     artifacts = FakePinnedArtifactResolver()
-    resource_store = Mock(resolve=Mock(return_value=ResourceAuthorizationResult(
-        actor_id=actor.actor_id,
-        authorization_revision=actor.authorization_revision,
-        authorized_resources=(AuthorizedResource(ResourceType.KNOWLEDGE_BASE, "kb-a", (GrantCapability.QUERY,), ()),),
-        evaluated_at=now,
-    )))
+    resource_store = Mock(
+        resolve=Mock(
+            return_value=ResourceAuthorizationResult(
+                actor_id=actor.actor_id,
+                authorization_revision=actor.authorization_revision,
+                authorized_resources=(
+                    AuthorizedResource(
+                        ResourceType.KNOWLEDGE_BASE, "kb-a", (GrantCapability.QUERY,), ()
+                    ),
+                ),
+                evaluated_at=now,
+            )
+        )
+    )
     formal = Mock(resolve_user_authorization=Mock(return_value=actor))
     kb_registry = Mock(get=Mock(return_value=record.knowledge_base))
     provider = V2GrantBackedKnowledgeScopeRegistryProvider(
-        base_registry=registry, knowledge_registry=kb_registry,
-        authorization_store=resource_store, authorization_context_reader=formal,
+        base_registry=registry,
+        knowledge_registry=kb_registry,
+        authorization_store=resource_store,
+        authorization_context_reader=formal,
     )
     identity_reader = Mock(
-        get_session=Mock(return_value=SimpleNamespace(
-            session_id=principal.session_id, user_id=actor.actor_id, expires_at=principal.expires_at,
-            revoked_at=None,
-        )),
+        get_session=Mock(
+            return_value=SimpleNamespace(
+                session_id=principal.session_id,
+                user_id=actor.actor_id,
+                expires_at=principal.expires_at,
+                revoked_at=None,
+            )
+        ),
         get_user=Mock(return_value=SimpleNamespace(user_id=actor.actor_id, is_active=True)),
         get_primary_department=Mock(return_value=None),
     )
-    guard = Mock(wraps=DefaultKnowledgeBaseAccessGuard(
-        authorization_reader=ScopeRegistryCurrentKnowledgeBaseAuthorizationReader(
-            registry_provider=provider, identity_reader=identity_reader,
-        ),
-        document_state_reader=Mock(inspect_document_admission_state=Mock(
-            return_value=KnowledgeBaseDocumentAdmissionState("kb-a", "doc-1", "active", "release_v1", False, "active", False),
-        )),
-        require_identity_session=True,
-    ))
+    guard = Mock(
+        wraps=DefaultKnowledgeBaseAccessGuard(
+            authorization_reader=ScopeRegistryCurrentKnowledgeBaseAuthorizationReader(
+                registry_provider=provider,
+                identity_reader=identity_reader,
+            ),
+            document_state_reader=Mock(
+                inspect_document_admission_state=Mock(
+                    return_value=KnowledgeBaseDocumentAdmissionState(
+                        "kb-a", "doc-1", "active", "release_v1", False, "active", False
+                    ),
+                )
+            ),
+            require_identity_session=True,
+        )
+    )
     versions = SimpleNamespace(
         get_document_index_version=lambda *_: record.document_index_version,
         get_release=lambda *_: record.release,
     )
     retrieval = RetrievalService(
         RetrievalPlanner(InMemoryTableFactRepository(), vector, collection="unused-legacy"),
-        knowledge_base_artifact_resolver=artifacts, knowledge_base_access_guard=guard,
+        knowledge_base_artifact_resolver=artifacts,
+        knowledge_base_access_guard=guard,
         require_knowledge_base_access_guard=True,
     )
     sink = Mock()
@@ -154,16 +222,25 @@ def preview(monkeypatch):
             version_reader=versions, artifact_resolver=artifacts
         ),
         scope_registry_provider=provider,
-        runtime_snapshot_provider=SimpleNamespace(freeze=lambda context: runtime.model_copy(update={
-            "source_binding_version": provider.source_binding_version(provider.snapshot(context))
-        })),
+        runtime_snapshot_provider=SimpleNamespace(
+            freeze=lambda context: runtime.model_copy(
+                update={
+                    "source_binding_version": provider.source_binding_version(
+                        provider.snapshot(context)
+                    )
+                }
+            )
+        ),
         resource_authorization_runtime_service=ResourceAuthorizationRuntimeService(
-            mode="enforce", authorization_store=resource_store, authorization_context_reader=formal,
+            mode="enforce",
+            authorization_store=resource_store,
+            authorization_context_reader=formal,
         ),
         knowledge_base_version_store=versions,
         knowledge_base_candidate_artifact_reader=SimpleNamespace(
             get_document_index_artifact=lambda *_: SimpleNamespace(
-                artifact_hash=record.document_index_version.artifact_hash, model_access_embedding_snapshot=None,
+                artifact_hash=record.document_index_version.artifact_hash,
+                model_access_embedding_snapshot=None,
             )
         ),
         kb_registry=kb_registry,
@@ -178,9 +255,19 @@ def preview(monkeypatch):
     app.dependency_overrides[get_container] = lambda: container
     with TestClient(app) as client:
         yield SimpleNamespace(
-            client=client, source=snapshot_source, guard=guard, sink=sink, embedder=embedder,
-            container=container, release=record.release.release_id, app=app,
-            actor=actor, record=record, metadata=metadata, vector=vector, artifacts=artifacts,
+            client=client,
+            source=snapshot_source,
+            guard=guard,
+            sink=sink,
+            embedder=embedder,
+            container=container,
+            release=record.release.release_id,
+            app=app,
+            actor=actor,
+            record=record,
+            metadata=metadata,
+            vector=vector,
+            artifacts=artifacts,
         )
 
 
@@ -188,7 +275,9 @@ def test_preview_recalls_only_authorized_published_fragments(preview):
     info = preview.client.get(URL)
     assert info.status_code == 200, info.json()
     assert info.json()["index_version"] == 12
-    response = preview.client.post(URL, json={"query": QUESTION, "expected_release_id": preview.release})
+    response = preview.client.post(
+        URL, json={"query": QUESTION, "expected_release_id": preview.release}
+    )
     assert response.status_code == 200, response.json()
     payload = response.json()
     assert payload["method"] == "local_lexical"
@@ -198,7 +287,9 @@ def test_preview_recalls_only_authorized_published_fragments(preview):
     ]
     assert preview.source.calls == [("kb-a",), ("kb-a",)]
     assert [call.kwargs["stage"] for call in preview.guard.require_access.call_args_list] == [
-        "delivery", "backend_read", "delivery"
+        "delivery",
+        "backend_read",
+        "delivery",
     ]
     preview.embedder.embed_query.assert_not_called()
     audit = preview.sink.record_audit.call_args.args[0]
@@ -208,10 +299,13 @@ def test_preview_recalls_only_authorized_published_fragments(preview):
 
 
 def test_preview_finds_original_fragment_from_a_chinese_question(preview):
-    response = preview.client.post(URL, json={
-        "query": "普通承包商如何安排复训？",
-        "expected_release_id": preview.release,
-    })
+    response = preview.client.post(
+        URL,
+        json={
+            "query": "普通承包商如何安排复训？",
+            "expected_release_id": preview.release,
+        },
+    )
     assert response.status_code == 200, response.json()
     assert [hit["preview_text"] for hit in response.json()["hits"]] == [
         "普通承包商可安排4小时复训。"
@@ -222,22 +316,39 @@ def test_preview_finds_original_fragment_from_a_chinese_question(preview):
 def test_preview_prioritizes_local_evidence_and_collapses_repeated_passages(preview, monkeypatch):
     question = "星远装备有几个维修站点？"
     focused = "星远装备共有三个维修站点，分别位于甲地、乙地和丙地。"
-    scattered = "星远装备有几个部门。" + "设备维护应遵循安全规程。" * 30 + "维修站点建设应严格执行审批程序。"
+    scattered = (
+        "星远装备有几个部门。"
+        + "设备维护应遵循安全规程。" * 30
+        + "维修站点建设应严格执行审批程序。"
+    )
     text = "财务报销应按时提交凭证。" * 350 + focused
     records = [
         VectorRecord(id="scattered", text=scattered, metadata={**preview.metadata, "page": 1}),
         VectorRecord(id="focused", text=text, metadata={**preview.metadata, "page": 2}),
         VectorRecord(id="duplicate", text=text + "\n", metadata={**preview.metadata, "page": 3}),
-        VectorRecord(id="extra", text="星远装备的维修站点实行预约登记。", metadata={**preview.metadata, "page": 4}),
+        VectorRecord(
+            id="extra",
+            text="星远装备的维修站点实行预约登记。",
+            metadata={**preview.metadata, "page": 4},
+        ),
     ]
     preview.vector._embedder = None
     preview.vector.upsert("collection-release-12", records)
     preview.vector._embedder = preview.embedder
     resolve = preview.artifacts.resolve_knowledge_base_snapshot
-    monkeypatch.setattr(preview.artifacts, "resolve_knowledge_base_snapshot", lambda ref: replace(
-        resolve(ref), document_chunk_ids=tuple(sorted(["chunk-collection-release-12", *(r.id for r in records)])),
-    ))
-    response = preview.client.post(URL, json={"query": question, "expected_release_id": preview.release})
+    monkeypatch.setattr(
+        preview.artifacts,
+        "resolve_knowledge_base_snapshot",
+        lambda ref: replace(
+            resolve(ref),
+            document_chunk_ids=tuple(
+                sorted(["chunk-collection-release-12", *(r.id for r in records)])
+            ),
+        ),
+    )
+    response = preview.client.post(
+        URL, json={"query": question, "expected_release_id": preview.release}
+    )
     assert response.status_code == 200, response.json()
     hits = response.json()["hits"]
     assert len(hits) == 2
@@ -252,15 +363,22 @@ def test_preview_prioritizes_local_evidence_and_collapses_repeated_passages(prev
 
 def test_preview_preserves_source_text_and_deduplicates_file_copies():
     from app.application.knowledge_base.knowledge_base_retrieval_preview import (
-        best_preview_passage, preview_display_indices,
+        best_preview_passage,
+        preview_display_indices,
     )
     from app.domain.retrieval.evidence import EvidenceItem
 
     text = "备用信息。" * 70 + "验收资料应包括签收记录和检验单。" + "其他条款。" * 70
     _, start, end = best_preview_passage("验收资料包括什么？", text)
     assert "验收资料应包括签收记录和检验单。" in text[start:end]
-    items = [EvidenceItem(text=value, source_type="chunk", kb_id="kb", file_id=file)
-             for file, value in [("pdf", text), ("docx", text.replace("。", "。\n")), ("other", "另一份资料。")]]
+    items = [
+        EvidenceItem(text=value, source_type="chunk", kb_id="kb", file_id=file)
+        for file, value in [
+            ("pdf", text),
+            ("docx", text.replace("。", "。\n")),
+            ("other", "另一份资料。"),
+        ]
+    ]
     assert preview_display_indices(items, max_hits=8) == [0, 2]
 
 
@@ -272,47 +390,84 @@ def hybrid_preview(preview, monkeypatch, tmp_path):
     transport = FakeClient(response([[1, 0]]))
     sample = provider(client=transport)
     binding = ModelAccessEmbeddingSnapshotBindingV1(
-        model_access_snapshot_id="frozen-embedding", network_mode="connected",
-        model_entry_id=sample._model.model_entry_id, model_revision=sample._model.revision,
+        model_access_snapshot_id="frozen-embedding",
+        network_mode="connected",
+        model_entry_id=sample._model.model_entry_id,
+        model_revision=sample._model.revision,
         embedding_fingerprint=sample.fingerprint,
     )
     model_store = Mock(
-        get_release=Mock(return_value={
-            "models": [sample._model.model_dump(mode="json")],
-            "purpose_bindings": [sample._binding.model_dump(mode="json")],
-            "connections": [{
-                **sample._connection.model_dump(mode="json"),
-                "credential_ref": "synthetic-ref", "credential_revision": 1,
-            }],
-        }),
+        get_release=Mock(
+            return_value={
+                "models": [sample._model.model_dump(mode="json")],
+                "purpose_bindings": [sample._binding.model_dump(mode="json")],
+                "connections": [
+                    {
+                        **sample._connection.model_dump(mode="json"),
+                        "credential_ref": "synthetic-ref",
+                        "credential_revision": 1,
+                    }
+                ],
+            }
+        ),
         get_state=Mock(return_value={"disabled_connection_ids": []}),
     )
     model_service = SimpleNamespace(
-        store=model_store, scope=ModelAccessScope("org", "fixture"),
-        destinations={"recipient": sample._destination}, current_actor=Mock(return_value=preview.actor),
+        store=model_store,
+        scope=ModelAccessScope("org", "fixture"),
+        destinations={"recipient": sample._destination},
+        current_actor=Mock(return_value=preview.actor),
     )
-    assert FrozenEmbeddingSnapshotResolver(
-        model_store, model_service.scope, (sample._destination,),
-    ).resolve(binding.model_access_snapshot_id, binding.network_mode).binding == binding
+    assert (
+        FrozenEmbeddingSnapshotResolver(
+            model_store,
+            model_service.scope,
+            (sample._destination,),
+        )
+        .resolve(binding.model_access_snapshot_id, binding.network_mode)
+        .binding
+        == binding
+    )
     monkeypatch.setattr(preview_api, "get_model_access_service", lambda *_: model_service)
     monkeypatch.setattr(model_access_provider, "GovernedHttpClient", lambda: transport)
     monkeypatch.setattr(ModelAccessSecretProvider, "get", lambda *_: "synthetic-key")
     preview.container.state_sessions = _session_factory(tmp_path / "preview-audit.db")
-    index = preview.record.document_index_version.model_copy(update={"embedding_fingerprint": sample.fingerprint})
+    index = preview.record.document_index_version.model_copy(
+        update={"embedding_fingerprint": sample.fingerprint}
+    )
     preview.container.knowledge_base_version_store.get_document_index_version = lambda *_: index
-    preview.container.knowledge_base_candidate_artifact_reader.get_document_index_artifact = lambda *_: SimpleNamespace(
-        artifact_hash=index.artifact_hash, model_access_embedding_snapshot=binding,
+    preview.container.knowledge_base_candidate_artifact_reader.get_document_index_artifact = (
+        lambda *_: SimpleNamespace(
+            artifact_hash=index.artifact_hash,
+            model_access_embedding_snapshot=binding,
+        )
     )
     resolve = preview.artifacts.resolve_knowledge_base_snapshot
-    monkeypatch.setattr(preview.artifacts, "resolve_knowledge_base_snapshot", lambda ref: replace(
-        resolve(ref), document_chunk_ids=("chunk-collection-release-12", "vector-only"),
-    ))
+    monkeypatch.setattr(
+        preview.artifacts,
+        "resolve_knowledge_base_snapshot",
+        lambda ref: replace(
+            resolve(ref),
+            document_chunk_ids=("chunk-collection-release-12", "vector-only"),
+        ),
+    )
     preview.embedder.fingerprint = sample.fingerprint
     preview.embedder.embed_documents.return_value = [[0.8, 0.6], [1.0, 0.0]]
-    preview.vector.upsert("collection-release-12", [
-        VectorRecord(id="chunk-collection-release-12", text="普通承包商可安排4小时复训。", metadata=preview.metadata),
-        VectorRecord(id="vector-only", text="外协人员再次参加安全课程，学习四个钟头。", metadata=preview.metadata),
-    ])
+    preview.vector.upsert(
+        "collection-release-12",
+        [
+            VectorRecord(
+                id="chunk-collection-release-12",
+                text="普通承包商可安排4小时复训。",
+                metadata=preview.metadata,
+            ),
+            VectorRecord(
+                id="vector-only",
+                text="外协人员再次参加安全课程，学习四个钟头。",
+                metadata=preview.metadata,
+            ),
+        ],
+    )
     preview.transport = transport
     preview.model_service = model_service
     return preview
@@ -323,16 +478,25 @@ def test_hybrid_preview_compares_pinned_rankings_and_sends_only_the_question(hyb
     comparison = p.client.get(URL).json()["comparison"]
     assert comparison["service_host"] == "model.example.test"
     question = "普通承包商如何安排复训？"
-    result = p.client.post(URL, json={
-        "query": question, "expected_release_id": p.release, "comparison_ref": comparison["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": question,
+            "expected_release_id": p.release,
+            "comparison_ref": comparison["ref"],
+        },
+    )
     assert result.status_code == 200, result.json()
     payload = result.json()
     assert payload["schema_version"] == "knowledge-retrieval-preview-result.v2"
     assert payload["method"] == "hybrid"
     assert payload["rerank_status"] == "unavailable"
-    assert [hit["preview_text"] for hit in payload["lexical_hits"]] == ["普通承包商可安排4小时复训。"]
-    assert [(hit["preview_text"], hit["lexical_rank"], hit["vector_rank"]) for hit in payload["hits"]] == [
+    assert [hit["preview_text"] for hit in payload["lexical_hits"]] == [
+        "普通承包商可安排4小时复训。"
+    ]
+    assert [
+        (hit["preview_text"], hit["lexical_rank"], hit["vector_rank"]) for hit in payload["hits"]
+    ] == [
         ("普通承包商可安排4小时复训。", 1, 2),
         ("外协人员再次参加安全课程，学习四个钟头。", None, 1),
     ]
@@ -348,28 +512,49 @@ def test_hybrid_preview_compares_pinned_rankings_and_sends_only_the_question(hyb
         assert all(row.outcome == "egress_allowed" for row in decisions)
 
 
-def test_hybrid_reranks_before_file_display_cap_and_keeps_original_signals(hybrid_preview, monkeypatch):
+def test_hybrid_reranks_before_file_display_cap_and_keeps_original_signals(
+    hybrid_preview, monkeypatch
+):
     p = hybrid_preview
     resolve = p.artifacts.resolve_knowledge_base_snapshot
-    monkeypatch.setattr(p.artifacts, "resolve_knowledge_base_snapshot", lambda ref: replace(
-        resolve(ref), document_chunk_ids=("chunk-collection-release-12", "third-fragment", "vector-only"),
-    ))
+    monkeypatch.setattr(
+        p.artifacts,
+        "resolve_knowledge_base_snapshot",
+        lambda ref: replace(
+            resolve(ref),
+            document_chunk_ids=("chunk-collection-release-12", "third-fragment", "vector-only"),
+        ),
+    )
     p.embedder.embed_documents.return_value = [[0.7, 0.7]]
-    p.vector.upsert("collection-release-12", [VectorRecord(
-        id="third-fragment", text="普通承包商复训的适用范围是本园区，外协员工另行确认。", metadata=p.metadata,
-    )])
+    p.vector.upsert(
+        "collection-release-12",
+        [
+            VectorRecord(
+                id="third-fragment",
+                text="普通承包商复训的适用范围是本园区，外协员工另行确认。",
+                metadata=p.metadata,
+            )
+        ],
+    )
     scored = []
+
     def scorer(pairs):
         scored.extend(pairs)
         return [0.99 if "本园区" in text else 0.01 for _, text in pairs]
+
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
-        CrossEncoderConfig(model_path="unused"), scorer=scorer,
+        CrossEncoderConfig(model_path="unused"),
+        scorer=scorer,
     )
     question = "普通承包商如何安排复训？"
-    result = p.client.post(URL, json={
-        "query": question, "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": question,
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 200, result.json()
     payload = result.json()
     assert payload["rerank_status"] == "applied"
@@ -382,49 +567,79 @@ def test_hybrid_reranks_before_file_display_cap_and_keeps_original_signals(hybri
     assert len(p.transport.calls) == 1
     assert p.transport.calls[0][1]["payload"]["input"] == [question]
     scored.clear()
-    assert p.client.post(URL, json={"query": question, "expected_release_id": p.release}).status_code == 200
+    assert (
+        p.client.post(URL, json={"query": question, "expected_release_id": p.release}).status_code
+        == 200
+    )
     assert scored == []
 
 
-def test_hybrid_display_keeps_best_hit_and_vector_hit_under_same_file_cap(hybrid_preview, monkeypatch):
+def test_hybrid_display_keeps_best_hit_and_vector_hit_under_same_file_cap(
+    hybrid_preview, monkeypatch
+):
     p = hybrid_preview
     resolve = p.artifacts.resolve_knowledge_base_snapshot
-    monkeypatch.setattr(p.artifacts, "resolve_knowledge_base_snapshot", lambda ref: replace(
-        resolve(ref), document_chunk_ids=("chunk-collection-release-12", "second-lexical", "vector-only"),
-    ))
+    monkeypatch.setattr(
+        p.artifacts,
+        "resolve_knowledge_base_snapshot",
+        lambda ref: replace(
+            resolve(ref),
+            document_chunk_ids=("chunk-collection-release-12", "second-lexical", "vector-only"),
+        ),
+    )
     first = "普通承包商可安排4小时复训。"
     second = "普通承包商可以预约复训。"
     vector = "外协人员再次参加安全课程，学习四个钟头。"
     p.embedder.embed_documents.return_value = [[-1.0, 0.0], [-1.0, 0.0], [1.0, 0.0]]
-    p.vector.upsert("collection-release-12", [
-        VectorRecord(id=identifier, text=text, metadata=p.metadata)
-        for identifier, text in (("chunk-collection-release-12", first), ("second-lexical", second), ("vector-only", vector))
-    ])
+    p.vector.upsert(
+        "collection-release-12",
+        [
+            VectorRecord(id=identifier, text=text, metadata=p.metadata)
+            for identifier, text in (
+                ("chunk-collection-release-12", first),
+                ("second-lexical", second),
+                ("vector-only", vector),
+            )
+        ],
+    )
     scores = {first: 0.9, second: 0.8, vector: 0.7}
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
-        CrossEncoderConfig(model_path="unused"), scorer=lambda pairs: [scores[text] for _, text in pairs],
+        CrossEncoderConfig(model_path="unused"),
+        scorer=lambda pairs: [scores[text] for _, text in pairs],
     )
-    result = p.client.post(URL, json={
-        "query": "普通承包商如何安排复训？", "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": "普通承包商如何安排复训？",
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 200, result.json()
     payload = result.json()
     assert payload["rerank_status"] == "applied"
     assert [hit["preview_text"] for hit in payload["lexical_hits"]] == [first, second]
-    assert [(hit["preview_text"], hit["vector_rank"]) for hit in payload["hits"]] == [(first, None), (vector, 1)]
+    assert [(hit["preview_text"], hit["vector_rank"]) for hit in payload["hits"]] == [
+        (first, None),
+        (vector, 1),
+    ]
 
 
 @pytest.mark.parametrize("invalid", [[], [float("nan"), 1.0]])
 def test_hybrid_rerank_failure_is_explicit_and_keeps_fused_order(hybrid_preview, invalid):
     p = hybrid_preview
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
-        CrossEncoderConfig(model_path="unused"), scorer=lambda _: invalid,
+        CrossEncoderConfig(model_path="unused"),
+        scorer=lambda _: invalid,
     )
-    result = p.client.post(URL, json={
-        "query": QUESTION, "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": QUESTION,
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 200, result.json()
     assert result.json()["rerank_status"] == "failed"
     assert result.json()["hits"][0]["lexical_rank"] == 1
@@ -434,18 +649,25 @@ def test_hybrid_rerank_respects_a_unique_declared_subject(hybrid_preview):
     p = hybrid_preview
     child = "星远（南城）设备厂成立于2023年。是星远装备股份有限公司（以下简称“星远”）的子公司。"
     parent = "星远装备股份有限公司成立于1996年。"
-    p.vector.upsert("collection-release-12", [
-        VectorRecord(id="chunk-collection-release-12", text=parent, metadata=p.metadata),
-        VectorRecord(id="vector-only", text=child, metadata=p.metadata),
-    ])
+    p.vector.upsert(
+        "collection-release-12",
+        [
+            VectorRecord(id="chunk-collection-release-12", text=parent, metadata=p.metadata),
+            VectorRecord(id="vector-only", text=child, metadata=p.metadata),
+        ],
+    )
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
         CrossEncoderConfig(model_path="unused"),
         scorer=lambda pairs: [float(text == child) for _, text in pairs],
     )
-    result = p.client.post(URL, json={
-        "query": "介绍一下星远？", "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": "介绍一下星远？",
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 200, result.json()
     payload = result.json()
     assert payload["rerank_status"] == "applied"
@@ -467,13 +689,18 @@ def test_hybrid_returns_fused_results_when_rerank_runs_out_of_budget(hybrid_prev
             finished.set()
 
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
-        CrossEncoderConfig(model_path="unused"), scorer=slow_score,
+        CrossEncoderConfig(model_path="unused"),
+        scorer=slow_score,
     )
     try:
-        result = p.client.post(URL, json={
-            "query": QUESTION, "expected_release_id": p.release,
-            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-        })
+        result = p.client.post(
+            URL,
+            json={
+                "query": QUESTION,
+                "expected_release_id": p.release,
+                "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+            },
+        )
         assert started.is_set() and not finished.is_set()
         assert result.status_code == 200, result.json()
         payload = result.json()
@@ -487,31 +714,44 @@ def test_hybrid_returns_fused_results_when_rerank_runs_out_of_budget(hybrid_prev
 
 def test_hybrid_revocation_during_local_rerank_cannot_deliver(hybrid_preview):
     p = hybrid_preview
+
     def revoke(pairs):
         p.model_service.current_actor.return_value = replace(p.actor, authorization_revision=2)
         return [0.8] * len(pairs)
+
     p.container.local_retrieval_preview_reranker = CrossEncoderReranker(
-        CrossEncoderConfig(model_path="unused"), scorer=revoke,
+        CrossEncoderConfig(model_path="unused"),
+        scorer=revoke,
     )
-    result = p.client.post(URL, json={
-        "query": QUESTION, "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": QUESTION,
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 403
     assert "hits" not in result.json()
 
 
-@pytest.mark.parametrize(("condition", "status", "code"), [
-    ("off", 503, "KB_RETRIEVAL_PREVIEW_COMPARISON_UNAVAILABLE"),
-    ("recipient_changed", 409, "KB_RETRIEVAL_PREVIEW_CHANGED"),
-    ("revoked", 403, "KB_RETRIEVAL_PREVIEW_EGRESS_DENIED"),
-    ("sensitive_input", 403, "KB_RETRIEVAL_PREVIEW_EGRESS_DENIED"),
-    ("audit_failed", 503, "KB_RETRIEVAL_PREVIEW_UNAVAILABLE"),
-])
-def test_hybrid_preview_denies_before_transport_and_preserves_local(hybrid_preview, monkeypatch, condition, status, code):
+@pytest.mark.parametrize(
+    ("condition", "status", "code"),
+    [
+        ("off", 503, "KB_RETRIEVAL_PREVIEW_COMPARISON_UNAVAILABLE"),
+        ("recipient_changed", 409, "KB_RETRIEVAL_PREVIEW_CHANGED"),
+        ("revoked", 403, "KB_RETRIEVAL_PREVIEW_EGRESS_DENIED"),
+        ("sensitive_input", 403, "KB_RETRIEVAL_PREVIEW_EGRESS_DENIED"),
+        ("audit_failed", 503, "KB_RETRIEVAL_PREVIEW_UNAVAILABLE"),
+    ],
+)
+def test_hybrid_preview_denies_before_transport_and_preserves_local(
+    hybrid_preview, monkeypatch, condition, status, code
+):
     p = hybrid_preview
     request = {
-        "query": QUESTION, "expected_release_id": p.release,
+        "query": QUESTION,
+        "expected_release_id": p.release,
         "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
     }
     if condition == "off":
@@ -522,12 +762,17 @@ def test_hybrid_preview_denies_before_transport_and_preserves_local(hybrid_previ
         p.model_service.store.get_release.return_value["connections"][0]["credential_revision"] = 2
     elif condition == "revoked":
         p.model_service.current_actor.return_value = replace(
-            p.actor, capability_keys=p.actor.capability_keys - {"network.external_model.use"},
+            p.actor,
+            capability_keys=p.actor.capability_keys - {"network.external_model.use"},
         )
     elif condition == "sensitive_input":
         request["query"] = "password=synthetic-example"
     else:
-        monkeypatch.setattr(preview_api.SQLiteNetworkPolicyStore, "record_decision", Mock(side_effect=RuntimeError()))
+        monkeypatch.setattr(
+            preview_api.SQLiteNetworkPolicyStore,
+            "record_decision",
+            Mock(side_effect=RuntimeError()),
+        )
     rejected = p.client.post(URL, json=request)
     assert rejected.status_code == status, rejected.json()
     assert rejected.json()["detail"]["code"] == code
@@ -541,10 +786,14 @@ def test_hybrid_preview_denies_before_transport_and_preserves_local(hybrid_previ
 def test_hybrid_preview_reports_model_error_without_a_lexical_success(hybrid_preview):
     p = hybrid_preview
     p.transport.responses = {"error": {"message": "synthetic model failure"}}
-    result = p.client.post(URL, json={
-        "query": QUESTION, "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": QUESTION,
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 503
     assert result.json() == {"detail": {"code": "KB_RETRIEVAL_PREVIEW_EMBEDDING_UNAVAILABLE"}}
 
@@ -554,10 +803,14 @@ def test_hybrid_preview_reports_embedding_timeout_separately(hybrid_preview):
 
     p = hybrid_preview
     p.transport.responses = ProviderRequestFailed("MODEL_PROVIDER_TIMEOUT")
-    result = p.client.post(URL, json={
-        "query": QUESTION, "expected_release_id": p.release,
-        "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
-    })
+    result = p.client.post(
+        URL,
+        json={
+            "query": QUESTION,
+            "expected_release_id": p.release,
+            "comparison_ref": p.client.get(URL).json()["comparison"]["ref"],
+        },
+    )
     assert result.status_code == 504
     assert result.json() == {"detail": {"code": "KB_RETRIEVAL_PREVIEW_TIMEOUT"}}
 
@@ -568,14 +821,20 @@ def test_hybrid_preview_flag_has_safe_default_and_configuration_mirrors():
     root = Path(__file__).resolve().parents[4]
     assert FeatureFlags.model_fields[field].default is False
     assert f"{switch}=false" in (root / ".env.example").read_text(encoding="utf-8").splitlines()
-    example = yaml.safe_load((root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8"))
+    example = yaml.safe_load(
+        (root / "apps/api/config/application.example.yaml").read_text(encoding="utf-8")
+    )
     assert example["feature_flags"][field] is False
     local = yaml.safe_load(
-        configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(encoding="utf-8")
+        configuration_surface_path(root, "apps/api/config/application.local.yaml").read_text(
+            encoding="utf-8"
+        )
     )
     values = [
         line.partition("=")[2].strip()
-        for line in configuration_surface_path(root, ".env").read_text(encoding="utf-8").splitlines()
+        for line in configuration_surface_path(root, ".env")
+        .read_text(encoding="utf-8")
+        .splitlines()
         if line.startswith(f"{switch}=")
     ]
     assert len(values) == 1
@@ -586,7 +845,9 @@ def test_preview_distinguishes_no_hit_from_unavailable_or_denied(preview):
     payload = {"query": "完全无匹配项", "expected_release_id": preview.release}
     response = preview.client.post(URL, json=payload)
     assert response.status_code == 200 and response.json()["hits"] == []
-    preview.guard.require_access.side_effect = KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
+    preview.guard.require_access.side_effect = KnowledgeBaseRealtimeAccessDenied(
+        "KNOWLEDGE_BASE_ACCESS_REVOKED"
+    )
     response = preview.client.post(URL, json=payload)
     assert response.status_code == 403
     assert response.json()["detail"]["code"] == "KB_RETRIEVAL_PREVIEW_DENIED"
@@ -606,7 +867,8 @@ def test_preview_refuses_foreign_kb_and_changed_release_before_read(preview):
 def test_preview_refuses_revocation_during_retrieval_and_audit_failure(preview):
     payload = {"query": QUESTION, "expected_release_id": preview.release}
     preview.guard.require_access.side_effect = [
-        None, KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED")
+        None,
+        KnowledgeBaseRealtimeAccessDenied("KNOWLEDGE_BASE_ACCESS_REVOKED"),
     ]
     revoked = preview.client.post(URL, json=payload)
     assert revoked.status_code == 403 and "hits" not in revoked.json()

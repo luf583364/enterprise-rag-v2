@@ -129,13 +129,16 @@ class KnowledgeBaseCandidateDocumentModelScopeFactory:
             yield
 
     def authorize_profile(
-        self, task: KnowledgeBaseDocumentModelTaskV1, prompt: str,
+        self,
+        task: KnowledgeBaseDocumentModelTaskV1,
+        prompt: str,
         binding: PurposeDestinationBindingV1,
     ) -> None:
         self._authorize(task, prompt, purpose="document_topics", binding=binding)
 
     def profile_tasks_with_grant(
-        self, tasks: tuple[KnowledgeBaseDocumentModelTaskV1, ...],
+        self,
+        tasks: tuple[KnowledgeBaseDocumentModelTaskV1, ...],
         binding: PurposeDestinationBindingV1,
     ) -> tuple[KnowledgeBaseDocumentModelTaskV1, ...]:
         allowed = []
@@ -150,23 +153,46 @@ class KnowledgeBaseCandidateDocumentModelScopeFactory:
         return tuple(allowed)
 
     def review_topic_send(
-        self, task: KnowledgeBaseDocumentModelTaskV1, prompt: str, binding: PurposeDestinationBindingV1,
+        self,
+        task: KnowledgeBaseDocumentModelTaskV1,
+        prompt: str,
+        binding: PurposeDestinationBindingV1,
         confirmation_id: str | None,
     ) -> tuple[str, Callable[[str], None] | None]:
         if binding.network_mode != "connected" or binding.purpose != "document_topics":
             raise EgressPolicyDenied("purpose_model_unavailable")
-        proof = canonical_sha256([
-            "candidate_document_topics", task.authorization.model_dump(), task.expected_state.model_dump(),
-            task.kb_id, task.content_version_id, task.content_manifest_hash, task.document_id,
-            task.revision_id, task.source.content_hash, binding.model_dump(), hashlib.sha256(prompt.encode()).hexdigest(),
-        ])
-        reason = self._reason_for_purpose(task, prompt, self._clock(), binding=binding,
-                                          purpose="document_topics", admin_topic_review=True)
+        proof = canonical_sha256(
+            [
+                "candidate_document_topics",
+                task.authorization.model_dump(),
+                task.expected_state.model_dump(),
+                task.kb_id,
+                task.content_version_id,
+                task.content_manifest_hash,
+                task.document_id,
+                task.revision_id,
+                task.source.content_hash,
+                binding.model_dump(),
+                hashlib.sha256(prompt.encode()).hexdigest(),
+            ]
+        )
+        reason = self._reason_for_purpose(
+            task,
+            prompt,
+            self._clock(),
+            binding=binding,
+            purpose="document_topics",
+            admin_topic_review=True,
+        )
         if reason:
             raise EgressPolicyDenied(reason)
         event = self._store.topic_confirmation(
-            self._scope, actor_id=task.authorization.actor_id, proof=proof, document_id=task.document_id,
-            destination_id=binding.destination_id, confirmation_id=confirmation_id,
+            self._scope,
+            actor_id=task.authorization.actor_id,
+            proof=proof,
+            document_id=task.document_id,
+            destination_id=binding.destination_id,
+            confirmation_id=confirmation_id,
         )
         if confirmation_id is None:
             return event, None
@@ -174,20 +200,30 @@ class KnowledgeBaseCandidateDocumentModelScopeFactory:
         def authorize(actual_prompt: str) -> None:
             if actual_prompt != prompt:
                 raise EgressPolicyDenied("egress_source_denied")
-            self._authorize(task, actual_prompt, purpose="document_topics", binding=binding,
-                            topic_confirmation_id=confirmation_id)
+            self._authorize(
+                task,
+                actual_prompt,
+                purpose="document_topics",
+                binding=binding,
+                topic_confirmation_id=confirmation_id,
+            )
 
         return event, authorize
 
     def _authorize(
-        self, task: KnowledgeBaseDocumentModelTaskV1, prompt: str, *,
+        self,
+        task: KnowledgeBaseDocumentModelTaskV1,
+        prompt: str,
+        *,
         purpose: Literal["embedding", "document_topics"] = "embedding",
         binding: PurposeDestinationBindingV1 | None = None,
         topic_confirmation_id: str | None = None,
     ) -> None:
         call_id = self._call_id_factory()
         prefix = "kb-candidate" if purpose == "embedding" else "kb-candidate-profile"
-        request_id = topic_confirmation_id or _audit_id(prefix, task.content_version_id, task.document_id)
+        request_id = topic_confirmation_id or _audit_id(
+            prefix, task.content_version_id, task.document_id
+        )
         trace_id = _audit_id("kb-document", task.kb_id, task.content_manifest_hash)
         try:
             policy_revision = self._store.get_state(self._scope)["revision"]
@@ -195,8 +231,14 @@ class KnowledgeBaseCandidateDocumentModelScopeFactory:
             raise EgressPolicyDenied("required_audit_unavailable") from None
 
         now = self._clock()
-        reason = self._reason_for_purpose(task, prompt, now, binding=binding or self._binding, purpose=purpose,
-                                          admin_topic_review=topic_confirmation_id is not None)
+        reason = self._reason_for_purpose(
+            task,
+            prompt,
+            now,
+            binding=binding or self._binding,
+            purpose=purpose,
+            admin_topic_review=topic_confirmation_id is not None,
+        )
         decision = EgressDecisionV1(
             outcome="deny" if reason else "allow",
             reason_code=reason or "egress_allowed",
@@ -298,8 +340,10 @@ class KnowledgeBaseCandidateDocumentModelScopeFactory:
             or any(character not in "0123456789abcdef" for character in source.content_hash)
         ):
             return "source_version_changed"
-        if binding is None or binding.purpose != purpose or (
-            binding.network_mode != "connected" and purpose == "ocr"
+        if (
+            binding is None
+            or binding.purpose != purpose
+            or (binding.network_mode != "connected" and purpose == "ocr")
         ):
             return "purpose_model_unavailable"
         external = binding.network_mode == "connected"

@@ -323,7 +323,8 @@ class GoalAnalysisRequestV3(GoalAnalysisRequestV1):
             or any(
                 entry.goal != goals.get(entry.goal.goal_id)
                 or entry.goal.depends_on_goal_ids
-                and self.schema_version not in {"goal-analysis-request.v5", "goal-analysis-request.v7"}
+                and self.schema_version
+                not in {"goal-analysis-request.v5", "goal-analysis-request.v7"}
                 or (entry.decision.route_plan_id, entry.decision.route_plan_revision)
                 != (self.route_plan_id, self.route_plan_revision)
                 for entry in self.entries
@@ -371,9 +372,11 @@ def require_goal_analysis_request(
         supported.add(GoalAnalysisRequestV6)
     if getattr(request, "schema_version", None) == "goal-analysis-request.v7":
         from app.domain.agent_run.goal_product_analysis_request import GoalAnalysisRequestV7
+
         supported.add(GoalAnalysisRequestV7)
     if getattr(request, "schema_version", None) == "goal-analysis-request.v8":
         from app.domain.agent_run.goal_supplement_analysis import GoalAnalysisRequestV8
+
         supported.add(GoalAnalysisRequestV8)
     if type(request) not in supported:
         raise ValueError("GOAL_ANALYSIS_REQUEST_VERSION_UNSUPPORTED")

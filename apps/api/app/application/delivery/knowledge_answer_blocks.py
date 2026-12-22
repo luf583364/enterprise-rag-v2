@@ -38,7 +38,9 @@ _CONCLUSION = re.compile(
     r"^(?:#{1,3} +)?(?:核心结论|主要结论|结论|直接回答|答案|结论摘要)(?:[：:] *|\n+)\S"
 )
 _DETAIL = re.compile(r"^(?:#{1,3} +)?(?:依据|背景|明细|数据|原文依据|计算过程)(?:[：:]|\n)")
-_KEEP_ORDER = re.compile(r"原顺序|按顺序|依次|逐条|先.{1,20}(?:再|后)|最后.{0,6}结论|结论.{0,3}放最后")
+_KEEP_ORDER = re.compile(
+    r"原顺序|按顺序|依次|逐条|先.{1,20}(?:再|后)|最后.{0,6}结论|结论.{0,3}放最后"
+)
 
 
 def preserve_reading_order(query: str) -> bool:
@@ -47,9 +49,13 @@ def preserve_reading_order(query: str) -> bool:
 
 def _plain_fact_line(text: str) -> bool:
     return bool(
-        text and text[0].isalnum() and is_plain_knowledge_table_value(text)
+        text
+        and text[0].isalnum()
+        and is_plain_knowledge_table_value(text)
         and not ORDERED_ITEM_MARKER.match(text)
-        and not re.match(r"^(?:第.{1,5}步|步骤|首先|其次|然后|最后|[一二三四五六七八九十]+[、.]|\d+、)", text)
+        and not re.match(
+            r"^(?:第.{1,5}步|步骤|首先|其次|然后|最后|[一二三四五六七八九十]+[、.]|\d+、)", text
+        )
     )
 
 
@@ -143,7 +149,11 @@ def fact_paragraphs(
     result = []
     for (_, _, short), run in groupby(
         reading_groups(claims, query),
-        key=lambda group: (group[0].subject_ids, group[0].dimension_id, is_short_fact(group[0].text)),
+        key=lambda group: (
+            group[0].subject_ids,
+            group[0].dimension_id,
+            is_short_fact(group[0].text),
+        ),
     ):
         lines = [claim_with_references(first, numbers, repeats=rest) for first, *rest in run]
         if short and preference == "prose":
@@ -306,7 +316,9 @@ def _parts(body, entries, numbers, citations) -> list[str | _Table]:
             matches.append((start, end, entry, claim, content, sources, preference))
     parts: list[str | _Table] = []
     cursor = 0
-    for start, end, entry, claim, content, sources, preference in sorted(matches, key=lambda m: m[0]):
+    for start, end, entry, claim, content, sources, preference in sorted(
+        matches, key=lambda m: m[0]
+    ):
         title, headers, rows = content
         if start < cursor:
             continue
@@ -324,7 +336,13 @@ def _parts(body, entries, numbers, citations) -> list[str | _Table]:
             or not table.accepts_columns(headers, entry.standalone_query)
         ):
             table = _Table(
-                entry.goal_id, claim.subject_ids, claim.dimension_id, title, headers, sources, preference
+                entry.goal_id,
+                claim.subject_ids,
+                claim.dimension_id,
+                title,
+                headers,
+                sources,
+                preference,
             )
             parts.append(table)
         elif table.headers != headers:

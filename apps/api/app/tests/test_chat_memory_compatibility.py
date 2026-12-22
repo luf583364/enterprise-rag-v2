@@ -42,7 +42,9 @@ class _AnswerService:
 def test_shared_context_keeps_rag_memory_log_and_event_contract(monkeypatch, tmp_path) -> None:
     from app.application.conversation import chat_service
     from app.api.citations import citation_items_from_evidence
-    from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.application.conversation.legacy_execution_intent_adapter import (
+        LegacyExecutionIntentAdapter,
+    )
     from app.domain.context import tool as context_tool
     from app.tests.test_route_plan_cutover import _planned_proceed
     from app.tests.test_route_plan_fixtures import NOW, _env, _validator

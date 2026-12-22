@@ -6,7 +6,10 @@ from datetime import UTC, datetime
 from contextlib import contextmanager
 from contextvars import ContextVar
 
-from app.application.delivery.answer_view_projector_v1 import _document_text, _inventory_finding_text
+from app.application.delivery.answer_view_projector_v1 import (
+    _document_text,
+    _inventory_finding_text,
+)
 from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.application.execution.execution_progress import current_section_observer
 from app.domain.agent_run.analysis import AnalysisInputV1

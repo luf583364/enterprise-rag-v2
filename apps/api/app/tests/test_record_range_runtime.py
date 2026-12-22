@@ -12,7 +12,9 @@ from app.application.orchestration.current_orchestration_runtime import CurrentO
 from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.execution.goal_knowledge_search_tool import GoalKnowledgeSearchTool
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.query_routing.route_plan_validator import RoutePlanValidator
@@ -34,7 +36,9 @@ def _record_runtime(
         from app.infrastructure.persistence.sqlite_pending_route_store import (
             SqlitePendingRouteStore,
         )
-        from app.application.query_routing.route_clarification_service import RouteClarificationService
+        from app.application.query_routing.route_clarification_service import (
+            RouteClarificationService,
+        )
         from app.tests.test_multi_goal_original_context_store import _Secrets
 
         engine = make_engine(f"sqlite:///{(tmp_path / 'record-continuation.db').as_posix()}")
@@ -85,7 +89,9 @@ def _record_runtime(
         def revalidate_snapshot_access(self, **kwargs):
             self.checks.append(kwargs)
             if denied:
-                from app.application.execution.execution_control_context import ExecutionScopeViolation
+                from app.application.execution.execution_control_context import (
+                    ExecutionScopeViolation,
+                )
 
                 raise ExecutionScopeViolation("CURRENT_ACCESS_DENIED")
 

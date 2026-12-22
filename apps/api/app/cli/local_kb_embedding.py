@@ -18,7 +18,8 @@ LOOPBACK = "127.0.0.1"
 
 def local_endpoint(settings: Settings) -> tuple[int, Path] | None:
     destinations = [
-        item for item in settings.model_access_destinations
+        item
+        for item in settings.model_access_destinations
         if item.destination_id == "local-kb-embedding"
     ]
     if not destinations:
@@ -34,7 +35,9 @@ def local_endpoint(settings: Settings) -> tuple[int, Path] | None:
         or parts.port is None
         or parts.path
     ):
-        raise ValueError("Local knowledge-base embedding requires an intranet IPv4 loopback endpoint")
+        raise ValueError(
+            "Local knowledge-base embedding requires an intranet IPv4 loopback endpoint"
+        )
     destination.check_ip(LOOPBACK)
     model_path = Path(settings.embedding_local_model_name).expanduser().resolve()
     if not settings.embedding_local_model_name or not model_path.is_dir():
@@ -76,7 +79,10 @@ def embedding_app(model_path: Path) -> FastAPI:
             if any(len(ids) > model.max_seq_length for ids in tokens["input_ids"]):
                 raise HTTPException(422, "Local model context exceeded")
             embeddings = model.encode(
-                request.input, batch_size=16, normalize_embeddings=True, show_progress_bar=False,
+                request.input,
+                batch_size=16,
+                normalize_embeddings=True,
+                show_progress_bar=False,
             ).tolist()
         return {"model": request.model, "embeddings": embeddings}
 
@@ -85,7 +91,11 @@ def embedding_app(model_path: Path) -> FastAPI:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Print the configured local endpoint without loading the model")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Print the configured local endpoint without loading the model",
+    )
     args = parser.parse_args()
     endpoint = local_endpoint(get_settings())
     if endpoint is None:

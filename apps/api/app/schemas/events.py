@@ -45,7 +45,15 @@ from enum import Enum
 from typing import Annotated, Any, Literal, TypeAlias
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag, model_serializer, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Discriminator,
+    Field,
+    Tag,
+    model_serializer,
+    model_validator,
+)
 
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1, CitationItemV2
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
@@ -151,8 +159,12 @@ class ContextEvent(BaseModel):
 
 
 class RouteClarificationEvent(BaseModel):
-    metric_choice_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
-    proposal_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    metric_choice_ref: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
+    proposal_ref: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
     pending_route_state_id: str = Field(min_length=1, max_length=128)
     resume_token: str = Field(min_length=24, max_length=512)
     attempt: int = Field(ge=1)
@@ -278,13 +290,17 @@ class TableEvent(BaseModel):
 
 
 def _citation_version(value):
-    return value.get('schema_version', 'legacy') if isinstance(value, dict) else getattr(value, 'schema_version', 'legacy')
+    return (
+        value.get("schema_version", "legacy")
+        if isinstance(value, dict)
+        else getattr(value, "schema_version", "legacy")
+    )
 
 
 WireCitation: TypeAlias = Annotated[
-    Annotated[CitationItem, Tag('legacy')]
-    | Annotated[CitationItemV2, Tag('citation-item.v2')]
-    | Annotated[EvidenceSafeCitationV2, Tag('evidence-safe-citation.v2')],
+    Annotated[CitationItem, Tag("legacy")]
+    | Annotated[CitationItemV2, Tag("citation-item.v2")]
+    | Annotated[EvidenceSafeCitationV2, Tag("evidence-safe-citation.v2")],
     Discriminator(_citation_version),
 ]
 
@@ -380,7 +396,10 @@ class AgentFilesEvent(BaseModel):
     def _bound_paths(self):
         if len({item.artifact_id for item in self.files}) != len(self.files):
             raise ValueError("duplicate agent artifact")
-        if any(item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}" for item in self.files):
+        if any(
+            item.url != f"/api/chat/agent-runs/{self.run_id}/files/{item.artifact_id}"
+            for item in self.files
+        ):
             raise ValueError("agent download path does not match run and artifact")
         return self
 
@@ -439,5 +458,7 @@ def sse(event: BaseModel) -> str:
     """Serialize a pydantic event model into an SSE block (`event:`/`data:` + blank line)."""
     etype = getattr(event, "type")
     etype = etype.value if isinstance(etype, EventType) else str(etype)
-    data = json.dumps(event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False)
+    data = json.dumps(
+        event.model_dump(mode="json", exclude_none=isinstance(event, DoneEvent)), ensure_ascii=False
+    )
     return f"event: {etype}\ndata: {data}\n\n"

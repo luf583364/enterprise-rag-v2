@@ -24,11 +24,14 @@ from app.tests._configuration_surface_fixtures import (
 MARKDOWN_TYPE = "text/markdown"
 
 
-@pytest.mark.parametrize(("bom", "encoding"), [
-    (BOM_UTF16_BE, "utf-16-be"),
-    (BOM_UTF32_LE, "utf-32-le"),
-    (b"", "gb18030"),
-])
+@pytest.mark.parametrize(
+    ("bom", "encoding"),
+    [
+        (BOM_UTF16_BE, "utf-16-be"),
+        (BOM_UTF32_LE, "utf-32-le"),
+        (b"", "gb18030"),
+    ],
+)
 def test_shared_text_reader_preserves_legacy_characters(tmp_path, bom, encoding):
     path = tmp_path / "source.txt"
     source = "库存编号 𠀀 A-17"
@@ -36,12 +39,15 @@ def test_shared_text_reader_preserves_legacy_characters(tmp_path, bom, encoding)
     assert read_document_text(str(path)) == source
 
 
-@pytest.mark.parametrize("payload", [
-    BOM_UTF8 + "库存编号".encode("gb18030"),
-    "库存".encode("utf-8") + b"\x81@",
-    b"Legacy caf\xe9X",
-    b"Text with a NUL byte\x00",
-])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        BOM_UTF8 + "库存编号".encode("gb18030"),
+        "库存".encode("utf-8") + b"\x81@",
+        b"Legacy caf\xe9X",
+        b"Text with a NUL byte\x00",
+    ],
+)
 def test_shared_text_reader_rejects_ambiguous_or_non_text_input(tmp_path, payload):
     path = tmp_path / "source.md"
     path.write_bytes(payload)

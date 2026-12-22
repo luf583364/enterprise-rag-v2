@@ -9,7 +9,9 @@ from sqlalchemy import select, text
 from app.application.access.effective_capability_service import AuthorizationContext
 from app.application.data_services.db_service import DbService
 from app.application.evidence.goal_business_evidence import build_goal_business_evidence
-from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.reporting.goal_report_artifact_service import (
     GoalReportArtifactDenied,

@@ -68,16 +68,18 @@ def test_explicit_multilevel_merged_header_preserves_leaf_and_group_labels():
 
 
 def test_table_text_retains_unnamed_columns_without_inventing_fact_fields():
-    table = preprocess_table(ParsedTable(
-        table_id="limits",
-        page=3,
-        raw_matrix=[
-            ["", "限值（mm）", "许可"],
-            ["有行名但无值", "", ""],
-            ["", "", ""],
-            ["校准件", "0", "否"],
-        ],
-    ))
+    table = preprocess_table(
+        ParsedTable(
+            table_id="limits",
+            page=3,
+            raw_matrix=[
+                ["", "限值（mm）", "许可"],
+                ["有行名但无值", "", ""],
+                ["", "", ""],
+                ["校准件", "0", "否"],
+            ],
+        )
+    )
     assert [row.row_id for row in table.rows] == ["r1", "r3"]
     assert table.headers[0] == ""
     assert table.rows[1].cells == {"限值(mm)": "0", "许可": "否"}
@@ -89,21 +91,25 @@ def test_table_text_retains_unnamed_columns_without_inventing_fact_fields():
 
 
 def test_duplicate_table_headers_never_overwrite_a_literal_column_name():
-    table = preprocess_table(ParsedTable(
-        table_id="sizes",
-        raw_matrix=[["项目", "尺寸", "尺寸", "尺寸#1"], ["试样", "10", "20", "30"]],
-    ))
+    table = preprocess_table(
+        ParsedTable(
+            table_id="sizes",
+            raw_matrix=[["项目", "尺寸", "尺寸", "尺寸#1"], ["试样", "10", "20", "30"]],
+        )
+    )
     assert len(set(table.headers)) == 4
     assert list(table.rows[0].cells.values()) == ["试样", "10", "20", "30"]
     assert table.rows[0].cells["尺寸#1"] == "30"
 
 
 def test_empty_merged_corner_does_not_turn_first_data_row_into_headers():
-    table = preprocess_table(ParsedTable(
-        table_id="sizes",
-        raw_matrix=[["", "型号A", "型号B"], ["", "12K", "24K"], ["行业", "", ""]],
-        merged_ranges=[MergedRange(row_start=0, row_end=1, col_start=0, col_end=0)],
-    ))
+    table = preprocess_table(
+        ParsedTable(
+            table_id="sizes",
+            raw_matrix=[["", "型号A", "型号B"], ["", "12K", "24K"], ["行业", "", ""]],
+            merged_ranges=[MergedRange(row_start=0, row_end=1, col_start=0, col_end=0)],
+        )
+    )
     assert table.header_row_indices == [0]
     assert table.rows[0].cells == {"型号A": "12K", "型号B": "24K"}
 
@@ -240,21 +246,26 @@ def test_pinned_row_receives_original_starting_rows_with_exact_lineage_and_no_re
     assert pack.context_tokens == sum(estimate_tokens(item.text) for item in pack.items)
 
 
-@pytest.mark.parametrize("same_table,filled,filtered,expected", [
-    (True, True, False, ["r46", "r47"]),
-    (True, False, False, ["r46"]),
-    (False, True, False, ["r46"]),
-    (True, True, True, ["r46"]),
-])
+@pytest.mark.parametrize(
+    "same_table,filled,filtered,expected",
+    [
+        (True, True, False, ["r46", "r47"]),
+        (True, False, False, ["r46"]),
+        (False, True, False, ["r46"]),
+        (True, True, True, ["r46"]),
+    ],
+)
 def test_spreadsheet_section_uses_only_the_adjacent_pinned_data_row(
     same_table, filled, filtered, expected
 ):
     service, vector, _, _ = _service(record_count=570)
     prefix = "table_title: Materials\nheaders: Type / Strength / Modulus\nrow: "
     heading = _record(46, text=prefix + "Type=Carbon fibers; Strength=; Modulus=")
-    data = _record(47, table="t" if same_table else "other", text=(
-        prefix + "Type=12K; Strength=5490; Modulus=" + ("290" if filled else "")
-    ))
+    data = _record(
+        47,
+        table="t" if same_table else "other",
+        text=(prefix + "Type=12K; Strength=5490; Modulus=" + ("290" if filled else "")),
+    )
     for record in (heading, data):
         record.metadata.update(
             source_type="xlsx", sheet_name="Sheet", source_span=f"Sheet:{record.metadata['row_id']}"
@@ -264,7 +275,9 @@ def test_spreadsheet_section_uses_only_the_adjacent_pinned_data_row(
     vector.upsert(COLLECTION, [heading, data])
     vector.selected = [heading]
     pack = service.retrieve(
-        "Carbon fibers strength and modulus", REF.kb_id, snapshot_ref=REF,
+        "Carbon fibers strength and modulus",
+        REF.kb_id,
+        snapshot_ref=REF,
         required_subjects=("Carbon fibers",),
         metadata_filter={"source_span_in": ("Sheet:r46",)} if filtered else None,
     )

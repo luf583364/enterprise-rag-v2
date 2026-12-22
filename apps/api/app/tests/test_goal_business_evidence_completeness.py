@@ -3,7 +3,9 @@
 import pytest
 
 from app.application.evidence.goal_business_evidence import build_goal_business_evidence
-from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.agent_run.goal_business_analysis import analyze_goal_business
@@ -128,7 +130,9 @@ async def test_partial_permission_denial_keeps_independent_business_evidence_del
 
 def test_business_payload_families_cannot_be_substituted():
     from app.domain.agent_run.execution_result import (
-        AggregateMetricsPayload, BusinessRecordsPayload, OrderRangeRecordsPayloadV1,
+        AggregateMetricsPayload,
+        BusinessRecordsPayload,
+        OrderRangeRecordsPayloadV1,
     )
     from app.domain.agent_run.goal_business_analysis import matches_business_payload
 

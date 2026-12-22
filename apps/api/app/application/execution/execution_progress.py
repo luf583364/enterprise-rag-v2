@@ -14,7 +14,11 @@ from typing import Generic, Literal, TypeVar
 from app.domain.agent_run.verified_section import PendingSectionDelivery
 
 from app.domain.agent_run.execution_plan import ExecutionPlan
-from app.domain.agent_run.execution_result import AggregateMetricsPayload, BusinessRecordsPayload, DocumentExcerptsPayload
+from app.domain.agent_run.execution_result import (
+    AggregateMetricsPayload,
+    BusinessRecordsPayload,
+    DocumentExcerptsPayload,
+)
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
 from app.domain.db.lf_order_detail import SALES_DETAIL, SHIPMENT_DETAIL
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
@@ -44,15 +48,28 @@ TRACE_QUERIES = {
 
 def query_activity(run_id, attempt, node, result: GoalToolResultV1 | None = None):
     label, kind = TRACE_QUERIES[node.capability_id]
-    op = dict(operation_id="op-" + canonical_sha256([run_id, attempt, "query", node.node_id])[:16],
-              tool_name=node.capability_id, label=label, kind="query", status="running")
+    op = dict(
+        operation_id="op-" + canonical_sha256([run_id, attempt, "query", node.node_id])[:16],
+        tool_name=node.capability_id,
+        label=label,
+        kind="query",
+        status="running",
+    )
     if result is None:
         return dict(op, started_at=datetime.now(UTC).isoformat())
-    op.update(started_at=result.started_at.astimezone(UTC).isoformat(),
-              finished_at=result.completed_at.astimezone(UTC).isoformat(), elapsed_ms=result.duration_ms)
+    op.update(
+        started_at=result.started_at.astimezone(UTC).isoformat(),
+        finished_at=result.completed_at.astimezone(UTC).isoformat(),
+        elapsed_ms=result.duration_ms,
+    )
     if result.status not in {"ok", "empty"}:
-        op["status"] = ("blocked" if result.status in {"blocked", "denied"} else
-                        "cancelled" if result.status == "cancelled" else "failed")
+        op["status"] = (
+            "blocked"
+            if result.status in {"blocked", "denied"}
+            else "cancelled"
+            if result.status == "cancelled"
+            else "failed"
+        )
         return op
     op["status"] = "completed"
     payload = result.typed_payload
@@ -163,7 +180,11 @@ class ExecutionProgress:
         operations = {op.operation_id: op.model_dump() for op in self.snapshot.operations}
         for entry in evidence.entries:
             result = results.get(entry.result_hash)
-            if not result or result.node_id != entry.node_id or result.request_id != evidence.request_id:
+            if (
+                not result
+                or result.node_id != entry.node_id
+                or result.request_id != evidence.request_id
+            ):
                 continue
             node = nodes[entry.node_id]
             if include_queries and node.capability_id in TRACE_QUERIES:
@@ -171,21 +192,36 @@ class ExecutionProgress:
                 operations[op["operation_id"]] = op
             for proof in entry.relation_proofs:
                 parent = results.get(proof.source_result_hash)
-                if (parent is None or parent.status != "ok" or parent.limitation_codes
-                        or result.status not in {"ok", "empty"} or result.limitation_codes
-                        or proof.relation.source_capability != SALES_DETAIL
-                        or proof.relation.target_capability != SHIPMENT_DETAIL):
+                if (
+                    parent is None
+                    or parent.status != "ok"
+                    or parent.limitation_codes
+                    or result.status not in {"ok", "empty"}
+                    or result.limitation_codes
+                    or proof.relation.source_capability != SALES_DETAIL
+                    or proof.relation.target_capability != SHIPMENT_DETAIL
+                ):
                     continue
                 links = proof.record_links
                 matched = sum(bool(targets) for _, targets in links)
-                identity = "op-" + canonical_sha256([run_id, "matches", proof.source_result_hash, entry.result_hash])[:16]
+                identity = (
+                    "op-"
+                    + canonical_sha256(
+                        [run_id, "matches", proof.source_result_hash, entry.result_hash]
+                    )[:16]
+                )
                 operations[identity] = dict(
-                    operation_id=identity, kind="verify", label="核对订单与物流记录", status="completed",
+                    operation_id=identity,
+                    kind="verify",
+                    label="核对订单与物流记录",
+                    status="completed",
                     finished_at=evidence.assessed_at.astimezone(UTC),
                     observation=dict(kind="matches", count=matched, unmatched=len(links) - matched),
                 )
         if operations:
-            self.update(operations=[dict(op, ordinal=i) for i, op in enumerate(operations.values(), 1)])
+            self.update(
+                operations=[dict(op, ordinal=i) for i, op in enumerate(operations.values(), 1)]
+            )
 
     def finish(self, status: ProgressStatus) -> ExecutionTaskProgressV2:
         self.update(status=status)
@@ -232,7 +268,13 @@ def observe_phase(request_id: str, phase: ProgressPhase) -> None:
 
 def current_section_observer(request_id: str) -> ExecutionProgress | None:
     observer = _observer.get()
-    return observer if observer is not None and observer.sections_enabled and observer.snapshot.request_id == request_id else None
+    return (
+        observer
+        if observer is not None
+        and observer.sections_enabled
+        and observer.snapshot.request_id == request_id
+        else None
+    )
 
 
 @dataclass(frozen=True)
@@ -282,7 +324,9 @@ async def stream_execution_progress(
     heartbeat_seconds: float = 10.0,
     progress: ExecutionProgress | None = None,
     sections_enabled: bool = False,
-) -> AsyncIterator[ExecutionTaskProgressV2 | ReportSummaryReadyV1 | VerifiedSectionReadyV1 | ObservedResult[_T]]:
+) -> AsyncIterator[
+    ExecutionTaskProgressV2 | ReportSummaryReadyV1 | VerifiedSectionReadyV1 | ObservedResult[_T]
+]:
     """Coalesce intermediate snapshots in one slot; never block the executor.
 
     The caller seals completion only after its existing delivery consumer accepts

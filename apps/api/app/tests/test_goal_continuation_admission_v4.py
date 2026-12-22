@@ -22,7 +22,9 @@ from app.application.evidence.goal_document_admission_context import (
 from app.application.analysis.goal_document_analysis import analyze_goal_documents
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,

@@ -20,14 +20,24 @@ from app.tests.test_semantic_task_context import runtime, proposal, decision
 from app.tests.test_routing_intent_delivery_regression import compile_handoff
 
 
-def route(query, *replies, task=None, decisions=None, governed=False, expect_clarify=False, clarification=False):
+def route(
+    query,
+    *replies,
+    task=None,
+    decisions=None,
+    governed=False,
+    expect_clarify=False,
+    clarification=False,
+):
     service, model, _, sessions, envelope, packet = runtime(
         query,
         tasks=[task or proposal(query, "business.descriptive_analysis", output="summary")],
         replies=decisions or [decision() for _ in replies],
     )
     service._goal_routing._analysis_clarification_enabled = clarification
-    service._goal_routing._understanding._understander._analysis_clarification_enabled = clarification
+    service._goal_routing._understanding._understander._analysis_clarification_enabled = (
+        clarification
+    )
     service._goal_routing._compact_date_range_enabled = True
     service._goal_routing._governed_standard_reports_v1_enabled = governed
     service._goal_routing._sales_report_interaction_enabled = governed
@@ -474,19 +484,24 @@ def test_month_roles_drive_signed_amounts(provider, query, primary, baseline, de
     response = execute(compile_route(service, handoff), handoff, provider, rows=rows)
     metric = response.typed_payload.metrics[0]
     assert (metric.value, metric.previous_value, metric.delta) == (
-        amounts[primary], amounts[baseline], delta
+        amounts[primary],
+        amounts[baseline],
+        delta,
     )
     assert metric.delta_pct == pytest.approx(delta * 100 / amounts[baseline])
 
 
-@pytest.mark.parametrize("query", [
-    "销售额对比，2025年3月和6月，3月为基准，6月也是基期",
-    "比较2025年3月和6月的销售额，以9月为基期",
-    "比较2024年3月和2025年3月销售额，以3月为基准",
-    "比较4月和6月销售额，以6月为基准",
-    "对比2024年1月至6月逐月销售额，以1月为基期",
-    "对比2024年1月和2月销售额，不要以2月为基准",
-    "比较2024年1月和2月销售额，以2月为基准看2月",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "销售额对比，2025年3月和6月，3月为基准，6月也是基期",
+        "比较2025年3月和6月的销售额，以9月为基期",
+        "比较2024年3月和2025年3月销售额，以3月为基准",
+        "比较4月和6月销售额，以6月为基准",
+        "对比2024年1月至6月逐月销售额，以1月为基期",
+        "对比2024年1月和2月销售额，不要以2月为基准",
+        "比较2024年1月和2月销售额，以2月为基准看2月",
+    ],
+)
 def test_month_roles_cannot_be_guessed(query):
     route(query, expect_clarify=True)

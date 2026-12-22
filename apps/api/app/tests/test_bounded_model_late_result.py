@@ -19,16 +19,23 @@ def anyio_backend():
 @pytest.mark.anyio
 @pytest.mark.parametrize("cancelled", [False, True])
 async def test_late_model_measurement_keeps_reserved_attempt_and_operation(
-    tmp_path, monkeypatch, cancelled,
+    tmp_path,
+    monkeypatch,
+    cancelled,
 ):
     store, run_id = setup(tmp_path)
     calls = []
     stale = {}
 
     def complete(model, step_id):
-        model.record_call({
-            "step_id": step_id, "seconds": 0.01, "status": "completed", "usage": {},
-        })
+        model.record_call(
+            {
+                "step_id": step_id,
+                "seconds": 0.01,
+                "status": "completed",
+                "usage": {},
+            }
+        )
 
     def graph_factory(model, **kwargs):
         class Graph:
@@ -52,12 +59,17 @@ async def test_late_model_measurement_keeps_reserved_attempt_and_operation(
                     complete(model, "new-step")
                 calls.append(model)
                 return {"messages": [AIMessage(content="source-free fixture")]}
+
         return Graph()
 
     monkeypatch.setattr(bounded_chat_agent, "create_agent", graph_factory)
     agent = bounded_chat_agent.BoundedChatAgent(
-        store=store, run_id=run_id, guard=lambda: [], query=None,
-        read_sources=lambda: (), bind_sources=lambda _: None,
+        store=store,
+        run_id=run_id,
+        guard=lambda: [],
+        query=None,
+        read_sources=lambda: (),
+        bind_sources=lambda _: None,
     )
 
     async def legacy(*args, **kwargs):
@@ -65,10 +77,16 @@ async def test_late_model_measurement_keeps_reserved_attempt_and_operation(
         yield DoneEvent(request_id="test-request", latency_ms=0)
 
     async def attempt():
-        return [event async for event in agent.stream(
-            request(), runtime=SimpleNamespace(resolve=lambda *_: None), sources=None,
-            legacy=legacy, request_id_override="test-request",
-        )]
+        return [
+            event
+            async for event in agent.stream(
+                request(),
+                runtime=SimpleNamespace(resolve=lambda *_: None),
+                sources=None,
+                legacy=legacy,
+                request_id_override="test-request",
+            )
+        ]
 
     first = await attempt()
     assert first[-1].type == "done" and store.read(run_id)["model_calls"] == 1
@@ -91,17 +109,23 @@ async def test_late_model_measurement_keeps_reserved_attempt_and_operation(
 def test_late_expected_attempt_tool_receipt_cannot_pollute_resumed_attempt(tmp_path):
     store, run_id = setup(tmp_path)
     agent = bounded_chat_agent.BoundedChatAgent(
-        store=store, run_id=run_id, guard=lambda: [], query=None,
-        read_sources=lambda: (), bind_sources=lambda _: None,
+        store=store,
+        run_id=run_id,
+        guard=lambda: [],
+        query=None,
+        read_sources=lambda: (),
+        bind_sources=lambda _: None,
     )
-    agent.record_tool("task", {"subagent_type": "rag", "description": "old"}, "entered",
-                      expected_attempt=0)
+    agent.record_tool(
+        "task", {"subagent_type": "rag", "description": "old"}, "entered", expected_attempt=0
+    )
     store.update(run_id, attempt=1, status="recovering")
     before = deepcopy(store.read(run_id))
 
     with pytest.raises(RuntimeError, match="^AGENT_ATTEMPT_CHANGED$"):
-        agent.record_tool("task", {"subagent_type": "rag", "description": "old"}, "returned",
-                          expected_attempt=0)
+        agent.record_tool(
+            "task", {"subagent_type": "rag", "description": "old"}, "returned", expected_attempt=0
+        )
 
     after = store.read(run_id)
     assert after["tool_calls"] == before["tool_calls"]

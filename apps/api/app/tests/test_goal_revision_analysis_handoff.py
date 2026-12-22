@@ -200,7 +200,9 @@ async def test_complete_revision_summary_is_verified_without_index_lineage(
     assert len(delivery.citation_catalog) == 1
     assert "complete source" in render_goal_delivery_text(delivery)
     assert delivery.citation_catalog[0] == claim_item.citation
-    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+    from app.application.delivery.goal_composite_delivery_projection import (
+        GoalCompositeDeliveryProjectionV1,
+    )
 
     composite = GoalCompositeDeliveryProjectionV1.build(
         route_plan=handoff.route,
@@ -462,7 +464,11 @@ def test_full_revision_chat_uses_original_sse_and_keeps_default_rollback(monkeyp
                         {
                             "claim_id": claim["claim_id"],
                             "outcome": "supported",
-                            **({"checks": ["supported"] * len(claim["parts"])} if "parts" in claim else {}),
+                            **(
+                                {"checks": ["supported"] * len(claim["parts"])}
+                                if "parts" in claim
+                                else {}
+                            ),
                             "relevance": "answers_question",
                             "evidence_ids": claim["evidence_ids"],
                         }

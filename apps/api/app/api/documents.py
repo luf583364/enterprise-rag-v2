@@ -75,9 +75,13 @@ _CHANGE_ERROR_STATUS: dict[str, int] = {
 _CHANGE_RESPONSE_MODEL = IngestionJob | DocumentWriteResponse
 
 
-@router.get("/api/knowledge-bases/{kb_id}/deleted-files", response_model=list[DeletedKnowledgeBaseFile])
+@router.get(
+    "/api/knowledge-bases/{kb_id}/deleted-files", response_model=list[DeletedKnowledgeBaseFile]
+)
 def list_deleted_files(
-    kb_id: str, offset: int = Query(0, ge=0), limit: int = Query(50, ge=1, le=100),
+    kb_id: str,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
     container: Container = Depends(get_container),
     principal: IdentityPrincipal | None = Depends(optional_authenticated_or_api_key),
     identity_service: IdentityService = Depends(get_identity_service),
@@ -86,14 +90,21 @@ def list_deleted_files(
     if not _release_pipeline_enabled(container):
         raise HTTPException(404, detail="versioned files unavailable")
     try:
-        return _change_service(container, None).list_deleted_files(kb_id, offset=offset, limit=limit)
+        return _change_service(container, None).list_deleted_files(
+            kb_id, offset=offset, limit=limit
+        )
     except KnowledgeBaseChangeError:
         raise _change_unavailable(None) from None
 
 
-@router.post("/api/knowledge-bases/{kb_id}/files/{file_id}/restore", response_model=KnowledgeBaseChangeJobResponse)
+@router.post(
+    "/api/knowledge-bases/{kb_id}/files/{file_id}/restore",
+    response_model=KnowledgeBaseChangeJobResponse,
+)
 def restore_file(
-    kb_id: str, file_id: str, response: Response,
+    kb_id: str,
+    file_id: str,
+    response: Response,
     source_content_version_id: str = Query(min_length=1, max_length=256),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
@@ -107,8 +118,13 @@ def restore_file(
     response.headers["Idempotency-Key"] = key
     service = _change_service(container, key)
     job = _invoke_change(
-        lambda: service.restore_document(kb_id, file_id, source_content_version_id=source_content_version_id, idempotency_key=key),
-        key, kb_id=kb_id, change_type="restore_document", document_id=file_id,
+        lambda: service.restore_document(
+            kb_id, file_id, source_content_version_id=source_content_version_id, idempotency_key=key
+        ),
+        key,
+        kb_id=kb_id,
+        change_type="restore_document",
+        document_id=file_id,
     )
     if job.status != "succeeded":
         raise _change_job_failure(job)

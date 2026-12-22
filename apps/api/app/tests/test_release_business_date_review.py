@@ -32,12 +32,19 @@ from app.tests.test_sqlite_knowledge_base_version_store import (
 from app.tests._configuration_surface_fixtures import configuration_surface_path
 
 
-@pytest.mark.parametrize("term, start, usable", [
-    (None, date(2026, 8, 1), True), ("one_year", date(2000, 1, 1), False),
-    ("two_years", date(2000, 1, 1), False), ("permanent", date(2000, 1, 1), True),
-    ("permanent", date(9999, 1, 1), False),
-])
-def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp_path, term, start, usable):
+@pytest.mark.parametrize(
+    "term, start, usable",
+    [
+        (None, date(2026, 8, 1), True),
+        ("one_year", date(2000, 1, 1), False),
+        ("two_years", date(2000, 1, 1), False),
+        ("permanent", date(2000, 1, 1), True),
+        ("permanent", date(9999, 1, 1), False),
+    ],
+)
+def test_business_date_review_requires_exact_active_release_and_is_immutable(
+    tmp_path, term, start, usable
+):
     versions, sessions, _ = _store(tmp_path)
     SqliteKnowledgeRegistry(sessions).create("kb-1", "Knowledge One")
     objects = _lineage("kb-1")
@@ -74,7 +81,9 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
         ),
     )
     if term:
-        review = ReleaseDocumentReviewV3(**review.model_dump(exclude={"schema_version"}), validity_terms={"doc-1": term})
+        review = ReleaseDocumentReviewV3(
+            **review.model_dump(exclude={"schema_version"}), validity_terms={"doc-1": term}
+        )
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_RELEASE_MISMATCH"):
         store.save(review.model_copy(update={"release_manifest_hash": "0" * 64}))
     with pytest.raises(ValueError, match="BUSINESS_DATE_REVIEW_DOCUMENT_MISMATCH"):
@@ -97,7 +106,9 @@ def test_business_date_review_requires_exact_active_release_and_is_immutable(tmp
             )
         )
     assert store.active_date_for(proof) == (start if usable else None)
-    saved = store.publication_dates("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash)
+    saved = store.publication_dates(
+        "kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash
+    )
     assert saved == {("doc-1", "revision-1", "1" * 64): (start, term)}
     if term in {"one_year", "two_years"}:
         leap_start = review.entries[0].model_copy(update={"effective_date": date(2024, 2, 29)})
@@ -192,7 +203,10 @@ def test_business_date_review_flag_is_default_off_and_mirrored():
 
 
 def test_reviewed_title_is_sealed_independently_of_topics_and_validity(tmp_path):
-    from app.domain.knowledge_base.business_date_review import ReleaseDocumentReviewV4, ReviewedDocumentTitleV1
+    from app.domain.knowledge_base.business_date_review import (
+        ReleaseDocumentReviewV4,
+        ReviewedDocumentTitleV1,
+    )
 
     versions, sessions, _ = _store(tmp_path)
     SqliteKnowledgeRegistry(sessions).create("kb-1", "Knowledge One")
@@ -201,27 +215,45 @@ def test_reviewed_title_is_sealed_independently_of_topics_and_validity(tmp_path)
     release, content = objects["release"], objects["content"]
     store = SqliteReleaseBusinessDateReviewStore(sessions)
     entry = ReviewedDocumentTitleV1(
-        document_id="doc-1", revision_id="revision-1", content_hash="1" * 64,
-        alias="制造业年度报告", reviewed_by="reviewer-1", reviewed_at=_NOW,
+        document_id="doc-1",
+        revision_id="revision-1",
+        content_hash="1" * 64,
+        alias="制造业年度报告",
+        reviewed_by="reviewer-1",
+        reviewed_at=_NOW,
     )
     review = ReleaseDocumentReviewV4(
-        kb_id="kb-1", release_id="release-1", release_manifest_hash=release.manifest_hash,
-        content_version_id="content-1", content_manifest_hash=content.manifest_hash,
+        kb_id="kb-1",
+        release_id="release-1",
+        release_manifest_hash=release.manifest_hash,
+        content_version_id="content-1",
+        content_manifest_hash=content.manifest_hash,
         title_entries=(entry,),
     )
     with pytest.raises(ValueError, match="DOCUMENT_MISMATCH"):
-        store.save(review.model_copy(update={"title_entries": (entry.model_copy(update={"content_hash": "a"*64}),)}))
+        store.save(
+            review.model_copy(
+                update={"title_entries": (entry.model_copy(update={"content_hash": "a" * 64}),)}
+            )
+        )
     store.save(review)
     args = ("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash)
     with pytest.raises(ValueError, match="RELEASE_MISMATCH"):
         store.publication_review(*args)
     with sessions.begin() as session:
-        session.execute(text("UPDATE knowledge_bases SET migration_state='release_v1', "
-                             "active_release_id='release-1', row_version=1 WHERE kb_id='kb-1'"))
+        session.execute(
+            text(
+                "UPDATE knowledge_bases SET migration_state='release_v1', "
+                "active_release_id='release-1', row_version=1 WHERE kb_id='kb-1'"
+            )
+        )
     assert store.publication_review(*args) == review
     assert not store.publication_topics(*args) and not store.publication_dates(*args)
     with pytest.raises(IntegrityError, match="immutable"), sessions.begin() as session:
-        session.execute(text("UPDATE release_business_date_reviews SET review_hash=:digest"), {"digest": "a" * 64})
+        session.execute(
+            text("UPDATE release_business_date_reviews SET review_hash=:digest"),
+            {"digest": "a" * 64},
+        )
     from app.infrastructure.persistence.tables import ReleaseBusinessDateReviewRow
 
     with sessions() as session:
@@ -278,7 +310,9 @@ def test_reviewed_topics_require_active_exact_document_revision(tmp_path):
         )
     assert store.active_topics_for(proof) == ("碳纤维", "聚丙烯")
     assert store.active_topic_review_for(proof) == (review.topic_entries[0], review.review_hash)
-    assert store.publication_topics("kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash) == {
+    assert store.publication_topics(
+        "kb-1", "release-1", release.manifest_hash, "content-1", content.manifest_hash
+    ) == {
         ("doc-1", "revision-1", "1" * 64): ("碳纤维", "聚丙烯"),
     }
     ref = KnowledgeBaseSnapshotRef(

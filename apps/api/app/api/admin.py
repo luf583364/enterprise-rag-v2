@@ -144,8 +144,11 @@ def create_kb(
 def archived_kbs(container: Container = Depends(get_container)) -> list[ArchivedKb]:
     return [
         ArchivedKb(
-            kb_id=kb.kb_id, name=kb.name, archived_at=kb.updated_at,
-            row_version=kb.row_version, purging=purging,
+            kb_id=kb.kb_id,
+            name=kb.name,
+            archived_at=kb.updated_at,
+            row_version=kb.row_version,
+            purging=purging,
         )
         for kb, purging in container.kb_registry.archived()
     ]
@@ -153,23 +156,36 @@ def archived_kbs(container: Container = Depends(get_container)) -> list[Archived
 
 @router.post("/kb/{kb_id}/restore", response_model=ActionResult)
 def restore_kb(
-    kb_id: str, req: ArchiveAction,
+    kb_id: str,
+    req: ArchiveAction,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal = Depends(require_api_key),
 ) -> ActionResult:
     if not container.kb_registry.restore(kb_id, req.row_version):
         raise HTTPException(status_code=409, detail="归档状态已变化，请刷新后重试。")
-    _record_admin_audit(container, AuditRecord(
-        request_id=uuid.uuid4().hex, actor_id=principal.user_id, db_slot="knowledge_base",
-        query_id=kb_id, query_type="admin_kb_restore", outcome="ok",
-        reason="admin_restore", row_count=1, latency_ms=0, release_id=container.release_id,
-    ))
+    _record_admin_audit(
+        container,
+        AuditRecord(
+            request_id=uuid.uuid4().hex,
+            actor_id=principal.user_id,
+            db_slot="knowledge_base",
+            query_id=kb_id,
+            query_type="admin_kb_restore",
+            outcome="ok",
+            reason="admin_restore",
+            row_count=1,
+            latency_ms=0,
+            release_id=container.release_id,
+        ),
+    )
     return ActionResult(detail="knowledge base restored", fields={"kb_id": kb_id})
 
 
 @router.post("/kb/{kb_id}/files/{file_id}/purge", response_model=ActionResult)
 def purge_archived_file(
-    kb_id: str, file_id: str, req: PurgeArchivedFileRequest,
+    kb_id: str,
+    file_id: str,
+    req: PurgeArchivedFileRequest,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal = Depends(require_api_key),
 ) -> ActionResult:
@@ -177,18 +193,25 @@ def purge_archived_file(
         raise HTTPException(status_code=409, detail="请先启用文件版本管理与持久化存储。")
     try:
         container.knowledge_base_purge.purge_file(
-            kb_id, file_id, req.source_content_version_id, req.confirm_name, principal.user_id,
+            kb_id,
+            file_id,
+            req.source_content_version_id,
+            req.confirm_name,
+            principal.user_id,
         )
     except PurgeBlocked as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (OSError, RuntimeError, ValueError, TypeError) as exc:
-        raise HTTPException(status_code=503, detail="文件清理未完成，请检查存储与版本后重试。") from exc
+        raise HTTPException(
+            status_code=503, detail="文件清理未完成，请检查存储与版本后重试。"
+        ) from exc
     return ActionResult(detail="archived file purged", fields={"kb_id": kb_id, "file_id": file_id})
 
 
 @router.post("/kb/{kb_id}/purge", response_model=ActionResult)
 def purge_kb(
-    kb_id: str, req: PurgeKbRequest,
+    kb_id: str,
+    req: PurgeKbRequest,
     container: Container = Depends(get_container),
     principal: IdentityPrincipal = Depends(require_api_key),
 ) -> ActionResult:
@@ -201,7 +224,9 @@ def purge_kb(
     except PurgeBlocked as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from None
     except (OSError, RuntimeError, ValueError, TypeError) as exc:
-        raise HTTPException(status_code=503, detail="清理未完成，请检查存储和版本记录后重试。") from exc
+        raise HTTPException(
+            status_code=503, detail="清理未完成，请检查存储和版本记录后重试。"
+        ) from exc
     return ActionResult(detail="knowledge base purged", fields={"kb_id": kb_id})
 
 
@@ -291,7 +316,9 @@ def enable_file(
 
 @router.post("/kb/{kb_id}/files/{file_id}/archive", response_model=ActionResult)
 def archive_file(
-    kb_id: str, file_id: str, response: Response,
+    kb_id: str,
+    file_id: str,
+    response: Response,
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     container: Container = Depends(get_container),
 ) -> ActionResult:
@@ -661,37 +688,52 @@ def _release_file_chunks(
 
 
 def _candidate_file_chunks(
-    container: Container, kb_id: str, file_id: str, revision_id: str,
+    container: Container,
+    kb_id: str,
+    file_id: str,
+    revision_id: str,
 ) -> FileChunksResponse:
     item, revision = _current_release_document(container, kb_id, file_id)
     if item.revision_id != revision_id:
         raise _release_document_not_found()
     content = _read_release_revision(container, kb_id, revision)
     job = IngestionJob(
-        job_id=revision_id, kb_id=kb_id, file_id=file_id,
-        file_name=item.display_name, content_type=revision.media_type,
+        job_id=revision_id,
+        kb_id=kb_id,
+        file_id=file_id,
+        file_name=item.display_name,
+        content_type=revision.media_type,
         content_hash=revision.content_hash,
     )
     try:
         evidence = container.ingestion_service.preview_chunks(
-            job, content, local_parser_router=container.candidate_chunk_preview_parser,
+            job,
+            content,
+            local_parser_router=container.candidate_chunk_preview_parser,
         )
     except NeedsOcrError as exc:
-        raise HTTPException(409, detail={
-            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
-            "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
-            "pages": exc.pages,
-        }) from None
+        raise HTTPException(
+            409,
+            detail={
+                "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_REQUIRES_OCR",
+                "message": "文件需要完成 OCR 后才能查看切片。预览仅处理可在本地解析的内容。",
+                "pages": exc.pages,
+            },
+        ) from None
     except Exception:
-        raise HTTPException(422, detail={
-            "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
-            "message": "当前文件无法生成切片预览，请检查原文件后重试。",
-        }) from None
+        raise HTTPException(
+            422,
+            detail={
+                "code": "KNOWLEDGE_BASE_CHUNK_PREVIEW_FAILED",
+                "message": "当前文件无法生成切片预览，请检查原文件后重试。",
+            },
+        ) from None
     current, _ = _current_release_document(container, kb_id, file_id)
     if current != item:
         raise _release_document_not_found()
     return FileChunksResponse(
-        file_id=file_id, chunks=_admin_chunks(evidence.records, full_text=True),
+        file_id=file_id,
+        chunks=_admin_chunks(evidence.records, full_text=True),
         quality_stats=evidence.quality_stats,
     )
 

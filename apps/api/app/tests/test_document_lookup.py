@@ -11,20 +11,36 @@ from app.domain.query_routing.hashing import resolved_slot_ref
 
 def evidence(text, *, row=None, table=None, page=None, name="月刊.docx"):
     return NS(
-        goal_id="g", requirement_id="r", subject_refs=("s",), evidence_id="e" + str(row),
+        goal_id="g",
+        requirement_id="r",
+        subject_refs=("s",),
+        evidence_id="e" + str(row),
         content=NS(
-            text=text, file_id="file", file_name=name, knowledge_base_id="library",
+            text=text,
+            file_id="file",
+            file_name=name,
+            knowledge_base_id="library",
             knowledge_base_lineage=NS(document_revision_id="rev"),
-            table_id=table, row_id=row, page=page, source_span="section",
+            table_id=table,
+            row_id=row,
+            page=page,
+            source_span="section",
         ),
     )
 
 
 def request_for(query, items, label="月刊.docx"):
-    goal = NS(goal_type="knowledge.question_answer", goal_id="g", requirement_id="r",
-              output_intent="answer", document_answer_purpose="document_content",
-              subjects=(NS(display_label=label, subject_id="s"),), constraint_refs=(),
-              standalone_query=query, depends_on_goal_ids=())
+    goal = NS(
+        goal_type="knowledge.question_answer",
+        goal_id="g",
+        requirement_id="r",
+        output_intent="answer",
+        document_answer_purpose="document_content",
+        subjects=(NS(display_label=label, subject_id="s"),),
+        constraint_refs=(),
+        standalone_query=query,
+        depends_on_goal_ids=(),
+    )
     entry = NS(goal=goal, directive=NS(time_scope=None, dimension_ids=()))
     return GoalAnalysisRequestV1.model_construct(entries=(entry,), evidence_view=NS(items=items))
 
@@ -36,7 +52,9 @@ def test_historical_comparison_projects_only_original_sentences_in_request_order
     passage = evidence(f"{second}。{first}。其他行业预测。")
     assert document_lookup(request_for(query, [passage])) == ((passage, first), (passage, second))
     assert not document_lookup(request_for(query, [passage, evidence(first)]))
-    assert not document_lookup(request_for(query, [passage, evidence(passage.content.text.replace("3%", "4%"))]))
+    assert not document_lookup(
+        request_for(query, [passage, evidence(passage.content.text.replace("3%", "4%"))])
+    )
 
 
 def parts():
@@ -44,11 +62,13 @@ def parts():
         return evidence(
             "table_title: 无关标题\nheaders: 型号 / 长度(mm) / 宽度(mm) / 备注\n"
             f"row: 型号={code}; 长度(mm)=120; 宽度(mm)={n}; 备注=保留",
-            table="t", row="r" + str(n),
+            table="t",
+            row="r" + str(n),
         )
 
-    return request_for("按零件库，Z32和A25的宽度、长度分别是多少？",
-                       [row("A25", 4), row("Z32", 8)], "零件库")
+    return request_for(
+        "按零件库，Z32和A25的宽度、长度分别是多少？", [row("A25", 4), row("Z32", 8)], "零件库"
+    )
 
 
 def test_table_keeps_original_units_in_query_order_and_binds_exactly_one_row():
@@ -57,7 +77,10 @@ def test_table_keeps_original_units_in_query_order_and_binds_exactly_one_row():
         rows = [row for _, row in document_lookup(req)]
         assert [row.cells for row in rows] == [("Z32", "8", "120"), ("A25", "4", "120")]
         assert [row.evidence_ids for row in rows] == [("er8",), ("er4",)]
-        assert all(row.title == "零件库" and row.columns == ("型号", "宽度(mm)", "长度(mm)") for row in rows)
+        assert all(
+            row.title == "零件库" and row.columns == ("型号", "宽度(mm)", "长度(mm)")
+            for row in rows
+        )
         req.evidence_view.items.reverse()
 
 
@@ -76,21 +99,39 @@ def test_identified_rows_require_one_context_and_distinct_bindings(mismatch):
 
 def test_repeated_metric_does_not_make_duplicate_verified_claim_ids():
     item = evidence("2023年6月1日\n本月良品率为95%。", page=1)
-    assert not document_lookup(request_for("按《月刊》，首页日期是哪天？良品率和良品率是多少？", [item]))
+    assert not document_lookup(
+        request_for("按《月刊》，首页日期是哪天？良品率和良品率是多少？", [item])
+    )
 
 
 def test_cell_recheck_rejects_numeric_prefixes_and_swapped_bindings():
     (item, row), (other, _) = document_lookup(parts())
     assert lookup_row_matches(item, row)
     assert not lookup_row_matches(item, row.model_copy(update={"cells": ("Z32", "8", "12")}))
-    assert not lookup_row_matches(item, row.model_copy(update={"evidence_ids": (other.evidence_id,)}))
+    assert not lookup_row_matches(
+        item, row.model_copy(update={"evidence_ids": (other.evidence_id,)})
+    )
     assert not lookup_row_matches(item, row.model_copy(update={"subject_id": "elsewhere"}))
 
 
-@pytest.mark.parametrize("reason", [
-    "field", "missing", "conflict", "cross_table", "cross_doc", "revision", "different_subject",
-    "freshness", "excluded", "units", "time_scope", "dependency", "unsupported_number",
-])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "field",
+        "missing",
+        "conflict",
+        "cross_table",
+        "cross_doc",
+        "revision",
+        "different_subject",
+        "freshness",
+        "excluded",
+        "units",
+        "time_scope",
+        "dependency",
+        "unsupported_number",
+    ],
+)
 def test_no_partial_projection_or_cross_source_fill(reason):
     req = parts()
     goal = req.entries[0].goal
@@ -139,8 +180,12 @@ def test_first_page_requires_unique_printed_date_and_each_explicit_observation()
     item = evidence(text, page=1)
     req = request_for(query, [item, evidence(text, page=12)])
     assert [v for _, v in document_lookup(req)] == ["2023年6月1日", "良品率为95%", "缺陷率为5%"]
-    for bad in (text.replace("缺陷率", "预计缺陷率"), text + "\n2023年5月1日",
-                text + "良品率为80%。", text.replace("5%。", "5%至8%。")):
+    for bad in (
+        text.replace("缺陷率", "预计缺陷率"),
+        text + "\n2023年5月1日",
+        text + "良品率为80%。",
+        text.replace("5%。", "5%至8%。"),
+    ):
         item.content.text = bad
         assert not document_lookup(req)
 
@@ -150,7 +195,9 @@ def specifications():
         item = evidence(
             "table_title: 北厂\nheaders: 牌号 / 系列 / 拉伸强度 MPa / 备注\n"
             f"row: 牌号={model}; 系列={group}; 拉伸强度 MPa={strength}; 备注=未请求",
-            name="测试表.xlsx", table="t", row=f"r{index}",
+            name="测试表.xlsx",
+            table="t",
+            row=f"r{index}",
         )
         item.content.sheet_name = "北厂"
         return item
@@ -161,10 +208,13 @@ def specifications():
         label="测试表.xlsx",
     )
     goal = req.entries[0].goal
-    goal.constraint_refs = (NS(
-        kind="business_identifier", origin_requirement_id="r",
-        resolved_ref=resolved_slot_ref("business_identifier", "ZA32"),
-    ),)
+    goal.constraint_refs = (
+        NS(
+            kind="business_identifier",
+            origin_requirement_id="r",
+            resolved_ref=resolved_slot_ref("business_identifier", "ZA32"),
+        ),
+    )
     goal.output_intent = "list"
     return req
 
@@ -186,7 +236,8 @@ def test_specification_projection_is_exact_in_source_order_with_units_and_scoped
 def test_verified_specification_list_keeps_date_warning_and_one_table_without_model_io():
     from app.application.analysis.goal_document_analysis import _analyze_subjects
     from app.application.delivery.goal_delivery_projection import (
-        project_goal_delivery_answer_view, render_goal_delivery_text,
+        project_goal_delivery_answer_view,
+        render_goal_delivery_text,
     )
     from app.domain.agent_run.analysis import AnalysisBudget
     from app.domain.agent_run.execution_result import Freshness, TemporalScope
@@ -201,20 +252,35 @@ def test_verified_specification_list_keeps_date_warning_and_one_table_without_mo
         item.temporal_scope = TemporalScope()
         item.entity_refs = ()
         item.evidence_hash = str(index) * 64
-    status = NS(entries=(NS(
-        goal_id="g", evidence_ids=tuple(i.evidence_id for i in req.evidence_view.items),
-        citation_ids=("c10", "c2", "c4"),
-    ),))
+    status = NS(
+        entries=(
+            NS(
+                goal_id="g",
+                evidence_ids=tuple(i.evidence_id for i in req.evidence_view.items),
+                citation_ids=("c10", "c2", "c4"),
+            ),
+        )
+    )
     req = req.model_copy(update={"status_batch": status})
     result = _analyze_subjects(
-        req, entry, AnalysisBudget(max_claims=2, max_comparison_cells=6, max_output_tokens=1024,
-                                   max_duration_ms=1000),
-        None, None, monotonic_clock_ns=lambda: 0,
+        req,
+        entry,
+        AnalysisBudget(
+            max_claims=2, max_comparison_cells=6, max_output_tokens=1024, max_duration_ms=1000
+        ),
+        None,
+        None,
+        monotonic_clock_ns=lambda: 0,
     )
-    assert result.outcome == "verified" and result.limitation_codes == (DOCUMENT_CONTENT_DATE_UNREVIEWED,)
+    assert result.outcome == "verified" and result.limitation_codes == (
+        DOCUMENT_CONTENT_DATE_UNREVIEWED,
+    )
     assert [c.evidence_refs[0].evidence_id for c in result.verified_claims] == ["er2", "er10"]
-    projection = facts([c.text for c in result.verified_claims], query=result.standalone_query,
-                       intent=result.output_intent)
+    projection = facts(
+        [c.text for c in result.verified_claims],
+        query=result.standalone_query,
+        intent=result.output_intent,
+    )
     view = project_goal_delivery_answer_view(projection, locale="zh-CN", timezone="Asia/Shanghai")
     notice, table = view.blocks
     assert "业务日期未审核" in notice.body
@@ -223,11 +289,28 @@ def test_verified_specification_list_keeps_date_warning_and_one_table_without_mo
     assert render_goal_delivery_text(projection).count("拉伸强度 MPa") == 1
 
 
-@pytest.mark.parametrize("reason", [
-    "duplicate", "unit", "sheet", "table", "missing_id", "other_model", "binding", "missing_field",
-    "revision", "ambiguous", "suffix", "unit_conflict", "unbounded", "other_book", "other_sheet",
-    "condition", "generic_list",
-])
+@pytest.mark.parametrize(
+    "reason",
+    [
+        "duplicate",
+        "unit",
+        "sheet",
+        "table",
+        "missing_id",
+        "other_model",
+        "binding",
+        "missing_field",
+        "revision",
+        "ambiguous",
+        "suffix",
+        "unit_conflict",
+        "unbounded",
+        "other_book",
+        "other_sheet",
+        "condition",
+        "generic_list",
+    ],
+)
 def test_ambiguous_or_unbound_specifications_do_not_auto_project(reason):
     req = specifications()
     goal = req.entries[0].goal

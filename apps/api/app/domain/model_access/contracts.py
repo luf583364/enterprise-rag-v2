@@ -225,7 +225,9 @@ class CatalogEntryV1(ModelAccessDTO):
 
     @model_validator(mode="after")
     def supported_reasoning(self) -> Self:
-        object.__setattr__(self, "reasoning_levels", reasoning_levels(self.provider_key, self.model_id))
+        object.__setattr__(
+            self, "reasoning_levels", reasoning_levels(self.provider_key, self.model_id)
+        )
         return self
 
     provider_key: ObjectId

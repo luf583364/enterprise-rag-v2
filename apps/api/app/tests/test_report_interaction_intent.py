@@ -63,43 +63,55 @@ def test_report_only_uses_existing_mode_and_preserves_explicit_choice():
     assert classify_lf_report_intent("不要周报，要销售月报").granularity == "month"
 
 
-@pytest.mark.parametrize("query", [
-    "请把销售周报中的数字生成销售月报。",
-    "无需制作销售日报但请生成销售月报。",
-    "根据销售日报生成一份销售月报。",
-    "请生成销售月报，备注里不要重复引用销售周报。",
-    "根据销售额给我一份销售月报。",
-    "请生成销售月报，不要销售周报。",
-    "根据工作量编写销售月报。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "请把销售周报中的数字生成销售月报。",
+        "无需制作销售日报但请生成销售月报。",
+        "根据销售日报生成一份销售月报。",
+        "请生成销售月报，备注里不要重复引用销售周报。",
+        "根据销售额给我一份销售月报。",
+        "请生成销售月报，不要销售周报。",
+        "根据工作量编写销售月报。",
+    ],
+)
 def test_only_requested_output_sets_report_period(query):
     signal = classify_lf_report_intent(query)
     assert signal.requested and signal.granularity == "month" and signal.reason_code is None
     assert requests_lf_fixed_sales_monthly_report(query)
 
 
-@pytest.mark.parametrize("query", [
-    "请查销售月报里的销售总额。",
-    "请按《渠道周报》查询销售额。",
-    "请提取销售周报中的订单数量。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "请查销售月报里的销售总额。",
+        "请按《渠道周报》查询销售额。",
+        "请提取销售周报中的订单数量。",
+    ],
+)
 def test_reading_a_report_does_not_activate_the_earlier_business_metric_shortcut(query):
     assert select_lf_metric_intent(query) is None
 
 
-@pytest.mark.parametrize("query", [
-    "不要出销售月报，只查2023年销售总额。",
-    "不要引用销售周报，只查2024年销售额。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "不要出销售月报，只查2023年销售总额。",
+        "不要引用销售周报，只查2024年销售额。",
+    ],
+)
 def test_declining_a_report_preserves_an_independent_metric_lookup(query):
     assert not classify_lf_report_intent(query).requested
     assert select_lf_metric_intent(query).metric_id == "sales_amount_total"
 
 
-@pytest.mark.parametrize("query", [
-    "用销售月报里的数据生成销售周报。",
-    "不要销售月报，要销售周报。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "用销售月报里的数据生成销售周报。",
+        "不要销售月报，要销售周报。",
+    ],
+)
 def test_input_or_declined_monthly_report_cannot_select_fixed_monthly_output(query):
     assert classify_lf_report_intent(query).granularity == "week"
     assert not requests_lf_fixed_sales_monthly_report(query)

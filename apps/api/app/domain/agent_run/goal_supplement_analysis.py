@@ -43,7 +43,9 @@ class GoalDeliveryRequestV7(GoalDeliveryRequestV2):
 
     schema_version: Literal["goal-delivery-request.v7"] = "goal-delivery-request.v7"
     analysis_request: GoalAnalysisRequestV8
-    analysis_batch: GoalAnalysisBatchV2 | GoalAnalysisBatchV3 = Field(discriminator="schema_version")
+    analysis_batch: GoalAnalysisBatchV2 | GoalAnalysisBatchV3 = Field(
+        discriminator="schema_version"
+    )
 
     @classmethod
     def build(cls, **values: object) -> "GoalDeliveryRequestV7":
@@ -54,8 +56,7 @@ class GoalDeliveryRequestV7(GoalDeliveryRequestV2):
     @model_validator(mode="after")
     def _supplement_analysis_is_current(self) -> "GoalDeliveryRequestV7":
         if (
-            self.analysis_batch.analysis_request_hash
-            != self.analysis_request.content_hash
+            self.analysis_batch.analysis_request_hash != self.analysis_request.content_hash
             or self.analysis_request.status_batch.evidence_view_hash
             != self.analysis_request.evidence_view.content_hash
         ):

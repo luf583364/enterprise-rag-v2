@@ -20,7 +20,15 @@ ACCEPT = "行，就这么看。"
 
 class Talk:
     def __init__(
-        self, query=QUESTION, *, enabled=True, review=True, denied=False, when=None, extra=(), alternatives=()
+        self,
+        query=QUESTION,
+        *,
+        enabled=True,
+        review=True,
+        denied=False,
+        when=None,
+        extra=(),
+        alternatives=(),
     ):
         task = proposal(query, "business.descriptive_analysis", output="summary")
         if alternatives:
@@ -61,7 +69,8 @@ class Talk:
             pending_route_state_id=c.pending_route_state_ref,
             resume_token=c.resume_token,
             displayed_metric_choice=dict(ref=c.metric_choice_ref, question=c.safe_question)
-            if visible and c.metric_choice_ref else None,
+            if visible and c.metric_choice_ref
+            else None,
             displayed_proposal=dict(ref=c.proposal_ref, question=c.safe_question)
             if visible and c.proposal_ref
             else None,
@@ -414,8 +423,13 @@ def test_sse_receipt_is_bound_to_the_complete_question(menu):
     from types import SimpleNamespace
     from app.application.conversation.chat_service import _route_plan_terminal_events
 
-    talk = (Talk("2025年5月销售额和实际应付，先让我选", review=False, alternatives=("销售额", "实际应付"))
-            if menu else Talk())
+    talk = (
+        Talk(
+            "2025年5月销售额和实际应付，先让我选", review=False, alternatives=("销售额", "实际应付")
+        )
+        if menu
+        else Talk()
+    )
     c = talk.first.clarification
     assert bool(c.metric_choice_ref) == menu
 
@@ -569,7 +583,9 @@ def test_old_token_cannot_approve_replaced_or_undisplayed_terms():
 def test_month_comparison_composes_signed_difference_with_both_periods(monkeypatch, provider):
     from decimal import Decimal
     from types import SimpleNamespace
-    from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+    from app.application.delivery.goal_composite_delivery_projection import (
+        GoalCompositeDeliveryProjectionV1,
+    )
     from app.application.evidence import goal_business_evidence
     from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
     from app.tests.test_multi_goal_route_plan_v6 import route
@@ -589,7 +605,11 @@ def test_month_comparison_composes_signed_difference_with_both_periods(monkeypat
         handoff.route, compilation, batch, handoff.grant, assessed_at=now
     )
     projection = GoalCompositeDeliveryProjectionV1.build(
-        route_plan=handoff.route, grant=handoff.grant, status=status, business=business, projected_at=now,
+        route_plan=handoff.route,
+        grant=handoff.grant,
+        status=status,
+        business=business,
+        projected_at=now,
     )
     text = projection.text
     assert projection.outcome == "ready" and projection.citation_catalog

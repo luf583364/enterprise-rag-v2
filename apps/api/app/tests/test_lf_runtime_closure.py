@@ -370,7 +370,9 @@ def test_fixed_report_source_closure_comparison_allows_distinct_query_ids() -> N
     amount = SimpleNamespace(query_id="sales_amount_total_by_month", **shared)
 
     assert _same_source_closure(count, amount)
-    assert not _same_source_closure(count, SimpleNamespace(**{**shared, "provider_data_version": "d" * 64}))
+    assert not _same_source_closure(
+        count, SimpleNamespace(**{**shared, "provider_data_version": "d" * 64})
+    )
     assert not _same_source_closure(
         count,
         SimpleNamespace(
@@ -400,8 +402,12 @@ def test_scope_failure_happens_before_registry_or_oracle(
         profile_version=exact.profile_version,
         binding_version=exact.binding_version,
     )
-    query = dict(query_id="sales_order_count_by_month", request_id="request-1", now=NOW,
-                 period_bounds=((date(2019, 1, 1), date(2020, 1, 1)),))
+    query = dict(
+        query_id="sales_order_count_by_month",
+        request_id="request-1",
+        now=NOW,
+        period_bounds=((date(2019, 1, 1), date(2020, 1, 1)),),
+    )
     for update, code in (
         ({"authorized_source_ids": (LF_LOGISTICS_SOURCE_ID,)}, "LF_RUNTIME_SCOPE_SOURCE_MISMATCH"),
         ({"data_profile_version": "stale"}, "LF_RUNTIME_SCOPE_PROFILE_VERSION_MISMATCH"),

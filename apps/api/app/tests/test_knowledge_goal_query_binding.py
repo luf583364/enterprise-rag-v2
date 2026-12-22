@@ -10,7 +10,9 @@ from pydantic import ValidationError
 
 from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
-from app.application.analysis.knowledge_record_analysis_strategy import KnowledgeRecordAnalysisStrategy
+from app.application.analysis.knowledge_record_analysis_strategy import (
+    KnowledgeRecordAnalysisStrategy,
+)
 from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,

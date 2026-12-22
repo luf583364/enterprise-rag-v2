@@ -5,15 +5,25 @@ from datetime import timedelta
 
 import pytest
 
-from app.application.analysis.attachment_full_text_analysis import AttachmentFullTextAnalysisCoordinator
-from app.application.delivery.attachment_full_text_delivery import AttachmentFullTextDeliveryCoordinator
-from app.application.analysis.attachment_semantic_analysis_strategy import AttachmentSemanticAnalysisStrategy
+from app.application.analysis.attachment_full_text_analysis import (
+    AttachmentFullTextAnalysisCoordinator,
+)
+from app.application.delivery.attachment_full_text_delivery import (
+    AttachmentFullTextDeliveryCoordinator,
+)
+from app.application.analysis.attachment_semantic_analysis_strategy import (
+    AttachmentSemanticAnalysisStrategy,
+)
 from app.application.analysis.attachment_semantic_entailment_verifier import (
     AttachmentSemanticEntailmentVerifier,
 )
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.tests._evidence_ingress_fixtures import NOW
-from app.tests.test_attachment_full_text_analysis import _request, _two_chunk_request, _CoverageQueueCompletion
+from app.tests.test_attachment_full_text_analysis import (
+    _request,
+    _two_chunk_request,
+    _CoverageQueueCompletion,
+)
 from app.tests.test_attachment_execution_evidence_contract import _payload
 from app.tests.test_attachment_semantic_analysis_strategy import QueueCompletion
 from app.application.analysis.attachment_semantic_failures import attachment_failure_message
@@ -26,7 +36,9 @@ def _run(request, proposals, verdicts):
     verifier = _CoverageQueueCompletion(*verdicts)
     analysis = AttachmentFullTextAnalysisCoordinator(
         strategy=AttachmentSemanticAnalysisStrategy(proposal),
-        verifier=ClaimVerifierV2(semantic_verifier=AttachmentSemanticEntailmentVerifier(verifier, max_output_tokens=4096)),
+        verifier=ClaimVerifierV2(
+            semantic_verifier=AttachmentSemanticEntailmentVerifier(verifier, max_output_tokens=4096)
+        ),
     ).analyze(request, produced_at=NOW + timedelta(seconds=3))
     assert analysis.artifact is not None
     delivery = AttachmentFullTextDeliveryCoordinator().deliver(
@@ -45,8 +57,16 @@ def _run(request, proposals, verdicts):
     [
         ("egress_source_denied", "ATTACHMENT_SOURCE_EGRESS_DENIED", "许可不可用或已到期"),
         ("MODEL_PROVIDER_TIMEOUT", "ATTACHMENT_SEMANTIC_PROPOSAL_TIMEOUT", "响应超时"),
-        ("MODEL_STREAM_INCOMPLETE", "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INCOMPLETE", "未返回完整正文"),
-        ("MODEL_OUTPUT_TRUNCATED", "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED", "输出长度上限"),
+        (
+            "MODEL_STREAM_INCOMPLETE",
+            "ATTACHMENT_SEMANTIC_PROPOSAL_RESPONSE_INCOMPLETE",
+            "未返回完整正文",
+        ),
+        (
+            "MODEL_OUTPUT_TRUNCATED",
+            "ATTACHMENT_SEMANTIC_PROPOSAL_OUTPUT_BUDGET_EXCEEDED",
+            "输出长度上限",
+        ),
         ("MODEL_PROVIDER_REJECTED", "ATTACHMENT_SEMANTIC_PROPOSAL_PROVIDER_REJECTED", "服务拒绝"),
     ],
 )
@@ -71,15 +91,24 @@ def test_public_attachment_failure_never_echoes_unrecognized_details():
 
 
 def test_partial_explanation_counts_candidate_verdicts_not_notice_lines():
-    reasons = ["ATTACHMENT_SEMANTIC_NOT_ENTAILED", *["ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"] * 3]
-    snapshot = SimpleNamespace(rejected_claims=[SimpleNamespace(reason_code=reason) for reason in reasons])
-    assert _attachment_check_summary(snapshot) == "1 项缺少原文支持；3 项未取得有效核验回执。相关内容未交付。"
+    reasons = [
+        "ATTACHMENT_SEMANTIC_NOT_ENTAILED",
+        *["ATTACHMENT_SEMANTIC_VERIFIER_RESPONSE_INVALID"] * 3,
+    ]
+    snapshot = SimpleNamespace(
+        rejected_claims=[SimpleNamespace(reason_code=reason) for reason in reasons]
+    )
+    assert (
+        _attachment_check_summary(snapshot)
+        == "1 项缺少原文支持；3 项未取得有效核验回执。相关内容未交付。"
+    )
 
 
 def test_scope_receipt_failure_is_not_reported_as_a_false_source_fact():
-    snapshot = SimpleNamespace(rejected_claims=[SimpleNamespace(
-        reason_code='ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH')])
-    assert _attachment_check_summary(snapshot) == '1 项核验回执引用超出所选依据。相关内容未交付。'
+    snapshot = SimpleNamespace(
+        rejected_claims=[SimpleNamespace(reason_code="ATTACHMENT_SEMANTIC_VERIFIER_SCOPE_MISMATCH")]
+    )
+    assert _attachment_check_summary(snapshot) == "1 项核验回执引用超出所选依据。相关内容未交付。"
 
 
 def test_detailed_summary_survives_proposal_verification_and_delivery_in_reading_order():

@@ -44,7 +44,13 @@ class SqliteDataQueryRuleStore:
             )
             or type(authorization_revision) is not int
             or authorization_revision < 0
-            or (subject_ref is not None and (not isinstance(subject_ref, str) or not re.fullmatch(r"[0-9a-f]{64}", subject_ref)))
+            or (
+                subject_ref is not None
+                and (
+                    not isinstance(subject_ref, str)
+                    or not re.fullmatch(r"[0-9a-f]{64}", subject_ref)
+                )
+            )
         ):
             raise AuditPersistenceError()
         try:

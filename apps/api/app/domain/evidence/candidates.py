@@ -96,12 +96,17 @@ def document_reading_key(content: Mapping[str, Any], *, char_start: int | None =
     score = content.get("retrieval_score")
     ranked = score is not None and isfinite(score)
     return (
-        not ranked, -score if ranked else 0,
+        not ranked,
+        -score if ranked else 0,
         content.get("knowledge_base_id") or lineage.get("kb_id") or "",
-        content.get("file_id") or "", lineage.get("document_revision_id") or "",
+        content.get("file_id") or "",
+        lineage.get("document_revision_id") or "",
         char_start if char_start is not None else -1,
-        content.get("page") or 0, content.get("source_span") or "",
-        content.get("sheet_name") or "", content.get("table_id") or "", content.get("row_id") or "",
+        content.get("page") or 0,
+        content.get("source_span") or "",
+        content.get("sheet_name") or "",
+        content.get("table_id") or "",
+        content.get("row_id") or "",
         lineage.get("chunk_id") or lineage.get("table_fact_id") or "",
         content.get("text") or "",
     )

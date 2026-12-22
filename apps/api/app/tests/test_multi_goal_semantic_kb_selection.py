@@ -208,11 +208,11 @@ def test_semantic_selection_records_paired_aggregate_spans(tmp_path) -> None:
     with observation_scope(sink, "request", "release"):
         assert plans.plan(envelope=envelope, packet=packet).status == "planned"
     name = "routing.knowledge_base_semantic_selection"
-    started, = (s for s in spans if s.attributes.get("stage_name") == name)
-    finished, = (s for s in spans if s.name == name)
+    (started,) = (s for s in spans if s.attributes.get("stage_name") == name)
+    (finished,) = (s for s in spans if s.name == name)
     assert started.span_id == finished.span_id
     assert finished.attributes == {"eligible_count": 4, "top_k": 3, "selected_count": 1}
-    eligibility, = (s for s in spans if s.name == "routing.knowledge_base_eligibility")
+    (eligibility,) = (s for s in spans if s.name == "routing.knowledge_base_eligibility")
     assert eligibility.attributes["deleted_document_exclusions"] == 0
 
 

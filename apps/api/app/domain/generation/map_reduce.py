@@ -144,7 +144,11 @@ def _map_prompt(query: str, evidence: list[str]) -> str:
 
 
 def _reduce_prompt(
-    query: str, partials: list[str], *, final: bool, current_query: str | None,
+    query: str,
+    partials: list[str],
+    *,
+    final: bool,
+    current_query: str | None,
 ) -> str:
     numbered = "\n".join(f"[{index}] {text}" for index, text in enumerate(partials, start=1))
     presentation = ""

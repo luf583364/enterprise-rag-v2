@@ -11,8 +11,12 @@ import pytest
 from app.application.orchestration.artifact_resolver import RequestScopedArtifactResolver
 from app.application.conversation.chat_service import _sales_logistics_primary_interlock_required
 from app.application.query_routing.goal_routing_service import _single_lf_sales_v2_candidate
-from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
-from app.application.orchestration.governed_sales_artifact_codecs import governed_analytics_artifact_codecs
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
+from app.application.orchestration.governed_sales_artifact_codecs import (
+    governed_analytics_artifact_codecs,
+)
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.domain.agent_run.understanding import UnderstandingCandidateV2
 from app.domain.query_routing.query_envelope import RequestedResources
@@ -89,10 +93,13 @@ def test_logistics_v2_projection_uses_logistics_scope_and_the_same_rule_guard(qu
     assert "LF_SINGLE_GOAL_V2_VERIFIED" in result.reason_codes
 
 
-@pytest.mark.parametrize("query,metric", [
-    ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
-    ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
-])
+@pytest.mark.parametrize(
+    "query,metric",
+    [
+        ("查询2025年每个月的销售订单数，逐月列出结果。", "sales_order_count"),
+        ("查询2025年每个月的实际出库配送吨数，并说明单位。", "delivery_quantity_total"),
+    ],
+)
 def test_monthly_list_keeps_the_approved_metric_path_and_authorization(query, metric):
     payload = _candidate(query)
     payload["goal_candidates"][0]["output_intent"] = "list"
@@ -329,7 +336,10 @@ def test_relative_time_uses_request_year_instead_of_source_cutoff(model_year, pr
     "suffix,expected",
     [
         ("", ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")),
-        ("，包含实际应付", ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")),
+        (
+            "，包含实际应付",
+            ("sales_order_count", "sales_amount_total", "sales_actual_payable_total"),
+        ),
     ],
 )
 def test_h4_fixed_monthly_report_preserves_query_and_metrics(suffix, expected):
@@ -368,7 +378,9 @@ def test_h5_model_objective_alone_cannot_bind_sales_metric(wording, projects):
 
 @pytest.mark.parametrize("governed", [False, True])
 def test_h4_actual_report_entry_with_explicit_metric(governed):
-    from app.application.data_services.lf_analytics_request import select_lf_fixed_sales_monthly_report
+    from app.application.data_services.lf_analytics_request import (
+        select_lf_fixed_sales_monthly_report,
+    )
 
     query = "生成2025年6月销售月报，包含实际应付"
     result = _service(
@@ -380,4 +392,8 @@ def test_h4_actual_report_entry_with_explicit_metric(governed):
     assert delivery.goal_type == "delivery.report_request"
     assert len(metrics) == 3 and all(goal.standalone_query == query for goal in metrics)
     selection = select_lf_fixed_sales_monthly_report(query)
-    assert selection.metric_ids == ("sales_order_count", "sales_amount_total", "sales_actual_payable_total")
+    assert selection.metric_ids == (
+        "sales_order_count",
+        "sales_amount_total",
+        "sales_actual_payable_total",
+    )

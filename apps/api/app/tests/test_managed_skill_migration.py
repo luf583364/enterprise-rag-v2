@@ -18,10 +18,19 @@ def test_managed_skill_migration_preserves_existing_state_and_refuses_data_loss(
     before = set(inspect(engine).get_table_names())
     command.upgrade(config, "20261022_0059")
     added = set(inspect(engine).get_table_names()) - before
-    assert added == {"managed_skills", "managed_skill_versions", "managed_skill_package_files",
-                     "managed_skill_grants", "managed_skill_runs"}
+    assert added == {
+        "managed_skills",
+        "managed_skill_versions",
+        "managed_skill_package_files",
+        "managed_skill_grants",
+        "managed_skill_runs",
+    }
     assert inspect(engine).get_unique_constraints("managed_skill_runs")[0]["column_names"] == [
-        "actor_id", "workspace_id", "session_id", "idempotency_key"]
+        "actor_id",
+        "workspace_id",
+        "session_id",
+        "idempotency_key",
+    ]
     command.downgrade(config, "20261022_0058")
     command.upgrade(config, "20261022_0059")
     with engine.begin() as connection:

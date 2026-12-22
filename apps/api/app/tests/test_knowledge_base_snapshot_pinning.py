@@ -4,7 +4,10 @@ from types import SimpleNamespace
 import pytest
 from pydantic import ValidationError
 
-from app.application.orchestration.answer_service import AnswerService, AuthorizedResourceRetrievalError
+from app.application.orchestration.answer_service import (
+    AnswerService,
+    AuthorizedResourceRetrievalError,
+)
 from app.application.orchestration.artifact_resolver import (
     KnowledgeBaseSnapshotDocumentLineageInspection,
     ResolvedKnowledgeBaseRetrievalArtifacts,
@@ -189,7 +192,7 @@ def test_exclusions_filter_before_scoring_without_changing_the_release():
     class TwoFiles(FakePinnedArtifactResolver):
         def resolve_knowledge_base_snapshot(self, snapshot_ref):
             full = super().resolve_knowledge_base_snapshot(snapshot_ref)
-            keep, = full.content_version_manifest
+            (keep,) = full.content_version_manifest
             removed = keep.model_copy(update={"document_id": "doc-2", "revision_id": "r2"})
             return replace(full, content_version_manifest=(keep, removed))
 

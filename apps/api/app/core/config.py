@@ -450,18 +450,32 @@ class FeatureFlags(BaseSettings):
     def validate_resource_authorization_runtime_mode(self) -> "FeatureFlags":
         """Reject contradictory authorization and external E0 deployments."""
         if self.material_lookup_v1 and not (
-            self.query_envelope_v1 and self.route_plan_v1 and self.shared_context_tool
-            and self.conversation_memory_actions and self.authorized_scope_grant
-            and self.resource_authorization_v2 and self.resource_authorization_runtime_mode == "enforce"
+            self.query_envelope_v1
+            and self.route_plan_v1
+            and self.shared_context_tool
+            and self.conversation_memory_actions
+            and self.authorized_scope_grant
+            and self.resource_authorization_v2
+            and self.resource_authorization_runtime_mode == "enforce"
         ):
-            raise ValueError("material lookup requires the governed query envelope, routing and enforced resource grants")
-        if self.sales_publication_refresh_v1 and not (self.sales_provider_v1 and self.controlled_data_api_v1):
-            raise ValueError("sales publication refresh requires the sales provider and controlled data API")
+            raise ValueError(
+                "material lookup requires the governed query envelope, routing and enforced resource grants"
+            )
+        if self.sales_publication_refresh_v1 and not (
+            self.sales_provider_v1 and self.controlled_data_api_v1
+        ):
+            raise ValueError(
+                "sales publication refresh requires the sales provider and controlled data API"
+            )
         if self.sales_provider_v1 and not (
-            self.sales_logistics_analytics_v1 and self.data_query_rule_access_v1
-            and self.enterprise_resource_authorization_v1 and self.authorized_scope_grant
+            self.sales_logistics_analytics_v1
+            and self.data_query_rule_access_v1
+            and self.enterprise_resource_authorization_v1
+            and self.authorized_scope_grant
         ):
-            raise ValueError("sales provider requires governed sales, source/rule authorization and scope grants")
+            raise ValueError(
+                "sales provider requires governed sales, source/rule authorization and scope grants"
+            )
         if self.aihot_read_v1 and not (
             self.skill_package_ingress_v1
             and self.authorized_scope_grant
@@ -652,21 +666,29 @@ class FeatureFlags(BaseSettings):
                 "and goal_execution_resolution_v1"
             )
         if self.bounded_supervisor_v1 and not (
-            self.bounded_chat_agent_v1 and self.multi_goal_execution_v1
+            self.bounded_chat_agent_v1
+            and self.multi_goal_execution_v1
             and self.knowledge_semantic_analysis_v1
         ):
-            raise ValueError('FF_V2_BOUNDED_SUPERVISOR_V1 requires bounded_chat_agent_v1, '
-                             'multi_goal_execution_v1 and knowledge_semantic_analysis_v1')
+            raise ValueError(
+                "FF_V2_BOUNDED_SUPERVISOR_V1 requires bounded_chat_agent_v1, "
+                "multi_goal_execution_v1 and knowledge_semantic_analysis_v1"
+            )
         if self.supervisor_report_specialist_v1 and not (
             self.bounded_supervisor_v1 and self.governed_standard_reports_v1
         ):
-            raise ValueError("FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1 requires bounded_supervisor_v1 and governed_standard_reports_v1")
+            raise ValueError(
+                "FF_V2_SUPERVISOR_REPORT_SPECIALIST_V1 requires bounded_supervisor_v1 and governed_standard_reports_v1"
+            )
         if self.bounded_goal_selection_v1 and not (
-            self.bounded_chat_agent_v1 and self.multi_goal_execution_v1
+            self.bounded_chat_agent_v1
+            and self.multi_goal_execution_v1
             and self.knowledge_semantic_analysis_v1
         ):
-            raise ValueError('FF_V2_BOUNDED_GOAL_SELECTION_V1 requires bounded_chat_agent_v1, '
-                             'multi_goal_execution_v1 and knowledge_semantic_analysis_v1')
+            raise ValueError(
+                "FF_V2_BOUNDED_GOAL_SELECTION_V1 requires bounded_chat_agent_v1, "
+                "multi_goal_execution_v1 and knowledge_semantic_analysis_v1"
+            )
         if self.goal_execution_feedback_v1 and not self.multi_goal_execution_v1:
             raise ValueError("FF_V2_GOAL_EXECUTION_FEEDBACK_V1 requires multi_goal_execution_v1")
         if self.goal_execution_adaptive_recovery_v1 and not self.goal_execution_feedback_v1:
@@ -776,8 +798,12 @@ class FeatureFlags(BaseSettings):
                 raise ValueError(
                     "FF_V2_GOVERNED_STANDARD_REPORTS_V1=true requires " + ",".join(missing)
                 )
-        if self.verified_section_sse_v1 and not (self.execution_progress_sse_v1 and self.delivery_view_sse_v1):
-            raise ValueError("FF_V2_VERIFIED_SECTION_SSE_V1 requires execution progress and delivery view SSE")
+        if self.verified_section_sse_v1 and not (
+            self.execution_progress_sse_v1 and self.delivery_view_sse_v1
+        ):
+            raise ValueError(
+                "FF_V2_VERIFIED_SECTION_SSE_V1 requires execution progress and delivery view SSE"
+            )
         if self.delivery_incremental_sse_v1 and not self.delivery_view_sse_v1:
             raise ValueError(
                 "FF_V2_DELIVERY_INCREMENTAL_SSE_V1 requires FF_V2_DELIVERY_VIEW_SSE_V1"
@@ -827,24 +853,38 @@ class FeatureFlags(BaseSettings):
         if self.lf_order_shipment_detail_v1 and not (
             self.controlled_logistics_data_v1 and self.goal_result_binding_v1
         ):
-            raise ValueError("FF_V2_LF_ORDER_SHIPMENT_DETAIL_V1 requires controlled logistics data and Goal result binding")
+            raise ValueError(
+                "FF_V2_LF_ORDER_SHIPMENT_DETAIL_V1 requires controlled logistics data and Goal result binding"
+            )
         if self.lf_order_grade_detail_v1 and not (
-            self.lf_order_shipment_detail_v1 and self.multi_goal_route_entry_v1 and self.server_session_memory
+            self.lf_order_shipment_detail_v1
+            and self.multi_goal_route_entry_v1
+            and self.server_session_memory
         ):
-            raise ValueError("FF_V2_LF_ORDER_GRADE_DETAIL_V1 requires LF detail, multi-Goal routing and owned server memory")
-        if self.product_linkage_v1 and not (self.lf_order_grade_detail_v1 and self.goal_result_binding_v1):
+            raise ValueError(
+                "FF_V2_LF_ORDER_GRADE_DETAIL_V1 requires LF detail, multi-Goal routing and owned server memory"
+            )
+        if self.product_linkage_v1 and not (
+            self.lf_order_grade_detail_v1 and self.goal_result_binding_v1
+        ):
             raise ValueError("FF_V2_PRODUCT_LINKAGE_V1 requires LF grade and Goal result binding")
         if self.attachment_shipment_continuation_v1 and not (
-            self.lf_order_shipment_detail_v1 and self.chat_attachment_full_text_analysis_v1
-            and self.multi_goal_route_entry_v1 and self.pending_route_state
+            self.lf_order_shipment_detail_v1
+            and self.chat_attachment_full_text_analysis_v1
+            and self.multi_goal_route_entry_v1
+            and self.pending_route_state
         ):
-            raise ValueError("FF_V2_ATTACHMENT_SHIPMENT_CONTINUATION_V1 requires detail, native attachment and route clarification")
+            raise ValueError(
+                "FF_V2_ATTACHMENT_SHIPMENT_CONTINUATION_V1 requires detail, native attachment and route clarification"
+            )
         if self.sales_bi_summary_v1 and not self.controlled_data_api_v1:
             raise ValueError("FF_V2_SALES_BI_SUMMARY_V1 requires controlled data API")
         if self.analysis_delivery_composition_v1 and not (
             self.sales_bi_summary_v1 and self.delivery_view_model_v1
         ):
-            raise ValueError("FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1 requires monthly summary and DeliveryView")
+            raise ValueError(
+                "FF_V2_ANALYSIS_DELIVERY_COMPOSITION_V1 requires monthly summary and DeliveryView"
+            )
         if self.analytics_explanation_v1 and not (
             self.sales_bi_summary_v1 and self.network_modes_v1 and self.model_access_v1
         ):
@@ -857,7 +897,9 @@ class FeatureFlags(BaseSettings):
             )
         if self.business_planning_inputs_v1 and not self.dynamic_analysis_execution_v1:
             raise ValueError("business planning inputs requires dynamic_analysis_execution_v1")
-        if self.dynamic_analysis_execution_v1 and not (self.model_access_v1 and self.network_modes_v1):
+        if self.dynamic_analysis_execution_v1 and not (
+            self.model_access_v1 and self.network_modes_v1
+        ):
             raise ValueError(
                 "FF_V2_DYNAMIC_ANALYSIS_EXECUTION_V1 requires published model access and network modes"
             )

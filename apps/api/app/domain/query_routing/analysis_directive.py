@@ -48,12 +48,14 @@ AnalysisDirectiveDecisionOutcome = Literal[
 def required_analysis_dimensions(directive):
     if not directive.dimension_requirements:
         return directive.dimension_ids
-    return tuple(dict.fromkeys(
-        dimension
-        for requirement in directive.dimension_requirements
-        if requirement.required and requirement.selector == "explicit"
-        for dimension in requirement.dimension_ids
-    ))
+    return tuple(
+        dict.fromkeys(
+            dimension
+            for requirement in directive.dimension_requirements
+            if requirement.required and requirement.selector == "explicit"
+            for dimension in requirement.dimension_ids
+        )
+    )
 
 
 class AnalysisDirectiveRef(ContractModel):

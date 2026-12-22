@@ -46,6 +46,11 @@ def is_subject_overview(question: str, subjects: tuple[str, ...]) -> bool:
     for subject in sorted(set(subjects), key=len, reverse=True):
         if subject:
             remainder = remainder.replace(subject, "")
-    return (remainder != question and bool(_OVERVIEW_FRAME.fullmatch(remainder))
-            and any(cue in remainder for cue in ("介绍", "说说", "了解", "概况", "概览", "概述",
-                                                 "简介", "情况", "什么公司")))
+    return (
+        remainder != question
+        and bool(_OVERVIEW_FRAME.fullmatch(remainder))
+        and any(
+            cue in remainder
+            for cue in ("介绍", "说说", "了解", "概况", "概览", "概述", "简介", "情况", "什么公司")
+        )
+    )

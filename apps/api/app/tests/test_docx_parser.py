@@ -86,11 +86,15 @@ def test_docx_preserves_vertical_and_horizontal_header_merges(tmp_path: Path):
     path = tmp_path / "merged.docx"
     document.save(path)
 
-    doc = DocxParserReal().parse(str(path), file_id="f1", file_name=path.name, content_type=DOCX_TYPE)
+    doc = DocxParserReal().parse(
+        str(path), file_id="f1", file_name=path.name, content_type=DOCX_TYPE
+    )
     normalized = preprocess_table(doc.tables[0])
     assert normalized.header_row_indices == [0, 1]
     assert normalized.rows[0].cells == {
-        "型号": "X1", "物理性能 / 强度(MPa)": "3500", "物理性能 / 模量(GPa)": "230",
+        "型号": "X1",
+        "物理性能 / 强度(MPa)": "3500",
+        "物理性能 / 模量(GPa)": "230",
     }
 
 
@@ -104,12 +108,16 @@ def test_docx_list_tail_does_not_label_unrelated_table_rows(tmp_path: Path):
         if i:
             document.add_paragraph("材料明细")
         table = document.add_table(rows=3, cols=2)
-        for row, values in zip(table.rows, (("牌号", "数量（件）"), ("A11", "0"), ("B22", "4")), strict=True):
+        for row, values in zip(
+            table.rows, (("牌号", "数量（件）"), ("A11", "0"), ("B22", "4")), strict=True
+        ):
             for cell, text in zip(row.cells, values, strict=True):
                 cell.text = text
     path = tmp_path / "sample.docx"
     document.save(path)
-    parsed = DocxParserReal().parse(str(path), file_id="f", file_name=path.name, content_type=DOCX_TYPE)
+    parsed = DocxParserReal().parse(
+        str(path), file_id="f", file_name=path.name, content_type=DOCX_TYPE
+    )
     assert parsed.blocks[2].text == "-乙系列 B22"
     assert parsed.tables[1].title_candidates == ["材料明细"]
     records = render_table_text_records(

@@ -5,7 +5,9 @@ from typing import Callable
 
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.access.effective_capability_service import AuthorizationContext
-from app.application.orchestration.governed_analytics_chat_primary import GovernedAnalyticsChatPrimary
+from app.application.orchestration.governed_analytics_chat_primary import (
+    GovernedAnalyticsChatPrimary,
+)
 from app.application.data_services.lf_analytics_request import select_lf_metric_request
 from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.application.access.resource_authorization_runtime_service import (
@@ -91,10 +93,14 @@ class ControlledDataQueryService:
         root_span_id: str,
     ) -> SalesDataQueryResponseV1 | LogisticsDataQueryResponseV1 | PeriodDataResultV1:
         period_query = isinstance(request, PeriodDataQueryV1)
-        request_type = PeriodDataQueryV1 if period_query else (
-            LogisticsDataQueryRequestV1
-            if isinstance(request, LogisticsDataQueryRequestV1)
-            else SalesDataQueryRequestV1
+        request_type = (
+            PeriodDataQueryV1
+            if period_query
+            else (
+                LogisticsDataQueryRequestV1
+                if isinstance(request, LogisticsDataQueryRequestV1)
+                else SalesDataQueryRequestV1
+            )
         )
         request = request_type.model_validate(request.model_dump())
         if authorization_context.user_status != UserStatus.ACTIVE:

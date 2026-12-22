@@ -4,7 +4,9 @@ import asyncio
 
 import pytest
 
-from app.application.execution.governed_analytics_execution_input_v2 import GovernedAnalyticsExecutionInputV2
+from app.application.execution.governed_analytics_execution_input_v2 import (
+    GovernedAnalyticsExecutionInputV2,
+)
 from app.application.orchestration.governed_analytics_five_layer_nodes_v4 import (
     GovernedAnalyticsAnalysisNodeV4,
     GovernedAnalyticsDeliveryNodeV4,

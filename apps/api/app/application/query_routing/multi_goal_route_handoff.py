@@ -8,7 +8,9 @@ from app.application.access.authorized_scope_service import (
     GoalDocumentAuthorizationDecisionV2,
     GoalDocumentSubjectFinalAuthorizationV1,
 )
-from app.application.query_routing.route_clarification_service import MultiGoalClarificationTransition
+from app.application.query_routing.route_clarification_service import (
+    MultiGoalClarificationTransition,
+)
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5

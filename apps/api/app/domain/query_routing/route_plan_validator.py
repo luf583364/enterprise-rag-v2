@@ -80,7 +80,10 @@ class RoutePlanValidator:
         )
         scope = raw_payload.get("scope")
         scope_ref = scope.get("authorized_scope_grant_ref") if isinstance(scope, dict) else None
-        if raw_payload.get("schema_version") in {ROUTE_PLAN_V3_SCHEMA_VERSION, ROUTE_PLAN_V6_SCHEMA_VERSION}:
+        if raw_payload.get("schema_version") in {
+            ROUTE_PLAN_V3_SCHEMA_VERSION,
+            ROUTE_PLAN_V6_SCHEMA_VERSION,
+        }:
             raise RoutePlanValidationError(
                 "ROUTE_PLAN_VERSION_UNSUPPORTED",
                 path="schema_version",

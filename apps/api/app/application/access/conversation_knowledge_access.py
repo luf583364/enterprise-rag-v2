@@ -33,7 +33,9 @@ class ConversationKnowledgeAccess:
             else set()
         )
         projected = tuple(
-            replace(message, content="知识库来源当前不可访问。", citations=[], structured_result=None)
+            replace(
+                message, content="知识库来源当前不可访问。", citations=[], structured_result=None
+            )
             if message.unbound_assistant_recall or not docs.issubset(readable)
             else message
             for message, docs in zip(messages, requirements, strict=True)
@@ -46,7 +48,9 @@ class ConversationKnowledgeAccess:
     ) -> tuple[StoredConversationMessage, ...]:
         messages = tuple(messages)
         projected, _ = self.project(messages)
-        return tuple(before for before, after in zip(messages, projected, strict=True) if before is after)
+        return tuple(
+            before for before, after in zip(messages, projected, strict=True) if before is after
+        )
 
     def permits_documents(self, document_ids: set[str]) -> bool:
         return not document_ids or (
@@ -104,7 +108,9 @@ def current_conversation_knowledge_access(
     def resolve(document_ids: set[str]) -> set[str]:
         try:
             actor = identities.authorization.resolve(principal)
-            if actor.user_status is not UserStatus.ACTIVE or not actor.has_capability("knowledge.query.execute"):
+            if actor.user_status is not UserStatus.ACTIVE or not actor.has_capability(
+                "knowledge.query.execute"
+            ):
                 return set()
             current = reader.inspect_current_authorization(
                 grant_id="conversation-history",
@@ -122,8 +128,10 @@ def current_conversation_knowledge_access(
         except (KnowledgeBaseReleaseError, ScopeRegistryVersionUnavailable, SQLAlchemyError):
             return set()
         return {
-            doc for doc, kb in owners.items()
-            if (kb, doc) in live and any(
+            doc
+            for doc, kb in owners.items()
+            if (kb, doc) in live
+            and any(
                 binding.kb_id == kb and (not binding.document_ids or doc in binding.document_ids)
                 for binding in current.source_knowledge_base_bindings
             )

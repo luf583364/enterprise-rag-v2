@@ -117,7 +117,9 @@ class KnowledgeBaseRow(Base):
     owner_actor_id: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
     owner_display_name: Mapped[str | None] = mapped_column(String(256), nullable=True)
     collection_name: Mapped[str] = mapped_column(String(128))
-    status: Mapped[str] = mapped_column(String(32), default="active")  # active|archived|purging|deleted
+    status: Mapped[str] = mapped_column(
+        String(32), default="active"
+    )  # active|archived|purging|deleted
     created_at: Mapped[str] = mapped_column(String(64), default="")
     updated_at: Mapped[str] = mapped_column(String(64), default="")
     active_release_id: Mapped[str | None] = mapped_column(String(256), nullable=True)
@@ -244,9 +246,15 @@ class MessageFeedbackRow(Base):
         CheckConstraint("value IN ('like', 'dislike', 'withdrawn')", name="ck_feedback_value"),
     )
     feedback_id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    actor_id: Mapped[str] = mapped_column(String(64), ForeignKey("users.user_id", ondelete="CASCADE"))
-    message_id: Mapped[str] = mapped_column(String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE"))
-    case_id: Mapped[str | None] = mapped_column(String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True)
+    actor_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("users.user_id", ondelete="CASCADE")
+    )
+    message_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("chat_messages.message_id", ondelete="CASCADE")
+    )
+    case_id: Mapped[str | None] = mapped_column(
+        String(64), ForeignKey("bad_cases.case_id", ondelete="SET NULL"), nullable=True
+    )
     revision: Mapped[int] = mapped_column(Integer)
     value: Mapped[str] = mapped_column(String(16))
     reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
@@ -2734,13 +2742,19 @@ _SQLITE_IMMUTABILITY_DDL: tuple[tuple[object, str], ...] = (
     ),
 )
 
+
 def purge_guarded_ddl(table: Any, ddl: str) -> str:
     if "BEFORE DELETE ON" not in ddl or table.name not in {
-        "document_revisions", "knowledge_base_content_versions",
-        "knowledge_base_content_manifest_items", "index_versions",
-        "knowledge_base_table_fact_index_versions", "knowledge_base_profile_versions",
-        "knowledge_base_profile_index_versions", "knowledge_base_profile_index_members",
-        "knowledge_base_releases", "knowledge_base_change_jobs",
+        "document_revisions",
+        "knowledge_base_content_versions",
+        "knowledge_base_content_manifest_items",
+        "index_versions",
+        "knowledge_base_table_fact_index_versions",
+        "knowledge_base_profile_versions",
+        "knowledge_base_profile_index_versions",
+        "knowledge_base_profile_index_members",
+        "knowledge_base_releases",
+        "knowledge_base_change_jobs",
     }:
         return ddl
     scope = "p.kb_id = OLD.kb_id"
@@ -2757,7 +2771,9 @@ def purge_guarded_ddl(table: Any, ddl: str) -> str:
 
 
 for _table, _ddl in _SQLITE_IMMUTABILITY_DDL:
-    event.listen(_table, "after_create", DDL(purge_guarded_ddl(_table, _ddl)).execute_if(dialect="sqlite"))
+    event.listen(
+        _table, "after_create", DDL(purge_guarded_ddl(_table, _ddl)).execute_if(dialect="sqlite")
+    )
 
 
 class ModelAccessWorkspaceRow(Base):

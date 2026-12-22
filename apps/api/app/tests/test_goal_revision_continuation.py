@@ -12,9 +12,14 @@ from app.application.knowledge_base.authorized_knowledge_base_snapshot_service i
     AuthorizedKnowledgeBaseSnapshotService,
 )
 from app.application.evidence.evidence_assembler import EvidenceAssembler
-from app.application.conversation.goal_continuation_service import capture_completed_goals, goal_semantics_hash
+from app.application.conversation.goal_continuation_service import (
+    capture_completed_goals,
+    goal_semantics_hash,
+)
 from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
-from app.application.evidence.goal_revision_full_text_evidence import build_goal_revision_full_text_evidence
+from app.application.evidence.goal_revision_full_text_evidence import (
+    build_goal_revision_full_text_evidence,
+)
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
 from app.application.orchestration.orchestration_runtime import GoalExecutionOutcomeV1
 from app.application.query_routing.route_plan_service import RoutePlanningResult

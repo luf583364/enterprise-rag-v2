@@ -29,12 +29,17 @@ from app.application.orchestration.artifact_resolver import (
 )
 from app.application.orchestration.current_five_layer_runtime import CurrentFiveLayerRuntime
 from app.application.delivery.delivery_planner_v1 import DeterministicDeliveryPlannerV1
-from app.application.analysis.document_table_data_view_projector_v1 import DocumentTableDataViewProjectorV1
+from app.application.analysis.document_table_data_view_projector_v1 import (
+    DocumentTableDataViewProjectorV1,
+)
 from app.application.evidence.evidence_assembler import EvidenceAssembler
 from app.application.evidence.evidence_citation_catalog_v1 import EvidenceCitationCatalogBuilderV1
 from app.application.execution.execution_control_context import build_execution_control_context
 from app.application.orchestration.five_layer_runtime import FiveLayerRunOptions, FiveLayerRuntime
-from app.application.orchestration.orchestration_runtime import ExecutionRunOptions, OrchestrationRuntime
+from app.application.orchestration.orchestration_runtime import (
+    ExecutionRunOptions,
+    OrchestrationRuntime,
+)
 from app.application.query_routing.route_plan_analysis_directive_resolver import (
     RoutePlanAnalysisDirectiveResolver,
 )
@@ -203,7 +208,9 @@ class BatchFirstDocumentAnalysis:
             handoff.analysis_input,
             candidates,
             deadline_ns=deadline_ns,
-            section_consumer=self._section_consumer_factory(handoff.analysis_input) if self._section_consumer_factory else None,
+            section_consumer=self._section_consumer_factory(handoff.analysis_input)
+            if self._section_consumer_factory
+            else None,
         )
         if strategy is self._knowledge_strategy and verification.outcome in {
             "refused",

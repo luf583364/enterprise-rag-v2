@@ -56,6 +56,7 @@ class ServerMemoryRequestInvalid(ValueError):
 @dataclass(slots=True)
 class AnalysisTurn:
     """Request-scoped exchange with the existing primary message writer."""
+
     previous: AnalysisAnchorV1 | None = None
     completed: AnalysisAnchorV1 | None = None
 
@@ -63,37 +64,66 @@ class AnalysisTurn:
         plan = packet.query_plan
         if not self.previous:
             return packet
-        if (packet.mode == "clarification" and plan.action == "clarify"
-                and plan.rule_hit == CONTEXT_DEPENDENT_FALLBACK and not plan.reason_tags
-                and self.previous.has_threshold_operand(plan.raw_query)):
+        if (
+            packet.mode == "clarification"
+            and plan.action == "clarify"
+            and plan.rule_hit == CONTEXT_DEPENDENT_FALLBACK
+            and not plan.reason_tags
+            and self.previous.has_threshold_operand(plan.raw_query)
+        ):
             # No rewrite provider made a decision. Let the existing semantic
             # call check the proposed change against the trusted conditions.
-            review = QueryPlan(raw_query=plan.raw_query, action="pass_through",
-                               relation_type="recent_context_followup", history_scope="recent",
-                               rule_hit=CONTEXT_DEPENDENT_FALLBACK)
-            return packet.model_copy(update={"mode": "normal", "analysis_anchor": self.previous,
-                                             "effective_query": plan.raw_query, "query_plan": review})
+            review = QueryPlan(
+                raw_query=plan.raw_query,
+                action="pass_through",
+                relation_type="recent_context_followup",
+                history_scope="recent",
+                rule_hit=CONTEXT_DEPENDENT_FALLBACK,
+            )
+            return packet.model_copy(
+                update={
+                    "mode": "normal",
+                    "analysis_anchor": self.previous,
+                    "effective_query": plan.raw_query,
+                    "query_plan": review,
+                }
+            )
         if packet.mode != "normal":
             return packet
         if plan.action == "rewrite" and plan.relation_type == "recent_context_followup":
             # A text rewrite can erase the calendar operator. Preserve the raw
             # request and let the semantic candidate name the requested change.
-            plan = plan.model_copy(update={"action": "pass_through", "effective_query": plan.raw_query})
+            plan = plan.model_copy(
+                update={"action": "pass_through", "effective_query": plan.raw_query}
+            )
         elif plan.action != "pass_through":
             return packet
-        return packet.model_copy(update={"analysis_anchor": self.previous,
-                                         "effective_query": plan.raw_query, "query_plan": plan})
+        return packet.model_copy(
+            update={
+                "analysis_anchor": self.previous,
+                "effective_query": plan.raw_query,
+                "query_plan": plan,
+            }
+        )
 
     @classmethod
     def prepare(cls, prepared: PreparedServerMemory, envelope: QueryEnvelope, ttl_seconds: int):
-        if (not prepared.history_messages or prepared.request.clarification_resume
-                or prepared.request.attachment_refs or not prepared.user_message):
+        if (
+            not prepared.history_messages
+            or prepared.request.clarification_resume
+            or prepared.request.attachment_refs
+            or not prepared.user_message
+        ):
             return cls()
         last = prepared.history_messages[-1]
-        if (last.role != "assistant" or last.delivery_status != "complete"
-                or last.session_id != envelope.conversation_context.conversation_session_id
-                or last.actor_id != envelope.actor_context.actor_id
-                or last.ordinal is None or last.ordinal + 1 != prepared.user_message.ordinal):
+        if (
+            last.role != "assistant"
+            or last.delivery_status != "complete"
+            or last.session_id != envelope.conversation_context.conversation_session_id
+            or last.actor_id != envelope.actor_context.actor_id
+            or last.ordinal is None
+            or last.ordinal + 1 != prepared.user_message.ordinal
+        ):
             return cls()
         raw = (last.structured_result or {}).get("_analysis_anchor")
         if raw is not None:
@@ -137,9 +167,13 @@ def active_history_start(messages: tuple[StoredConversationMessage, ...]) -> int
     for index in range(len(messages) - 1, -1, -1):
         message = messages[index]
         outcome = (message.structured_result or {}).get(CONVERSATION_OUTCOME_KEY)
-        if (message.role == "assistant" and isinstance(outcome, dict) and outcome.get("status") == "ready"
-                and isinstance(outcome.get("reason_codes"), (list, tuple))
-                and "CANCELLED_BY_USER" in outcome["reason_codes"]):
+        if (
+            message.role == "assistant"
+            and isinstance(outcome, dict)
+            and outcome.get("status") == "ready"
+            and isinstance(outcome.get("reason_codes"), (list, tuple))
+            and "CANCELLED_BY_USER" in outcome["reason_codes"]
+        ):
             return index + 1
     return 0
 
@@ -180,6 +214,7 @@ class ServerMemoryService:
                 "primary memory requires client_correlation_id and expected_session_revision"
             )
         from app.domain.context.chat_request_binding import chat_request_binding
+
         binding = chat_request_binding(request)
         binding_digest = hashlib.sha256(
             json.dumps(binding, sort_keys=True, separators=(",", ":")).encode("utf-8")
@@ -203,11 +238,16 @@ class ServerMemoryService:
                         },
                     }
                 ],
-            } if request.attachment_refs else {"_request_binding_digest": binding_digest},
+            }
+            if request.attachment_refs
+            else {"_request_binding_digest": binding_digest},
         )
         messages, history = started.history_messages, started.context_history
-        if (self._settings.flags.supervisor_analysis_clarification_v1
-                and not request.clarification_resume and history_recall_plan(request.message, history) is None):
+        if (
+            self._settings.flags.supervisor_analysis_clarification_v1
+            and not request.clarification_resume
+            and history_recall_plan(request.message, history) is None
+        ):
             # Local and model-egress histories must use the same task boundary.
             start = active_history_start(messages)
             messages, history = messages[start:], history[start:]
@@ -278,7 +318,10 @@ class ServerMemoryService:
                         conversation_reason_codes = tuple(
                             str(item) for item in raw_reasons if str(item).strip()
                         )
-                elif isinstance(event, WarningEvent) and event.code in {"MIXED_TASK_ORDER_REQUIRED", "MIXED_TASK_SHIPMENT_UNDELIVERED"}:
+                elif isinstance(event, WarningEvent) and event.code in {
+                    "MIXED_TASK_ORDER_REQUIRED",
+                    "MIXED_TASK_SHIPMENT_UNDELIVERED",
+                }:
                     mixed_note = event.message
                     conversation_outcome = "partial"
                 elif isinstance(event, AnswerDeltaEvent):
@@ -294,20 +337,32 @@ class ServerMemoryService:
                     answer_view_model = event.view_model.model_dump(mode="json")
                     conversation_reason_codes = tuple(event.view_model.reason_codes)
                 elif isinstance(event, OfficeSkillRunEventV1):
-                    if event.session_id != prepared.request.session_id or event.request_id != request_id:
+                    if (
+                        event.session_id != prepared.request.session_id
+                        or event.request_id != request_id
+                    ):
                         raise ValueError("office task history binding mismatch")
                     office_skill_run = event.model_dump(mode="json")
                 elif isinstance(event, ErrorEvent):
-                    self._fail(prepared, error_code=event.code, execution_progress=execution_progress)
+                    self._fail(
+                        prepared, error_code=event.code, execution_progress=execution_progress
+                    )
                     closed = True
                 elif isinstance(event, TaskProgressEvent):
                     if event.progress.request_id != request_id:
                         raise ValueError("execution progress request binding mismatch")
-                    execution_progress = self._progress(prepared, event.progress.model_dump(mode="json"))
+                    execution_progress = self._progress(
+                        prepared, event.progress.model_dump(mode="json")
+                    )
                 elif isinstance(event, AgentFilesEvent):
                     from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
                     active_run = CURRENT_RUN.get()
-                    if event.session_id != prepared.request.session_id or active_run is None or event.run_id != active_run[1]:
+                    if (
+                        event.session_id != prepared.request.session_id
+                        or active_run is None
+                        or event.run_id != active_run[1]
+                    ):
                         raise ValueError("agent files history binding mismatch")
                     value = event.model_dump(mode="json")
                     if agent_files is not None and agent_files != value:
@@ -354,18 +409,26 @@ class ServerMemoryService:
                             else:
                                 answer = note
                         if office_skill_run is not None:
-                            structured_result = {"version": "message-structured-result.v1",
-                                                 "blocks": structured_blocks,
-                                                 "office_skill_run": office_skill_run}
+                            structured_result = {
+                                "version": "message-structured-result.v1",
+                                "blocks": structured_blocks,
+                                "office_skill_run": office_skill_run,
+                            }
                         if agent_files is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "agent_files": agent_files,
                             }
                         execution_progress = self._progress(prepared, execution_progress)
                         if execution_progress is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "execution_progress": execution_progress,
                             }
                             if execution_progress.get("supervisor_plan") is not None:
@@ -382,12 +445,18 @@ class ServerMemoryService:
                         )
                         if supervisor_plan is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "supervisor_plan": supervisor_plan,
                             }
                         if supervisor_state is not None:
                             structured_result = {
-                                **(structured_result or {"version": "message-structured-result.v1", "blocks": []}),
+                                **(
+                                    structured_result
+                                    or {"version": "message-structured-result.v1", "blocks": []}
+                                ),
                                 "supervisor_state": supervisor_state,
                             }
                         if model_sources is not None:
@@ -395,8 +464,15 @@ class ServerMemoryService:
                                 **(structured_result or {}),
                                 "_network_model_sources": model_sources(answer),
                             }
-                        if history_recalled and self._settings.flags.resource_authorization_runtime_mode == "enforce":
-                            structured_result = {**(structured_result or {}), HISTORY_RECALL_VALIDATED_KEY: True}
+                        if (
+                            history_recalled
+                            and self._settings.flags.resource_authorization_runtime_mode
+                            == "enforce"
+                        ):
+                            structured_result = {
+                                **(structured_result or {}),
+                                HISTORY_RECALL_VALIDATED_KEY: True,
+                            }
                         if conversation_outcome is not None:
                             structured_result = {
                                 **(structured_result or {}),
@@ -405,8 +481,13 @@ class ServerMemoryService:
                                     reason_codes=conversation_reason_codes,
                                 ),
                             }
-                        if (analysis_turn and analysis_turn.completed and answer
-                                and analysis_turn.completed.request_id == (request_id or event.request_id)):
+                        if (
+                            analysis_turn
+                            and analysis_turn.completed
+                            and answer
+                            and analysis_turn.completed.request_id
+                            == (request_id or event.request_id)
+                        ):
                             structured_result = {
                                 **(structured_result or {}),
                                 "_analysis_anchor": analysis_turn.completed.model_dump(mode="json"),
@@ -421,9 +502,15 @@ class ServerMemoryService:
                             expected_revision=prepared.user_revision or 0,
                         )
                         if saved.message.delivery_status == "complete":
-                            event = event.model_copy(update={"message_id": saved.message.message_id})
+                            event = event.model_copy(
+                                update={"message_id": saved.message.message_id}
+                            )
                     except Exception:
-                        self._fail(prepared, error_code="assistant_persist_failed", execution_progress=execution_progress)
+                        self._fail(
+                            prepared,
+                            error_code="assistant_persist_failed",
+                            execution_progress=execution_progress,
+                        )
                         closed = True
                         yield ErrorEvent(
                             code="server_memory_write_failed",
@@ -440,7 +527,11 @@ class ServerMemoryService:
                         await close()
             finally:
                 if not closed:
-                    self._fail(prepared, error_code="stream_interrupted", execution_progress=execution_progress)
+                    self._fail(
+                        prepared,
+                        error_code="stream_interrupted",
+                        execution_progress=execution_progress,
+                    )
 
     def _progress(self, prepared: PreparedServerMemory, observed: dict | None) -> dict | None:
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
@@ -451,9 +542,15 @@ class ServerMemoryService:
             if state["session_id"] != prepared.request.session_id:
                 raise ValueError("execution progress session binding mismatch")
             saved = state.get("execution_progress")
-            if saved is not None and observed is not None and saved["request_id"] != observed["request_id"]:
+            if (
+                saved is not None
+                and observed is not None
+                and saved["request_id"] != observed["request_id"]
+            ):
                 raise ValueError("execution progress request binding mismatch")
-            if saved is not None and (observed is None or saved["sequence"] >= observed["sequence"]):
+            if saved is not None and (
+                observed is None or saved["sequence"] >= observed["sequence"]
+            ):
                 observed = saved
         if observed is None:
             return None
@@ -507,7 +604,13 @@ class ServerMemoryService:
             projection.model_dump(mode="json") if projection is not None else None,
         )
 
-    def _fail(self, prepared: PreparedServerMemory, *, error_code: str, execution_progress: dict | None = None) -> None:
+    def _fail(
+        self,
+        prepared: PreparedServerMemory,
+        *,
+        error_code: str,
+        execution_progress: dict | None = None,
+    ) -> None:
         try:
             execution_progress = self._progress(prepared, execution_progress)
         except (ValueError, KeyError):

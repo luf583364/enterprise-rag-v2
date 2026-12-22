@@ -18,12 +18,23 @@ from app.tests.test_owned_session_message_store import _principal
 
 
 def test_history_and_real_text_upload_survive_broken_oracle_client(tmp_path, monkeypatch):
-    flags = FeatureFlags(_env_file=None, chat_api=True, chat_attachments_v1=True, query_envelope_v1=True,
-                         server_session_memory=True, chat_attachment_catalog=True, network_modes_v1=False)
+    flags = FeatureFlags(
+        _env_file=None,
+        chat_api=True,
+        chat_attachments_v1=True,
+        query_envelope_v1=True,
+        server_session_memory=True,
+        chat_attachment_catalog=True,
+        network_modes_v1=False,
+    )
     settings = Settings(
-        _env_file=None, app_env="test", persistence_backend="sqlite", server_session_memory_mode="primary",
+        _env_file=None,
+        app_env="test",
+        persistence_backend="sqlite",
+        server_session_memory_mode="primary",
         database_url=f"sqlite:///{(tmp_path / 'state.db').as_posix()}",
-        release_manifest_dir=str(tmp_path / "releases"), observability_log_dir=str(tmp_path / "logs"),
+        release_manifest_dir=str(tmp_path / "releases"),
+        observability_log_dir=str(tmp_path / "logs"),
     )
     monkeypatch.setattr(Settings, "flags", property(lambda _self: flags))
     monkeypatch.setattr(container_module, "get_settings", lambda: settings)
@@ -57,7 +68,9 @@ def test_history_and_real_text_upload_survive_broken_oracle_client(tmp_path, mon
     )
     monkeypatch.setattr(
         "app.infrastructure.storage.catalog_chat_attachment_store.CatalogChatAttachmentStore",
-        lambda catalog, **kwargs: CatalogChatAttachmentStore(catalog, tmp_path / "attachments", **kwargs),
+        lambda catalog, **kwargs: CatalogChatAttachmentStore(
+            catalog, tmp_path / "attachments", **kwargs
+        ),
     )
     runtime = container_module.Container()
     assert failed_initializations == []

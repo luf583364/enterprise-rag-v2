@@ -100,7 +100,9 @@ def build_pdf_table_extractor(settings: Settings) -> PdfTableExtractor | None:
     return None
 
 
-def build_advanced_pdf_parser(settings: Settings, *, allow_ocr: bool = True) -> AdvancedPdfParser | None:
+def build_advanced_pdf_parser(
+    settings: Settings, *, allow_ocr: bool = True
+) -> AdvancedPdfParser | None:
     ocr_engine = build_ocr_engine(settings) if allow_ocr else None
     table_extractor = build_pdf_table_extractor(settings)
     if ocr_engine is None and table_extractor is None:
@@ -114,7 +116,10 @@ def build_advanced_pdf_parser(settings: Settings, *, allow_ocr: bool = True) -> 
 
 
 def build_parser_router(
-    settings: Settings, *, allow_csv: bool = False, allow_ocr: bool = True,
+    settings: Settings,
+    *,
+    allow_csv: bool = False,
+    allow_ocr: bool = True,
 ) -> ParserRouter:
     """Text-first default; the advanced PDF parser replaces PdfTextParser only
     when an OCR engine or table extractor is configured + installed. Known

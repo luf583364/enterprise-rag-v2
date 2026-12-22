@@ -8,7 +8,11 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from app.domain.query_routing.hashing import canonical_sha256, resolved_slot_ref
-from app.domain.query_routing.lf_metric_intent import LF_METRIC_IDS, analytical_metric_status, select_lf_metric_intent
+from app.domain.query_routing.lf_metric_intent import (
+    LF_METRIC_IDS,
+    analytical_metric_status,
+    select_lf_metric_intent,
+)
 from app.domain.query_routing.query_envelope import ContractModel
 
 ANALYSIS_GOALS = frozenset({"business.descriptive_analysis", "business.comparison"})
@@ -46,7 +50,9 @@ class AnalysisPeriodV1(ContractModel):
         return resolved_slot_ref("time_scope", self.directive_scope.replace("/", ":"))
 
 
-AnalysisFollowup = Literal["replace_month", "previous_month", "next_month", "prior_year_comparison", "replace_threshold"]
+AnalysisFollowup = Literal[
+    "replace_month", "previous_month", "next_month", "prior_year_comparison", "replace_threshold"
+]
 
 
 class AnalysisAnchorV1(ContractModel):
@@ -62,43 +68,62 @@ class AnalysisAnchorV1(ContractModel):
     scope_hash: str
 
     def digest(self, envelope):
-        return canonical_sha256({
-            "conditions": self.model_dump(mode="json", exclude={"scope_hash"}),
-            "actor": envelope.actor_context.model_dump(mode="json"),
-            "session": envelope.conversation_context.conversation_session_id,
-            "workspace": envelope.workspace_preference,
-            "resources": envelope.requested_resources.model_dump(mode="json"),
-            "runtime": envelope.runtime_snapshot.model_dump(mode="json"),
-            "timezone": envelope.query_input.timezone,
-        })
+        return canonical_sha256(
+            {
+                "conditions": self.model_dump(mode="json", exclude={"scope_hash"}),
+                "actor": envelope.actor_context.model_dump(mode="json"),
+                "session": envelope.conversation_context.conversation_session_id,
+                "workspace": envelope.workspace_preference,
+                "resources": envelope.requested_resources.model_dump(mode="json"),
+                "runtime": envelope.runtime_snapshot.model_dump(mode="json"),
+                "timezone": envelope.query_input.timezone,
+            }
+        )
 
     @classmethod
     def capture(cls, envelope, handoff, outcome):
         goals = handoff.route.goals
-        if (outcome != "ready" or len(goals) != 1 or handoff.route.disposition != "proceed"
-                or handoff.envelope != envelope
-                or handoff.grant.workspace != "business" or handoff.grant.scope_outcome != "full"
-                or handoff.grant.request_id != envelope.request_context.request_id
-                or envelope.requested_resources.selection_mode != "auto"):
+        if (
+            outcome != "ready"
+            or len(goals) != 1
+            or handoff.route.disposition != "proceed"
+            or handoff.envelope != envelope
+            or handoff.grant.workspace != "business"
+            or handoff.grant.scope_outcome != "full"
+            or handoff.grant.request_id != envelope.request_context.request_id
+            or envelope.requested_resources.selection_mode != "auto"
+        ):
             return None
         goal = goals[0]
         binding = goal.analysis_binding
         answer = goal.analysis_answer
-        if not binding or binding.comparison_period or answer and answer.operation not in {"total", "threshold"}:
+        if (
+            not binding
+            or binding.comparison_period
+            or answer
+            and answer.operation not in {"total", "threshold"}
+        ):
             return None
         binding.verify_goal(goal)
-        anchor = cls(metric_id=binding.metric_id, primary_period=binding.primary_period,
-                     threshold_only=True if answer and answer.operation == "threshold" else None,
-                     presentation=answer.presentation if answer else "standard",
-                     request_id=envelope.request_context.request_id,
-                     issued_at=envelope.request_context.received_at, scope_hash="")
+        anchor = cls(
+            metric_id=binding.metric_id,
+            primary_period=binding.primary_period,
+            threshold_only=True if answer and answer.operation == "threshold" else None,
+            presentation=answer.presentation if answer else "standard",
+            request_id=envelope.request_context.request_id,
+            issued_at=envelope.request_context.received_at,
+            scope_hash="",
+        )
         return anchor.model_copy(update={"scope_hash": anchor.digest(envelope)})
 
     def current(self, envelope, ttl_seconds):
         return (
-            self.metric_id in LF_METRIC_IDS and self.issued_at.tzinfo is not None
+            self.metric_id in LF_METRIC_IDS
+            and self.issued_at.tzinfo is not None
             and self.request_id != envelope.request_context.request_id
-            and timedelta(0) <= envelope.request_context.received_at - self.issued_at < timedelta(seconds=ttl_seconds)
+            and timedelta(0)
+            <= envelope.request_context.received_at - self.issued_at
+            < timedelta(seconds=ttl_seconds)
             and self.scope_hash == self.digest(envelope)
         )
 
@@ -149,10 +174,16 @@ class AnalysisAnswerV1(ContractModel):
         signs = {match.lastgroup for match in _BOUNDARY.finditer(query)}
         inclusive = _INCLUSIVE.search(query)
         exclusive = _EXCLUSIVE.search(query)
-        if (not signs and not (inclusive or exclusive)
-                or signs and signs != {self.operator}
-                or inclusive and self.operator not in {"ge", "le"}
-                or exclusive and self.operator not in {"gt", "lt"}):
+        if (
+            not signs
+            and not (inclusive or exclusive)
+            or signs
+            and signs != {self.operator}
+            or inclusive
+            and self.operator not in {"ge", "le"}
+            or exclusive
+            and self.operator not in {"gt", "lt"}
+        ):
             raise ValueError("LF_THRESHOLD_OPERATOR_CONFLICT")
         return rest
 
@@ -163,8 +194,12 @@ class AnalysisAnswerV1(ContractModel):
     def repeats_limit(self, candidate: str, source: str, start: int, end: int) -> bool:
         """The comparison span can omit the unit but must cover the original number."""
         literal = self._literal(source)
-        return (literal is not None and start <= literal.start("value")
-                and end >= literal.end("value") and self._literal(candidate) is not None)
+        return (
+            literal is not None
+            and start <= literal.start("value")
+            and end >= literal.end("value")
+            and self._literal(candidate) is not None
+        )
 
     def limit(self, query: str, metric_id: str, *, reply_ref: str | None = None) -> Decimal:
         """Read the single original literal. A model-supplied numeric value is never used."""
@@ -200,12 +235,15 @@ def _chinese_integer(value: str) -> Decimal:
         if not token:
             raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
         place = {"千": 1000, "百": 100, "十": 10, "": 1}[token[3]]
-        if (last is not None and place >= last
-                or bool(token[1]) != (last is not None and place * 10 < last)):
+        if (
+            last is not None
+            and place >= last
+            or bool(token[1]) != (last is not None and place * 10 < last)
+        ):
             raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
         last = place
         total += digits.index(token[2]) * place
-        value = value[token.end():]
+        value = value[token.end() :]
     return Decimal(total)
 
 

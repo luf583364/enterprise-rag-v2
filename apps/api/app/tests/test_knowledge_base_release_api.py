@@ -30,7 +30,9 @@ from app.application.knowledge_base.knowledge_base_operations_service import (
     RegistryKnowledgeBaseOperationsAuthorizer,
 )
 from app.application.ingestion.index_rebuild_service import KnowledgeBaseCandidateIndexBuildResult
-from app.application.knowledge_base.knowledge_base_release_service import KnowledgeBaseReleaseService
+from app.application.knowledge_base.knowledge_base_release_service import (
+    KnowledgeBaseReleaseService,
+)
 from app.cli import knowledge_base_release as release_cli
 from app.core.config import get_settings
 from app.domain.knowledge_base.change_jobs import (
@@ -1213,10 +1215,18 @@ def test_profile_update_requires_one_member_and_exact_active_content():
     service = _ApiService()
     client = _client(service)
     path = "/api/admin/knowledge-base-operations/profile-indexes/build"
-    expected = dict(expected_active_release_id="release-1", expected_row_version=3,
-                    expected_content_version_id="content-1", expected_content_manifest_hash="a" * 64)
-    body = dict(members=[dict(kb_id="kb-a", profile_version_id="profile-2")],
-                model_access_snapshot_id="snapshot-1", network_mode="connected", profile_update=expected)
+    expected = dict(
+        expected_active_release_id="release-1",
+        expected_row_version=3,
+        expected_content_version_id="content-1",
+        expected_content_manifest_hash="a" * 64,
+    )
+    body = dict(
+        members=[dict(kb_id="kb-a", profile_version_id="profile-2")],
+        model_access_snapshot_id="snapshot-1",
+        network_mode="connected",
+        profile_update=expected,
+    )
     assert client.post(path, json=body).status_code == 200
     assert service.profile_builds[0].profile_update.model_dump() == expected
     assert client.post(path, json=body | {"profile_update": {}}).status_code == 422

@@ -193,7 +193,8 @@ def test_catalog_omits_unusable_release_until_clean_manifest_is_active(manager):
     stale.tombstoned_manifest_documents = ("deleted-document",)
     partial = service.list_accessible(actor=actor)
     assert {kb.kb_id: kb.published_document_count for kb in partial.knowledge_bases} == {
-        "kb-1": 1, "kb-2": 2,
+        "kb-1": 1,
+        "kb-2": 2,
     }
     stale.tombstoned_manifest_documents = ()
     stale.release.release_id = "release-2"

@@ -24,7 +24,9 @@ from app.domain.knowledge_base.snapshots import (
     AuthorizedKnowledgeBaseCatalogSnapshot,
     KnowledgeBaseSnapshotRef,
 )
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.application.query_routing.route_plan_service import RoutePlanningResult
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.knowledge_base.registry import KnowledgeBase

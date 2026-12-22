@@ -103,7 +103,8 @@ class AuthorizedKnowledgeBaseSnapshotService:
         *,
         review_reader: Callable[
             [str, str, str, str, str], ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2 | None
-        ] | None = None,
+        ]
+        | None = None,
         clock: Callable[[], datetime] | None = None,
     ) -> None:
         self._source = source
@@ -166,8 +167,11 @@ class AuthorizedKnowledgeBaseSnapshotService:
                 aliases = {}
                 if self._review_reader is not None:
                     review = self._review_reader(
-                        kb_id, ref.release_id, ref.release_manifest_hash,
-                        ref.content_version_id, record.content_version.manifest_hash,
+                        kb_id,
+                        ref.release_id,
+                        ref.release_manifest_hash,
+                        ref.content_version_id,
+                        record.content_version.manifest_hash,
                     )
                     if isinstance(review, ReleaseDocumentReviewV4):
                         aliases = {
@@ -175,8 +179,10 @@ class AuthorizedKnowledgeBaseSnapshotService:
                             for entry in review.title_entries
                         }
                 for item in record.content_version.manifest:
-                    if not item.enabled or item.document_id in ref.excluded_document_ids or (
-                        grant.document_ids and item.document_id not in grant.document_ids
+                    if (
+                        not item.enabled
+                        or item.document_id in ref.excluded_document_ids
+                        or (grant.document_ids and item.document_id not in grant.document_ids)
                     ):
                         continue
                     document_identities.append(
@@ -187,7 +193,9 @@ class AuthorizedKnowledgeBaseSnapshotService:
                             revision_id=item.revision_id,
                             content_hash=item.content_hash,
                             display_name=item.display_name,
-                            reviewed_title=aliases.get((item.document_id, item.revision_id, item.content_hash)),
+                            reviewed_title=aliases.get(
+                                (item.document_id, item.revision_id, item.content_hash)
+                            ),
                         )
                     )
 

@@ -18,7 +18,10 @@ from app.domain.agent_run.execution_result import (
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
-from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, GoalExecutionSelectionBatchV1
+from app.domain.agent_run.goal_selection import (
+    SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
+)
 from app.domain.evidence.goal_selection_coverage import require_selection_coverage
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV2,
@@ -39,7 +42,10 @@ from app.domain.evidence.goal_admission_context import (
     exact_document_subject_refs,
 )
 from app.domain.evidence.goal_documents import _normalize_goal_documents
-from app.domain.generation.evidence_table import spreadsheet_section_anchor, spreadsheet_section_for_row
+from app.domain.generation.evidence_table import (
+    spreadsheet_section_anchor,
+    spreadsheet_section_for_row,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
@@ -66,7 +72,10 @@ def require_current_goal_topics(
     | GoalDocumentAdmissionContextV4
     | GoalDocumentAdmissionContextV5
     | GoalDocumentAdmissionContextV6,
-    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
+    batch: GoalExecutionBatchV1
+    | GoalExecutionBatchV2
+    | GoalExecutionSelectionBatchV1
+    | GoalKnowledgeSupplementBatchV1,
     reader: GoalTopicReviewReader,
 ) -> None:
     """Re-read active Release topic review before admitting observed subjects."""
@@ -104,7 +113,10 @@ def require_current_goal_business_dates(
     | GoalDocumentAdmissionContextV4
     | GoalDocumentAdmissionContextV5
     | GoalDocumentAdmissionContextV6,
-    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
+    batch: GoalExecutionBatchV1
+    | GoalExecutionBatchV2
+    | GoalExecutionSelectionBatchV1
+    | GoalKnowledgeSupplementBatchV1,
     reader: GoalBusinessDateReader,
 ) -> None:
     """Evidence admission rechecks the active Release after Execution."""
@@ -138,7 +150,10 @@ def build_goal_document_admission_context(
     *,
     handoff: MultiGoalRouteHandoffV1,
     compilation: GoalExecutionPlanCompilationV1,
-    batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
+    batch: GoalExecutionBatchV1
+    | GoalExecutionBatchV2
+    | GoalExecutionSelectionBatchV1
+    | GoalKnowledgeSupplementBatchV1,
     scopes: tuple[GoalKnowledgeScopeV1, ...],
     receipts: Mapping[str, GoalMembershipReceiptV1],
     assessed_at: datetime,
@@ -164,8 +179,14 @@ def build_goal_document_admission_context(
     """No client input or synthetic membership; continuation requires original proof."""
     grant, route, envelope = handoff.grant, handoff.route, handoff.envelope
     if selection_context is not None:
-        require_selection_coverage(route, grant, selection_context, compilation=compilation,
-                                   batch=batch, assessed_at=assessed_at)
+        require_selection_coverage(
+            route,
+            grant,
+            selection_context,
+            compilation=compilation,
+            batch=batch,
+            assessed_at=assessed_at,
+        )
     content_subject_matches = []
     continued = type(batch) is GoalExecutionBatchV2
     if continued:
@@ -396,12 +417,14 @@ def build_goal_document_admission_context(
                     goal,
                     query=envelope.query_input.raw_query + "\n" + handoff.packet.effective_query,
                     enabled=knowledge_undated_content_v1,
-                    bound_content=candidate.content if (
+                    bound_content=candidate.content
+                    if (
                         binding is not None
                         and instance.document_ids == (binding.document_id,)
                         and len(route.goals) == len(goal.subjects) == 1
                         and tuple(observed) == (goal.subjects[0].subject_id,)
-                    ) else None,
+                    )
+                    else None,
                 )
                 else "DOCUMENT_BUSINESS_DATE_UNKNOWN",
             )
@@ -428,10 +451,16 @@ def build_goal_document_admission_context(
                 (candidate.node_id, content.file_id, content.table_id, content.row_id), ()
             )
             heading = headings[0] if len(headings) == 1 else None
-            section_label = spreadsheet_section_for_row(heading.content, content) if heading else None
+            section_label = (
+                spreadsheet_section_for_row(heading.content, content) if heading else None
+            )
             for subject in goal.subjects:
                 source = candidate
-                if subject.display_label not in content.text and section_label and subject.display_label in section_label:
+                if (
+                    subject.display_label not in content.text
+                    and section_label
+                    and subject.display_label in section_label
+                ):
                     source = heading
                 start = source.content.text.find(subject.display_label)
                 if len(subject.display_label.strip()) >= 2 and start >= 0:
@@ -442,7 +471,9 @@ def build_goal_document_admission_context(
                             char_start=start,
                             char_end=start + len(subject.display_label),
                             excerpt_hash=canonical_sha256(source.content.text),
-                            section_heading_candidate_id=source.candidate_id if source is not candidate else None,
+                            section_heading_candidate_id=source.candidate_id
+                            if source is not candidate
+                            else None,
                         )
                     )
                     matched.add(subject.subject_id)

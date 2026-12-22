@@ -83,13 +83,25 @@ def test_image_input_has_actual_binary_budget_and_exact_source_provenance(image_
     assert h.secrets == [1]
 
 
-@pytest.mark.parametrize("first_response", [
-    {"md_results": ""},
-    ProviderRequestFailed(http_status=503),
-    {"layout_details": [[{"label": "table", "content": (
-        "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
-    )}]]},
-])
+@pytest.mark.parametrize(
+    "first_response",
+    [
+        {"md_results": ""},
+        ProviderRequestFailed(http_status=503),
+        {
+            "layout_details": [
+                [
+                    {
+                        "label": "table",
+                        "content": (
+                            "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
+                        ),
+                    }
+                ]
+            ]
+        },
+    ],
+)
 def test_candidate_ocr_retries_one_empty_or_transient_result(image_file, first_response):
     class RetryClient(FakeClient):
         def request_json(self, policy, url, **kwargs):
@@ -113,7 +125,9 @@ def test_long_candidate_image_keeps_all_parts_on_one_source_page(tmp_path, empty
 
     class PartClient(FakeClient):
         def request_json(self, policy, url, **kwargs):
-            self.responses = {"md_results": "" if empty_middle and self.calls else str(len(self.calls) + 1)}
+            self.responses = {
+                "md_results": "" if empty_middle and self.calls else str(len(self.calls) + 1)
+            }
             return super().request_json(policy, url, **kwargs)
 
     h = engine(path, client=PartClient(None), retry_candidate_page=True)
@@ -128,7 +142,9 @@ def test_long_candidate_image_keeps_all_parts_on_one_source_page(tmp_path, empty
     assert b"".join(Image.open(BytesIO(part.image)).tobytes() for part in parts) == img.tobytes()
     assert page.page == 1 and page.text.splitlines() == [str(i + 1) for i in range(len(parts))]
     assert all(part.width == img.width and part.page_number == 1 for part in parts)
-    assert all(part.source.content_hash == hashlib.sha256(path.read_bytes()).hexdigest() for part in parts)
+    assert all(
+        part.source.content_hash == hashlib.sha256(path.read_bytes()).hexdigest() for part in parts
+    )
 
 
 @pytest.mark.parametrize("denied", [False, True])
@@ -169,7 +185,7 @@ def test_document_segments_share_context_and_stop_after_failed_pair(tmp_path, de
             h.engine.recognize(str(path), content_type="image/png")
         assert sorted(seen) == [0, 1]
     else:
-        page, = h.engine.recognize(str(path), content_type="image/png").pages
+        (page,) = h.engine.recognize(str(path), content_type="image/png").pages
         assert page.text.splitlines() == list(map(str, range(len(parts))))
         assert len(h.calls) == 2 * len(parts)
 
@@ -185,15 +201,25 @@ def test_long_image_grid_retry_reauthorizes_tight_crop_once(tmp_path, recovered)
 
     class GridClient(FakeClient):
         def request_json(self, policy, url, **kwargs):
-            self.responses = {"md_results": "ok"} if self.calls and recovered else {
-                "layout_details": [[{"label": "table", "content":
-                    "<table><tr><td>A</td><td>B</td></tr><tr><td>1</td></tr></table>"}]]
-            }
+            self.responses = (
+                {"md_results": "ok"}
+                if self.calls and recovered
+                else {
+                    "layout_details": [
+                        [
+                            {
+                                "label": "table",
+                                "content": "<table><tr><td>A</td><td>B</td></tr><tr><td>1</td></tr></table>",
+                            }
+                        ]
+                    ]
+                }
+            )
             return super().request_json(policy, url, **kwargs)
 
     h = engine(path, client=GridClient(None), retry_candidate_page=True)
     if recovered:
-        page, = h.engine.recognize(str(path), content_type="image/png").pages
+        (page,) = h.engine.recognize(str(path), content_type="image/png").pages
         assert page.text.splitlines() == ["ok"] * (len(h.client.calls) - 1)
     else:
         with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT"):
@@ -460,9 +486,21 @@ def test_invalid_provider_reply_is_safe_failure(image_file, reply):
 
 
 def test_published_ocr_rejects_misaligned_table_without_retry(image_file):
-    h = engine(image_file, client=FakeClient({"layout_details": [[{
-        "label": "table", "content": "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>"
-    }]]}))
+    h = engine(
+        image_file,
+        client=FakeClient(
+            {
+                "layout_details": [
+                    [
+                        {
+                            "label": "table",
+                            "content": "<table><tr><td>Item</td><td>Value</td></tr><tr><td>A</td><td></td><td>42</td></tr></table>",
+                        }
+                    ]
+                ]
+            }
+        ),
+    )
     with pytest.raises(NeedsOcrError, match="OCR_TABLE_GRID_INCONSISTENT") as error:
         h.engine.recognize(str(image_file), content_type="image/png")
     assert error.value.pages == (1,)

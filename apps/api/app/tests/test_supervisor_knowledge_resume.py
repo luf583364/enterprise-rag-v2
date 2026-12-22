@@ -7,7 +7,9 @@ from app.application.execution.goal_execution_resolver import GoalExecutionResol
 from app.application.execution.plan_executor import PlanExecutor
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
 from app.application.orchestration.supervisor_goal_execution import SupervisorGoalExecution
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.domain.agent_run.goal_execution_result import GoalToolResultV1
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.query_routing.goal_registry import GoalDefinition, GoalRegistry
@@ -20,19 +22,31 @@ from app.tests.test_bounded_chat_agent import request
 
 
 @pytest.mark.anyio
-@pytest.mark.parametrize("scenario", [
-    "reuse", "missing_receipt", "receipt_hash", "text_changed", "wrong_lineage",
-    "membership_denied", "access_denied", "revoked_during_check",
-])
+@pytest.mark.parametrize(
+    "scenario",
+    [
+        "reuse",
+        "missing_receipt",
+        "receipt_hash",
+        "text_changed",
+        "wrong_lineage",
+        "membership_denied",
+        "access_denied",
+        "revoked_during_check",
+    ],
+)
 async def test_resume_knowledge_checks_current_membership_without_retrieval(
-    tmp_path, monkeypatch, scenario,
+    tmp_path,
+    monkeypatch,
+    scenario,
 ):
     registry = GoalRegistry(
         registry_version="test-v1",
         goals=(
             GoalDefinition(goal_type="business.descriptive_analysis", domain="business"),
             GoalDefinition(
-                goal_type="knowledge.question_answer", domain="knowledge",
+                goal_type="knowledge.question_answer",
+                domain="knowledge",
                 allowed_evidence_kinds=("governed_document",),
                 required_evidence_kinds=("governed_document",),
             ),
@@ -47,14 +61,19 @@ async def test_resume_knowledge_checks_current_membership_without_retrieval(
 
     def control():
         return SupervisorGoalExecution(
-            store=store, run_id=run_id, check=lambda: store.require_live(store.read(run_id)),
+            store=store,
+            run_id=run_id,
+            check=lambda: store.require_live(store.read(run_id)),
         )
 
     first_control = control()
 
     async def first_invoke():
         return await runtime.execute_goal_handoff(
-            handoff, max_calls=2, max_elapsed_ms=20_000, goal_control=first_control,
+            handoff,
+            max_calls=2,
+            max_elapsed_ms=20_000,
+            goal_control=first_control,
         )
 
     try:
@@ -79,6 +98,7 @@ async def test_resume_knowledge_checks_current_membership_without_retrieval(
                 from app.application.evidence.knowledge_base_evidence_membership import (
                     KnowledgeBaseEvidenceMembershipDenied,
                 )
+
                 raise KnowledgeBaseEvidenceMembershipDenied(
                     "KNOWLEDGE_BASE_EVIDENCE_MEMBERSHIP_INVALID",
                 )
@@ -91,6 +111,7 @@ async def test_resume_knowledge_checks_current_membership_without_retrieval(
     if scenario == "access_denied":
         retrieval.denied = True
     if scenario in {"missing_receipt", "receipt_hash", "text_changed", "wrong_lineage"}:
+
         def alter(state):
             checkpoint = state["supervisor_goal_execution"]
             if scenario == "missing_receipt":
@@ -116,22 +137,31 @@ async def test_resume_knowledge_checks_current_membership_without_retrieval(
                 checkpoint["results"][node_id] = changed.model_dump(mode="json")
                 if scenario == "wrong_lineage":
                     from app.domain.query_routing.hashing import canonical_sha256
+
                     checkpoint["membership_receipts"][node_id].update(
                         result_hash=changed.content_hash,
                         lineages_hash=canonical_sha256([lineage.model_dump(mode="json")]),
                     )
+
         store.change(run_id, alter)
     fresh_runtime = CurrentOrchestrationRuntime(
-        PlanExecutor((), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: current_time),
+        PlanExecutor(
+            (), goal_tools=(tool,), goal_execution_enabled=True, clock=lambda: current_time
+        ),
         clock=lambda: current_time,
-        goal_resolver=GoalExecutionResolver(RoutePlanValidator(registry), clock=lambda: current_time),
+        goal_resolver=GoalExecutionResolver(
+            RoutePlanValidator(registry), clock=lambda: current_time
+        ),
         goal_validator=MultiGoalRoutePlanValidator(registry),
     )
     resumed = control()
 
     async def resume_invoke():
         return await fresh_runtime.execute_goal_handoff(
-            handoff, max_calls=2, max_elapsed_ms=20_000, goal_control=resumed,
+            handoff,
+            max_calls=2,
+            max_elapsed_ms=20_000,
+            goal_control=resumed,
         )
 
     try:
@@ -161,6 +191,8 @@ async def test_resume_knowledge_checks_current_membership_without_retrieval(
             item.membership_receipt.model_dump(mode="json") == original_receipt
             for item in restored_admission
         )
-        assert all(item.membership_receipt.verified_at < current_time for item in restored_admission)
+        assert all(
+            item.membership_receipt.verified_at < current_time for item in restored_admission
+        )
     finally:
         await resumed.close()

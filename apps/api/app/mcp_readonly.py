@@ -16,7 +16,9 @@ from mcp.server.fastmcp.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field, TypeAdapter, ValidationError
 
-from app.application.knowledge_base.knowledge_base_operations_service import KnowledgeBaseDocumentCatalog
+from app.application.knowledge_base.knowledge_base_operations_service import (
+    KnowledgeBaseDocumentCatalog,
+)
 from app.core.config import Settings, deployment_api_key_configured, get_settings
 from app.domain.knowledge_base.registry import KnowledgeBase
 from app.schemas.knowledge_base_releases import KnowledgeBaseChangeJobResponse
@@ -48,7 +50,10 @@ def _check_enabled(settings: Settings) -> None:
     if not (flags.table_facts and flags.knowledge_base_release_pipeline):
         raise ToolError("MCP_PREREQUISITE_MISSING: table_facts and release pipeline required")
     readonly_key = settings.mcp_readonly_api_key.get_secret_value()
-    if not deployment_api_key_configured(readonly_key) or readonly_key.strip() == settings.api_key.strip():
+    if (
+        not deployment_api_key_configured(readonly_key)
+        or readonly_key.strip() == settings.api_key.strip()
+    ):
         raise ToolError("MCP_CREDENTIAL_MISSING: configure a distinct MCP_READONLY_API_KEY")
 
 
@@ -101,7 +106,9 @@ def create_server(
                 if not settings.flags.ui:
                     raise ToolError("MCP_PREREQUISITE_MISSING: UI management API required")
                 if not deployment_api_key_configured(settings.api_key):
-                    raise ToolError("MCP_CREDENTIAL_MISSING: document writes require the existing management credential")
+                    raise ToolError(
+                        "MCP_CREDENTIAL_MISSING: document writes require the existing management credential"
+                    )
             timeout = _TIMEOUT_SECONDS if method == "GET" else _WRITE_TIMEOUT_SECONDS
             async with (
                 asyncio.timeout(timeout),
@@ -110,7 +117,8 @@ def create_server(
                     headers={
                         "X-API-Key": (
                             settings.mcp_readonly_api_key.get_secret_value()
-                            if method == "GET" else settings.api_key
+                            if method == "GET"
+                            else settings.api_key
                         ),
                         "X-Request-ID": request_id,
                         "X-Trace-ID": trace_id,

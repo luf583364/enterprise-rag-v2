@@ -21,8 +21,8 @@ MAX_OPERATION_SNAPSHOT = 128
 
 
 def _utc_timestamp(value):
-    if value is not None and value.utcoffset()!=timedelta(0):
-        raise ValueError('progress timestamps must be UTC')
+    if value is not None and value.utcoffset() != timedelta(0):
+        raise ValueError("progress timestamps must be UTC")
     return value
 
 
@@ -74,7 +74,7 @@ class ExecutionOperationProgressV2(ContractModel):
             raise ValueError("business observation requires completed operation")
         return self
 
-    _timestamps=field_validator('started_at','finished_at')(_utc_timestamp)
+    _timestamps = field_validator("started_at", "finished_at")(_utc_timestamp)
 
 
 class ExecutionTaskProgressV2(ContractModel):
@@ -88,12 +88,14 @@ class ExecutionTaskProgressV2(ContractModel):
     nodes: tuple[ExecutionNodeProgressV2, ...] = Field(default=(), max_length=128)
     started_at: datetime | None = None
     elapsed_ms: int | None = Field(default=None, ge=0)
-    operations: tuple[ExecutionOperationProgressV2, ...] = Field(default=(), max_length=MAX_OPERATION_SNAPSHOT)
+    operations: tuple[ExecutionOperationProgressV2, ...] = Field(
+        default=(), max_length=MAX_OPERATION_SNAPSHOT
+    )
     omitted_operation_count: int = Field(default=0, ge=0)
     supervisor_plan: SupervisorTaskPlanProjectionV1 | None = None
     supervisor_state: SupervisorTaskStateProjectionV1 | None = None
 
-    _timestamp=field_validator('started_at')(_utc_timestamp)
+    _timestamp = field_validator("started_at")(_utc_timestamp)
 
     @model_validator(mode="after")
     def _unique_nodes(self) -> "ExecutionTaskProgressV2":
@@ -105,7 +107,9 @@ class ExecutionTaskProgressV2(ContractModel):
             raise ValueError("node progress requires a validated plan and run")
         if len({item.operation_id for item in self.operations}) != len(self.operations):
             raise ValueError("operation progress ids must be unique")
-        if tuple(item.ordinal for item in self.operations) != tuple(range(1, len(self.operations) + 1)):
+        if tuple(item.ordinal for item in self.operations) != tuple(
+            range(1, len(self.operations) + 1)
+        ):
             raise ValueError("operation ordinals must be consecutive")
         if self.operations and self.agent_run_id is None:
             raise ValueError("operation progress requires a run")

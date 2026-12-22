@@ -179,7 +179,9 @@ class GoalExecutionPlanCompilationV1(ContractModel):
                 raise ValueError("typed result input source identity mismatch")
             for node in self.plan.nodes:
                 scope = by_scope[node.node_id]
-                relation_inputs = {key: value for key, value in node.inputs.items() if key.startswith("relation:")}
+                relation_inputs = {
+                    key: value for key, value in node.inputs.items() if key.startswith("relation:")
+                }
                 if any(
                     key.removeprefix("relation:") not in node.depends_on
                     or not isinstance(value, str)

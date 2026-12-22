@@ -44,13 +44,22 @@ harness = shared_harness
 
 
 def _attachment_rule(h, **changes):
-    recipient = next(method for method in _availability(h).methods if method.answer_method == "cloud").recipients[0]
-    return AttachmentModelPreauthorizationRuleV1.model_validate({
-        "policy_id": "synthetic-deployment", "revision": 1, "approval_ref": "synthetic-approval",
-        "workspace_id": h.scope.workspace_id, "data_profile_version": h.runtime.data_profile_version,
-        "destination_id": recipient.destination_id, "destination_revision": recipient.destination_revision,
-        "purposes": ("answer",), **changes,
-    })
+    recipient = next(
+        method for method in _availability(h).methods if method.answer_method == "cloud"
+    ).recipients[0]
+    return AttachmentModelPreauthorizationRuleV1.model_validate(
+        {
+            "policy_id": "synthetic-deployment",
+            "revision": 1,
+            "approval_ref": "synthetic-approval",
+            "workspace_id": h.scope.workspace_id,
+            "data_profile_version": h.runtime.data_profile_version,
+            "destination_id": recipient.destination_id,
+            "destination_revision": recipient.destination_revision,
+            "purposes": ("answer",),
+            **changes,
+        }
+    )
 
 
 @pytest.fixture
@@ -756,9 +765,12 @@ def test_revocation_between_fact_read_and_decision_audit_overrides_allow(configu
 
 def test_attachment_policy_preparation_and_live_revocation(configured, monkeypatch):
     h = configured
-    h.actor = h.current = replace(h.actor, capability_keys=frozenset(
-        key for key in h.actor.capability_keys if key != "network.egress_grant.manage"
-    ))
+    h.actor = h.current = replace(
+        h.actor,
+        capability_keys=frozenset(
+            key for key in h.actor.capability_keys if key != "network.egress_grant.manage"
+        ),
+    )
     before = _availability(h)
     rule = _attachment_rule(h)
     h.network.attachment_preauthorizations = lambda: (rule,)
@@ -768,10 +780,17 @@ def test_attachment_policy_preparation_and_live_revocation(configured, monkeypat
     assert prepared.availability_revision != before.availability_revision
     assert len(h.probe.calls) == probes and h.source_reads == 0
     context = _create(h)
-    original = SourceVersionRefV1(kind="attachment", source_id="original:fixture-file",
-                                  version="sha256:" + "a" * 64, content_hash="a" * 64)
-    h.source_facts = (SourceAuthorizationV1(source=original, in_request_scope=True,
-                                           currently_readable=True, lineage_resolved=True),)
+    original = SourceVersionRefV1(
+        kind="attachment",
+        source_id="original:fixture-file",
+        version="sha256:" + "a" * 64,
+        content_hash="a" * 64,
+    )
+    h.source_facts = (
+        SourceAuthorizationV1(
+            source=original, in_request_scope=True, currently_readable=True, lineage_resolved=True
+        ),
+    )
     call = _call(h, context, original)
     grant_reads = []
     old_grants = h.network_store.list_grants
@@ -785,7 +804,11 @@ def test_attachment_policy_preparation_and_live_revocation(configured, monkeypat
     assert not grant_reads
     with h.sessions() as session:
         operations = set(session.scalars(select(NetworkPolicyAuditRow.operation)))
-        assert {"attachment_policy", "attachment_policy_sources", "attachment_policy_destination"} <= operations
+        assert {
+            "attachment_policy",
+            "attachment_policy_sources",
+            "attachment_policy_destination",
+        } <= operations
     # The prepared browser hint is not authority for a later call.
     h.original_allowed = False
     with pytest.raises(NetworkPolicyError, match="network_permission_denied"):
@@ -806,9 +829,13 @@ def test_attachment_policy_hint_is_scope_filtered_and_order_stable(configured):
     h.network.attachment_preauthorizations = lambda: (second, first)
     two = _availability(h)
     assert one == two
-    h.network.attachment_preauthorizations = lambda: (first.model_copy(update={"workspace_id": "another"}),)
+    h.network.attachment_preauthorizations = lambda: (
+        first.model_copy(update={"workspace_id": "another"}),
+    )
     assert _availability(h).attachment_preauthorization is None
-    h.network.attachment_preauthorizations = lambda: (first.model_copy(update={"destination_revision": 999}),)
+    h.network.attachment_preauthorizations = lambda: (
+        first.model_copy(update={"destination_revision": 999}),
+    )
     assert _availability(h).attachment_preauthorization is None
     h.current = replace(h.actor, capability_keys=frozenset())
     h.network.attachment_preauthorizations = lambda: (first,)
@@ -822,12 +849,17 @@ def test_attachment_policy_hint_does_not_relabel_a_retained_session_recipient(co
     _create(h)
 
     def bound_availability():
-        return h.network.availability(h.actor, h.auth.session_id, h.runtime, h.conversation.session_id)
+        return h.network.availability(
+            h.actor, h.auth.session_id, h.runtime, h.conversation.session_id
+        )
 
     assert bound_availability().attachment_preauthorization is not None
     payload = _write_back(h.draft)
     payload["connections"][0]["input"]["base_url"] += "/another-recipient"
-    payload["connections"][0]["credential"] = {"action": "replace", "value": "synthetic-reentered-key"}
+    payload["connections"][0]["credential"] = {
+        "action": "replace",
+        "value": "synthetic-reentered-key",
+    }
     changed = _ok(h.client.put(PREFIX + "/draft", json=payload))
     _ok(h.client.post(PREFIX + "/connection-tests", json=_saved_test(changed)))
     _ok(_publish(h, changed, activation=1))

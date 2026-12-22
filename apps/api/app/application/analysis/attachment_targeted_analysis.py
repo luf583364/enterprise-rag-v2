@@ -10,7 +10,9 @@ from typing import Literal
 
 from app.application.analysis.analysis_handoff_service import AnalysisHandoffServiceV2
 from app.application.analysis.analysis_output_adapter_v1 import AnalysisOutputAdapterV1
-from app.application.analysis.attachment_targeted_analysis_strategy import AttachmentTargetedAnalysisStrategy
+from app.application.analysis.attachment_targeted_analysis_strategy import (
+    AttachmentTargetedAnalysisStrategy,
+)
 from app.application.analysis.claim_verifier_v2 import ClaimVerifierV2
 from app.application.analysis.attachment_full_text_analysis import attachment_verification_deadline
 from app.domain.agent_run.verified_section import VerifiedSectionConsumerFactory
@@ -97,9 +99,14 @@ class AttachmentTargetedAnalysisCoordinator:
             analysis_input,
             candidates,
             deadline_ns=attachment_verification_deadline(
-                started_ns, analysis_input, produced_at, published_limits=self._published_verification_limits,
+                started_ns,
+                analysis_input,
+                produced_at,
+                published_limits=self._published_verification_limits,
             ),
-            section_consumer=self._section_consumer_factory(analysis_input) if self._section_consumer_factory else None,
+            section_consumer=self._section_consumer_factory(analysis_input)
+            if self._section_consumer_factory
+            else None,
         )
         snapshot_result = self._snapshot_builder.build(analysis_input, verification)
         analysis_output = self._output_adapter.adapt(
@@ -114,8 +121,10 @@ class AttachmentTargetedAnalysisCoordinator:
                 analysis_output=analysis_output,
                 reason_codes=_non_deliverable_reason_codes(
                     snapshot_result.reason_codes,
-                    (*verification.reason_codes,
-                     *(claim.reason_code for claim in verification.rejected_claims)),
+                    (
+                        *verification.reason_codes,
+                        *(claim.reason_code for claim in verification.rejected_claims),
+                    ),
                 ),
             )
 

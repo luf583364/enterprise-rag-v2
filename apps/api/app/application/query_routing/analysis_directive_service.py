@@ -6,7 +6,10 @@ from dataclasses import dataclass
 import hashlib
 
 from app.domain.analytics.time_model import TimeRange
-from app.domain.query_routing.lf_metric_intent import lf_chat_output_shapes, calendar_half_comparison_year
+from app.domain.query_routing.lf_metric_intent import (
+    lf_chat_output_shapes,
+    calendar_half_comparison_year,
+)
 from app.domain.db.slots import extract_slots
 from app.domain.query_routing.analysis_directive import (
     AnalysisComparisonSpec,
@@ -20,7 +23,11 @@ from app.domain.query_routing.analysis_directive import (
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.knowledge_inventory import document_inventory_facets
 from app.domain.query_routing.route_plan import (
-    ROUTE_PLAN_V6_SCHEMA_VERSION, GoalSpecV2, RoutePlan, RoutePlanV3, RoutePlanV6,
+    ROUTE_PLAN_V6_SCHEMA_VERSION,
+    GoalSpecV2,
+    RoutePlan,
+    RoutePlanV3,
+    RoutePlanV6,
 )
 from app.domain.query_routing.analysis_directive_v2 import (
     AnalysisDirectiveDecisionV2,
@@ -120,7 +127,11 @@ class AnalysisDirectiveService:
                 raise ValueError("GOAL_RECORD_TIME_BINDING_MISSING")
         inventory_facets = document_inventory_facets(goal.standalone_query)
         completeness = "strict"
-        if allow_partial_facts and goal.goal_type == "knowledge.question_answer" and goal.output_intent == "answer":
+        if (
+            allow_partial_facts
+            and goal.goal_type == "knowledge.question_answer"
+            and goal.output_intent == "answer"
+        ):
             completeness = "allow_limited"
         fingerprint = canonical_sha256(
             {
@@ -131,7 +142,9 @@ class AnalysisDirectiveService:
                 "output_intent": goal.output_intent,
                 "subjects": tuple(subject.subject_id for subject in goal.subjects),
                 "constraints": tuple(ref.model_dump(mode="json") for ref in goal.constraint_refs),
-                **({"completeness_policy": completeness} if completeness == "allow_limited" else {}),
+                **(
+                    {"completeness_policy": completeness} if completeness == "allow_limited" else {}
+                ),
             }
         )
         directive = AnalysisDirective(
@@ -371,12 +384,16 @@ class AnalysisDirectiveService:
                 ),
             ),
             semantic_registry_version="sales-logistics-semantics.v1",
-            period_comparison=("calendar_halves" if compose_chat and
-                               calendar_half_comparison_year(plan.query_resolution.effective_query)
-                               is not None else None),
+            period_comparison=(
+                "calendar_halves"
+                if compose_chat
+                and calendar_half_comparison_year(plan.query_resolution.effective_query) is not None
+                else None
+            ),
             requested_output_shapes=(
                 lf_chat_output_shapes(plan.query_resolution.effective_query)
-                if compose_chat else selection.requested_output_shapes
+                if compose_chat
+                else selection.requested_output_shapes
             ),
             reason_codes=("ANALYSIS_DIRECTIVE_V2_LF_METRIC_READY",),
         )
@@ -410,7 +427,9 @@ class AnalysisDirectiveService:
             binding.verify_goal(goal)
             expected = select_bound_metric_request(goal)
             if selection != expected or time_scope not in {
-                period.directive_scope for period in (binding.primary_period, binding.comparison_period) if period
+                period.directive_scope
+                for period in (binding.primary_period, binding.comparison_period)
+                if period
             }:
                 raise LfAnalyticsRequestRejected("LF_ANALYTICS_BINDING_MISMATCH")
         elif binding is not None:
@@ -450,7 +469,8 @@ class AnalysisDirectiveService:
             semantic_registry_version="sales-logistics-semantics.v1",
             period_comparison=(
                 "calendar_halves"
-                if compose_chat and binding is None
+                if compose_chat
+                and binding is None
                 and calendar_half_comparison_year(goal.standalone_query) is not None
                 else None
             ),

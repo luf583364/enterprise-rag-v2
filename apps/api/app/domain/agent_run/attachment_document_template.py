@@ -78,8 +78,11 @@ class AttachmentDocumentContentV2(ContractModel):
     body: str = Field(default="", max_length=1200)
     items: tuple[AttachmentOutlineItemV2, ...] = Field(default=(), max_length=16)
     note: str = Field(default="", max_length=1200)
-    audience: str = Field(default="", max_length=40,
-        description='Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.')
+    audience: str = Field(
+        default="",
+        max_length=40,
+        description="Only for slot=recommendation. For conclusion, overview and finding omit this field or use an empty string; do not add a reader/audience to those slots.",
+    )
 
     @field_validator("items", mode="before")
     @classmethod

@@ -10,7 +10,9 @@ from app.application.query_routing.route_plan_service import RoutePlanService
 from app.application.execution.temporary_attachment_execution_plan_compiler import (
     AttachmentFullTextExecutionPlanCompiler,
 )
-from app.application.query_routing.temporary_attachment_scope_resolver import TemporaryAttachmentScopeResolver
+from app.application.query_routing.temporary_attachment_scope_resolver import (
+    TemporaryAttachmentScopeResolver,
+)
 from app.domain.context.temporary_attachment_scope import (
     TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
     TEMPORARY_ATTACHMENT_TARGETED_GOAL,
@@ -34,62 +36,95 @@ QUERY = "分析上传的考勤截图。"
 
 
 def test_selected_attachment_capability_reuses_native_scope_without_second_model_route():
-    routing,model,store,resolver,envelope,packet=_case(response=AssertionError('duplicate routing'))
-    result=routing.route(packet=packet,envelope=envelope,attachment_capability=True)
-    assert result.status=='proceed'
-    assert result.goals[0].goal_type==TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
-    assert not model.calls and store.calls==[(REF,'user-1','session-1')]
-    routing._authorized_scope_enabled=False
-    assert routing.route(packet=packet,envelope=envelope,attachment_capability=True).status!='proceed'
+    routing, model, store, resolver, envelope, packet = _case(
+        response=AssertionError("duplicate routing")
+    )
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
+    assert result.status == "proceed"
+    assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert not model.calls and store.calls == [(REF, "user-1", "session-1")]
+    routing._authorized_scope_enabled = False
+    assert (
+        routing.route(packet=packet, envelope=envelope, attachment_capability=True).status
+        != "proceed"
+    )
 
 
 def test_attachment_capability_cannot_broaden_to_business_identifiers():
-    routing,model,store,resolver,envelope,packet=_case(query='查询RD123456789012订单')
-    result=routing.route(packet=packet,envelope=envelope,attachment_capability=True)
-    assert result.reason_codes==('ATTACHMENT_CAPABILITY_SCOPE_INVALID',)
+    routing, model, store, resolver, envelope, packet = _case(query="查询RD123456789012订单")
+    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
+    assert result.reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
     assert not model.calls and not store.calls
 
 
 def test_prepared_missing_answer_uses_existing_evidence_goal_and_normal_scope_grant():
-    query = '这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。'
+    query = "这份材料能确认2025年实际完成了多少次设备点检吗？请按已有材料核对；如果没有对应实际记录，就明确说明不能确认及缺少什么，不要把其他年份或计划值当成答案，也不要反复查找没有新增信息的内容。"
     routing, model, store, _, envelope, packet = _case(
-        response=AssertionError('prepared candidate must not rerun understanding'), query=query, targeted=True)
+        response=AssertionError("prepared candidate must not rerun understanding"),
+        query=query,
+        targeted=True,
+    )
     legacy = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
     assert legacy.goals[0].goal_type == TEMPORARY_ATTACHMENT_TARGETED_GOAL
-    planning = RoutePlanService(goal_routing=routing,
-        validator=RoutePlanValidator(routing._goal_registry), clarification=None,
-        pending_enabled=False, clock=lambda: NOW, multi_goal_route_entry_enabled=True,
-        analysis_directive_enabled=True)
-    planned = planning.plan(packet=packet, envelope=envelope, attachment_capability=True,
-                            attachment_candidate_verification=True)
-    assert planned.status == 'planned'
+    planning = RoutePlanService(
+        goal_routing=routing,
+        validator=RoutePlanValidator(routing._goal_registry),
+        clarification=None,
+        pending_enabled=False,
+        clock=lambda: NOW,
+        multi_goal_route_entry_enabled=True,
+        analysis_directive_enabled=True,
+    )
+    planned = planning.plan(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    )
+    assert planned.status == "planned"
     assert planned.plan.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
     assert planned.plan.goals[0].standalone_query == query
     assert planned.grant.attachment_refs == (REF,)
-    assert not model.calls and all(call == (REF, 'user-1', 'session-1') for call in store.calls)
+    assert not model.calls and all(call == (REF, "user-1", "session-1") for call in store.calls)
     routing._authorized_scope_enabled = False
-    assert routing.route(packet=packet, envelope=envelope, attachment_capability=True,
-        attachment_candidate_verification=True).status != 'proceed'
+    assert (
+        routing.route(
+            packet=packet,
+            envelope=envelope,
+            attachment_capability=True,
+            attachment_candidate_verification=True,
+        ).status
+        != "proceed"
+    )
 
 
-@pytest.mark.parametrize('capability,full', [(False, True), (True, False)])
+@pytest.mark.parametrize("capability,full", [(False, True), (True, False)])
 def test_prepared_candidate_mode_cannot_enable_capability_or_fulltext_flag(capability, full):
     routing, model, store, _, envelope, packet = _case(full=full, targeted=True)
-    result = routing.route(packet=packet, envelope=envelope, attachment_capability=capability,
-                           attachment_candidate_verification=True)
-    assert result.status == 'reject'
-    assert result.reason_codes == ('ATTACHMENT_CANDIDATE_VERIFICATION_UNAVAILABLE',)
+    result = routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=capability,
+        attachment_candidate_verification=True,
+    )
+    assert result.status == "reject"
+    assert result.reason_codes == ("ATTACHMENT_CANDIDATE_VERIFICATION_UNAVAILABLE",)
     assert not model.calls and not store.calls
 
 
 def test_prepared_targeted_candidate_uses_full_text_evidence_with_mixed_routing_enabled():
     query = "第1页规定是什么？"
     routing, model, _, _, envelope, packet = _case(
-        _candidate(query, TEMPORARY_ATTACHMENT_TARGETED_GOAL), query=query, targeted=True)
+        _candidate(query, TEMPORARY_ATTACHMENT_TARGETED_GOAL), query=query, targeted=True
+    )
     routing.attachment_shipment_continuation_enabled = True
-    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True,
-                           attachment_candidate_verification=True)
-    assert result.status == 'proceed'
+    result = routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    )
+    assert result.status == "proceed"
     assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
     assert result.goals[0].standalone_query == query
     assert result.grant.attachment_refs == (REF,)
@@ -99,25 +134,44 @@ def test_prepared_targeted_candidate_uses_full_text_evidence_with_mixed_routing_
 def test_prepared_standalone_summary_skips_second_understanding():
     query = "请总结这份附件。"
     routing, model, _, _, envelope, packet = _case(
-        response=AssertionError("standalone summary already selected by the main Agent"), query=query)
+        response=AssertionError("standalone summary already selected by the main Agent"),
+        query=query,
+    )
     routing.attachment_shipment_continuation_enabled = True
-    result = routing.route(packet=packet, envelope=envelope, attachment_capability=True,
-                           attachment_candidate_verification=True)
-    assert result.status == 'proceed'
+    result = routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    )
+    assert result.status == "proceed"
     assert result.goals[0].goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
     assert result.grant.attachment_refs == (REF,)
     assert not model.calls
 
 
 def test_prepared_candidate_mode_keeps_business_and_mixed_resource_guards():
-    routing, model, store, _, envelope, packet = _case(query='查询RD123456789012订单')
-    assert routing.route(packet=packet, envelope=envelope, attachment_capability=True,
-        attachment_candidate_verification=True).reason_codes == ('ATTACHMENT_CAPABILITY_SCOPE_INVALID',)
+    routing, model, store, _, envelope, packet = _case(query="查询RD123456789012订单")
+    assert routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    ).reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
     routing, model, store, _, envelope, packet = _case()
-    envelope = envelope.model_copy(update={'requested_resources': RequestedResources(
-        selection_mode='scoped', attachment_refs=(REF,), knowledge_base_ids=('kb-foreign',))})
-    assert routing.route(packet=packet, envelope=envelope, attachment_capability=True,
-        attachment_candidate_verification=True).reason_codes == ('ATTACHMENT_CAPABILITY_SCOPE_INVALID',)
+    envelope = envelope.model_copy(
+        update={
+            "requested_resources": RequestedResources(
+                selection_mode="scoped", attachment_refs=(REF,), knowledge_base_ids=("kb-foreign",)
+            )
+        }
+    )
+    assert routing.route(
+        packet=packet,
+        envelope=envelope,
+        attachment_capability=True,
+        attachment_candidate_verification=True,
+    ).reason_codes == ("ATTACHMENT_CAPABILITY_SCOPE_INVALID",)
     assert not model.calls and not store.calls
 
 
@@ -187,12 +241,15 @@ def _case(response=None, *, query=QUERY, enabled=True, full=True, targeted=False
 
 
 @pytest.mark.parametrize("capability,enabled", [(True, True), (False, True), (False, False)])
-@pytest.mark.parametrize("query", [
-    "把表中订单和正式系统逐笔核对。",
-    "将销售系统中的订单与我上传的明细按金额比对。",
-    "请按订单号把附件和系统里的记录对账，列出金额不同的订单。",
-    "逐笔识别并分别核对附件订单和正式系统的金额。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "把表中订单和正式系统逐笔核对。",
+        "将销售系统中的订单与我上传的明细按金额比对。",
+        "请按订单号把附件和系统里的记录对账，列出金额不同的订单。",
+        "逐笔识别并分别核对附件订单和正式系统的金额。",
+    ],
+)
 def test_single_attachment_cannot_cover_system_order_reconciliation(query, capability, enabled):
     routing, model, store, _, envelope, packet = _case(query=query, enabled=enabled)
     result = routing.route(packet=packet, envelope=envelope, attachment_capability=capability)
@@ -202,16 +259,19 @@ def test_single_attachment_cannot_cover_system_order_reconciliation(query, capab
 
 
 @pytest.mark.parametrize("capability", [False, True])
-@pytest.mark.parametrize("query", [
-    "核对附件订单号和正式系统订单号这两列。",
-    "核对附件的订单金额列和系统金额列，列出差额。",
-    "只核对附件订单，不查询正式系统。",
-    "不用拿附件和正式系统核对订单，只汇总文件。",
-    "核对从正式系统导出的附件中订单金额和数量。",
-    "核对附件和正式系统导出的订单表。",
-    "请别把附件订单与正式系统比对，只核对文件。",
-    "分析上传的考勤截图。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "核对附件订单号和正式系统订单号这两列。",
+        "核对附件的订单金额列和系统金额列，列出差额。",
+        "只核对附件订单，不查询正式系统。",
+        "不用拿附件和正式系统核对订单，只汇总文件。",
+        "核对从正式系统导出的附件中订单金额和数量。",
+        "核对附件和正式系统导出的订单表。",
+        "请别把附件订单与正式系统比对，只核对文件。",
+        "分析上传的考勤截图。",
+    ],
+)
 def test_single_attachment_local_requests_keep_native_route(query, capability):
     routing, _, store, _, envelope, packet = _case(query=query)
     result = routing.route(packet=packet, envelope=envelope, attachment_capability=capability)
@@ -238,17 +298,31 @@ def test_verified_attachment_child_uses_existing_scoped_route():
 
 
 @pytest.mark.parametrize("recalculate", [False, True])
-def test_valid_singleton_issues_native_grant_plan_and_original_bounded_execution_request(recalculate):
+def test_valid_singleton_issues_native_grant_plan_and_original_bounded_execution_request(
+    recalculate,
+):
     from app.domain.context.query_plan import ATTACHMENT_MONTH_RECALCULATION, QueryPlan
 
     query = "只按新附件重算同月" if recalculate else QUERY
-    effective = "只按本次新上传的附件，重新计算2024年9月的销售额是多少万元？" if recalculate else query
+    effective = (
+        "只按本次新上传的附件，重新计算2024年9月的销售额是多少万元？" if recalculate else query
+    )
     routing, model, store, resolver, envelope, packet = _case(query=query)
     if recalculate:
-        packet = packet.model_copy(update={"effective_query": effective, "memory_summary": "", "query_plan": QueryPlan(
-            raw_query=query, action="rewrite", relation_type="recent_context_followup",
-            effective_query=effective, history_scope="none", rule_hit=ATTACHMENT_MONTH_RECALCULATION,
-        )})
+        packet = packet.model_copy(
+            update={
+                "effective_query": effective,
+                "memory_summary": "",
+                "query_plan": QueryPlan(
+                    raw_query=query,
+                    action="rewrite",
+                    relation_type="recent_context_followup",
+                    effective_query=effective,
+                    history_scope="none",
+                    rule_hit=ATTACHMENT_MONTH_RECALCULATION,
+                ),
+            }
+        )
     planning = RoutePlanService(
         goal_routing=routing,
         validator=RoutePlanValidator(routing._goal_registry),
@@ -454,14 +528,19 @@ def test_model_rewrite_cannot_replace_the_original_native_execution_query(rewrit
     assert model.calls == [(QUERY, [], True)]
 
 
-@pytest.mark.parametrize('capability,continuation', [(False, False), (False, True), (True, True)])
-def test_lineage_records_original_v2_artifact_once_before_native_authorization(capability, continuation):
+@pytest.mark.parametrize("capability,continuation", [(False, False), (False, True), (True, True)])
+def test_lineage_records_original_v2_artifact_once_before_native_authorization(
+    capability, continuation
+):
     routing, model, _, _, envelope, packet = _case()
     routing.attachment_shipment_continuation_enabled = continuation
     sink = _Sink()
     result = routing.route(
-        packet=packet, envelope=envelope, lineage=TraceLineageRecorder(sink, request_id="req-1"),
-        attachment_capability=capability, attachment_candidate_verification=capability,
+        packet=packet,
+        envelope=envelope,
+        lineage=TraceLineageRecorder(sink, request_id="req-1"),
+        attachment_capability=capability,
+        attachment_candidate_verification=capability,
     )
     assert result.status == "proceed"
     assert [span.name for span in sink.spans] == [
@@ -545,11 +624,14 @@ def test_protected_order_slot_cannot_be_overridden_by_native_attachment_candidat
     assert model.calls == [] and store.calls == []
 
 
-@pytest.mark.parametrize("query", [
-    "仅依据我上传的附件核算今年的开支。",
-    "不用查系统只看附件，汇总一下。",
-    "请只从这份附件提取合同的到期日。",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "仅依据我上传的附件核算今年的开支。",
+        "不用查系统只看附件，汇总一下。",
+        "请只从这份附件提取合同的到期日。",
+    ],
+)
 def test_exclusive_source_requires_selection_then_fresh_authorization(query):
     from app.domain.query_routing.pending_state import PendingRouteResume
     from app.tests.test_semantic_task_context import runtime
@@ -569,19 +651,29 @@ def test_exclusive_source_requires_selection_then_fresh_authorization(query):
         pending_route_state_id=result.clarification.pending_route_state_ref,
         resume_token=result.clarification.resume_token,
     )
-    selected = selected.model_copy(update={"request_context": selected.request_context.model_copy(
-        update={"request_id": "second", "trace_id": "second"}
-    )})
+    selected = selected.model_copy(
+        update={
+            "request_context": selected.request_context.model_copy(
+                update={"request_id": "second", "trace_id": "second"}
+            )
+        }
+    )
     ready = service.plan(packet=packet, envelope=selected, continuation=resume)
     assert ready.status == "planned" and ready.plan.disposition == "proceed", ready.reason_codes
     assert ready.grant.attachment_refs == (REF,)
     assert store.calls == [(REF, "user-1", "session-1")]
 
 
-@pytest.mark.parametrize("query", [
-    "不要只看附件，请比较其他来源。", "附件上传步骤是什么？", "请列出制度的附件目录。",
-    "别用附件，按系统记录汇总。", "是否仅支持附件上传？",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "不要只看附件，请比较其他来源。",
+        "附件上传步骤是什么？",
+        "请列出制度的附件目录。",
+        "别用附件，按系统记录汇总。",
+        "是否仅支持附件上传？",
+    ],
+)
 def test_mention_or_negation_is_not_an_exclusive_source(query):
     from app.domain.context.attachment_query_strategy import requires_attachment_only
 

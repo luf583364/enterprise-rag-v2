@@ -203,16 +203,34 @@ async def test_terminal_requirement_has_no_facts_and_independent_goal_is_deliver
     )
     # Same admitted Goal chain, now publishing only complete independent results.
     from types import SimpleNamespace
-    from app.application.execution.execution_progress import stream_execution_progress, VerifiedSectionReadyV1, ObservedResult
-    from app.application.delivery.goal_verified_section_delivery import goal_verified_section_consumer
-    monkeypatch.setattr("app.application.delivery.goal_verified_section_delivery.datetime", SimpleNamespace(now=lambda _: NOW + timedelta(seconds=4)))
+    from app.application.execution.execution_progress import (
+        stream_execution_progress,
+        VerifiedSectionReadyV1,
+        ObservedResult,
+    )
+    from app.application.delivery.goal_verified_section_delivery import (
+        goal_verified_section_consumer,
+    )
+
+    monkeypatch.setattr(
+        "app.application.delivery.goal_verified_section_delivery.datetime",
+        SimpleNamespace(now=lambda _: NOW + timedelta(seconds=4)),
+    )
     access_checks, sections = [], []
+
     async def analyze_with_sections():
         return analyze_goal_documents(
-            request, KnowledgeQuestionAnswerStrategy(Completion()), Verifier(),
-            section_consumer=goal_verified_section_consumer(request, outcome.knowledge_scopes, lambda **kw: access_checks.append(kw)),
+            request,
+            KnowledgeQuestionAnswerStrategy(Completion()),
+            Verifier(),
+            section_consumer=goal_verified_section_consumer(
+                request, outcome.knowledge_scopes, lambda **kw: access_checks.append(kw)
+            ),
         )
-    async for update in stream_execution_progress(analyze_with_sections, request_id=request.request_id, sections_enabled=True):
+
+    async for update in stream_execution_progress(
+        analyze_with_sections, request_id=request.request_id, sections_enabled=True
+    ):
         if isinstance(update, VerifiedSectionReadyV1):
             sections.append(update.pending.deliver())
         elif isinstance(update, ObservedResult):

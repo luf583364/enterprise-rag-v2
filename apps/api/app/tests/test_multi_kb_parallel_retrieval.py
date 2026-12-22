@@ -9,7 +9,10 @@ from typing import Any
 import pytest
 
 from app.application.orchestration import answer_service as answer_service_module
-from app.application.orchestration.answer_service import AnswerService, AuthorizedResourceRetrievalError
+from app.application.orchestration.answer_service import (
+    AnswerService,
+    AuthorizedResourceRetrievalError,
+)
 from app.application.access.knowledge_base_access_guard import KnowledgeBaseSourceBinding
 from app.domain.knowledge_base.errors import (
     KnowledgeBaseRealtimeAccessDenied,

@@ -57,21 +57,27 @@ _EXPLICIT_REFERENT_RE = re.compile(
     rf"|[该此](?:{_REFERENT_KIND}))"
 )
 _ANSWER_REFERENT = r"[一-龥A-Za-z][一-龥A-Za-z·・ .-]{1,63}"
-_REFERENCE_INSTRUCTION_RE = re.compile(r"^(?:不|别|仅|只|按|再|也)|查询|检索|生成|导出|执行|[；;。！？\n]")
+_REFERENCE_INSTRUCTION_RE = re.compile(
+    r"^(?:不|别|仅|只|按|再|也)|查询|检索|生成|导出|执行|[；;。！？\n]"
+)
 
 
 def has_explicit_referent(query: str, *, at_end: bool = False) -> bool:
-    return any(not at_end or match.end() == len(query) for match in _EXPLICIT_REFERENT_RE.finditer(query))
+    return any(
+        not at_end or match.end() == len(query) for match in _EXPLICIT_REFERENT_RE.finditer(query)
+    )
 
 
 def _single_insertion(original: str, candidate: str) -> tuple[int, str] | None:
     extra = len(candidate) - len(original)
     if extra <= 0:
         return None
-    position = next((i for i, (old, new) in enumerate(zip(original, candidate)) if old != new), len(original))
-    if candidate[position + extra:] != original[position:]:
+    position = next(
+        (i for i, (old, new) in enumerate(zip(original, candidate)) if old != new), len(original)
+    )
+    if candidate[position + extra :] != original[position:]:
         return None
-    return position, candidate[position:position + extra]
+    return position, candidate[position : position + extra]
 
 
 class MemoryTarget(BaseModel):
@@ -144,7 +150,9 @@ class QueryPlan(BaseModel):
         if self.action == "rewrite" and self.conversation_action == "new_question":
             self.conversation_action = "continue_topic"
         if self.action == "rewrite" and self.conversation_action not in {
-            "continue_topic", "verify_previous_answer", "correct_previous_answer",
+            "continue_topic",
+            "verify_previous_answer",
+            "correct_previous_answer",
         }:
             raise ValueError("rewrite requires a continuation or answer feedback")
         if self.action == "pass_through" and self.conversation_action != "new_question":
@@ -153,7 +161,10 @@ class QueryPlan(BaseModel):
 
 
 def preserves_rewrite_query(
-    original: str, rewritten: str, *, history: list[ChatTurn] | None = None,
+    original: str,
+    rewritten: str,
+    *,
+    history: list[ChatTurn] | None = None,
 ) -> bool:
     """Preserve the question; assistant text may name a pronoun's referent only."""
 
@@ -173,14 +184,15 @@ def preserves_rewrite_query(
         candidate = rewritten.strip(edge)
         if candidate == text:
             return True
-        previous_answer = next((turn for turn in reversed(history) if turn.role == "assistant"), None)
+        previous_answer = next(
+            (turn for turn in reversed(history) if turn.role == "assistant"), None
+        )
         insertion = _single_insertion(text, candidate)
         if previous_answer is not None and insertion is not None:
             position, annotation = insertion
-            if (
-                re.fullmatch(rf"（{_ANSWER_REFERENT}）|\({_ANSWER_REFERENT}\)", annotation)
-                and has_explicit_referent(text[:position], at_end=True)
-            ):
+            if re.fullmatch(
+                rf"（{_ANSWER_REFERENT}）|\({_ANSWER_REFERENT}\)", annotation
+            ) and has_explicit_referent(text[:position], at_end=True):
                 label = annotation[1:-1]
                 if not _REFERENCE_INSTRUCTION_RE.search(label) and label in previous_answer.content:
                     return True
@@ -199,9 +211,13 @@ def preserves_rewrite_query(
         if any(turn.role == "user" and reference in turn.content for turn in history):
             return True
         # A named object can come from the last answer; numbers and task conditions cannot.
-        return bool(pronoun and prefix == 0 and previous_answer is not None
-                    and re.fullmatch(_ANSWER_REFERENT, reference)
-                    and reference in previous_answer.content)
+        return bool(
+            pronoun
+            and prefix == 0
+            and previous_answer is not None
+            and re.fullmatch(_ANSWER_REFERENT, reference)
+            and reference in previous_answer.content
+        )
     remaining = iter(rewritten)
     return all(char in remaining for char in core)
 

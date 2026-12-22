@@ -146,10 +146,15 @@ def test_exports_with_identical_legacy_hashes_use_their_own_reporting_period(tmp
     ]
     with TestClient(app) as client:
         for kind, start, end, _ in periods:
-            snapshot = original.model_copy(update={
-                "report_id": kind, "report_type": "analysis_result",
-                "period_type": kind, "period_start": start, "period_end": end,
-            })
+            snapshot = original.model_copy(
+                update={
+                    "report_id": kind,
+                    "report_type": "analysis_result",
+                    "period_type": kind,
+                    "period_start": start,
+                    "period_end": end,
+                }
+            )
             store.save_snapshot(snapshot)
             created = client.post(f"/api/reports/{kind}/export", json={"format": "html"})
             assert created.status_code == 200
@@ -161,8 +166,11 @@ def test_exports_with_identical_legacy_hashes_use_their_own_reporting_period(tmp
 
 
 def test_table_only_analysis_uses_frozen_plan_metrics_for_its_filename():
-    snapshot = sample_snapshot().model_copy(update={
-        "report_type": "analysis_result", "metrics_snapshot": [],
-        "plans_snapshot": [{"metric_ids": ["order_count", "sales_amount_total"]}],
-    })
+    snapshot = sample_snapshot().model_copy(
+        update={
+            "report_type": "analysis_result",
+            "metrics_snapshot": [],
+            "plans_snapshot": [{"metric_ids": ["order_count", "sales_amount_total"]}],
+        }
+    )
     assert report_filename(snapshot, "xlsx") == "2025年12月订单数、销售额月报_r1.xlsx"

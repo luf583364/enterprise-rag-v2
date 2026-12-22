@@ -121,7 +121,9 @@ def test_db_factory_injects_the_exact_server_owned_query_catalog(monkeypatch) ->
     assert created[0][1] is catalog
 
     settings = Settings(app_env="dev")
-    provider_settings = settings.model_copy(update={"flags": settings.flags.model_copy(update={"sales_provider_v1": True})})
+    provider_settings = settings.model_copy(
+        update={"flags": settings.flags.model_copy(update={"sales_provider_v1": True})}
+    )
     provider_executor = build_sql_executor(provider_settings, config, query_catalog=catalog)
     assert len(created) == 1
     with pytest.raises(DatabaseSlotNotConfigured):

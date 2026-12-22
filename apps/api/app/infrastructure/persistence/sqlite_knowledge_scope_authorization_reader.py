@@ -105,7 +105,10 @@ class SqliteKnowledgeScopeAuthorizationReader:
                 )
             grants = session.scalars(
                 select(KnowledgeBaseAccessGrantRow)
-                .join(KnowledgeBaseRow, KnowledgeBaseAccessGrantRow.knowledge_base_id == KnowledgeBaseRow.kb_id)
+                .join(
+                    KnowledgeBaseRow,
+                    KnowledgeBaseAccessGrantRow.knowledge_base_id == KnowledgeBaseRow.kb_id,
+                )
                 .where(
                     KnowledgeBaseRow.status == "active",
                     KnowledgeBaseAccessGrantRow.status == "ACTIVE",

@@ -9,7 +9,10 @@ from app.domain.agent_run.knowledge_answer_draft import (
 )
 from app.domain.context.requested_fields import bound_specification_lookup
 from app.domain.evidence.document_content_policy import historical_market_excerpts
-from app.domain.query_routing.intent_taxonomy import document_field_request, historical_market_lookup
+from app.domain.query_routing.intent_taxonomy import (
+    document_field_request,
+    historical_market_lookup,
+)
 from app.domain.db.slots import extract_brand_identifiers
 from app.domain.generation.evidence_table import parse_evidence_table_row
 from app.domain.table_facts.alias_dict import PRODUCT_MODEL_ALIASES
@@ -22,10 +25,15 @@ def document_lookup(request):
         return ()
     entry = request.entries[0]
     goal = entry.goal
-    if (goal.goal_type != "knowledge.question_answer" or goal.output_intent not in {"answer", "list"}
-            or goal.document_answer_purpose != "document_content"
-            or goal.depends_on_goal_ids or entry.directive.dimension_ids or entry.directive.time_scope
-            or any(c.kind != "business_identifier" for c in goal.constraint_refs)):
+    if (
+        goal.goal_type != "knowledge.question_answer"
+        or goal.output_intent not in {"answer", "list"}
+        or goal.document_answer_purpose != "document_content"
+        or goal.depends_on_goal_ids
+        or entry.directive.dimension_ids
+        or entry.directive.time_scope
+        or any(c.kind != "business_identifier" for c in goal.constraint_refs)
+    ):
         return ()
     items = request.evidence_view.items
     if len(goal.subjects) == 2 and goal.output_intent == "answer" and not goal.constraint_refs:
@@ -34,20 +42,37 @@ def document_lookup(request):
         return ()
     subject = goal.subjects[0]
     if not items or any(
-        x.goal_id != goal.goal_id or x.subject_refs != (subject.subject_id,)
-        or x.requirement_id != goal.requirement_id or not x.content.knowledge_base_lineage
+        x.goal_id != goal.goal_id
+        or x.subject_refs != (subject.subject_id,)
+        or x.requirement_id != goal.requirement_id
+        or not x.content.knowledge_base_lineage
         for x in items
     ):
         return ()
-    if len({(x.content.knowledge_base_id, x.content.file_id,
-             x.content.knowledge_base_lineage.document_revision_id) for x in items}) != 1:
+    if (
+        len(
+            {
+                (
+                    x.content.knowledge_base_id,
+                    x.content.file_id,
+                    x.content.knowledge_base_lineage.document_revision_id,
+                )
+                for x in items
+            }
+        )
+        != 1
+    ):
         return ()
     query = goal.standalone_query.strip().rstrip("？?。")
-    if re.search(r"不含|排除|不要|忽略|除外|目前|最新|现行|预测|估算|解释|分析|总结|仅用|不要用", query):
+    if re.search(
+        r"不含|排除|不要|忽略|除外|目前|最新|现行|预测|估算|解释|分析|总结|仅用|不要用", query
+    ):
         return ()
     if all(x.content.file_name == subject.display_label for x in items):
         if goal.output_intent == "answer" and historical_market_lookup(query):
-            passages = [(item, historical_market_excerpts(query, item.content.text)) for item in items]
+            passages = [
+                (item, historical_market_excerpts(query, item.content.text)) for item in items
+            ]
             if len({pair for _, pair in passages}) != 1:
                 return ()
             item, pair = passages[0]
@@ -64,8 +89,11 @@ def _paired_lengths(goal, items):
     if not request:
         return ()
     match = re.fullmatch(r"([一-龥A-Za-z0-9]{2,30}?)(?:有多长|长度是多少)", request.fields)
-    if (not match or re.search(r"及|与|和|或者|以及", match[1])
-            or match[1] not in goal.standalone_query.rsplit("》", 1)[-1]):
+    if (
+        not match
+        or re.search(r"及|与|和|或者|以及", match[1])
+        or match[1] not in goal.standalone_query.rsplit("》", 1)[-1]
+    ):
         return ()
     target = re.escape(match[1])
     length = r"[0-9]{1,8}(?:\.[0-9]+)?\s*(?:毫米|厘米|千米|公里|米)"
@@ -78,13 +106,26 @@ def _paired_lengths(goal, items):
     for subject in goal.subjects:
         sources = [item for item in items if item.subject_refs == (subject.subject_id,)]
         if not sources or any(
-            item.goal_id != goal.goal_id or item.requirement_id != goal.requirement_id
-            or item.content.file_name != subject.display_label or not item.content.knowledge_base_lineage
+            item.goal_id != goal.goal_id
+            or item.requirement_id != goal.requirement_id
+            or item.content.file_name != subject.display_label
+            or not item.content.knowledge_base_lineage
             for item in sources
         ):
             return ()
-        if len({(s.content.knowledge_base_id, s.content.file_id,
-                 s.content.knowledge_base_lineage.document_revision_id) for s in sources}) != 1:
+        if (
+            len(
+                {
+                    (
+                        s.content.knowledge_base_id,
+                        s.content.file_id,
+                        s.content.knowledge_base_lineage.document_revision_id,
+                    )
+                    for s in sources
+                }
+            )
+            != 1
+        ):
             return ()
         hits = {}
         for item in sources:
@@ -93,10 +134,15 @@ def _paired_lengths(goal, items):
                     part = segment[0].strip()
                     if match[1] not in part or "长" not in part or not re.search(length, part):
                         continue
-                    if not clause.fullmatch(part) or re.search(
-                        r"计划|预计|预测|拟建|假设|目标|可能|示例", sentence[:segment.end()]
-                    ) or re.search(
-                        r"并非|并未|否认|错误|更正|不属实|有误|误报|未核实|待核实", sentence,
+                    if (
+                        not clause.fullmatch(part)
+                        or re.search(
+                            r"计划|预计|预测|拟建|假设|目标|可能|示例", sentence[: segment.end()]
+                        )
+                        or re.search(
+                            r"并非|并未|否认|错误|更正|不属实|有误|误报|未核实|待核实",
+                            sentence,
+                        )
                     ):
                         return ()
                     hits.setdefault(part, item)
@@ -115,8 +161,11 @@ def _specification_rows(lookup, subject, items):
     rows = []
     for item in items:
         row = parse_evidence_table_row(item)
-        if (row is None or item.content.sheet_name != lookup.sheet
-                or not re.fullmatch(r"r[1-9]\d{0,8}", item.content.row_id or "")):
+        if (
+            row is None
+            or item.content.sheet_name != lookup.sheet
+            or not re.fullmatch(r"r[1-9]\d{0,8}", item.content.row_id or "")
+        ):
             return ()
         if row.cells[0].upper() == lookup.model:
             rows.append((item, row))
@@ -127,10 +176,15 @@ def _specification_rows(lookup, subject, items):
     # Repeated spreadsheet headings are suffixed #2, #3, ... during preprocessing.
     if any(re.search(r"#\d+$", h) for h in headers):
         return ()
-    models = [i for i, h in enumerate(headers) if normalize_header(h).casefold() in PRODUCT_MODEL_ALIASES]
+    models = [
+        i for i, h in enumerate(headers) if normalize_header(h).casefold() in PRODUCT_MODEL_ALIASES
+    ]
     groups = [i for i, h in enumerate(headers) if h.casefold() == lookup.group.casefold()]
-    metrics = [(i, unit) for i, (name, unit) in enumerate(map(split_header_name_and_unit, headers))
-               if name == lookup.metric]
+    metrics = [
+        (i, unit)
+        for i, (name, unit) in enumerate(map(split_header_name_and_unit, headers))
+        if name == lookup.metric
+    ]
     if models != [0] or len(groups) != 1 or len(metrics) != 1:
         return ()
     metric, unit = metrics[0]
@@ -156,7 +210,8 @@ def _identified_rows(query, subject, items):
     match = re.fullmatch(
         rf"(?:请)?(?:查阅|查询|根据|对照|按|在)?{re.escape(label)}(?:中)?[，,：:\s]*"
         rf"{selector}\s*的\s*(.+?)(?:分别|各)?(?:是多少|是什么|为多少|有哪些)",
-        query, re.I,
+        query,
+        re.I,
     )
     if not match:
         return ()
@@ -177,8 +232,12 @@ def _identified_rows(query, subject, items):
         return ()
     indices = [0]
     for field in fields:
-        matches = [i for i, name in enumerate(headers)
-                   if field.casefold() in (name.casefold(), re.sub(r"[（(][^()（）]+[)）]$", "", name).strip().casefold())]
+        matches = [
+            i
+            for i, name in enumerate(headers)
+            if field.casefold()
+            in (name.casefold(), re.sub(r"[（(][^()（）]+[)）]$", "", name).strip().casefold())
+        ]
         if len(matches) != 1 or matches[0] in indices:
             return ()
         indices.append(matches[0])
@@ -200,10 +259,18 @@ def _project_rows(rows, subject, label, indices, *, numeric_start):
             return ()
         if any(not re.fullmatch(r"[+-]?\d+(?:\.\d+)?[%％]?", v) for v in cells[numeric_start:]):
             return ()
-        result.append((item, KnowledgeTableRowClaim(
-            title=label, columns=columns, cells=cells, subject_id=subject.subject_id,
-            evidence_ids=(item.evidence_id,),
-        )))
+        result.append(
+            (
+                item,
+                KnowledgeTableRowClaim(
+                    title=label,
+                    columns=columns,
+                    cells=cells,
+                    subject_id=subject.subject_id,
+                    evidence_ids=(item.evidence_id,),
+                ),
+            )
+        )
     return tuple(result)
 
 
@@ -220,8 +287,7 @@ def lookup_row_matches(item, claim: KnowledgeTableRowClaim) -> bool:
         return False
     values = dict(zip(row.headers, row.cells, strict=True))
     return all(
-        values.get(column) == cell
-        for column, cell in zip(claim.columns, claim.cells, strict=True)
+        values.get(column) == cell for column, cell in zip(claim.columns, claim.cells, strict=True)
     )
 
 
@@ -231,14 +297,18 @@ def _literal_fields(query, items):
     match = re.fullmatch(
         r"(?:[^，,。！？?]*《[^《》]+》[^，,。！？?]*[，,])?"
         r"([\w（）()·]{2,80}?)(成立|设立|创建|创立|建成|投产)(?:于|时间是)?(?:哪一年|哪年|何时)"
-        r"[，,？?](.+?)(?:各|分别)?(?:在哪里|在哪儿|位于何处|在哪|是什么)", query,
+        r"[，,？?](.+?)(?:各|分别)?(?:在哪里|在哪儿|位于何处|在哪|是什么)",
+        query,
     )
     if match:
         name, event, places = match.groups()
-        fields = [f.removesuffix("地") if f in {"注册地", "办公地", "生产地"} else f
-                  for f in re.split(r"[和与及、，,]", places)]
+        fields = [
+            f.removesuffix("地") if f in {"注册地", "办公地", "生产地"} else f
+            for f in re.split(r"[和与及、，,]", places)
+        ]
         if len(set(fields)) != len(fields) or not all(
-            re.fullmatch(r"(?:总部|公司|工厂|基地|注册|办公|生产)(?:地址|所在地|地)?", f) for f in fields
+            re.fullmatch(r"(?:总部|公司|工厂|基地|注册|办公|生产)(?:地址|所在地|地)?", f)
+            for f in fields
         ):
             return ()
         answers = []
@@ -247,22 +317,36 @@ def _literal_fields(query, items):
                 if not re.match(rf"{re.escape(name + event)}于?\d{{4}}年", sentence):
                     continue
                 parts = re.split(r"[,，]", sentence)
-                if not re.fullmatch(rf"{re.escape(name + event)}于?\d{{4}}年(?:\d{{1,2}}月(?:\d{{1,2}}日)?)?", parts[0]):
+                if not re.fullmatch(
+                    rf"{re.escape(name + event)}于?\d{{4}}年(?:\d{{1,2}}月(?:\d{{1,2}}日)?)?",
+                    parts[0],
+                ):
                     return ()
-                scope = parts[1:1 + len(fields)]
-                if (len(scope) != len(set(fields)) or not all(
-                    sum(bool(re.fullmatch(rf"{re.escape(f)}(?:位于|在|为|是|于|地为)[\w·]{{2,48}}", part))
-                        for part in scope) == 1 for f in fields
-                )):
+                scope = parts[1 : 1 + len(fields)]
+                if len(scope) != len(set(fields)) or not all(
+                    sum(
+                        bool(
+                            re.fullmatch(
+                                rf"{re.escape(f)}(?:位于|在|为|是|于|地为)[\w·]{{2,48}}", part
+                            )
+                        )
+                        for part in scope
+                    )
+                    == 1
+                    for f in fields
+                ):
                     return ()
-                answers.append((item, sentence[:sum(map(len, scope)) + len(fields) + len(parts[0])]))
+                answers.append(
+                    (item, sentence[: sum(map(len, scope)) + len(fields) + len(parts[0])])
+                )
         return tuple(answers) if len(answers) == 1 else ()
 
     # The printed date is a standalone line on the requested page, never a filename suffix.
     match = re.fullmatch(
         r"[^，,。！？?]*《[^《》]+》[，,]?(?:首页|第一页|第1页)(?:写的|标注的|显示的|的)?"
         r"(?:报告|出版|发布)?日期(?:是|为)?(?:哪天|多少|哪一天)[？?，,]"
-        r"(.+?)(?:各|分别)?(?:是多少|为多少|是什么)", query,
+        r"(.+?)(?:各|分别)?(?:是多少|为多少|是什么)",
+        query,
     )
     if not match:
         return ()
@@ -272,8 +356,11 @@ def _literal_fields(query, items):
     ):
         return ()
     page = [i for i in items if i.content.page == 1 and not i.content.table_id]
-    dates = [(i, d) for i in page for d in re.findall(
-        r"(?m)^[ \t]*(\d{4}年\d{1,2}月\d{1,2}日)[ \t]*$", i.content.text)]
+    dates = [
+        (i, d)
+        for i in page
+        for d in re.findall(r"(?m)^[ \t]*(\d{4}年\d{1,2}月\d{1,2}日)[ \t]*$", i.content.text)
+    ]
     if len(dates) != 1:
         return ()
     for field in fields:

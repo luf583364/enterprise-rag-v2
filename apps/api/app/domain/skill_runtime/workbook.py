@@ -1,4 +1,5 @@
 """Legacy workbook request and event contracts; these confer no source access."""
+
 from __future__ import annotations
 
 from typing import Annotated, Literal
@@ -37,7 +38,10 @@ class OfficeWorkbookInputV1(ContractModel):
 
     @model_validator(mode="after")
     def _area(self):
-        if not (self.header_row < self.first_row <= self.last_row and self.first_column <= self.last_column):
+        if not (
+            self.header_row < self.first_row <= self.last_row
+            and self.first_column <= self.last_column
+        ):
             raise ValueError("workbook_selection_invalid")
         return self
 
@@ -71,7 +75,9 @@ class OfficeWorkbookPlanV1(ContractModel):
 
     @model_validator(mode="after")
     def _closed_plan(self):
-        if self.output_mode == "baseline_copy" and (self.operation != "enrich" or self.write_mode == "append"):
+        if self.output_mode == "baseline_copy" and (
+            self.operation != "enrich" or self.write_mode == "append"
+        ):
             raise ValueError("workbook_copy_requires_existing_column_update")
         ids = {item.source_id for item in self.inputs}
         if len(ids) != len(self.inputs):
@@ -80,7 +86,9 @@ class OfficeWorkbookPlanV1(ContractModel):
             raise ValueError("workbook_mapping_source_unknown")
         if self.operation != "enrich" and self.write_mode != "append":
             raise ValueError("workbook_write_mode_not_applicable")
-        if self.operation == "enrich" and len({c.output_column for c in self.columns}) != len(self.columns):
+        if self.operation == "enrich" and len({c.output_column for c in self.columns}) != len(
+            self.columns
+        ):
             raise ValueError("workbook_enrich_target_ambiguous")
         if self.operation == "concat":
             if self.keys or any(c.baseline_column is not None for c in self.columns):
@@ -88,24 +96,36 @@ class OfficeWorkbookPlanV1(ContractModel):
         else:
             baseline = [i for i in self.inputs if i.role == "baseline"]
             source = [i for i in self.inputs if i.role == "source"]
-            if (len(baseline) != 1 or not source or not self.keys or not self.columns
-                    or (self.operation == "reconcile" and len(source) != 1)):
+            if (
+                len(baseline) != 1
+                or not source
+                or not self.keys
+                or not self.columns
+                or (self.operation == "reconcile" and len(source) != 1)
+            ):
                 raise ValueError("workbook_binary_plan_invalid")
             source_ids = {s.source_id for s in source}
             if any(x.source_id not in source_ids for x in (*self.keys, *self.columns)):
                 raise ValueError("workbook_binary_source_invalid")
             for source_id in source_ids:
                 keys = [k for k in self.keys if k.source_id == source_id]
-                if (not keys or not any(c.source_id == source_id for c in self.columns)
-                        or len({k.baseline_column for k in keys}) != len(keys)
-                        or len({k.source_column for k in keys}) != len(keys)):
+                if (
+                    not keys
+                    or not any(c.source_id == source_id for c in self.columns)
+                    or len({k.baseline_column for k in keys}) != len(keys)
+                    or len({k.source_column for k in keys}) != len(keys)
+                ):
                     raise ValueError("workbook_key_duplicate_or_missing")
-            if any((c.baseline_column is not None) != (self.operation == "reconcile") for c in self.columns):
+            if any(
+                (c.baseline_column is not None) != (self.operation == "reconcile")
+                for c in self.columns
+            ):
                 raise ValueError("workbook_comparison_column_invalid")
         for source_id in ids:
             columns = [c for c in self.columns if c.source_id == source_id]
-            if (len({c.source_column for c in columns}) != len(columns)
-                    or len({c.output_column for c in columns}) != len(columns)):
+            if len({c.source_column for c in columns}) != len(columns) or len(
+                {c.output_column for c in columns}
+            ) != len(columns):
                 raise ValueError("workbook_column_mapping_duplicate")
         return self
 

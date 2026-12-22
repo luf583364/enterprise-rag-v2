@@ -52,7 +52,10 @@ from app.application.evidence.evidence_citation_catalog_v1 import document_citat
 from app.domain.query_routing.route_plan import RoutePlanV3
 from app.domain.agent_run.goal_execution_plan import GoalExecutionPlanCompilationV1
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
-from app.domain.agent_run.goal_selection import SelectionCoverageContextV1, GoalExecutionSelectionBatchV1
+from app.domain.agent_run.goal_selection import (
+    SelectionCoverageContextV1,
+    GoalExecutionSelectionBatchV1,
+)
 from app.domain.agent_run.goal_continuation import (
     GoalContinuationCheckpointV1,
     GoalExecutionBatchV2,
@@ -96,7 +99,10 @@ class EvidenceAssembler:
     @staticmethod
     @observe_stage("chat.goal_evidence_ingestion")
     def ingest_goal_documents(
-        batch: GoalExecutionBatchV1 | GoalExecutionBatchV2 | GoalExecutionSelectionBatchV1 | GoalKnowledgeSupplementBatchV1,
+        batch: GoalExecutionBatchV1
+        | GoalExecutionBatchV2
+        | GoalExecutionSelectionBatchV1
+        | GoalKnowledgeSupplementBatchV1,
         *,
         compilation: GoalExecutionPlanCompilationV1,
         grant: AuthorizedScopeGrantV3,
@@ -148,7 +154,11 @@ class EvidenceAssembler:
         elif continuation_checkpoint is not None or continuation_context is not None:
             raise EvidenceIngressError("GOAL_EVIDENCE_UNEXPECTED_CONTINUATION_PROOF")
         processing = _normalize_goal_documents(
-            batch, compilation=compilation, grant=grant, scopes=scopes, assessed_at=assessed_at,
+            batch,
+            compilation=compilation,
+            grant=grant,
+            scopes=scopes,
+            assessed_at=assessed_at,
             selection_context=selection_context,
         )
         if admission_context is not None:
@@ -235,9 +245,7 @@ class EvidenceAssembler:
         enter the new revision, and the attempt is bound to its own batch/result.
         """
         parent = type(parent_view).model_validate(parent_view.model_dump(mode="json"))
-        supplement = type(supplement_view).model_validate(
-            supplement_view.model_dump(mode="json")
-        )
+        supplement = type(supplement_view).model_validate(supplement_view.model_dump(mode="json"))
         batch = GoalKnowledgeSupplementBatchV1.model_validate(
             supplement_batch.model_dump(mode="json")
         )
@@ -265,23 +273,20 @@ class EvidenceAssembler:
         ):
             raise EvidenceIngressError("GOAL_SUPPLEMENT_EVIDENCE_CONTEXT_MISMATCH")
         attempt = GoalKnowledgeSupplementAttemptRefV1.from_batch(batch)
-        if (
-            any(item.goal_id != attempt.goal_id for item in supplement.items)
-            or any(
-                item.requirement_id != batch.supplement.feedback.requirement_id
-                or item.candidate_id
-                != (
-                    "goal-candidate-"
-                    + canonical_sha256(
-                        (
-                            batch.content_hash,
-                            attempt.result_hash,
-                            item.content.model_dump(mode="json"),
-                        )
+        if any(item.goal_id != attempt.goal_id for item in supplement.items) or any(
+            item.requirement_id != batch.supplement.feedback.requirement_id
+            or item.candidate_id
+            != (
+                "goal-candidate-"
+                + canonical_sha256(
+                    (
+                        batch.content_hash,
+                        attempt.result_hash,
+                        item.content.model_dump(mode="json"),
                     )
                 )
-                for item in supplement.items
             )
+            for item in supplement.items
         ):
             raise EvidenceIngressError("GOAL_SUPPLEMENT_EVIDENCE_ATTEMPT_MISMATCH")
         parent_by_id = {item.evidence_id: item for item in parent.items}
@@ -291,9 +296,7 @@ class EvidenceAssembler:
             existing = merged_by_id.get(item.evidence_id)
             if existing is not None:
                 if existing != item:
-                    raise EvidenceIngressError(
-                        "GOAL_SUPPLEMENT_EVIDENCE_ID_CONTENT_MISMATCH"
-                    )
+                    raise EvidenceIngressError("GOAL_SUPPLEMENT_EVIDENCE_ID_CONTENT_MISMATCH")
                 continue
             merged_by_id[item.evidence_id] = item
             attempt_ids.append(item.evidence_id)
@@ -324,9 +327,7 @@ class EvidenceAssembler:
             route_hash=parent.route_hash,
             grant_hash=parent.grant_hash,
             context_hash=supplement.context_hash,
-            governance_hash=canonical_sha256(
-                (parent.governance_hash, supplement.governance_hash)
-            ),
+            governance_hash=canonical_sha256((parent.governance_hash, supplement.governance_hash)),
             items=tuple(
                 sorted(merged_by_id.values(), key=lambda item: (item.ordinal, item.evidence_id))
             ),
@@ -584,9 +585,7 @@ class EvidenceAssembler:
     ) -> GoalDocumentEvidenceViewV7:
         from app.application.evidence.goal_evidence_status import build_goal_evidence_status_batch
 
-        catalog = type(product_evidence).model_validate(
-            product_evidence.model_dump(mode="json")
-        )
+        catalog = type(product_evidence).model_validate(product_evidence.model_dump(mode="json"))
         status = build_goal_evidence_status_batch(
             route,
             compilation,
@@ -638,7 +637,9 @@ class EvidenceAssembler:
                 raise EvidenceIngressError("GOAL_PRODUCT_DEPENDENCY_CARDINALITY_UNSUPPORTED")
             parent = nodes[by_goal[goal.depends_on_goal_ids[0]]]
             consumer = nodes[by_goal[goal.goal_id]]
-            relation = select_result_relation(result_relations, parent.capability_id, consumer.capability_id)
+            relation = select_result_relation(
+                result_relations, parent.capability_id, consumer.capability_id
+            )
             if consumer.inputs.get(f"relation:{parent.node_id}") != relation.content_hash:
                 raise EvidenceIngressError("RELATION_VERSION_CHANGED")
             relations[goal.goal_id] = relation

@@ -14,7 +14,11 @@ from typing import Literal, Protocol, TypeVar, cast
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from app.domain.agent_run.models import ContextPacket
-from app.domain.context.query_plan import ATTACHMENT_SELECTION, ATTACHMENT_MONTH_RECALCULATION, CROSS_SESSION_ATTACHMENT
+from app.domain.context.query_plan import (
+    ATTACHMENT_SELECTION,
+    ATTACHMENT_MONTH_RECALCULATION,
+    CROSS_SESSION_ATTACHMENT,
+)
 from app.domain.agent_run.resolver import ResolvedGoalsV1
 from app.domain.analytics.time_model import TimeRange
 from app.application.knowledge_base.authorized_knowledge_base_snapshot_service import (
@@ -134,14 +138,22 @@ _SAFE_QUESTIONS = {
     "report_scope": "请明确报告需要覆盖的范围。",
 }
 _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
-def analytics_metric_question(time_scope: TimeRange | None, baseline: TimeRange | None = None) -> str:
+
+
+def analytics_metric_question(
+    time_scope: TimeRange | None, baseline: TimeRange | None = None
+) -> str:
     question = "请确认要分析的具体业务指标。"
     if time_scope is None:
         return question
     if baseline:
-        return (f"已记下主期 {time_scope.start} 至 {time_scope.end}，"
-                f"基期 {baseline.start} 至 {baseline.end}。{question}")
+        return (
+            f"已记下主期 {time_scope.start} 至 {time_scope.end}，"
+            f"基期 {baseline.start} 至 {baseline.end}。{question}"
+        )
     return f"已记下时间范围 {time_scope.start} 至 {time_scope.end}。{question}"
+
+
 _DocumentStateT = TypeVar("_DocumentStateT", bound=PendingRouteStateV3)
 
 
@@ -229,8 +241,12 @@ def slot_clarification_target(state: PendingRouteStateV2) -> PendingGoalStateV1:
     return next(item for item in state.goal_states if item.status == "needs_clarification")
 
 
-def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = None,
-                       resolved: ResolvedGoalsV1 | None = None) -> str:
+def goal_slot_question(
+    state: PendingRouteStateV2,
+    *,
+    time_reply: str | None = None,
+    resolved: ResolvedGoalsV1 | None = None,
+) -> str:
     if resolved and resolved.review_followup:
         return {
             "explain": "先不查询。确认月份和指标后，按订单日期逐月汇总有效订单的人民币销售额，再比较各月差额和变化率。基数为零时不计算变化率。销售额不能说明利润或销量。要继续请说清年月和指标，也可以取消。",
@@ -239,30 +255,57 @@ def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = N
             "explicit": "请明确要查询的起止年月和已获授权的指标。尚未查询。",
         }[resolved.review_followup]
     if state.metric_choice_hash:
-        if not resolved or not resolved.metric_choice or state.metric_choice_hash != canonical_sha256(resolved.metric_choice):
+        if (
+            not resolved
+            or not resolved.metric_choice
+            or state.metric_choice_hash != canonical_sha256(resolved.metric_choice)
+        ):
             raise ValueError("LF_METRIC_CHOICE_MISMATCH")
         return resolved.metric_choice.question
     if state.proposal_binding_hash and resolved is not None:
         proposal = resolved.analysis_proposal
-        if not proposal or proposal.binding_hash != state.proposal_binding_hash or len(state.goal_states) != 1:
+        if (
+            not proposal
+            or proposal.binding_hash != state.proposal_binding_hash
+            or len(state.goal_states) != 1
+        ):
             raise ValueError("LF_ANALYTICS_PROPOSAL_MISMATCH")
         return proposal_question(proposal)
     target = slot_clarification_target(state)
     focus = clarification_focus(target.missing_requirements)
     prefix = f"第 {target.ordinal} 项：" if len(state.goal_states) > 1 else ""
-    if target.analysis_version and "year" in target.missing_requirements and focus.requirement in {
-        "year", "time_scope", "time_range"
-    }:
+    if (
+        target.analysis_version
+        and "year" in target.missing_requirements
+        and focus.requirement in {"year", "time_scope", "time_range"}
+    ):
         return f"{prefix}请确认所指期间是哪一年。"
     if focus.requirement == "objective" and target.goal_type in {
-        "business.descriptive_analysis", "business.comparison"
+        "business.descriptive_analysis",
+        "business.comparison",
     }:
-        goal = next((local for local in resolved.goal_resolutions
-                     if local.candidate_id == target.candidate_id), None) if resolved else None
+        goal = (
+            next(
+                (
+                    local
+                    for local in resolved.goal_resolutions
+                    if local.candidate_id == target.candidate_id
+                ),
+                None,
+            )
+            if resolved
+            else None
+        )
         if resolved and target.analysis_version and goal and not goal.metric_id:
-            original = next(g for g in resolved.candidate.goal_candidates if g.candidate_id == target.candidate_id)
-            if any(c.kind == "metric" and c.value_candidate in {"sales_order_count", "shipment_count"}
-                   for c in original.per_goal_constraints):
+            original = next(
+                g
+                for g in resolved.candidate.goal_candidates
+                if g.candidate_id == target.candidate_id
+            )
+            if any(
+                c.kind == "metric" and c.value_candidate in {"sales_order_count", "shipment_count"}
+                for c in original.per_goal_constraints
+            ):
                 return prefix + "请确认要统计哪种单据。"
         return prefix + analytics_metric_question(
             goal.time_scope if goal else None, goal.comparison_period if goal else None
@@ -274,13 +317,18 @@ def goal_slot_question(state: PendingRouteStateV2, *, time_reply: str | None = N
         if resolved and target.analysis_version:
             from app.domain.analytics.time_model import analysis_year_label, contains_unscoped_month
 
-            original = next(g for g in resolved.candidate.goal_candidates
-                            if g.candidate_id == target.candidate_id)
+            original = next(
+                g
+                for g in resolved.candidate.goal_candidates
+                if g.candidate_id == target.candidate_id
+            )
             period_text = original.standalone_query
             year = analysis_year_label(period_text)
             if year and "comparison_basis" not in target.missing_requirements:
                 return f"{prefix}请确认{year}需要统计哪一个月或哪几个月。"
-            if contains_unscoped_month(period_text) or (time_reply and contains_unscoped_month(time_reply)):
+            if contains_unscoped_month(period_text) or (
+                time_reply and contains_unscoped_month(time_reply)
+            ):
                 return f"{prefix}请确认所指月份的年份，或提供完整的起止年月。"
         if time_reply is not None:
             from app.domain.analytics.time_model import incomplete_month_expression
@@ -643,59 +691,105 @@ class RouteClarificationService:
             state, status="closed", expected_state_hash=state.state_hash, closed_at=now
         )
 
-    def open_shipment_after_attachment(self, envelope, selection, manifest, view_hash, plan_id, *, now):
+    def open_shipment_after_attachment(
+        self, envelope, selection, manifest, view_hash, plan_id, *, now
+    ):
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
 
         token = self._token_factory()
         state = PendingAttachmentShipmentV7(
-            pending_state_id=self._state_id_factory(), actor_id=envelope.actor_context.actor_id,
+            pending_state_id=self._state_id_factory(),
+            actor_id=envelope.actor_context.actor_id,
             conversation_session_id=envelope.conversation_context.conversation_session_id,
-            original_request_id=envelope.request_context.request_id, original_trace_id=envelope.request_context.trace_id,
-            route_plan_id=plan_id, route_plan_revision=1, unresolved_goal_types=("business.order_shipments",),
-            missing_requirements=("business_identifier",), attempt=1, max_attempts=self._max_attempts,
-            root_query_hash=selection.original_query_hash, attachment_requirement_id=selection.attachment_requirement_id,
-            shipment_requirement_id=selection.shipment_requirement_id, attachment_manifest_hash=manifest,
-            attachment_delivery_hash=view_hash, runtime_snapshot_hash=canonical_sha256(envelope.runtime_snapshot),
+            original_request_id=envelope.request_context.request_id,
+            original_trace_id=envelope.request_context.trace_id,
+            route_plan_id=plan_id,
+            route_plan_revision=1,
+            unresolved_goal_types=("business.order_shipments",),
+            missing_requirements=("business_identifier",),
+            attempt=1,
+            max_attempts=self._max_attempts,
+            root_query_hash=selection.original_query_hash,
+            attachment_requirement_id=selection.attachment_requirement_id,
+            shipment_requirement_id=selection.shipment_requirement_id,
+            attachment_manifest_hash=manifest,
+            attachment_delivery_hash=view_hash,
+            runtime_snapshot_hash=canonical_sha256(envelope.runtime_snapshot),
             authorization_revision=envelope.actor_context.authorization_revision,
-            scope_intent=ScopeIntent(requested_resource_refs=envelope.requested_resources, derivation="explicit_user_selection"),
-            created_at=now, expires_at=now + timedelta(seconds=self._ttl_seconds), resume_token_hash=hash_resume_token(token))
+            scope_intent=ScopeIntent(
+                requested_resource_refs=envelope.requested_resources,
+                derivation="explicit_user_selection",
+            ),
+            created_at=now,
+            expires_at=now + timedelta(seconds=self._ttl_seconds),
+            resume_token_hash=hash_resume_token(token),
+        )
         self._store.create(state)
-        return ClarificationRequest(clarification_id=f"clarify:{state.pending_state_id}", pending_route_state_ref=state.pending_state_id,
-            missing_requirements=state.missing_requirements, safe_question="请补充要查运单的销售订单号（RD 开头）。",
-            attempt=1, max_attempts=state.max_attempts, expires_at=state.expires_at, resume_token=token)
+        return ClarificationRequest(
+            clarification_id=f"clarify:{state.pending_state_id}",
+            pending_route_state_ref=state.pending_state_id,
+            missing_requirements=state.missing_requirements,
+            safe_question="请补充要查运单的销售订单号（RD 开头）。",
+            attempt=1,
+            max_attempts=state.max_attempts,
+            expires_at=state.expires_at,
+            resume_token=token,
+        )
 
     def shipment_continuation(self, envelope, continuation, *, now):
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
 
-        state = self._store.get_for_resume(pending_state_id=continuation.pending_route_state_id,
-            actor_id=envelope.actor_context.actor_id, session_id=envelope.conversation_context.conversation_session_id, now=now)
+        state = self._store.get_for_resume(
+            pending_state_id=continuation.pending_route_state_id,
+            actor_id=envelope.actor_context.actor_id,
+            session_id=envelope.conversation_context.conversation_session_id,
+            now=now,
+        )
         if type(state) is not PendingAttachmentShipmentV7:
             return None
-        if (not state.token_matches(continuation.resume_token) or continuation.selected_option_id is not None
-                or state.runtime_snapshot_hash != canonical_sha256(envelope.runtime_snapshot)
-                or state.authorization_revision != envelope.actor_context.authorization_revision):
+        if (
+            not state.token_matches(continuation.resume_token)
+            or continuation.selected_option_id is not None
+            or state.runtime_snapshot_hash != canonical_sha256(envelope.runtime_snapshot)
+            or state.authorization_revision != envelope.actor_context.authorization_revision
+        ):
             raise PendingRouteStateUnavailable("MIXED_TASK_CONTINUATION_CHANGED")
         return state
 
     def consume_shipment_continuation(self, state, now):
-        self._store.mark_terminal(state, status="closed", expected_state_hash=state.state_hash, closed_at=now)
+        self._store.mark_terminal(
+            state, status="closed", expected_state_hash=state.state_hash, closed_at=now
+        )
 
     def repeat_shipment(self, state, envelope, now):
         if state.attempt >= state.max_attempts:
             self.consume_shipment_continuation(state, now)
             raise PendingRouteStateUnavailable("MIXED_TASK_ATTEMPTS_EXHAUSTED")
         token = self._token_factory()
-        successor = type(state).model_validate(state.model_copy(update={
-            "pending_state_id": self._state_id_factory(), "previous_pending_state_id": state.pending_state_id,
-            "route_plan_revision": state.route_plan_revision + 1, "attempt": state.attempt + 1,
-            "resume_token_hash": hash_resume_token(token), "current_request_id": envelope.request_context.request_id,
-            "current_trace_id": envelope.request_context.trace_id,
-        }).model_dump())
+        successor = type(state).model_validate(
+            state.model_copy(
+                update={
+                    "pending_state_id": self._state_id_factory(),
+                    "previous_pending_state_id": state.pending_state_id,
+                    "route_plan_revision": state.route_plan_revision + 1,
+                    "attempt": state.attempt + 1,
+                    "resume_token_hash": hash_resume_token(token),
+                    "current_request_id": envelope.request_context.request_id,
+                    "current_trace_id": envelope.request_context.trace_id,
+                }
+            ).model_dump()
+        )
         self._store.supersede(state, successor, expected_state_hash=state.state_hash)
-        return ClarificationRequest(clarification_id="clarify:" + successor.pending_state_id,
-            pending_route_state_ref=successor.pending_state_id, missing_requirements=successor.missing_requirements,
-            safe_question="请只补充 RD 开头的销售订单号。", attempt=successor.attempt, max_attempts=successor.max_attempts,
-            expires_at=successor.expires_at, resume_token=token)
+        return ClarificationRequest(
+            clarification_id="clarify:" + successor.pending_state_id,
+            pending_route_state_ref=successor.pending_state_id,
+            missing_requirements=successor.missing_requirements,
+            safe_question="请只补充 RD 开头的销售订单号。",
+            attempt=successor.attempt,
+            max_attempts=successor.max_attempts,
+            expires_at=successor.expires_at,
+            resume_token=token,
+        )
 
     def open(
         self,
@@ -814,8 +908,12 @@ class RouteClarificationService:
             authorization_revision=envelope.actor_context.authorization_revision,
             authorization_grant_hash=grant.grant_hash,
             goal_states=goal_states,
-            metric_choice_hash=canonical_sha256(resolved.metric_choice) if resolved.metric_choice else None,
-            proposal_binding_hash=resolved.analysis_proposal.binding_hash if resolved.analysis_proposal else None,
+            metric_choice_hash=canonical_sha256(resolved.metric_choice)
+            if resolved.metric_choice
+            else None,
+            proposal_binding_hash=resolved.analysis_proposal.binding_hash
+            if resolved.analysis_proposal
+            else None,
             unmapped_requirements=_unmapped_requirement_refs(resolved),
         )
         if capture_original_context:
@@ -1288,10 +1386,14 @@ class RouteClarificationService:
         if state is None:
             return None
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
+
         if type(state) is PendingAttachmentShipmentV7:
             guard = getattr(self, "shipment_pending_access", None)
-            if (not guard or state.authorization_revision != envelope.actor_context.authorization_revision
-                    or canonical_sha256(envelope.runtime_snapshot) != state.runtime_snapshot_hash):
+            if (
+                not guard
+                or state.authorization_revision != envelope.actor_context.authorization_revision
+                or canonical_sha256(envelope.runtime_snapshot) != state.runtime_snapshot_hash
+            ):
                 raise PendingRouteStateUnavailable("mixed task scope changed")
             try:
                 guard(envelope, state)
@@ -1310,6 +1412,7 @@ class RouteClarificationService:
     @staticmethod
     def _recovery_question(state: PendingRouteStateV2) -> str:
         from app.domain.query_routing.pending_state import PendingAttachmentShipmentV7
+
         if type(state) is PendingAttachmentShipmentV7:
             return "请补充要查运单的销售订单号（RD 开头）。"
         if type(state) is PendingRouteStateV6:
@@ -1336,8 +1439,15 @@ class RouteClarificationService:
             task=PendingTaskSummaryV1(
                 pending_route_state_id=state.pending_state_id,
                 revision=state.state_hash,
-                goals=(PendingTaskGoalV1(ordinal=2, goal_type="business.order_shipments",
-                    missing_requirements=("business_identifier",)),) if state.schema_version == "pending-route-state.v7" else tuple(
+                goals=(
+                    PendingTaskGoalV1(
+                        ordinal=2,
+                        goal_type="business.order_shipments",
+                        missing_requirements=("business_identifier",),
+                    ),
+                )
+                if state.schema_version == "pending-route-state.v7"
+                else tuple(
                     PendingTaskGoalV1(
                         ordinal=g.ordinal,
                         goal_type=g.goal_type,

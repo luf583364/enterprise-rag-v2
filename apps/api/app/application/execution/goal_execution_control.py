@@ -28,21 +28,31 @@ class GoalExecutionResume:
 
 class GoalExecutionControl(Protocol):
     def restore(
-        self, context: GoalToolExecutionContext,
-        source_versions: Mapping[str, Mapping[str, str]], *, at: datetime,
+        self,
+        context: GoalToolExecutionContext,
+        source_versions: Mapping[str, Mapping[str, str]],
+        *,
+        at: datetime,
     ) -> GoalExecutionResume | None: ...
 
     async def select_ready(
-        self, context: GoalToolExecutionContext, ready: tuple[ExecutionNode, ...],
+        self,
+        context: GoalToolExecutionContext,
+        ready: tuple[ExecutionNode, ...],
         completed: tuple[GoalToolResultV1, ...],
     ) -> tuple[str, ...]: ...
 
     def dispatching(
-        self, context: GoalToolExecutionContext, nodes: tuple[ExecutionNode, ...],
+        self,
+        context: GoalToolExecutionContext,
+        nodes: tuple[ExecutionNode, ...],
     ) -> None: ...
 
     def record_results(
-        self, context: GoalToolExecutionContext, results: tuple[GoalToolResultV1, ...],
-        *, budget: ExecutionBudgetSnapshot,
+        self,
+        context: GoalToolExecutionContext,
+        results: tuple[GoalToolResultV1, ...],
+        *,
+        budget: ExecutionBudgetSnapshot,
         membership_receipts: Mapping[str, GoalMembershipReceiptV1],
     ) -> None: ...

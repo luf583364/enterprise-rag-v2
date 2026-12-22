@@ -21,7 +21,9 @@ class RetrievalPreviewComparison(BaseModel):
 
 
 class RetrievalPreviewIndex(BaseModel):
-    schema_version: Literal["knowledge-retrieval-preview-index.v1"] = "knowledge-retrieval-preview-index.v1"
+    schema_version: Literal["knowledge-retrieval-preview-index.v1"] = (
+        "knowledge-retrieval-preview-index.v1"
+    )
     release_id: str
     index_version: int
     embedding_model: str | None
@@ -33,7 +35,9 @@ class RetrievalPreviewHit(CitationItem):
 
 
 class RetrievalPreviewResult(BaseModel):
-    schema_version: Literal["knowledge-retrieval-preview-result.v1"] = "knowledge-retrieval-preview-result.v1"
+    schema_version: Literal["knowledge-retrieval-preview-result.v1"] = (
+        "knowledge-retrieval-preview-result.v1"
+    )
     request_id: str
     index: RetrievalPreviewIndex
     method: Literal["local_lexical"] = "local_lexical"
@@ -48,7 +52,9 @@ class ComparedPreviewHit(RetrievalPreviewHit):
 
 
 class RetrievalPreviewHybridResult(BaseModel):
-    schema_version: Literal["knowledge-retrieval-preview-result.v2"] = "knowledge-retrieval-preview-result.v2"
+    schema_version: Literal["knowledge-retrieval-preview-result.v2"] = (
+        "knowledge-retrieval-preview-result.v2"
+    )
     request_id: str
     index: RetrievalPreviewIndex
     method: Literal["hybrid"] = "hybrid"

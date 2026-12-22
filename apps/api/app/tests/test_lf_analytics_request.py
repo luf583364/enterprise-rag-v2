@@ -18,12 +18,15 @@ def test_two_month_comparison_uses_one_approved_metric_selection() -> None:
     assert selection.comparison_requested is True
 
 
-@pytest.mark.parametrize("query", [
-    "分析2025年全年销售额变化",
-    "解读2025年销售订单数变化趋势",
-    "查看全年物流运单数变化",
-    "sales change，2025年销售额按月展示",
-])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "分析2025年全年销售额变化",
+        "解读2025年销售订单数变化趋势",
+        "查看全年物流运单数变化",
+        "sales change，2025年销售额按月展示",
+    ],
+)
 def test_general_change_is_not_an_explicit_two_period_comparison(query: str) -> None:
     selection = select_lf_analytics_request(query)
     assert selection is not None

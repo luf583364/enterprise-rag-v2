@@ -5,7 +5,9 @@ from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
 
-from app.application.delivery.goal_composite_delivery_projection import GoalCompositeDeliveryProjectionV1
+from app.application.delivery.goal_composite_delivery_projection import (
+    GoalCompositeDeliveryProjectionV1,
+)
 from app.domain.agent_run.delivery_v1 import CitationCatalogItemV1
 from app.domain.agent_run.execution_result import BusinessRecordsPayload, DocumentCatalogPayloadV1
 from app.domain.agent_run.goal_analysis_result import GoalAnalysisResultV2, has_limited_answer

@@ -32,7 +32,8 @@ class GoalToolResponseV1(OptionalLfPeriodCoverage):
     @model_validator(mode="after")
     def _shape(self) -> "GoalToolResponseV1":
         if self.period_coverage is not None and (
-            self.status != "failed" or self.error_code != LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
+            self.status != "failed"
+            or self.error_code != LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
         ):
             raise ValueError("coverage diagnostic requires an out-of-coverage refusal")
         if (self.status == "ok") != (self.typed_payload is not None):
@@ -71,7 +72,9 @@ class GoalToolResultV1(OptionalLfPeriodCoverage):
     def build(cls, **values: object) -> "GoalToolResultV1":
         payload = {"schema_version": "goal-tool-result.v1", **values}
         if payload.get("period_coverage") is not None:
-            payload["period_coverage"] = LfPeriodCoverageV1.model_validate(payload["period_coverage"])
+            payload["period_coverage"] = LfPeriodCoverageV1.model_validate(
+                payload["period_coverage"]
+            )
         if payload.get("typed_payload") is not None:
             payload["typed_payload"] = _TOOL_PAYLOAD_ADAPTER.validate_python(
                 payload["typed_payload"]
@@ -82,8 +85,10 @@ class GoalToolResultV1(OptionalLfPeriodCoverage):
     @model_validator(mode="after")
     def _verify(self) -> "GoalToolResultV1":
         if self.period_coverage is not None and (
-            self.status != "failed" or self.error_code != LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
-            or self.capability_id != "descriptive_analytics" or self.tool_name != "descriptive_analytics"
+            self.status != "failed"
+            or self.error_code != LF_ANALYTICS_PERIOD_OUTSIDE_SOURCE_COVERAGE
+            or self.capability_id != "descriptive_analytics"
+            or self.tool_name != "descriptive_analytics"
         ):
             raise ValueError("only a governed analytics coverage refusal may disclose its months")
         if (self.status == "ok") != (self.typed_payload is not None):

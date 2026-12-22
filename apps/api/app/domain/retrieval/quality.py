@@ -39,7 +39,9 @@ class QualityStats:
 
 
 def filter_low_quality(
-    records: list[VectorRecord], *, native_pdf_pages: frozenset[int] = frozenset(),
+    records: list[VectorRecord],
+    *,
+    native_pdf_pages: frozenset[int] = frozenset(),
 ) -> tuple[list[VectorRecord], QualityStats]:
     kept: list[VectorRecord] = []
     seen: set[tuple[object, ...]] = set()
@@ -49,11 +51,15 @@ def filter_low_quality(
     for record in records:
         text = record.text.strip()
         # A short, readable PDF page still carries its own source evidence.
-        min_chars = 1 if (
-            record.metadata.get("chunk_type") == "prose"
-            and record.metadata.get("source_type") == "pdf"
-            and record.metadata.get("page") in native_pdf_pages
-        ) else _min_chars(record)
+        min_chars = (
+            1
+            if (
+                record.metadata.get("chunk_type") == "prose"
+                and record.metadata.get("source_type") == "pdf"
+                and record.metadata.get("page") in native_pdf_pages
+            )
+            else _min_chars(record)
+        )
         if len(text) < min_chars:
             dropped_tiny += 1
             continue

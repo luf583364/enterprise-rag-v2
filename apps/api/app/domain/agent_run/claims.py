@@ -236,7 +236,9 @@ class VerifiedClaimV2(ContractModel):
         return self
 
 
-UnsupportedSummary = Annotated[str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)]
+UnsupportedSummary = Annotated[
+    str, StringConstraints(strict=True, strip_whitespace=True, min_length=1)
+]
 
 
 class ClaimRejectionV2(ContractModel):
@@ -248,11 +250,11 @@ class ClaimRejectionV2(ContractModel):
     evidence_ids: tuple[ContractId, ...] = Field(default_factory=tuple, max_length=256)
     unsupported_summary: UnsupportedSummary | None = None
 
-    @model_serializer(mode='wrap')
+    @model_serializer(mode="wrap")
     def _omit_absent_summary(self, handler):
         value = handler(self)
         if self.unsupported_summary is None:
-            value.pop('unsupported_summary', None)
+            value.pop("unsupported_summary", None)
         return value
 
     @model_validator(mode="after")

@@ -68,7 +68,9 @@ from app.application.query_routing.query_envelope_service import (
     QueryEnvelopeNetworkContextRequired,
 )
 from app.application.access.effective_capability_service import AuthorizationContext
-from app.application.access.conversation_knowledge_access import current_conversation_knowledge_access
+from app.application.access.conversation_knowledge_access import (
+    current_conversation_knowledge_access,
+)
 from app.application.access.network_policy_service import NetworkPolicyError
 from app.application.model_access.model_access_service import ModelAccessError
 from app.infrastructure.model_access_secrets import ModelAccessSecretUnavailable
@@ -156,25 +158,50 @@ async def chat(
     principal: IdentityPrincipal | None = Depends(resolve_chat_memory_principal),
     http_request: Request = None,
 ) -> ChatResponse:
-    if (settings.flags.bounded_chat_agent_v1 and request.stream
-            and not (settings.flags.attachment_shipment_continuation_v1 and request.clarification_resume)
-            and request.skill_selection is None and request.instruction_skill_selection is None):
+    if (
+        settings.flags.bounded_chat_agent_v1
+        and request.stream
+        and not (
+            settings.flags.attachment_shipment_continuation_v1 and request.clarification_resume
+        )
+        and request.skill_selection is None
+        and request.instruction_skill_selection is None
+    ):
         _validate_network_preferences(request, settings)
         from app.application.orchestration.bounded_agent_online import submit
         from app.api.bounded_agent import knowledge_scope
-        return await submit(request, principal, container, settings, get_identity_service(settings),
-            partial(_chat, request=request, role=role, container=container, settings=settings,
-                    principal=principal, http_request=http_request),knowledge=lambda actor:knowledge_scope(settings,actor),
-            **stream_authorization_audit(http_request, container, principal.user_id if principal else None))
+
+        return await submit(
+            request,
+            principal,
+            container,
+            settings,
+            get_identity_service(settings),
+            partial(
+                _chat,
+                request=request,
+                role=role,
+                container=container,
+                settings=settings,
+                principal=principal,
+                http_request=http_request,
+            ),
+            knowledge=lambda actor: knowledge_scope(settings, actor),
+            **stream_authorization_audit(
+                http_request, container, principal.user_id if principal else None
+            ),
+        )
     return await _chat(request, role, container, settings, principal, http_request)
 
 
 def _restore_knowledge_envelope(current, original):
     # The resume endpoint checks the current session revision. The original
     # context packet and its grant still bind the pre-interruption revision.
-    conversation = current.conversation_context.model_copy(update={
-        "message_store_revision": original.conversation_context.message_store_revision,
-    })
+    conversation = current.conversation_context.model_copy(
+        update={
+            "message_store_revision": original.conversation_context.message_store_revision,
+        }
+    )
     if current.model_copy(update={"conversation_context": conversation}) != original:
         raise HTTPException(409, detail={"code": "agent_knowledge_resume_context_changed"})
     return original
@@ -198,21 +225,27 @@ def _validate_network_preferences(request: ChatRequest, settings: Settings) -> N
 async def _chat(request, role, container, settings, principal, http_request):
     started_at = time.monotonic()
 
-    def audit_authorization_denial(request_id: str, *, query_id: str, reason: str, row_count: int = 0):
+    def audit_authorization_denial(
+        request_id: str, *, query_id: str, reason: str, row_count: int = 0
+    ):
         sink = container.observability_sink
         require_audit_sink(sink)
-        sink.record_audit(AuditRecord(
-            request_id=request_id,
-            actor_id=principal.user_id if principal is not None else None,
-            release_id=container.release_id,
-            db_slot="knowledge_base" if query_id.startswith("conversation-knowledge-") else "authorization",
-            query_id=query_id,
-            query_type=query_id.replace("-", "_"),
-            outcome="denied",
-            reason=reason,
-            row_count=row_count,
-            latency_ms=int((time.monotonic() - started_at) * 1000),
-        ))
+        sink.record_audit(
+            AuditRecord(
+                request_id=request_id,
+                actor_id=principal.user_id if principal is not None else None,
+                release_id=container.release_id,
+                db_slot="knowledge_base"
+                if query_id.startswith("conversation-knowledge-")
+                else "authorization",
+                query_id=query_id,
+                query_type=query_id.replace("-", "_"),
+                outcome="denied",
+                reason=reason,
+                row_count=row_count,
+                latency_ms=int((time.monotonic() - started_at) * 1000),
+            )
+        )
 
     _validate_network_preferences(request, settings)
     query_envelope_enabled = _query_envelope_enabled(settings)
@@ -264,20 +297,35 @@ async def _chat(request, role, container, settings, principal, http_request):
             run = active[0].read(active[1])
             if run.get("resume"):
                 if run.get("knowledge_material") is not None:
-                    from app.application.orchestration.knowledge_agent_exchange import KnowledgeAgentExchange
+                    from app.application.orchestration.knowledge_agent_exchange import (
+                        KnowledgeAgentExchange,
+                    )
 
-                    resumed_knowledge_material = KnowledgeAgentExchange(snapshot=run["knowledge_material"])
-                    resumed_knowledge_envelope = resumed_knowledge_material.read_planning().multi_goal_handoff.envelope
+                    resumed_knowledge_material = KnowledgeAgentExchange(
+                        snapshot=run["knowledge_material"]
+                    )
+                    resumed_knowledge_envelope = (
+                        resumed_knowledge_material.read_planning().multi_goal_handoff.envelope
+                    )
                 if settings.flags.bounded_goal_selection_v1 and run.get("knowledge_parent"):
-                    from app.application.execution.bounded_knowledge_capability import read_knowledge_parent
+                    from app.application.execution.bounded_knowledge_capability import (
+                        read_knowledge_parent,
+                    )
 
                     handoff, _ = read_knowledge_parent(run["knowledge_parent"])
-                    if resumed_knowledge_envelope is not None and resumed_knowledge_envelope != handoff.envelope:
-                        raise HTTPException(409, detail={"code": "agent_knowledge_resume_context_changed"})
+                    if (
+                        resumed_knowledge_envelope is not None
+                        and resumed_knowledge_envelope != handoff.envelope
+                    ):
+                        raise HTTPException(
+                            409, detail={"code": "agent_knowledge_resume_context_changed"}
+                        )
                     resumed_knowledge_envelope = handoff.envelope
         # Evidence stays bound to its originating query; run_id/attempt identify the retry.
         # Current actor, session, network and runtime are still rebuilt and compared below.
-        original_context = resumed_knowledge_envelope.request_context if resumed_knowledge_envelope else None
+        original_context = (
+            resumed_knowledge_envelope.request_context if resumed_knowledge_envelope else None
+        )
         request_id_override = original_context.request_id if original_context else str(uuid.uuid4())
         root_span_id = original_context.root_span_id if original_context else new_span_id()
         try:
@@ -514,9 +562,13 @@ async def _chat(request, role, container, settings, principal, http_request):
                 )
                 if recording_required:
                     replay_log = QueryLogStream(
-                        container.observability_sink, request=request, principal=principal,
-                        release_id=container.release_id, request_id=request_id_override,
-                        required=True, reused_request_id=cached.request_id,
+                        container.observability_sink,
+                        request=request,
+                        principal=principal,
+                        release_id=container.release_id,
+                        request_id=request_id_override,
+                        required=True,
+                        reused_request_id=cached.request_id,
                     )
                     replay_events = replay_log.wrap_stream(replay_events, progress_text="")
                 if _should_stream_response(request.stream, settings):
@@ -524,30 +576,44 @@ async def _chat(request, role, container, settings, principal, http_request):
                 return await _buffer_chat_response(replay_events)
         prepared = memory.prepare(request) if memory is not None else None
         if (
-            prepared is not None and query_envelope is not None
+            prepared is not None
+            and query_envelope is not None
             and settings.flags.chat_attachment_full_text_analysis_v1
         ):
             restored_refs = inherited_attachment_refs(prepared)
             if restored_refs:
                 request = request.model_copy(update={"attachment_refs": list(restored_refs)})
-                prepared = replace(prepared, request=prepared.request.model_copy(
-                    update={"attachment_refs": list(restored_refs)}
-                ), inherited_attachment_refs=restored_refs)
-                query_envelope = query_envelope.model_copy(update={
-                    "requested_resources": query_envelope.requested_resources.model_copy(update={
-                        "selection_mode": "scoped", "attachment_refs": restored_refs,
-                    }),
-                })
+                prepared = replace(
+                    prepared,
+                    request=prepared.request.model_copy(
+                        update={"attachment_refs": list(restored_refs)}
+                    ),
+                    inherited_attachment_refs=restored_refs,
+                )
+                query_envelope = query_envelope.model_copy(
+                    update={
+                        "requested_resources": query_envelope.requested_resources.model_copy(
+                            update={
+                                "selection_mode": "scoped",
+                                "attachment_refs": restored_refs,
+                            }
+                        ),
+                    }
+                )
                 attachment_full_text_requested = True
                 attachment_delivery_access = AttachmentDeliveryAccess(
-                    envelope=query_envelope, principal=principal,
-                    identity=get_identity_service(settings), sessions=owned_sessions,
+                    envelope=query_envelope,
+                    principal=principal,
+                    identity=get_identity_service(settings),
+                    sessions=owned_sessions,
                     attachments=container.chat_attachment_store,
                     sink=container.observability_sink,
                 )
         if resumed_knowledge_envelope is not None:
             try:
-                query_envelope = _restore_knowledge_envelope(query_envelope, resumed_knowledge_envelope)
+                query_envelope = _restore_knowledge_envelope(
+                    query_envelope, resumed_knowledge_envelope
+                )
                 if resumed_knowledge_material is not None:
                     # Validate before history selection, which may itself invoke a model.
                     resumed_knowledge_material.restore(query_envelope, request)
@@ -592,7 +658,11 @@ async def _chat(request, role, container, settings, principal, http_request):
         ) from exc
 
     presentation_reuse = None
-    if settings.flags.presentation_delivery_reuse_v1 and prepared is not None and principal is not None:
+    if (
+        settings.flags.presentation_delivery_reuse_v1
+        and prepared is not None
+        and principal is not None
+    ):
         presentation_access = current_conversation_knowledge_access(
             principal,
             identities=get_identity_service(settings),
@@ -602,16 +672,15 @@ async def _chat(request, role, container, settings, principal, http_request):
 
         def revalidate_presentation_source(source):
             if not revalidate_presentation_access_binding(
-                (source.message.structured_result or {}).get(
-                    "presentation_access_binding"
-                ),
+                (source.message.structured_result or {}).get("presentation_access_binding"),
                 query_envelope,
                 session_id=request.session_id,
                 actor_id=principal.user_id,
             ):
                 return False
             knowledge_citations = tuple(
-                item for item in source.view.citations
+                item
+                for item in source.view.citations
                 if item.source_type in {"chunk", "table_fact"}
             )
             if any(item.file_id is None for item in knowledge_citations):
@@ -650,7 +719,8 @@ async def _chat(request, role, container, settings, principal, http_request):
         except Exception:
             memory._fail(prepared, error_code="audit_persistence_unavailable")
             raise HTTPException(
-                503, detail={"code": "audit_persistence_unavailable"},
+                503,
+                detail={"code": "audit_persistence_unavailable"},
                 headers={"X-Request-ID": request_id_override},
             ) from None
 
@@ -668,10 +738,16 @@ async def _chat(request, role, container, settings, principal, http_request):
                 owned_sessions,
             )
             if resumed_knowledge_material is not None:
-                from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
+                from app.domain.knowledge_base.evidence_lineage import (
+                    KnowledgeBaseEvidenceLineageV1,
+                )
 
-                model_sources.bind_agent_knowledge(tuple(KnowledgeBaseEvidenceLineageV1.model_validate(item["source_revision"])
-                    for item in resumed_knowledge_material.snapshot["material"]["evidence"]))
+                model_sources.bind_agent_knowledge(
+                    tuple(
+                        KnowledgeBaseEvidenceLineageV1.model_validate(item["source_revision"])
+                        for item in resumed_knowledge_material.snapshot["material"]["evidence"]
+                    )
+                )
             effective_request = effective_request.model_copy(
                 update={"history": model_sources.safe_history}
             )
@@ -765,6 +841,7 @@ async def _chat(request, role, container, settings, principal, http_request):
 
     def pin_detail_receipts(pins):
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
         active = CURRENT_RUN.get()
         if active:
             store, run_id = active
@@ -775,7 +852,8 @@ async def _chat(request, role, container, settings, principal, http_request):
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
 
         access = current_conversation_knowledge_access(
-            principal, identities=get_identity_service(settings) if principal is not None else None,
+            principal,
+            identities=get_identity_service(settings) if principal is not None else None,
             registry_provider=getattr(container, "scope_registry_provider", None),
             documents=getattr(container, "knowledge_base_change_store", None),
         )
@@ -784,7 +862,8 @@ async def _chat(request, role, container, settings, principal, http_request):
         if not allowed:
             try:
                 audit_authorization_denial(
-                    request_id, query_id="conversation-knowledge-delivery",
+                    request_id,
+                    query_id="conversation-knowledge-delivery",
                     reason="conversation_knowledge_source_denied",
                 )
             except Exception as exc:
@@ -792,18 +871,28 @@ async def _chat(request, role, container, settings, principal, http_request):
         active = CURRENT_RUN.get()
         if active is not None:
             store, run_id = active
+
             def retain_sources(state):
                 previous = set(state.get("recalled_knowledge_documents", ()))
-                state["recalled_knowledge_documents"] = sorted(previous | (sources if allowed else set()))
+                state["recalled_knowledge_documents"] = sorted(
+                    previous | (sources if allowed else set())
+                )
+
             store.change(run_id, retain_sources)
         return allowed
 
     analysis_turn = None
-    if (prepared is not None and prepared.mode == "primary" and query_envelope is not None
-            and settings.flags.supervisor_analysis_clarification_v1):
+    if (
+        prepared is not None
+        and prepared.mode == "primary"
+        and query_envelope is not None
+        and settings.flags.supervisor_analysis_clarification_v1
+    ):
         from app.application.conversation.server_memory_service import AnalysisTurn
 
-        analysis_turn = AnalysisTurn.prepare(prepared, query_envelope, settings.pending_route_ttl_seconds)
+        analysis_turn = AnalysisTurn.prepare(
+            prepared, query_envelope, settings.pending_route_ttl_seconds
+        )
     create_events = partial(
         run_chat_stream,
         analysis_turn=analysis_turn,
@@ -820,7 +909,9 @@ async def _chat(request, role, container, settings, principal, http_request):
         observability_sink=query_log,
         role=role,
         recall_source_authorizer=(
-            authorize_recall_sources if settings.flags.resource_authorization_runtime_mode == "enforce" else None
+            authorize_recall_sources
+            if settings.flags.resource_authorization_runtime_mode == "enforce"
+            else None
         ),
         generator=container.generator,
         question_decomposer=getattr(container, "question_decomposer", None),
@@ -853,11 +944,20 @@ async def _chat(request, role, container, settings, principal, http_request):
         request_id_override=request_id_override,
         root_span_id=root_span_id,
         route_plan_service=getattr(container, "route_plan_service", None),
-        **({"material_lookup_runtime": getattr(container, "material_lookup_runtime", None)}
-           if (getattr(settings.flags, "material_lookup_v1", False)
-               and not request.resource_ids and not request.kb_id and not request.collection_name
-               and not request.attachment_refs and not request.skill_selection
-               and not request.instruction_skill_selection and not request.clarification_resume) else {}),
+        **(
+            {"material_lookup_runtime": getattr(container, "material_lookup_runtime", None)}
+            if (
+                getattr(settings.flags, "material_lookup_v1", False)
+                and not request.resource_ids
+                and not request.kb_id
+                and not request.collection_name
+                and not request.attachment_refs
+                and not request.skill_selection
+                and not request.instruction_skill_selection
+                and not request.clarification_resume
+            )
+            else {}
+        ),
         legacy_execution_intent_adapter=getattr(
             container,
             "legacy_execution_intent_adapter",
@@ -916,7 +1016,9 @@ async def _chat(request, role, container, settings, principal, http_request):
         ),
         goal_knowledge_strategy=getattr(container, "goal_knowledge_strategy", None),
         goal_knowledge_verifier=getattr(container, "goal_knowledge_verifier", None),
-        goal_section_access_revalidator=getattr(getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None),
+        goal_section_access_revalidator=getattr(
+            getattr(container, "retrieval_service", None), "revalidate_snapshot_access", None
+        ),
         goal_analysis_budget=getattr(container, "goal_analysis_budget", None),
         goal_fact_partial_delivery_enabled=settings.flags.goal_fact_partial_delivery_v1,
         document_rag_primary_runtime=getattr(
@@ -959,41 +1061,70 @@ async def _chat(request, role, container, settings, principal, http_request):
 
     if settings.flags.bounded_chat_agent_v1:
         from app.application.orchestration.bounded_agent_online import CURRENT_RUN
+
         active_run = CURRENT_RUN.get()
         if active_run is not None:
             from app.api.bounded_agent import build_agent, resolved_monthly_export_query
             from app.domain.context.query_plan import EXPLICIT_CONDITION_EDIT
             from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE
             from app.domain.query_routing.intent_taxonomy import requests_requirement_explanation
+
             legacy_events = create_events
 
             async def create_events(candidate_request, **extras):
                 plan = extras.get("query_plan_override")
-                monthly_export = resolved_monthly_export_query(candidate_request, plan) if query_envelope is not None else None
-                if (plan is not None and (plan.action in {"clarify", "memory_read"}
+                monthly_export = (
+                    resolved_monthly_export_query(candidate_request, plan)
+                    if query_envelope is not None
+                    else None
+                )
+                if (
+                    plan is not None
+                    and (
+                        plan.action in {"clarify", "memory_read"}
                         or plan.rule_hit == ORDER_GRADE_REFERENCE
-                        or (plan.rule_hit == EXPLICIT_CONDITION_EDIT and monthly_export is None))
-                        or requests_requirement_explanation(candidate_request.message)):
+                        or (plan.rule_hit == EXPLICIT_CONDITION_EDIT and monthly_export is None)
+                    )
+                    or requests_requirement_explanation(candidate_request.message)
+                ):
                     async with aclosing(legacy_events(candidate_request, **extras)) as direct:
                         async for event in direct:
-                            if (isinstance(event, TaskProgressEvent)
-                                    and request_id_override is not None
-                                    and event.progress.agent_run_id == request_id_override):
+                            if (
+                                isinstance(event, TaskProgressEvent)
+                                and request_id_override is not None
+                                and event.progress.agent_run_id == request_id_override
+                            ):
                                 # The Goal executor uses the request ID; chat history stores the owning run ID.
-                                event = TaskProgressEvent(progress=event.progress.model_copy(
-                                    update={"agent_run_id": active_run[1]}))
+                                event = TaskProgressEvent(
+                                    progress=event.progress.model_copy(
+                                        update={"agent_run_id": active_run[1]}
+                                    )
+                                )
                             yield event
                     return
-                agent = build_agent(active_run, effective_request, principal, container, settings, model_sources)
+                agent = build_agent(
+                    active_run, effective_request, principal, container, settings, model_sources
+                )
                 try:
-                    async for event in agent.stream(candidate_request, runtime=model_runtime, sources=model_sources,
-                            query_envelope=query_envelope,
-                            resolved_monthly_export=monthly_export,
-                            legacy=legacy_events, request_id_override=request_id_override,
-                            verified_view_consumer=consume_delivery_view if delivery_view is not None else None, **extras):
+                    async for event in agent.stream(
+                        candidate_request,
+                        runtime=model_runtime,
+                        sources=model_sources,
+                        query_envelope=query_envelope,
+                        resolved_monthly_export=monthly_export,
+                        legacy=legacy_events,
+                        request_id_override=request_id_override,
+                        verified_view_consumer=consume_delivery_view
+                        if delivery_view is not None
+                        else None,
+                        **extras,
+                    ):
                         yield event
                 finally:
-                    if settings.flags.bounded_goal_selection_v1 and container.goal_orchestration_runtime is not None:
+                    if (
+                        settings.flags.bounded_goal_selection_v1
+                        and container.goal_orchestration_runtime is not None
+                    ):
                         container.goal_orchestration_runtime.release(request_id_override)
 
     prepare_subject_reply = getattr(
@@ -1043,29 +1174,42 @@ async def _chat(request, role, container, settings, principal, http_request):
         and settings.flags.verified_section_sse_v1
         and request.verified_section_stream_version is not None
     ):
-        events = revalidate_verified_sections(events, access=attachment_delivery_access, request_id=request_id_override)
+        events = revalidate_verified_sections(
+            events, access=attachment_delivery_access, request_id=request_id_override
+        )
     if delivery_view is not None and (
         settings.flags.delivery_view_sse_v1 or attachment_full_text_requested
     ):
         events = delivery_view.wrap_stream(events)
     if principal is not None and settings.flags.resource_authorization_runtime_mode == "enforce":
+
         async def audit_route_denial(stream):
             observed_request_id = request_id_override
             async with aclosing(stream):
                 async for event in stream:
                     if isinstance(event, StartEvent):
                         observed_request_id = event.request_id
-                    if (observed_request_id and isinstance(event, RouteEvent) and event.terminal_stage == "authorization"
-                            and event.flags.get("route_plan_disposition") == "reject"):
+                    if (
+                        observed_request_id
+                        and isinstance(event, RouteEvent)
+                        and event.terminal_stage == "authorization"
+                        and event.flags.get("route_plan_disposition") == "reject"
+                    ):
                         try:
                             audit_authorization_denial(
-                                observed_request_id, query_id="chat-route-authorization",
+                                observed_request_id,
+                                query_id="chat-route-authorization",
                                 reason=",".join(event.flags.get("reason_codes") or [event.reason]),
                             )
                         except Exception:
-                            yield ErrorEvent(code="audit_persistence_unavailable", message="授权审计不可用，本次请求已停止。")
-                            yield DoneEvent(request_id=observed_request_id,
-                                            latency_ms=int((time.monotonic() - started_at) * 1000))
+                            yield ErrorEvent(
+                                code="audit_persistence_unavailable",
+                                message="授权审计不可用，本次请求已停止。",
+                            )
+                            yield DoneEvent(
+                                request_id=observed_request_id,
+                                latency_ms=int((time.monotonic() - started_at) * 1000),
+                            )
                             return
                     yield event
 
@@ -1237,11 +1381,14 @@ def _owned_session_service(
     access = None
     if settings.flags.resource_authorization_runtime_mode == "enforce":
         access = current_conversation_knowledge_access(
-            principal, identities=get_identity_service(settings),
+            principal,
+            identities=get_identity_service(settings),
             registry_provider=getattr(container, "scope_registry_provider", None),
             documents=getattr(container, "knowledge_base_change_store", None),
         )
-    return SessionMessageService(store, owned_mode=True, actor_id=principal.user_id, knowledge_access=access)
+    return SessionMessageService(
+        store, owned_mode=True, actor_id=principal.user_id, knowledge_access=access
+    )
 
 
 def _query_envelope_enabled(settings: Settings) -> bool:

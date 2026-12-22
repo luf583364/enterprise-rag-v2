@@ -104,49 +104,76 @@ def _with_document_subjects(candidate, query: str, names: tuple[str, ...]):
     )
 
 
-@pytest.mark.parametrize(("reference", "names", "expected"), [
-    ("按《指南2021》查定义", ("指南2021.pdf",), "按 查定义"),
-    ("文件名以20220105结尾的《行业周报》，日期", ("行业周报：样本20220105.pdf",), " ，日期"),
-    ("比较行业周报《甲》和《乙》的变化", ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf"), "比较 的变化"),
-])
+@pytest.mark.parametrize(
+    ("reference", "names", "expected"),
+    [
+        ("按《指南2021》查定义", ("指南2021.pdf",), "按 查定义"),
+        ("文件名以20220105结尾的《行业周报》，日期", ("行业周报：样本20220105.pdf",), " ，日期"),
+        (
+            "比较行业周报《甲》和《乙》的变化",
+            ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf"),
+            "比较 的变化",
+        ),
+    ],
+)
 def test_only_mask_verified_title_metadata(reference, names, expected):
     query = reference + "，截至2023年是否有效？\n" + reference
-    assert mask_bound_document_titles(query, names) == expected + "，截至2023年是否有效？\n" + expected
+    assert (
+        mask_bound_document_titles(query, names) == expected + "，截至2023年是否有效？\n" + expected
+    )
     assert mask_bound_document_titles(query, ("错误.docx", *names[1:])) == query
     if len(names) > 1:
         assert mask_bound_document_titles(query, names[::-1]) == query
 
 
-@pytest.mark.parametrize(("query", "labels", "names"), [
-    ("根据《公开手册》查阅。", ("公开手册",), ("公开手册.docx", "公开手册.pdf")),
-    ("根据《公开手册》查阅。", ("公开手册",), ("公开手册旧版.pdf",)),
-    ("根据《公开手册》查阅。", ("手册",), ("手册.pdf",)),
-    ("不要按《公开手册》查阅。", ("公开手册",), ("公开手册.pdf",)),
-    ("按《旧版.pdf》查阅。", ("旧版.pdf",), ("旧版.pdf.docx",)),
-    ("文件名以20220105结尾的《行业周报》", ("行业周报",), ("行业周报：样本20220104.pdf",)),
-    ("比较行业周报《甲》和《乙》", ("甲", "乙"), ("行业周报：甲20220105.pdf", "其他周报：乙20220112.pdf")),
-    ("比较行业周报《甲》和《乙》", ("甲", "乙"),
-     ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf", "行业周报：乙20220119.pdf")),
-])
+@pytest.mark.parametrize(
+    ("query", "labels", "names"),
+    [
+        ("根据《公开手册》查阅。", ("公开手册",), ("公开手册.docx", "公开手册.pdf")),
+        ("根据《公开手册》查阅。", ("公开手册",), ("公开手册旧版.pdf",)),
+        ("根据《公开手册》查阅。", ("手册",), ("手册.pdf",)),
+        ("不要按《公开手册》查阅。", ("公开手册",), ("公开手册.pdf",)),
+        ("按《旧版.pdf》查阅。", ("旧版.pdf",), ("旧版.pdf.docx",)),
+        ("文件名以20220105结尾的《行业周报》", ("行业周报",), ("行业周报：样本20220104.pdf",)),
+        (
+            "比较行业周报《甲》和《乙》",
+            ("甲", "乙"),
+            ("行业周报：甲20220105.pdf", "其他周报：乙20220112.pdf"),
+        ),
+        (
+            "比较行业周报《甲》和《乙》",
+            ("甲", "乙"),
+            ("行业周报：甲20220105.pdf", "行业周报：乙20220112.pdf", "行业周报：乙20220119.pdf"),
+        ),
+    ],
+)
 def test_alias_cannot_select_by_substring_negation_or_guessed_version(query, labels, names):
     candidate, _, _ = _query_context(((query, "knowledge.question_answer"),))
     candidate = _with_document_subjects(candidate, query, labels)
-    goal = candidate.goal_candidates[0].model_copy(update={"document_answer_purpose": "document_content"})
-    result, = resolve_goal_document_subjects(
-        candidate.model_copy(update={"goal_candidates": (goal,)}), query,
+    goal = candidate.goal_candidates[0].model_copy(
+        update={"document_answer_purpose": "document_content"}
+    )
+    (result,) = resolve_goal_document_subjects(
+        candidate.model_copy(update={"goal_candidates": (goal,)}),
+        query,
         tuple(_identity("kb-a", f"d-{i}", name) for i, name in enumerate(names)),
-        document_available=lambda *_: True, allow_title_aliases=True,
+        document_available=lambda *_: True,
+        allow_title_aliases=True,
     )
     assert not result.subject_bindings and result.missing_requirements == ("document_identity",)
 
 
-@pytest.mark.parametrize("condition", ["exact", "off", "duplicate", "unavailable", "partial", "unreviewed", "collision"])
+@pytest.mark.parametrize(
+    "condition", ["exact", "off", "duplicate", "unavailable", "partial", "unreviewed", "collision"]
+)
 def test_only_one_active_reviewed_title_resolves(condition):
     query = "年度研究报告中，市场有哪些变化？"
     candidate, _, _ = _query_context(((query, "knowledge.question_answer"),))
     label = "年度研究报告" if condition != "partial" else "研究报告"
     candidate = _with_document_subjects(candidate, query, (label,))
-    goal = candidate.goal_candidates[0].model_copy(update={"document_answer_purpose": "document_content"})
+    goal = candidate.goal_candidates[0].model_copy(
+        update={"document_answer_purpose": "document_content"}
+    )
     identity = _identity("kb-a", "doc-a", "001年度研究报告.docx")
     if condition != "unreviewed":
         identity = identity.model_copy(update={"reviewed_title": "年度研究报告"})
@@ -155,9 +182,12 @@ def test_only_one_active_reviewed_title_resolves(condition):
         identities.append(identity.model_copy(update={"document_id": "doc-b"}))
     if condition == "collision":
         identities.append(_identity("kb-b", "doc-b", "年度研究报告.pdf"))
-    result, = resolve_goal_document_subjects(
-        candidate.model_copy(update={"goal_candidates": (goal,)}), query, tuple(identities),
-        document_available=lambda *_: condition != "unavailable", allow_title_aliases=condition != "off",
+    (result,) = resolve_goal_document_subjects(
+        candidate.model_copy(update={"goal_candidates": (goal,)}),
+        query,
+        tuple(identities),
+        document_available=lambda *_: condition != "unavailable",
+        allow_title_aliases=condition != "off",
     )
     assert bool(result.subject_bindings) == (condition == "exact")
 
@@ -349,30 +379,50 @@ def test_projection_uses_one_grant_scoped_active_release_read() -> None:
 
 @pytest.mark.parametrize("change", [{}, {"revision_id": "other"}, {"content_hash": "e" * 64}])
 def test_alias_capture_uses_only_the_reviewed_revision(change):
-    from app.domain.knowledge_base.business_date_review import ReleaseDocumentReviewV4, ReviewedDocumentTitleV1
+    from app.domain.knowledge_base.business_date_review import (
+        ReleaseDocumentReviewV4,
+        ReviewedDocumentTitleV1,
+    )
 
     record = _record_with_documents("kb-a", (("doc-a", "编号-年度报告.pdf", True),))
     item = record.content_version.manifest[0]
     entry = ReviewedDocumentTitleV1(
-        document_id=item.document_id, revision_id=item.revision_id, content_hash=item.content_hash,
-        alias="年度报告", reviewed_at=NOW, reviewed_by="admin",
+        document_id=item.document_id,
+        revision_id=item.revision_id,
+        content_hash=item.content_hash,
+        alias="年度报告",
+        reviewed_at=NOW,
+        reviewed_by="admin",
     ).model_copy(update=change)
     grant = _grant(("kb-a",))
 
     def reviewed(kb, release, release_hash, content, content_hash):
-        assert (kb, release, content_hash) == ("kb-a", record.release.release_id, record.content_version.manifest_hash)
+        assert (kb, release, content_hash) == (
+            "kb-a",
+            record.release.release_id,
+            record.content_version.manifest_hash,
+        )
         return ReleaseDocumentReviewV4(
-            kb_id=kb, release_id=release, release_manifest_hash=release_hash, content_version_id=content,
-            content_manifest_hash=content_hash, title_entries=(entry,),
+            kb_id=kb,
+            release_id=release,
+            release_manifest_hash=release_hash,
+            content_version_id=content,
+            content_manifest_hash=content_hash,
+            title_entries=(entry,),
         )
 
     capture = AuthorizedKnowledgeBaseSnapshotService(
-        FakeSnapshotSource((record,)), clock=lambda: NOW, review_reader=reviewed,
+        FakeSnapshotSource((record,)),
+        clock=lambda: NOW,
+        review_reader=reviewed,
     ).capture(
-        request_id=grant.request_id, trace_id=grant.trace_id, grant=grant,
-        retrieval_target_ids=("kb-a",), include_document_identities=True,
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        grant=grant,
+        retrieval_target_ids=("kb-a",),
+        include_document_identities=True,
     )
-    identity, = capture.document_identities
+    (identity,) = capture.document_identities
     assert identity.reviewed_title == (None if change else "年度报告")
     assert ("reviewed_title" in identity.model_dump(mode="json")) == (not change)
 

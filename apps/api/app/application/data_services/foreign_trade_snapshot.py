@@ -1,4 +1,5 @@
 """Bounded, read-only delivery of an offline observation artifact."""
+
 import hashlib
 import json
 from pathlib import Path

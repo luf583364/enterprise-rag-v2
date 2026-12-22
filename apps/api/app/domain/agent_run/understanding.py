@@ -81,8 +81,9 @@ def requested_export_formats(query: str) -> tuple[str, ...]:
     return tuple(formats)
 
 
-def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference: DeliveryPreference,
-                                query: str) -> DeliveryPreference:
+def resolved_candidate_delivery(
+    candidate: UnderstandingCandidateV2, preference: DeliveryPreference, query: str
+) -> DeliveryPreference:
     """Bind candidate delivery to verified request text; this grants no execution capability."""
     if file_generation_forbidden(query):
         preference = preference.model_copy(update={"export_formats": ()})
@@ -92,11 +93,18 @@ def resolved_candidate_delivery(candidate: UnderstandingCandidateV2, preference:
     if not set(formats).issubset({*requested_export_formats(query), *preference.export_formats}):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     report = any(g.goal_type == "delivery.report_request" for g in candidate.goal_candidates)
-    mode = "report" if report else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    mode = (
+        "report"
+        if report
+        else (candidate.desired_output if preference.mode == "answer" else preference.mode)
+    )
     if mode == "report" and not report:
         mode = "analysis" if candidate.desired_output == "analysis" else "answer"
-    return DeliveryPreference(mode=mode, stream=preference.stream,
-                              export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))))
+    return DeliveryPreference(
+        mode=mode,
+        stream=preference.stream,
+        export_formats=tuple(dict.fromkeys((*preference.export_formats, *formats))),
+    )
 
 
 class SlotCandidate(BaseModel):
@@ -127,7 +135,10 @@ class GoalUnderstandingCandidate(BaseModel):
 
     @model_validator(mode="after")
     def _order_intent_scope(self):
-        if self.order_intent is not None and self.goal_type != "knowledge.attachment_full_text_analysis":
+        if (
+            self.order_intent is not None
+            and self.goal_type != "knowledge.attachment_full_text_analysis"
+        ):
             raise ValueError("ATTACHMENT_ORDER_INTENT_SCOPE")
         return self
 
@@ -188,8 +199,12 @@ class SharedConstraintCandidateV1(BaseModel):
 class GoalUnderstandingCandidateV2(GoalUnderstandingCandidate):
     analysis_followup: AnalysisFollowup | None = Field(default=None, exclude_if=lambda v: v is None)
     analysis_answer: AnalysisAnswerV1 | None = Field(default=None, exclude_if=lambda v: v is None)
-    metric_alternatives: tuple[str, ...] = Field(default=(), max_length=16, exclude_if=lambda v: not v)
-    recent_business_review: Literal[True] | None = Field(default=None, exclude_if=lambda v: v is None)
+    metric_alternatives: tuple[str, ...] = Field(
+        default=(), max_length=16, exclude_if=lambda v: not v
+    )
+    recent_business_review: Literal[True] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     overview_points: OverviewPoints = ()
     document_answer_purpose: DocumentAnswerPurpose | None = None
     requirement_span: RequirementSpanV1
@@ -432,7 +447,10 @@ class SemanticUnderstanding:
             if not callable(method):
                 raise ValueError("reply provider unavailable")
             decision = method(
-                query, goal_types=goal_types, missing=missing, target_ordinal=target_ordinal,
+                query,
+                goal_types=goal_types,
+                missing=missing,
+                target_ordinal=target_ordinal,
                 **({"choice_labels": choice_labels} if choice_labels else {}),
             )
             if not isinstance(decision, PendingReplyDecisionV1):
@@ -459,7 +477,11 @@ class SemanticUnderstanding:
             return UnderstandingCandidate.empty()
         try:
             # The resolved user text already includes the active conditions. Older edits are provenance.
-            memory = [] if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT else packet.selected_turns
+            memory = (
+                []
+                if packet.query_plan.rule_hit == EXPLICIT_CONDITION_EDIT
+                else packet.selected_turns
+            )
             options = {}
             if semantic_goals is not None:
                 options["semantic_goals"] = semantic_goals
@@ -469,7 +491,9 @@ class SemanticUnderstanding:
                     options["knowledge_context"] = True
             if attachment_context:
                 options["attachment_context"] = True
-                if order_review and callable(getattr(self._understander, "review_order_scope", None)):
+                if order_review and callable(
+                    getattr(self._understander, "review_order_scope", None)
+                ):
                     options["order_review"] = order_review
             raw = self._understander.generate(packet.effective_query, memory, **options)
         except EgressPolicyDenied:
@@ -685,9 +709,15 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
         target = normalized["goal_candidates"][index]
         target["requirement_span"]["text_sha256"] = verified_hash(goal.requirement_span)
         question = effective_query[goal.requirement_span.start : goal.requirement_span.end]
-        if (goal.goal_type == "knowledge.question_answer" and goal.output_intent in {"answer", "summary"}
-                and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))):
-            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or ("主体定位", "主要内容")
+        if (
+            goal.goal_type == "knowledge.question_answer"
+            and goal.output_intent in {"answer", "summary"}
+            and is_subject_overview(question, tuple(s.label for s in goal.subject_mentions))
+        ):
+            target["overview_points"] = tuple(dict.fromkeys(goal.overview_points)) or (
+                "主体定位",
+                "主要内容",
+            )
         else:
             target.pop("overview_points", None)
         for field, values in (
@@ -708,7 +738,10 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
                             "text_sha256": verified_hash(span)
                         }
         if goal.goal_type == "knowledge.question_answer" and goal.output_intent in {
-            "answer", "list", "summary", "comparison",
+            "answer",
+            "list",
+            "summary",
+            "comparison",
         }:
             from app.domain.query_routing.intent_taxonomy import (
                 document_field_lookup,
@@ -725,23 +758,35 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
                 titles = list(QUOTED_DOCUMENT_TITLE.finditer(question))
                 single_lookup = (
                     goal.output_intent in {"comparison", "answer"}
-                    and len(candidate.goal_candidates) == 1 and not candidate.unmapped_requirements
-                    and not goal.depends_on_candidate_ids and not candidate.shared_constraints
+                    and len(candidate.goal_candidates) == 1
+                    and not candidate.unmapped_requirements
+                    and not goal.depends_on_candidate_ids
+                    and not candidate.shared_constraints
                 )
                 if (
-                    goal.output_intent in {"answer", "list"} and len(titles) == 1
-                    and len(candidate.goal_candidates) == 1 and not candidate.unmapped_requirements
-                    and not goal.depends_on_candidate_ids and not candidate.shared_constraints
+                    goal.output_intent in {"answer", "list"}
+                    and len(titles) == 1
+                    and len(candidate.goal_candidates) == 1
+                    and not candidate.unmapped_requirements
+                    and not goal.depends_on_candidate_ids
+                    and not candidate.shared_constraints
                     and specification_lookup(question)
                 ):
                     # The sheet and model are row selectors inside the single named workbook.
                     filenames = titles
-                paired_fields = single_lookup and len(titles) == 2 and document_field_lookup(question)
+                paired_fields = (
+                    single_lookup and len(titles) == 2 and document_field_lookup(question)
+                )
                 historical = historical_market_lookup(question) if single_lookup else None
-                if ((len(titles) == 1 and FILENAME_SUFFIX_HINT.search(question))
-                        or (len(titles) == 2 and SERIES_TITLE_PAIR.match(question)) or paired_fields):
+                if (
+                    (len(titles) == 1 and FILENAME_SUFFIX_HINT.search(question))
+                    or (len(titles) == 2 and SERIES_TITLE_PAIR.match(question))
+                    or paired_fields
+                ):
                     filenames = titles
-                if paired_fields or (len(filenames) == 2 and document_point_difference(question) is not None):
+                if paired_fields or (
+                    len(filenames) == 2 and document_point_difference(question) is not None
+                ):
                     target["output_intent"] = "answer"
                 if historical:
                     title, year, base, _ = historical
@@ -752,7 +797,10 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
                         if constraint.kind == "time":
                             supported = value in {str(year), str(base), f"{year}年", f"{base}年"}
                         elif constraint.kind == "comparison_basis":
-                            supported = value in question or value in {"同比", f"{year}年与{base}年"}
+                            supported = value in question or value in {
+                                "同比",
+                                f"{year}年与{base}年",
+                            }
                         else:
                             supported = False
                         if not supported:

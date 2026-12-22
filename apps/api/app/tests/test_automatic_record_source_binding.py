@@ -13,7 +13,9 @@ from app.application.access.authorized_scope_service import AuthorizedScopeServi
 from app.application.bootstrap.container import validate_query_routing_runtime_dependencies
 from app.application.execution.goal_execution_resolver import GoalExecutionResolver
 from app.application.query_routing.goal_routing_service import GoalRoutingService
-from app.application.knowledge_base.knowledge_scope_registry_provider import StaticScopeRegistryProvider
+from app.application.knowledge_base.knowledge_scope_registry_provider import (
+    StaticScopeRegistryProvider,
+)
 from app.application.query_routing.query_envelope_service import QueryEnvelopeService
 from app.application.query_routing.route_plan_service import RoutePlanService
 from app.core.config import FeatureFlags

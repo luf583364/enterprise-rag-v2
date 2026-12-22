@@ -17,12 +17,17 @@ from app.application.ingestion.index_rebuild_service import (
     KnowledgeBaseCandidateIndexArtifactReader,
     KnowledgeBaseCandidateIndexBuildResult,
 )
-from app.application.knowledge_base.knowledge_base_profile_index_builder import ProfileIndexBuildRequest
+from app.application.knowledge_base.knowledge_base_profile_index_builder import (
+    ProfileIndexBuildRequest,
+)
 from app.application.knowledge_base.knowledge_base_profile_suggester import (
-    KnowledgeBaseProfileSuggestion, VectorStoreProfileEvidenceReader, suggest_document_topics,
+    KnowledgeBaseProfileSuggestion,
+    VectorStoreProfileEvidenceReader,
+    suggest_document_topics,
 )
 from app.application.knowledge_base.knowledge_base_model_task_scope import (
-    KnowledgeBaseDocumentModelTaskV1, KnowledgeBaseDocumentSourceBindingV1,
+    KnowledgeBaseDocumentModelTaskV1,
+    KnowledgeBaseDocumentSourceBindingV1,
 )
 from app.domain.generation.generator import Generator
 from app.domain.knowledge_base.change_jobs import (
@@ -323,8 +328,11 @@ class KnowledgeBaseDocumentCatalog(ContractModel):
     document_count: int = Field(ge=0, le=1_000)
     chunk_count: int | None = Field(default=None, ge=0)
     documents: tuple[KnowledgeBaseDocumentCatalogItem, ...]
-    duplicate_content_groups: tuple[Annotated[tuple[ContractId, ...], Field(min_length=2)], ...] = Field(
-        default=(), max_length=500,
+    duplicate_content_groups: tuple[Annotated[tuple[ContractId, ...], Field(min_length=2)], ...] = (
+        Field(
+            default=(),
+            max_length=500,
+        )
     )
 
 
@@ -717,16 +725,23 @@ class KnowledgeBaseProfileSuggestionService(Protocol):
 
 
 class BusinessDateReviewStore(Protocol):
-    def publication_review(self, kb_id: str, release_id: str, release_hash: str, content_id: str,
-                           content_hash: str) -> ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2 | None: ...
+    def publication_review(
+        self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str
+    ) -> ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2 | None: ...
 
-    def publication_topics(self, kb_id: str, release_id: str, release_hash: str, content_id: str,
-                           content_hash: str) -> dict[tuple[str, str, str], tuple[str, ...]]: ...
+    def publication_topics(
+        self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str
+    ) -> dict[tuple[str, str, str], tuple[str, ...]]: ...
 
     def save(self, review: ReleaseBusinessDateReviewV1 | ReleaseDocumentReviewV2) -> None: ...
 
     def publication_dates(
-        self, kb_id: str, release_id: str, release_hash: str, content_id: str, content_hash: str,
+        self,
+        kb_id: str,
+        release_id: str,
+        release_hash: str,
+        content_id: str,
+        content_hash: str,
     ) -> dict[tuple[str, str, str], tuple[date, ValidityTerm | None]]: ...
 
 
@@ -756,11 +771,19 @@ class KnowledgeBaseOperationsService:
         profile_suggester: KnowledgeBaseProfileSuggestionService | None = None,
         topic_evidence_reader: VectorStoreProfileEvidenceReader | None = None,
         topic_generator_factory: Callable[
-            [KnowledgeBaseCandidateIndexBuildOperationRequest, tuple[KnowledgeBaseDocumentModelTaskV1, ...],
-             Callable[[], bool]], tuple[Generator, tuple[KnowledgeBaseDocumentModelTaskV1, ...]],
-        ] | None = None,
+            [
+                KnowledgeBaseCandidateIndexBuildOperationRequest,
+                tuple[KnowledgeBaseDocumentModelTaskV1, ...],
+                Callable[[], bool],
+            ],
+            tuple[Generator, tuple[KnowledgeBaseDocumentModelTaskV1, ...]],
+        ]
+        | None = None,
         legacy_baseline_importer: LegacyBaselineImporter | None = None,
-        confirmed_topic_generator: Callable[..., CandidateTopicDisclosure | dict[str, tuple[str, ...]]] | None = None,
+        confirmed_topic_generator: Callable[
+            ..., CandidateTopicDisclosure | dict[str, tuple[str, ...]]
+        ]
+        | None = None,
         document_artifact_reader: KnowledgeBaseCandidateIndexArtifactReader | None = None,
         business_date_review_store: BusinessDateReviewStore | None = None,
         business_date_review_enabled: bool = False,
@@ -1043,11 +1066,13 @@ class KnowledgeBaseOperationsService:
             business_date_review_enabled=self._business_date_review_enabled,
             document_topic_review_enabled=self._document_topic_review_enabled,
             document_topic_suggestion_enabled=(
-                self._document_topic_review_enabled and self._topic_evidence_reader is not None
+                self._document_topic_review_enabled
+                and self._topic_evidence_reader is not None
                 and self._topic_generator_factory is not None
             ),
             document_topic_confirmation_enabled=(
-                self._document_topic_review_enabled and getattr(self, "_confirmed_topic_generator", None) is not None
+                self._document_topic_review_enabled
+                and getattr(self, "_confirmed_topic_generator", None) is not None
             ),
         )
 
@@ -1090,42 +1115,68 @@ class KnowledgeBaseOperationsService:
         return suggestion
 
     def suggest_topics(
-        self, request: KnowledgeBaseCandidateIndexBuildOperationRequest, *, offset: int,
-        actor_id: str, role: object, credential_kind: ReleaseCredentialKind,
+        self,
+        request: KnowledgeBaseCandidateIndexBuildOperationRequest,
+        *,
+        offset: int,
+        actor_id: str,
+        role: object,
+        credential_kind: ReleaseCredentialKind,
         auth_session_id: str | None,
         review: CandidateTopicReviewRequest | None = None,
     ) -> KnowledgeBaseDocumentTopicSuggestions:
         kb_id = request.kb_id
         authorization, expected_state = self._workflow_access(
-            kb_id=kb_id, action="build_candidate_indexes", actor_id=actor_id, role=role,
-            credential_kind=credential_kind, auth_session_id=auth_session_id,
+            kb_id=kb_id,
+            action="build_candidate_indexes",
+            actor_id=actor_id,
+            role=role,
+            credential_kind=credential_kind,
+            auth_session_id=auth_session_id,
             expected_active_release_id=request.expected_active_release_id,
             expected_row_version=request.expected_row_version,
         )
-        if not self._document_topic_review_enabled or self._topic_evidence_reader is None or self._topic_generator_factory is None:
+        if (
+            not self._document_topic_review_enabled
+            or self._topic_evidence_reader is None
+            or self._topic_generator_factory is None
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE")
         _, content, release = self._read_publish_state(kb_id, actor_id=actor_id, role=role)
-        if content is None or (
-            content.content_version_id, content.manifest_hash
-        ) != (request.content_version_id, request.expected_content_manifest_hash):
+        if content is None or (content.content_version_id, content.manifest_hash) != (
+            request.content_version_id,
+            request.expected_content_manifest_hash,
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         items = tuple(item for item in content.manifest if item.enabled)
-        batch = items[offset:offset + 20]
+        batch = items[offset : offset + 20]
         if review is not None:
-            if (getattr(self, "_confirmed_topic_generator", None) is None or credential_kind != "auth_session"
-                    or not isinstance(role, AuthorizationContext) or not role.has_capability("network.egress_grant.manage")
-                    or not role.has_capability("network.external_model.use")):
+            if (
+                getattr(self, "_confirmed_topic_generator", None) is None
+                or credential_kind != "auth_session"
+                or not isinstance(role, AuthorizationContext)
+                or not role.has_capability("network.egress_grant.manage")
+                or not role.has_capability("network.external_model.use")
+            ):
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_FORBIDDEN")
-            batch = tuple(item for item in items if (item.document_id, item.revision_id)
-                          == (review.document_id, review.revision_id))
+            batch = tuple(
+                item
+                for item in items
+                if (item.document_id, item.revision_id) == (review.document_id, review.revision_id)
+            )
             if len(batch) != 1 or offset != 0:
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
-        if any(not is_live_document_revision_binding(
-            kb_id=kb_id, item=item,
-            document=self._releases.get_document(kb_id, item.document_id),
-            revision=self._releases.get_revision(kb_id, item.revision_id),
-        ) for item in batch):
+        if any(
+            not is_live_document_revision_binding(
+                kb_id=kb_id,
+                item=item,
+                document=self._releases.get_document(kb_id, item.document_id),
+                revision=self._releases.get_revision(kb_id, item.revision_id),
+            )
+            for item in batch
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
+
         def candidate_is_current() -> bool:
             kb, current, _ = self._read_publish_state(kb_id, actor_id=actor_id, role=role)
             return (
@@ -1139,42 +1190,73 @@ class KnowledgeBaseOperationsService:
         if review is None and getattr(self, "_confirmed_topic_generator", None) is not None:
             saved = {}
             if release is not None and self._business_date_reviews is not None:
-                active_content = self._releases.get_content_version(kb_id, release.content_version_id)
+                active_content = self._releases.get_content_version(
+                    kb_id, release.content_version_id
+                )
                 if active_content is None:
                     raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
                 saved = self._business_date_reviews.publication_topics(
-                    kb_id, release.release_id, release.manifest_hash, active_content.content_version_id,
+                    kb_id,
+                    release.release_id,
+                    release.manifest_hash,
+                    active_content.content_version_id,
                     active_content.manifest_hash,
                 )
             if not candidate_is_current():
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
             return KnowledgeBaseDocumentTopicSuggestions(
-                content_version_id=content.content_version_id, content_manifest_hash=content.manifest_hash,
-                document_topics=tuple(PublishDocumentTopicsV1(document_id=i.document_id, revision_id=i.revision_id,
-                    content_hash=i.content_hash, topics=labels) for i in batch
-                    if (labels := saved.get((i.document_id, i.revision_id, i.content_hash)))),
+                content_version_id=content.content_version_id,
+                content_manifest_hash=content.manifest_hash,
+                document_topics=tuple(
+                    PublishDocumentTopicsV1(
+                        document_id=i.document_id,
+                        revision_id=i.revision_id,
+                        content_hash=i.content_hash,
+                        topics=labels,
+                    )
+                    for i in batch
+                    if (labels := saved.get((i.document_id, i.revision_id, i.content_hash)))
+                ),
                 next_offset=offset + len(batch) if offset + len(batch) < len(items) else None,
             )
         if review is None and release is not None and self._document_artifact_reader is not None:
             active_content = self._releases.get_content_version(kb_id, release.content_version_id)
             inspection, collection = self._document_artifact_reader.resolve_document_index_artifact(
-                kb_id, release.document_index_version_id,
+                kb_id,
+                release.document_index_version_id,
             )
-            if (active_content is None or inspection.kb_id != kb_id
+            if (
+                active_content is None
+                or inspection.kb_id != kb_id
                 or inspection.content_version_id != active_content.content_version_id
-                or inspection.content_manifest_hash != active_content.manifest_hash):
+                or inspection.content_manifest_hash != active_content.manifest_hash
+            ):
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
-        excerpts = {} if review is not None else self._topic_evidence_reader.topic_excerpts(
-            content, batch, active_content=active_content, release_collection=collection,
+        excerpts = (
+            {}
+            if review is not None
+            else self._topic_evidence_reader.topic_excerpts(
+                content,
+                batch,
+                active_content=active_content,
+                release_collection=collection,
+            )
         )
         tasks = tuple(
             KnowledgeBaseDocumentModelTaskV1(
-                kb_id=kb_id, content_version_id=content.content_version_id,
-                content_manifest_hash=content.manifest_hash, document_id=item.document_id,
-                revision_id=item.revision_id, authorization=authorization, expected_state=expected_state,
-                source=KnowledgeBaseDocumentSourceBindingV1("document", item.document_id, item.revision_id, item.content_hash),
+                kb_id=kb_id,
+                content_version_id=content.content_version_id,
+                content_manifest_hash=content.manifest_hash,
+                document_id=item.document_id,
+                revision_id=item.revision_id,
+                authorization=authorization,
+                expected_state=expected_state,
+                source=KnowledgeBaseDocumentSourceBindingV1(
+                    "document", item.document_id, item.revision_id, item.content_hash
+                ),
             )
-            for item in batch if review is not None or item.document_id in excerpts
+            for item in batch
+            if review is not None or item.document_id in excerpts
         )
 
         topics = {}
@@ -1183,38 +1265,60 @@ class KnowledgeBaseOperationsService:
         if review is not None and tasks:
             try:
                 result = self._confirmed_topic_generator(
-                    request, tasks[0], content, batch[0],
-                    candidate_is_current, review.confirmation_id,
+                    request,
+                    tasks[0],
+                    content,
+                    batch[0],
+                    candidate_is_current,
+                    review.confirmation_id,
                 )
             except KnowledgeBaseOperationsError:
                 raise
             except Exception as exc:
-                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE") from exc
+                raise KnowledgeBaseOperationsError(
+                    "KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE"
+                ) from exc
             if isinstance(result, CandidateTopicDisclosure):
                 disclosure = result
             else:
                 topics = result
         elif tasks:
             try:
-                generator, allowed_tasks = self._topic_generator_factory(request, tasks, candidate_is_current)
-                approved_excerpts = {task.document_id: excerpts[task.document_id] for task in allowed_tasks}
-                unapproved = tuple(task.document_id for task in tasks if task.document_id not in approved_excerpts)
+                generator, allowed_tasks = self._topic_generator_factory(
+                    request, tasks, candidate_is_current
+                )
+                approved_excerpts = {
+                    task.document_id: excerpts[task.document_id] for task in allowed_tasks
+                }
+                unapproved = tuple(
+                    task.document_id for task in tasks if task.document_id not in approved_excerpts
+                )
                 if approved_excerpts:
                     topics = suggest_document_topics(generator, approved_excerpts)
             except Exception as exc:
-                raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE") from exc
+                raise KnowledgeBaseOperationsError(
+                    "KNOWLEDGE_BASE_PROFILE_SUGGESTION_UNAVAILABLE"
+                ) from exc
         if not candidate_is_current():
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
         return KnowledgeBaseDocumentTopicSuggestions(
             content_version_id=content.content_version_id,
             content_manifest_hash=content.manifest_hash,
-            document_topics=tuple(PublishDocumentTopicsV1(
-                document_id=item.document_id, revision_id=item.revision_id,
-                content_hash=item.content_hash, topics=topics[item.document_id],
-            ) for item in batch if topics.get(item.document_id)),
+            document_topics=tuple(
+                PublishDocumentTopicsV1(
+                    document_id=item.document_id,
+                    revision_id=item.revision_id,
+                    content_hash=item.content_hash,
+                    topics=topics[item.document_id],
+                )
+                for item in batch
+                if topics.get(item.document_id)
+            ),
             unapproved_document_ids=unapproved,
             disclosure=disclosure,
-            next_offset=offset + len(batch) if review is None and offset + len(batch) < len(items) else None,
+            next_offset=offset + len(batch)
+            if review is None and offset + len(batch) < len(items)
+            else None,
         )
 
     def get_legacy_import_preview(
@@ -1363,8 +1467,11 @@ class KnowledgeBaseOperationsService:
                 assert isinstance(active_content, KnowledgeBaseContentVersion)
                 if self._business_date_review_enabled and self._business_date_reviews is not None:
                     reviewed_dates = self._business_date_reviews.publication_dates(
-                        kb_id, active_release.release_id, active_release.manifest_hash,
-                        active_content.content_version_id, active_content.manifest_hash,
+                        kb_id,
+                        active_release.release_id,
+                        active_release.manifest_hash,
+                        active_content.content_version_id,
+                        active_content.manifest_hash,
                     )
                 document_index = self._releases.get_document_index_version(
                     kb_id,
@@ -1415,7 +1522,9 @@ class KnowledgeBaseOperationsService:
                 status = (
                     "active" if active_items.get(item.document_id) == item else "pending_activation"
                 )
-                effective_date, validity_term = reviewed_dates.get((item.document_id, item.revision_id, item.content_hash), (None, None))
+                effective_date, validity_term = reviewed_dates.get(
+                    (item.document_id, item.revision_id, item.content_hash), (None, None)
+                )
                 documents.append(
                     KnowledgeBaseDocumentCatalogItem(
                         document_id=item.document_id,
@@ -1519,11 +1628,15 @@ class KnowledgeBaseOperationsService:
                 or item.content_hash != candidate_items[item.document_id].content_hash
             )
             for item in ((title,) if title else (*request.business_dates, *request.document_topics))
-        ) or (title and any(
-            item.enabled and item.document_id != title.document_id
-            and title.alias in (item.display_name, item.display_name.rsplit(".", 1)[0])
-            for item in candidate_items.values()
-        )):
+        ) or (
+            title
+            and any(
+                item.enabled
+                and item.document_id != title.document_id
+                and title.alias in (item.display_name, item.display_name.rsplit(".", 1)[0])
+                for item in candidate_items.values()
+            )
+        ):
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
 
         active_model_snapshot_validator = self._active_model_snapshot_validator
@@ -1684,14 +1797,22 @@ class KnowledgeBaseOperationsService:
                     )
                     for item in request.document_topics
                 )
-            terms = {item.document_id: item.validity_term for item in request.business_dates if item.validity_term}
+            terms = {
+                item.document_id: item.validity_term
+                for item in request.business_dates
+                if item.validity_term
+            }
             if title:
                 assert active_release is not None and self._business_date_reviews is not None
                 review = ReleaseDocumentReviewV4(
                     **review_values,
-                    title_entries=(ReviewedDocumentTitleV1(
-                        **title.model_dump(), reviewed_by=actor_id, reviewed_at=reviewed_at,
-                    ),),
+                    title_entries=(
+                        ReviewedDocumentTitleV1(
+                            **title.model_dump(),
+                            reviewed_by=actor_id,
+                            reviewed_at=reviewed_at,
+                        ),
+                    ),
                 )
             elif terms:
                 review = ReleaseDocumentReviewV3(**review_values, validity_terms=terms)
@@ -1737,7 +1858,9 @@ class KnowledgeBaseOperationsService:
         )
 
     def _indexes_for_topic_review(
-        self, release: KnowledgeBaseRelease, content: KnowledgeBaseContentVersion,
+        self,
+        release: KnowledgeBaseRelease,
+        content: KnowledgeBaseContentVersion,
     ) -> KnowledgeBaseCandidateIndexBuildResult:
         """Reopen the exact active artifacts. A review never triggers re-ingestion."""
         reviews = self._business_date_reviews
@@ -1745,8 +1868,13 @@ class KnowledgeBaseOperationsService:
         if reviews is None or reader is None:
             raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_OPERATION_UNAVAILABLE")
         kb_id = release.kb_id
-        source = (kb_id, release.release_id, release.manifest_hash,
-                  content.content_version_id, content.manifest_hash)
+        source = (
+            kb_id,
+            release.release_id,
+            release.manifest_hash,
+            content.content_version_id,
+            content.manifest_hash,
+        )
         doc_id = release.document_index_version_id
         table_id = release.table_fact_index_version_id
         try:
@@ -1755,8 +1883,12 @@ class KnowledgeBaseOperationsService:
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
             document = self._releases.get_document_index_version(kb_id, doc_id)
             table = self._releases.get_table_fact_index_version(kb_id, table_id)
-            if (document is None or document.document_index_version_id != doc_id
-                    or table is None or table.table_fact_index_version_id != table_id):
+            if (
+                document is None
+                or document.document_index_version_id != doc_id
+                or table is None
+                or table.table_fact_index_version_id != table_id
+            ):
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
             return KnowledgeBaseCandidateIndexBuildResult(
                 document_index_version=document,
@@ -2022,9 +2154,10 @@ class KnowledgeBaseOperationsService:
         fingerprint = self._profile_index_embedding_fingerprint
         if (
             (builder is None and builder_factory is None)
-            or (request.profile_update is not None and (
-                builder_factory is None or first_release_source is not None
-            ))
+            or (
+                request.profile_update is not None
+                and (builder_factory is None or first_release_source is not None)
+            )
             or profile_authorizer is None
             or (
                 builder_factory is None
@@ -2071,8 +2204,16 @@ class KnowledgeBaseOperationsService:
                     network_mode=request.network_mode,
                     members=request.members,
                     authorization=authorization,
-                    **({"first_release_source": first_release_source} if first_release_source is not None else {}),
-                    **({"profile_update": request.profile_update} if request.profile_update is not None else {}),
+                    **(
+                        {"first_release_source": first_release_source}
+                        if first_release_source is not None
+                        else {}
+                    ),
+                    **(
+                        {"profile_update": request.profile_update}
+                        if request.profile_update is not None
+                        else {}
+                    ),
                 )
                 builder = runtime.builder
                 fingerprint = runtime.embedding_fingerprint
@@ -2339,16 +2480,26 @@ def _aware(value: datetime) -> datetime:
 def _workflow_failure(exc: Exception) -> KnowledgeBaseOperationsError:
     if isinstance(exc, CandidateIndexBuildError) and exc.code == "DOCUMENT_INDEX_OCR_INCOMPLETE":
         return KnowledgeBaseOperationsError(
-            "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE", ocr_pages=exc.ocr_pages,
-            document_name=exc.document_name, document_id=exc.document_id,
+            "KNOWLEDGE_BASE_PDF_OCR_INCOMPLETE",
+            ocr_pages=exc.ocr_pages,
+            document_name=exc.document_name,
+            document_id=exc.document_id,
         )
     if isinstance(exc, CandidateIndexBuildError) and exc.code == "DOCUMENT_INDEX_INGESTION_FAILED":
         return KnowledgeBaseOperationsError(
-            "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED", document_name=exc.document_name, document_id=exc.document_id,
+            "KNOWLEDGE_BASE_CANDIDATE_DOCUMENT_PARSE_FAILED",
+            document_name=exc.document_name,
+            document_id=exc.document_id,
         )
-    if isinstance(exc, CandidateIndexBuildError) and exc.code == "DOCUMENT_INDEX_TEXT_DECODE_FAILED":
+    if (
+        isinstance(exc, CandidateIndexBuildError)
+        and exc.code == "DOCUMENT_INDEX_TEXT_DECODE_FAILED"
+    ):
         return KnowledgeBaseOperationsError("KNOWLEDGE_BASE_TEXT_DECODE_FAILED")
-    if isinstance(exc, CandidateIndexBuildError) and exc.code == "DOCUMENT_INDEX_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED":
+    if (
+        isinstance(exc, CandidateIndexBuildError)
+        and exc.code == "DOCUMENT_INDEX_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED"
+    ):
         return KnowledgeBaseOperationsError(
             "KNOWLEDGE_BASE_XLSX_TABLE_BOUNDARY_REVIEW_REQUIRED",
             xlsx_boundary_review=exc.xlsx_boundary_review,

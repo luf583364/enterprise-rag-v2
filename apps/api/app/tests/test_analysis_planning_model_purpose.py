@@ -8,7 +8,10 @@ from typing import get_args
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.application.model_access.model_access_runtime import PublishedModelSnapshot, PurposeModelUnavailable
+from app.application.model_access.model_access_runtime import (
+    PublishedModelSnapshot,
+    PurposeModelUnavailable,
+)
 from app.application.model_access.model_purpose_requirements import (
     required_model_publication_purposes,
     required_model_purposes,
@@ -157,12 +160,16 @@ def test_old_release_without_planning_keeps_answer_and_does_not_fallback():
 def test_document_topics_has_separate_binding_and_no_chat_recipient():
     old = snapshot(planning=True)
     payload = old.release.model_dump()
-    topic = dict(payload["purpose_bindings"][-1], purpose_id="document_topics", model_entry_id="alternate")
+    topic = dict(
+        payload["purpose_bindings"][-1], purpose_id="document_topics", model_entry_id="alternate"
+    )
     payload["purpose_bindings"] = (*payload["purpose_bindings"], topic)
     bound = PublishedModelSnapshot(ModelAccessReleaseV1.model_validate(payload), 1, ())
     assert bound.model_binding("document_topics", "cloud")[1].model_entry_id == "alternate"
     assert "document_topics" not in {b.purpose for b in bound.policy_bindings("cloud")}
-    assert "document_topics" in {b.purpose for b in bound.policy_bindings("cloud", include_document_topics=True)}
+    assert "document_topics" in {
+        b.purpose for b in bound.policy_bindings("cloud", include_document_topics=True)
+    }
 
 
 def test_answer_selection_and_other_mode_cannot_change_the_planning_binding():

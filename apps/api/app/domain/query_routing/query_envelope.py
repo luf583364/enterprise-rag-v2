@@ -237,8 +237,13 @@ class LogisticsDataQueryV1(SalesDataQueryV1):
 
 class PeriodDataQueryV1(ContractModel):
     schema_version: Literal["period-data-query.v1"] = "period-data-query.v1"
-    rule_id: Literal["period_sales_volume", "period_logistics_overview", "period_sales_amount",
-                     "period_sales_orders", "period_sales_payable"]
+    rule_id: Literal[
+        "period_sales_volume",
+        "period_logistics_overview",
+        "period_sales_amount",
+        "period_sales_orders",
+        "period_sales_payable",
+    ]
     rule_version: Literal["1"] = "1"
     definition_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     period_start: date
@@ -254,7 +259,9 @@ class PeriodDataQueryV1(ContractModel):
             raise ValueError("select one business day")
         if self.granularity == "week" and (days != 7 or self.period_start.weekday() != 0):
             raise ValueError("select a Monday to Sunday week")
-        if self.granularity == "month" and (self.period_start.day != 1 or self.period_end_exclusive.day != 1):
+        if self.granularity == "month" and (
+            self.period_start.day != 1 or self.period_end_exclusive.day != 1
+        ):
             raise ValueError("select complete months")
         return self
 

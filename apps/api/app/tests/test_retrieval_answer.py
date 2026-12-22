@@ -104,14 +104,26 @@ def test_two_bound_documents_share_recall_and_rerank_budgets(raw):
             return sorted(items, key=lambda item: item.file_id)
 
     store = Store()
-    store.upsert(_COLLECTION, [
-        VectorRecord(id=f"{doc}-{i}", text=f"数据 {i}", metadata={
-            "kb_id": "kb1", "file_id": doc, "source_span": f"r{i}",
-        }) for doc in ("a", "b", "c") for i in range(5)
-    ])
+    store.upsert(
+        _COLLECTION,
+        [
+            VectorRecord(
+                id=f"{doc}-{i}",
+                text=f"数据 {i}",
+                metadata={
+                    "kb_id": "kb1",
+                    "file_id": doc,
+                    "source_span": f"r{i}",
+                },
+            )
+            for doc in ("a", "b", "c")
+            for i in range(5)
+        ],
+    )
     service = RetrievalService(
         RetrievalPlanner(InMemoryTableFactRepository(), store, collection=_COLLECTION),
-        reranker=Reranker(), multi_kb_profile=RetrievalProfile(per_resource_recall_top_k=5),
+        reranker=Reranker(),
+        multi_kb_profile=RetrievalProfile(per_resource_recall_top_k=5),
     )
     kwargs = dict(source_bindings=(KnowledgeBaseSourceBinding("source", "kb1", ("a", "b")),))
     if raw:
@@ -141,9 +153,14 @@ def test_multi_document_rejects_wrong_scope_before_reranking():
     class Planner:
         def plan(self, query, kb_id, **kwargs):
             assert kwargs["metadata_filter"] == {"file_id": "a"}
-            return EvidencePack(query=query, items=[
-                EvidenceItem(text="wrong document", kb_id=kb_id, file_id="b", source_type="chunk"),
-            ])
+            return EvidencePack(
+                query=query,
+                items=[
+                    EvidenceItem(
+                        text="wrong document", kb_id=kb_id, file_id="b", source_type="chunk"
+                    ),
+                ],
+            )
 
     class Reranker:
         def rerank(self, *args):
@@ -597,7 +614,9 @@ def test_partial_coverage_limitation_is_not_treated_as_global_evidence_conflict(
 
 def test_grounded_prompt_forbids_fabrication_and_lists_evidence():
     pack = _planner().plan("新创碳谷生产什么型号", "kb1")
-    prompt = build_grounded_prompt("新创碳谷生产什么型号", pack, current_query="再简短一点，只用文字。")
+    prompt = build_grounded_prompt(
+        "新创碳谷生产什么型号", pack, current_query="再简短一点，只用文字。"
+    )
     assert "不得编造" in prompt
     assert "XC-12" in prompt
     assert "新创碳谷生产什么型号" in prompt

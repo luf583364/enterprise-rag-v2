@@ -37,7 +37,9 @@ _MIN_BODY_RASTER_COVERAGE = 0.40
 _BROKEN_LATIN_CJK_START = 0x7280
 _BROKEN_LATIN_CJK_END = 0x72FF
 _SENTENCE_END = re.compile(r"[。！？!?]|(?<!\d)\.(?=\s|$)")
-_NEW_SECTION = re.compile(r"^(?:\d+(?:[.、)）]|\s)|[（(][\d一二三四五六七八九十]+[）)]|第.{1,8}[章节条]|[A-Z])")
+_NEW_SECTION = re.compile(
+    r"^(?:\d+(?:[.、)）]|\s)|[（(][\d一二三四五六七八九十]+[）)]|第.{1,8}[章节条]|[A-Z])"
+)
 _CJK = re.compile(r"[\u3400-\u9fff]")
 
 logger = logging.getLogger(__name__)
@@ -63,7 +65,10 @@ class PdfTextParser:
         self, path: str, *, file_id: str, file_name: str, content_type: str
     ) -> ParsedDocument:
         parsed, ocr_pages, _ = self.read_pages(
-            path, file_id=file_id, file_name=file_name, content_type=content_type,
+            path,
+            file_id=file_id,
+            file_name=file_name,
+            content_type=content_type,
         )
         if ocr_pages:
             raise NeedsOcrError("NEEDS_OCR: PDF 页面需要文字识别", pages=ocr_pages)
@@ -89,7 +94,11 @@ class PdfTextParser:
                         for kind, bounds in paint
                     ):
                         ocr_pages.add(index)
-                    elif lines and (image_top := _uncovered_body_image_top(page_rect, lines, paint)) is not None:
+                    elif (
+                        lines
+                        and (image_top := _uncovered_body_image_top(page_rect, lines, paint))
+                        is not None
+                    ):
                         ocr_pages.add(index)
                         mixed_image_tops[index] = image_top
                 extracted_pages.append((lines, is_low_quality))
@@ -126,7 +135,11 @@ class PdfTextParser:
             if not text:
                 continue
             continuation = None
-            if not is_low_quality and index < len(extracted_pages) and not extracted_pages[index][1]:
+            if (
+                not is_low_quality
+                and index < len(extracted_pages)
+                and not extracted_pages[index][1]
+            ):
                 continuation = _continuation_sentence(
                     continuation_pages[index - 1], continuation_pages[index]
                 )
@@ -144,26 +157,32 @@ class PdfTextParser:
         mixed_pages = {
             page: PdfMixedPageText(
                 raw=_join_page_lines(raw_pages[page - 1]),
-                before_image=_join_page_lines([
-                    line for line in filtered_pages[page - 1] if line.bbox[3] <= image_top
-                ]),
-                after_image=_join_page_lines([
-                    line for line in filtered_pages[page - 1] if line.bbox[3] > image_top
-                ]),
+                before_image=_join_page_lines(
+                    [line for line in filtered_pages[page - 1] if line.bbox[3] <= image_top]
+                ),
+                after_image=_join_page_lines(
+                    [line for line in filtered_pages[page - 1] if line.bbox[3] > image_top]
+                ),
             )
             for page, image_top in mixed_image_tops.items()
         }
-        return ParsedDocument(
-            file_id=file_id,
-            file_name=file_name or Path(path).name,
-            content_type=content_type,
-            blocks=blocks,
-            tables=[],
-        ), ocr_pages, mixed_pages
+        return (
+            ParsedDocument(
+                file_id=file_id,
+                file_name=file_name or Path(path).name,
+                content_type=content_type,
+                blocks=blocks,
+                tables=[],
+            ),
+            ocr_pages,
+            mixed_pages,
+        )
 
 
 def _uncovered_body_image_top(
-    page_rect: fitz.Rect, lines: list[PdfTextLine], paint: list[tuple[str, tuple[float, ...]]],
+    page_rect: fitz.Rect,
+    lines: list[PdfTextLine],
+    paint: list[tuple[str, tuple[float, ...]]],
 ) -> float | None:
     margin = page_rect.height * _BODY_MARGIN_RATIO
     body = fitz.Rect(page_rect.x0, page_rect.y0 + margin, page_rect.x1, page_rect.y1 - margin)
@@ -213,7 +232,7 @@ def _continuation_sentence(previous: list[PdfTextLine], following: list[PdfTextL
     if next_end is None:
         return None
     last_end = sentence_ends[-1] if sentence_ends else 0
-    left, right = leading[last_end:].strip(), trailing[:next_end.end()].strip()
+    left, right = leading[last_end:].strip(), trailing[: next_end.end()].strip()
     if not left or not right:
         return None
     separator = "" if _CJK.fullmatch(left[-1]) and _CJK.fullmatch(right[0]) else " "
@@ -229,8 +248,7 @@ def _continuation_sentence(previous: list[PdfTextLine], following: list[PdfTextL
 def _has_parallel_line(line: PdfTextLine, lines: list[PdfTextLine]) -> bool:
     x0, y0, x1, y1 = line.bbox
     return any(
-        y0 < other.bbox[3] and other.bbox[1] < y1
-        and (other.bbox[2] < x0 or x1 < other.bbox[0])
+        y0 < other.bbox[3] and other.bbox[1] < y1 and (other.bbox[2] < x0 or x1 < other.bbox[0])
         for other in lines
     )
 

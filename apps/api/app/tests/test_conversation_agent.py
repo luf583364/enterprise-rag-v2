@@ -8,16 +8,18 @@ from app.domain.network_policy.errors import EgressPolicyDenied
 from app.schemas.chat import ChatTurn
 
 
-@pytest.mark.parametrize('query', ['把这个处理一下。', '请帮我将那个处理下', '将这些操作一下。'])
+@pytest.mark.parametrize("query", ["把这个处理一下。", "请帮我将那个处理下", "将这些操作一下。"])
 def test_unbound_action_clarifies_without_model_call(query):
     plan = ConversationQueryAgent().plan(query, [], [])
-    assert plan.action == 'clarify'
+    assert plan.action == "clarify"
 
 
-@pytest.mark.parametrize('query', ['把这个词翻译成英文：苹果', '请介绍这个季度的含义', '把这个表格的日期改成2025年'])
+@pytest.mark.parametrize(
+    "query", ["把这个词翻译成英文：苹果", "请介绍这个季度的含义", "把这个表格的日期改成2025年"]
+)
 def test_action_with_explicit_subject_does_not_trigger_unbound_action_rule(query):
     plan = ConversationQueryAgent.explicit_context_plan(query, [])
-    assert plan is None or plan.rule_hit != 'ambiguous_pronoun'
+    assert plan is None or plan.rule_hit != "ambiguous_pronoun"
 
 
 class _Planner:
@@ -39,7 +41,9 @@ def _history() -> list[ChatTurn]:
     ]
 
 
-@pytest.mark.parametrize("query", ["那你告诉我，公司的请假制度是什么样的", "另外，样本公司的退货政策是什么？"])
+@pytest.mark.parametrize(
+    "query", ["那你告诉我，公司的请假制度是什么样的", "另外，样本公司的退货政策是什么？"]
+)
 def test_conversational_connector_keeps_a_new_subject_independent(query):
     old = [ChatTurn(role="user", content="它是什么牌号的")]
     planner = _Planner(AssertionError("explicit subject should not call the rewrite model"))
@@ -132,8 +136,14 @@ def test_agent_uses_one_structured_llm_verdict_for_distant_followup():
 def test_model_rewrite_cannot_invent_or_apply_a_historical_instruction_as_subject(insertion):
     query = "它的作者是谁？"
     history = [ChatTurn(role="user", content="介绍样本作品，先不要查询。")]
-    plan = QueryPlan(raw_query=query, action="rewrite", relation_type="recent_context_followup",
-                     effective_query=insertion + "的作者是谁？", history_scope="recent", confidence=0.99)
+    plan = QueryPlan(
+        raw_query=query,
+        action="rewrite",
+        relation_type="recent_context_followup",
+        effective_query=insertion + "的作者是谁？",
+        history_scope="recent",
+        confidence=0.99,
+    )
     assert ConversationQueryAgent(_Planner(plan)).plan(query, history, history).action == "clarify"
 
 

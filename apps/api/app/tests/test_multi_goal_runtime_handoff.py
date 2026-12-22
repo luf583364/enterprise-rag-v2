@@ -13,7 +13,9 @@ from app.application.knowledge_base.authorized_knowledge_base_snapshot_service i
 )
 from app.application.access.authorized_scope_service import AuthorizedScopeService
 from app.application.orchestration.current_orchestration_runtime import CurrentOrchestrationRuntime
-from app.application.evidence.goal_document_admission_context import build_goal_document_admission_context
+from app.application.evidence.goal_document_admission_context import (
+    build_goal_document_admission_context,
+)
 from app.application.execution.execution_control_context import ExecutionScopeViolation
 from app.domain.agent_run.goal_execution_resolution import ExecutionResolutionError
 from app.domain.agent_run.budget import ExecutionCancellation
@@ -27,7 +29,9 @@ from app.application.execution.multi_goal_execution_context import (
     GoalToolExecutionContext,
 )
 from app.application.query_routing.multi_goal_route_handoff import MultiGoalRouteHandoffV1
-from app.application.query_routing.multi_goal_route_plan_validator import MultiGoalRoutePlanValidator
+from app.application.query_routing.multi_goal_route_plan_validator import (
+    MultiGoalRoutePlanValidator,
+)
 from app.application.execution.plan_executor import PlanExecutor
 from app.domain.knowledge_base.evidence_lineage import KnowledgeBaseEvidenceLineageV1
 from app.domain.knowledge_base.business_date_review import DocumentTopicReviewV1
@@ -1029,7 +1033,9 @@ async def test_knowledge_denial_retains_safe_operator_reason(tmp_path, monkeypat
 
     async def refused(**kwargs):
         if nested:
-            raise ExceptionGroup("hidden", [ValueError("private payload"), KnowledgeBaseSnapshotError(reason)])
+            raise ExceptionGroup(
+                "hidden", [ValueError("private payload"), KnowledgeBaseSnapshotError(reason)]
+            )
         raise KnowledgeBaseSnapshotError("private payload")
 
     monkeypatch.setattr(tool._tool, "retrieve_scoped", refused)
@@ -1205,10 +1211,12 @@ def test_chat_evidence_gate_refuses_unknown_business_freshness(
         from app.tests.test_multi_goal_scope_issuance import _query_context
 
         def current_and_content():
-            candidate, envelope, packet = _query_context((
-                ("聚丙烯在产装置总数能否确认", "knowledge.question_answer"),
-                ("查找碳纤维资料", "knowledge.question_answer"),
-            ))
+            candidate, envelope, packet = _query_context(
+                (
+                    ("聚丙烯在产装置总数能否确认", "knowledge.question_answer"),
+                    ("查找碳纤维资料", "knowledge.question_answer"),
+                )
+            )
             first, second = candidate.goal_candidates
             first = first.model_copy(update={"document_answer_purpose": "business_validity"})
             scoped = RequestedResources(selection_mode="scoped", knowledge_base_ids=("kb-a",))
@@ -1334,7 +1342,9 @@ def test_chat_explains_independent_failure_without_exposing_sibling_payload(tmp_
     assert len(retrieval.calls) == 2 and not runtime._goal_replay
 
 
-@pytest.mark.parametrize("action, expected", [("rewrite", "follow_up"), ("pass_through", "new_question")])
+@pytest.mark.parametrize(
+    "action, expected", [("rewrite", "follow_up"), ("pass_through", "new_question")]
+)
 def test_projected_context_reflects_resolved_query_plan(action, expected):
     from app.application.conversation.chat_service import _packet_context_event
     from app.domain.context.query_plan import QueryPlan
@@ -1342,7 +1352,9 @@ def test_projected_context_reflects_resolved_query_plan(action, expected):
     query = "甲公司何时成立？"
     plan = QueryPlan(
         raw_query="它何时成立？" if action == "rewrite" else query,
-        action=action, effective_query=query, history_scope="recent" if action == "rewrite" else "none",
+        action=action,
+        effective_query=query,
+        history_scope="recent" if action == "rewrite" else "none",
         relation_type="recent_context_followup" if action == "rewrite" else "standalone",
     )
     event = _packet_context_event(SimpleNamespace(query_plan=plan, effective_query=query))

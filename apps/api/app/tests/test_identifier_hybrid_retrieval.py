@@ -88,15 +88,32 @@ def test_generic_identifier_extraction_is_not_bound_to_one_product() -> None:
 
 @pytest.mark.parametrize("backend", ["memory", "sqlite"])
 def test_exact_rows_exclude_longer_models_and_disconnected_cells(backend, tmp_path):
-    store = InMemoryVectorStore() if backend == "memory" else SqliteVectorStore(_session_factory(tmp_path / "rows.db"))
+    store = (
+        InMemoryVectorStore()
+        if backend == "memory"
+        else SqliteVectorStore(_session_factory(tmp_path / "rows.db"))
+    )
     rows = ["XC29S", "XC29", "XC290", "XC29-A", "XC2; 数量=9", "TXC29", "XC29", "XC29"]
-    store.upsert("c", [
-        VectorRecord(id=str(i), text=f"row: 型号={model}; 规格={i}K",
-                     metadata={"kb_id": "kb", "file_id": "f", "table_id": "t", "row_id": f"r{i}",
-                               "enabled": i != 7})
-        for i, model in enumerate(rows)
-    ])
-    planner = RetrievalPlanner(InMemoryTableFactRepository(), store, collection="c", identifier_hybrid_enabled=True)
+    store.upsert(
+        "c",
+        [
+            VectorRecord(
+                id=str(i),
+                text=f"row: 型号={model}; 规格={i}K",
+                metadata={
+                    "kb_id": "kb",
+                    "file_id": "f",
+                    "table_id": "t",
+                    "row_id": f"r{i}",
+                    "enabled": i != 7,
+                },
+            )
+            for i, model in enumerate(rows)
+        ],
+    )
+    planner = RetrievalPlanner(
+        InMemoryTableFactRepository(), store, collection="c", identifier_hybrid_enabled=True
+    )
     service = RetrievalService(planner, identifier_hybrid_enabled=True)
     pack = service.retrieve("列出 XC29 的全部规格", "kb", top_k=2)
     assert [item.row_id for item in pack.items] == ["r1", "r6"]

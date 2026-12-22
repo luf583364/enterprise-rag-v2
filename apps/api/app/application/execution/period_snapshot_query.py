@@ -126,7 +126,9 @@ class PeriodSnapshotQuery:
                 code = "period_source_timeout"
             elif isinstance(exc, ConnectionError):
                 code = "period_source_unavailable"
-            raise PeriodVerificationFailed(previous.verified_at if previous else None, code=code) from exc
+            raise PeriodVerificationFailed(
+                previous.verified_at if previous else None, code=code
+            ) from exc
         if authority() != revision:
             raise PermissionError("period_rule_changed")
         now = self.clock()

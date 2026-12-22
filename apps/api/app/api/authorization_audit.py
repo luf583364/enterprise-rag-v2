@@ -29,7 +29,9 @@ def _record_denial(record: AuditRecord, sink, outbox) -> None:
     try:
         drain(outbox, sink, batch=10)
     except Exception:
-        logger.warning("HTTP denial audit delivery deferred", extra={"request_id": record.request_id})
+        logger.warning(
+            "HTTP denial audit delivery deferred", extra={"request_id": record.request_id}
+        )
 
 
 def stream_authorization_audit(request: Request | None, container, actor_id: str | None):
@@ -43,14 +45,21 @@ def stream_authorization_audit(request: Request | None, container, actor_id: str
     def record_denial():
         try:
             record = AuditRecord(
-                request_id=request_id, actor_id=actor_id, release_id=container.release_id,
-                db_slot="http_authorization", query_id=f"{request.method} {route}",
-                query_type="http_authorization", outcome="denied", reason="agent_scope_changed",
+                request_id=request_id,
+                actor_id=actor_id,
+                release_id=container.release_id,
+                db_slot="http_authorization",
+                query_id=f"{request.method} {route}",
+                query_type="http_authorization",
+                outcome="denied",
+                reason="agent_scope_changed",
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
             _record_denial(record, container.observability_sink, getattr(container, "outbox", None))
         except Exception:
-            logger.error("HTTP stream authorization audit unavailable", extra={"request_id": request_id})
+            logger.error(
+                "HTTP stream authorization audit unavailable", extra={"request_id": request_id}
+            )
 
     return {"request_id": request_id, "record_denial": record_denial}
 
@@ -74,13 +83,19 @@ class AuthorizationAuditMiddleware:
                 return
             if message["type"] == "http.response.start":
                 status = message["status"]
-                route = state.get("authorization_audit_route") or getattr(scope.get("route"), "path", "")
+                route = state.get("authorization_audit_route") or getattr(
+                    scope.get("route"), "path", ""
+                )
                 app_state = scope["app"].state
                 sink = getattr(app_state, "authorization_audit_sink", None)
                 reason = state.get("authorization_denial_reason")
                 is_denial = reason or status in {401, 403} or (status == 404 and route)
                 mcp_read = state.get("mcp_readonly_authenticated") and 200 <= status < 300
-                if sink is not None and scope["path"].startswith("/api/") and (is_denial or mcp_read):
+                if (
+                    sink is not None
+                    and scope["path"].startswith("/api/")
+                    and (is_denial or mcp_read)
+                ):
                     request_id = state["authorization_audit_request_id"]
                     audit = AuditRecord(
                         request_id=request_id,
@@ -89,8 +104,10 @@ class AuthorizationAuditMiddleware:
                         query_id=f"{scope['method']} {route or 'api'}",
                         query_type="http_authorization",
                         outcome="ok" if mcp_read else "denied",
-                        reason=reason or {
-                            401: "authentication_required", 403: "forbidden",
+                        reason=reason
+                        or {
+                            401: "authentication_required",
+                            403: "forbidden",
                             404: "resource_not_found_or_denied",
                         }.get(status, "mcp_catalog_read"),
                         latency_ms=int((time.monotonic() - started) * 1000),
@@ -102,7 +119,9 @@ class AuthorizationAuditMiddleware:
                         else:
                             await anyio.to_thread.run_sync(sink.record_audit, audit)
                     except Exception:
-                        logger.error("HTTP authorization audit unavailable", extra={"request_id": request_id})
+                        logger.error(
+                            "HTTP authorization audit unavailable", extra={"request_id": request_id}
+                        )
                         if status < 400:
                             suppressed = True
                             body = b'{"detail":"authorization audit unavailable"}'

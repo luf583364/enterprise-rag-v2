@@ -35,18 +35,24 @@ def test_count_is_not_a_document_type(phrase):
     query = "2031年3月" + phrase
     task = proposal(query, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["constraints"] = [
-        dict(kind="metric", value_candidate="sales_order_count",
-             span=dict(start=query.index(phrase), end=len(query)))
+        dict(
+            kind="metric",
+            value_candidate="sales_order_count",
+            span=dict(start=query.index(phrase), end=len(query)),
+        )
     ]
     route(query, task=task, clarification=True, expect_clarify=True)
 
 
-@pytest.mark.parametrize("value,amount", [
-    ("人民币12.8万元", "128000"), ("六十四万元", "640000"), ("两千三百元", "2300")
-])
+@pytest.mark.parametrize(
+    "value,amount", [("人民币12.8万元", "128000"), ("六十四万元", "640000"), ("两千三百元", "2300")]
+)
 def test_exact_decimal_has_one_source(value, amount):
     from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
-    answer = AnalysisAnswerV1(operation="threshold", presentation="brief", operator="ge", threshold=value)
+
+    answer = AnalysisAnswerV1(
+        operation="threshold", presentation="brief", operator="ge", threshold=value
+    )
     assert answer.limit("应收款达到" + value, "sales_amount_total") == Decimal(amount)
     with pytest.raises(ValueError):
         answer.limit("应收款达到" + value + "或九元", "sales_amount_total")
@@ -57,20 +63,31 @@ def test_compact_relative_range_is_not_a_day():
     assert (period.start, period.end) == (date(2030, 2, 1), date(2030, 4, 30))
 
 
-@pytest.mark.parametrize("text", [
-    "前年淡季", "二九年年终那个月", "2031年4、5、7月", "2031年1、2、3月共四个月",
-    "2030年4、5月排除4月", "2030年5、6月以及上年同期", "2031年7、8、9月到11月",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "前年淡季",
+        "二九年年终那个月",
+        "2031年4、5、7月",
+        "2031年1、2、3月共四个月",
+        "2030年4、5月排除4月",
+        "2030年5、6月以及上年同期",
+        "2031年7、8、9月到11月",
+    ],
+)
 def test_unresolved_period_must_not_fall_back_to_year_or_month(text):
     assert calendar(text).time_range is None
 
 
-@pytest.mark.parametrize("period,months", [
-    ("2027年下半年，按6个月汇总", (7, 12)),
-    ("去年上半年，共六个月", (1, 6)),
-    ("2028年前四个月", (1, 4)),
-    ("2030年按月列出", (1, 12)),
-])
+@pytest.mark.parametrize(
+    "period,months",
+    [
+        ("2027年下半年，按6个月汇总", (7, 12)),
+        ("去年上半年，共六个月", (1, 6)),
+        ("2028年前四个月", (1, 4)),
+        ("2030年按月列出", (1, 12)),
+    ],
+)
 def test_year_veto_only_applies_to_an_unresolved_fallback(period, months):
     scoped = calendar(period).time_range
     assert scoped and (scoped.start.month, scoped.end.month) == months
@@ -86,9 +103,17 @@ def test_explicit_year_with_two_operands_preserves_subtraction_order():
 def test_quarter_metric_correction_then_year_clears_its_dependents():
     correction = "更正为实际应付金额"
     _, handoff = route(
-        "第一季度销售额", correction, "2027年", clarification=True, decisions=[
-            decision("correct", slot_type="metric", metric_id_candidate="sales_actual_payable_total",
-                     value_span={"start": 3, "end": len(correction)}),
+        "第一季度销售额",
+        correction,
+        "2027年",
+        clarification=True,
+        decisions=[
+            decision(
+                "correct",
+                slot_type="metric",
+                metric_id_candidate="sales_actual_payable_total",
+                value_span={"start": 3, "end": len(correction)},
+            ),
             decision(value_span={"start": 0, "end": 5}),
         ],
     )
@@ -97,17 +122,27 @@ def test_quarter_metric_correction_then_year_clears_its_dependents():
     assert binding.primary_period.bounds == (date(2027, 1, 1), date(2027, 4, 1))
 
 
-@pytest.mark.parametrize("text", ["两千三元", "五百零六十元", "十二百元", "人民币3单", "三点五万元"])
+@pytest.mark.parametrize(
+    "text", ["两千三元", "五百零六十元", "十二百元", "人民币3单", "三点五万元"]
+)
 def test_threshold_never_guesses_missing_places_or_units(text):
     from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
-    answer = AnalysisAnswerV1(operation="threshold", presentation="brief", operator="gt", threshold=text)
+
+    answer = AnalysisAnswerV1(
+        operation="threshold", presentation="brief", operator="gt", threshold=text
+    )
     with pytest.raises(ValueError):
         answer.limit(text, "sales_amount_total")
 
 
 def test_reporting_unit_preserves_exact_verified_number(monkeypatch, provider):
-    result = project(monkeypatch, provider, SCOPE + "用万元表示",
-                     dict(operation="total", presentation="brief"), ROWS)
+    result = project(
+        monkeypatch,
+        provider,
+        SCOPE + "用万元表示",
+        dict(operation="total", presentation="brief"),
+        ROWS,
+    )
     assert "0.00095万元" in result.text
     assert "【" in result.text
 
@@ -131,9 +166,12 @@ def test_relative_baseline_is_anchored_to_the_primary(base):
 def test_supplement_can_have_framing_around_verified_year():
     reply = "年份按2024年来看"
     start = reply.index("2")
-    _, h = route("六月实际应付金额", reply, clarification=True, decisions=[
-        decision(value_span=dict(start=start, end=start+5))
-    ])
+    _, h = route(
+        "六月实际应付金额",
+        reply,
+        clarification=True,
+        decisions=[decision(value_span=dict(start=start, end=start + 5))],
+    )
     assert h.route.goals[0].analysis_binding.primary_period.start == date(2024, 6, 1)
 
 
@@ -142,37 +180,47 @@ def test_year_span_must_not_hide_another_period_or_negation(reply):
     assert complete_time_expression("三月", reply, year_text="2024年") == reply
 
 
-@pytest.mark.parametrize("reply,span", [
-    ("二九年的预算，按2029年的算", "029年的"),
-    ("那份是2029年的账", "是2029"),
-    ("年份填二〇二九年", "二〇二九年"),
-])
+@pytest.mark.parametrize(
+    "reply,span",
+    [
+        ("二九年的预算，按2029年的算", "029年的"),
+        ("那份是2029年的账", "是2029"),
+        ("年份填二〇二九年", "二〇二九年"),
+    ],
+)
 def test_pending_year_uses_consistent_calendar_evidence(reply, span):
     start = reply.index(span)
     dialog = Talk("第三季度销售额", review=False)
     dialog.router._relative_time_enabled = True
-    result = dialog.send(reply, "supplement", value_span=dict(start=start, end=start+len(span)))
+    result = dialog.send(reply, "supplement", value_span=dict(start=start, end=start + len(span)))
     h = result.multi_goal_handoff
     assert h.route.goals[0].analysis_binding.primary_period.bounds == (
-        date(2029, 7, 1), date(2029, 10, 1)
+        date(2029, 7, 1),
+        date(2029, 10, 1),
     )
 
 
-@pytest.mark.parametrize("reply,span", [
-    ("二八年还是2029年", "2029年"),
-    ("去年或者2029年", "2029年"),
-    ("不看2029年", "029年"),
-    ("2029年只查八月", "2029年"),
-    ("预算是2029年的", "预算"),
-    ("2029年降到50单", "2029年"),
-])
+@pytest.mark.parametrize(
+    "reply,span",
+    [
+        ("二八年还是2029年", "2029年"),
+        ("去年或者2029年", "2029年"),
+        ("不看2029年", "029年"),
+        ("2029年只查八月", "2029年"),
+        ("预算是2029年的", "预算"),
+        ("2029年降到50单", "2029年"),
+    ],
+)
 def test_year_recovery_cannot_discard_other_conditions(reply, span):
-    assert complete_time_expression(
-        "第三季度", reply, year_text=span, reference_date=date(2026, 5, 1)
-    ) == reply
+    assert (
+        complete_time_expression("第三季度", reply, year_text=span, reference_date=date(2026, 5, 1))
+        == reply
+    )
 
 
-@pytest.mark.parametrize("relation", ["同比环比", "不要环比", "比前一个月再同比", "比前一个月再比前一个月"])
+@pytest.mark.parametrize(
+    "relation", ["同比环比", "不要环比", "比前一个月再同比", "比前一个月再比前一个月"]
+)
 def test_ambiguous_relative_baseline_is_not_executable(relation):
     assert calendar("2025年7月" + relation).comparison_time_range is None
 
@@ -180,7 +228,9 @@ def test_ambiguous_relative_baseline_is_not_executable(relation):
 def test_redundant_target_is_verified_against_both_value_and_source():
     from app.domain.query_routing.analysis_binding import AnalysisAnswerV1
 
-    answer = AnalysisAnswerV1(operation="threshold", presentation="brief", operator="ge", threshold="42万元")
+    answer = AnalysisAnswerV1(
+        operation="threshold", presentation="brief", operator="ge", threshold="42万元"
+    )
     text = "销售额达到42万元了吗"
     assert answer.repeats_limit("至少42万元", text, 3, 7)
     assert not answer.repeats_limit("至少142万元", text, 3, 7)
@@ -192,8 +242,11 @@ def test_verbatim_catalog_metric_is_canonicalized_before_signing():
     query = "统计2025年7月的销售订单数"
     task = proposal(query, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["constraints"] = [
-        dict(kind="metric", value_candidate="销售订单数",
-             span=dict(start=query.index("销售"), end=len(query)))
+        dict(
+            kind="metric",
+            value_candidate="销售订单数",
+            span=dict(start=query.index("销售"), end=len(query)),
+        )
     ]
     _, handoff = route(query, task=task, clarification=True)
     assert handoff.route.goals[0].analysis_binding.metric_id == "sales_order_count"
@@ -204,9 +257,16 @@ def test_numeric_target_does_not_also_require_a_comparison_month(unit_in_span):
     q = "2025年3月销售订单数低于817笔吗"
     task = proposal(q, "business.descriptive_analysis", output="summary")
     req = task["requirements"][0]
-    req["analysis_answer"] = dict(operation="threshold", presentation="brief", operator="lt", threshold="817笔")
-    req["constraints"] = [dict(kind="comparison_basis", value_candidate="低于817笔",
-                               span=dict(start=q.index("低"), end=q.index("笔")+int(unit_in_span)))]
+    req["analysis_answer"] = dict(
+        operation="threshold", presentation="brief", operator="lt", threshold="817笔"
+    )
+    req["constraints"] = [
+        dict(
+            kind="comparison_basis",
+            value_candidate="低于817笔",
+            span=dict(start=q.index("低"), end=q.index("笔") + int(unit_in_span)),
+        )
+    ]
     _, h = route(q, task=task, clarification=True)
     assert h.route.goals[0].analysis_binding.comparison_period is None
 
@@ -218,7 +278,7 @@ def test_signed_difference_and_rate_require_a_positive_base(monkeypatch, provide
         return [(month, Decimal(baseline if month == "2025-02" else 4))]
 
     result = project(monkeypatch, provider, "2025年4月比2025年2月实际应付金额变化多少", None, rows)
-    assert f"{4-baseline} CNY" in result.text
+    assert f"{4 - baseline} CNY" in result.text
     if baseline > 0:
         assert "-50.00%" in result.text
     else:
@@ -278,8 +338,12 @@ def test_proposal_combined_correction_uses_current_request_year():
     dialog.router._relative_time_enabled = True
     query = "改查去年四月和五月的销售订单数"
     result = dialog.send(
-        query, "correct", slot_type="metric", metric_id_candidate="sales_order_count",
-        value_span={"start": query.index("销售"), "end": len(query)}, presentation="monthly_only",
+        query,
+        "correct",
+        slot_type="metric",
+        metric_id_candidate="sales_order_count",
+        value_span={"start": query.index("销售"), "end": len(query)},
+        presentation="monthly_only",
     )
     binding = result.multi_goal_handoff.route.goals[0].analysis_binding
     assert binding.metric_id == "sales_order_count"
@@ -292,7 +356,9 @@ def test_withdraw_comparison_keeps_only_pinned_primary(provider):
 
     query = "2025年四月销售额相比原先差多少"
     service, handoff = route(
-        query, "撤销对比，仅报四月的数", clarification=True,
+        query,
+        "撤销对比，仅报四月的数",
+        clarification=True,
         task=proposal(query, "business.comparison", output="comparison"),
         decisions=[decision("drop_comparison", target_ordinal=1)],
     )
@@ -302,8 +368,17 @@ def test_withdraw_comparison_keeps_only_pinned_primary(provider):
     execute(compile_route(service, handoff), handoff, provider)
 
 
-@pytest.mark.parametrize("reply", ["改查三月", "换成实际应付金额", "查2028年四月到六月",
-                                   "改成下个月", "还要核对有没有超过一千元", "销售额和实际应付金额"])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "改查三月",
+        "换成实际应付金额",
+        "查2028年四月到六月",
+        "改成下个月",
+        "还要核对有没有超过一千元",
+        "销售额和实际应付金额",
+    ],
+)
 def test_withdraw_cannot_overwrite_primary(reply):
     from app.tests.test_analysis_proposal import no_query
 
@@ -312,8 +387,16 @@ def test_withdraw_cannot_overwrite_primary(reply):
     no_query(dialog.send(reply, "drop_comparison"))
 
 
-def _completed_analysis(query, operation, *, enabled=True, denied=False, previous=True,
-                        threshold=None, context_plan=None):
+def _completed_analysis(
+    query,
+    operation,
+    *,
+    enabled=True,
+    denied=False,
+    previous=True,
+    threshold=None,
+    context_plan=None,
+):
     from app.domain.context.tool import ConversationContextTool
     from app.domain.query_routing.analysis_binding import AnalysisAnchorV1
     from app.schemas.chat import ChatTurn
@@ -332,14 +415,17 @@ def _completed_analysis(query, operation, *, enabled=True, denied=False, previou
     assert anchor and not AnalysisAnchorV1.capture(last.envelope, last, "partial")
     comparison = operation == "prior_year_comparison"
     followup = proposal(
-        query, "business.comparison" if comparison else "business.descriptive_analysis",
+        query,
+        "business.comparison" if comparison else "business.descriptive_analysis",
         output="comparison" if comparison else "summary",
     )
     followup["requirements"][0]["analysis_followup"] = operation
     if threshold:
         followup["requirements"][0]["analysis_answer"] = threshold
     if operation == "previous_month":
-        followup["requirements"][0]["analysis_answer"] = dict(operation="total", presentation="standard")
+        followup["requirements"][0]["analysis_answer"] = dict(
+            operation="total", presentation="standard"
+        )
     dialog = Talk(initial, review=False, extra=(followup,))
     dialog.router._relative_time_enabled = True
     dialog.router._analysis_clarification_enabled = enabled
@@ -347,15 +433,21 @@ def _completed_analysis(query, operation, *, enabled=True, denied=False, previou
         dialog.guard.side_effect = PermissionError
     env = last.envelope
     rid = "next-analysis"
-    env = env.model_copy(update={
-        "request_context": env.request_context.model_copy(update={"request_id": rid, "trace_id": rid}),
-        "query_input": env.query_input.model_copy(update={"raw_query": query}),
-    })
+    env = env.model_copy(
+        update={
+            "request_context": env.request_context.model_copy(
+                update={"request_id": rid, "trace_id": rid}
+            ),
+            "query_input": env.query_input.model_copy(update={"raw_query": query}),
+        }
+    )
     packet = ConversationContextTool().build_packet(
         envelope=dialog.packet.envelope.model_copy(update={"request_id": rid, "raw_query": query}),
         query_plan=context_plan,
-        full_history=[ChatTurn(role="user", content=initial),
-                      ChatTurn(role="assistant", content="2025年12月销售额为25元。")],
+        full_history=[
+            ChatTurn(role="user", content=initial),
+            ChatTurn(role="assistant", content="2025年12月销售额为25元。"),
+        ],
     )
     if previous:
         from app.application.conversation.server_memory_service import AnalysisTurn
@@ -371,7 +463,11 @@ def test_missing_threshold_supplement_keeps_authorized_period(provider):
     route(query, task=task, clarification=True, expect_clarify=True)
     answer = dict(operation="threshold", presentation="standard", operator="ge", threshold="620元")
     service, h = route(
-        query, "至少620元", task=task, clarification=True, decisions=[decision(threshold_answer=answer)]
+        query,
+        "至少620元",
+        task=task,
+        clarification=True,
+        decisions=[decision(threshold_answer=answer)],
     )
     goal = h.route.goals[0]
     assert goal.standalone_query == query and goal.analysis_answer.operator == "ge"
@@ -383,7 +479,9 @@ def test_missing_threshold_supplement_keeps_authorized_period(provider):
 def test_threshold_change_uses_fresh_literal_and_reauthorizes(provider):
     answer = dict(operation="threshold", presentation="brief", operator="gt", threshold="700元")
     dialog, result, anchor, _ = _completed_analysis(
-        "同一期间重新算，要求高于700元", "replace_threshold", threshold=answer,
+        "同一期间重新算，要求高于700元",
+        "replace_threshold",
+        threshold=answer,
     )
     h = result.multi_goal_handoff
     assert h and h.route.disposition == "proceed", result.reason_codes
@@ -399,18 +497,26 @@ def test_threshold_with_explicit_reference_reaches_semantics_before_clarifying()
     answer = dict(operation="threshold", presentation="brief", operator="lt", threshold="250元")
     query = "改为低于250元，刚才那个月的金额再算一次"
     _, result, anchor, _ = _completed_analysis(
-        query, "replace_threshold", threshold=answer,
-        context_plan=ConversationQueryAgent._clarify(query, rule_hit="llm_fallback_context_dependent"),
+        query,
+        "replace_threshold",
+        threshold=answer,
+        context_plan=ConversationQueryAgent._clarify(
+            query, rule_hit="llm_fallback_context_dependent"
+        ),
     )
     h = result.multi_goal_handoff
     assert h and h.route.disposition == "proceed", result.reason_codes
     assert h.route.goals[0].analysis_binding.primary_period == anchor.primary_period
 
 
-@pytest.mark.parametrize("rule, tags", [
-    ("ambiguous_pronoun", []), ("llm_fallback_context_dependent", ["llm_called", "llm_failed"]),
-    ("output_reference_unavailable", []),
-])
+@pytest.mark.parametrize(
+    "rule, tags",
+    [
+        ("ambiguous_pronoun", []),
+        ("llm_fallback_context_dependent", ["llm_called", "llm_failed"]),
+        ("output_reference_unavailable", []),
+    ],
+)
 def test_threshold_reference_cannot_bypass_a_real_clarification(rule, tags):
     from app.domain.context.agent import ConversationQueryAgent
     from app.tests.test_analysis_proposal import no_query
@@ -418,30 +524,52 @@ def test_threshold_reference_cannot_bypass_a_real_clarification(rule, tags):
     answer = dict(operation="threshold", presentation="brief", operator="lt", threshold="250元")
     query = "刚才的数现在要低于250元"
     _, result, _, _ = _completed_analysis(
-        query, "replace_threshold", threshold=answer,
+        query,
+        "replace_threshold",
+        threshold=answer,
         context_plan=ConversationQueryAgent._clarify(query, rule_hit=rule, reason_tags=tags),
     )
     no_query(result)
 
 
-@pytest.mark.parametrize("reply", [
-    "超过620元", "至少620单", "至少720元", "至少620元并比较2026年",
-    "620元", "至少620元或低于620元", "只统计下个月至少620元", "实际应付金额至少620元",
-])
+@pytest.mark.parametrize(
+    "reply",
+    [
+        "超过620元",
+        "至少620单",
+        "至少720元",
+        "至少620元并比较2026年",
+        "620元",
+        "至少620元或低于620元",
+        "只统计下个月至少620元",
+        "实际应付金额至少620元",
+    ],
+)
 def test_incomplete_or_conflicting_threshold_keeps_pending(reply):
     query = "2025年6月销售额是否达标"
     task = proposal(query, "business.descriptive_analysis", output="summary")
     task["requirements"][0]["analysis_answer"] = dict(operation="threshold", presentation="brief")
     answer = dict(operation="threshold", presentation="brief", operator="ge", threshold="620元")
-    route(query, reply, task=task, clarification=True,
-          decisions=[decision(threshold_answer=answer)], expect_clarify=True)
+    route(
+        query,
+        reply,
+        task=task,
+        clarification=True,
+        decisions=[decision(threshold_answer=answer)],
+        expect_clarify=True,
+    )
 
 
-@pytest.mark.parametrize(("text", "extra"), [
-    ("同一范围改为至少700元", {}), ("换成5月，超过700元吗", {}),
-    ("重新算是否超过700元", {"denied": True}), ("重新算是否超过700元", {"previous": False}),
-    ("重新算是否超过700元", {"enabled": False}),
-])
+@pytest.mark.parametrize(
+    ("text", "extra"),
+    [
+        ("同一范围改为至少700元", {}),
+        ("换成5月，超过700元吗", {}),
+        ("重新算是否超过700元", {"denied": True}),
+        ("重新算是否超过700元", {"previous": False}),
+        ("重新算是否超过700元", {"enabled": False}),
+    ],
+)
 def test_changed_threshold_never_assumes_a_source_or_authority(text, extra):
     from app.tests.test_analysis_proposal import no_query
 
@@ -454,50 +582,79 @@ def test_changed_threshold_never_assumes_a_source_or_authority(text, extra):
 def test_year_and_contiguous_subset_preserve_original_query(position, expected):
     query = "二月到七月销售额多少"
     reply = "2029年，只要" + {"first": "前", "middle": "中间", "last": "后"}[position] + "两个月"
-    _, h = route(query, reply, clarification=True, decisions=[
-        decision(value_span=dict(start=0, end=5), month_subset=dict(position=position, count=2))
-    ])
+    _, h = route(
+        query,
+        reply,
+        clarification=True,
+        decisions=[
+            decision(value_span=dict(start=0, end=5), month_subset=dict(position=position, count=2))
+        ],
+    )
     assert h.route.goals[0].analysis_binding.primary_period.bounds == (
-        date(2029, expected, 1), date(2029, expected + 2, 1)
+        date(2029, expected, 1),
+        date(2029, expected + 2, 1),
     )
 
 
-@pytest.mark.parametrize(("months", "reply"), [
-    ("三月到九月", "2025年中间两个月"), ("三月和九月", "2025年中间两个月"),
-    ("二月到七月", "2025年中间三个月"), ("二月到七月", "2025年或2026年中间两个月"),
-    ("二月到七月", "2025年中间两个月以及十二月"), ("二月到七月", "2025年"),
-    ("二月到七月", "2025年改成实际应付金额的中间两个月"),
-    ("二月到七月", "2025年只要后两个月"),
-    ("二月到七月", "2025年中间两个月再环比"),
-])
+@pytest.mark.parametrize(
+    ("months", "reply"),
+    [
+        ("三月到九月", "2025年中间两个月"),
+        ("三月和九月", "2025年中间两个月"),
+        ("二月到七月", "2025年中间三个月"),
+        ("二月到七月", "2025年或2026年中间两个月"),
+        ("二月到七月", "2025年中间两个月以及十二月"),
+        ("二月到七月", "2025年"),
+        ("二月到七月", "2025年改成实际应付金额的中间两个月"),
+        ("二月到七月", "2025年只要后两个月"),
+        ("二月到七月", "2025年中间两个月再环比"),
+    ],
+)
 def test_ambiguous_subset_never_silently_becomes_a_year(months, reply):
-    route(months + "销售额多少", reply, clarification=True, expect_clarify=True, decisions=[
-        decision(value_span=dict(start=0, end=5), month_subset=dict(position="middle", count=2))
-    ])
+    route(
+        months + "销售额多少",
+        reply,
+        clarification=True,
+        expect_clarify=True,
+        decisions=[
+            decision(value_span=dict(start=0, end=5), month_subset=dict(position="middle", count=2))
+        ],
+    )
 
 
 def test_subrange_with_both_removed_and_retained_counts():
-    _, h = route("3月至9月的实际应付金额", "2024年，去掉首尾共两个月，保留中间五个月",
-                 clarification=True, decisions=[decision(
-                     value_span=dict(start=0, end=5), month_subset=dict(position="middle", count=5)
-                 )])
+    _, h = route(
+        "3月至9月的实际应付金额",
+        "2024年，去掉首尾共两个月，保留中间五个月",
+        clarification=True,
+        decisions=[
+            decision(value_span=dict(start=0, end=5), month_subset=dict(position="middle", count=5))
+        ],
+    )
     assert h.route.goals[0].analysis_binding.primary_period.bounds == (
-        date(2024, 4, 1), date(2024, 9, 1)
+        date(2024, 4, 1),
+        date(2024, 9, 1),
     )
 
 
-@pytest.mark.parametrize("query,operation,start", [
-    ("接着看下一个月", "next_month", date(2026, 1, 1)),
-    ("再往前一个月呢", "previous_month", date(2025, 11, 1)),
-    ("月份纠正为七月份", "replace_month", date(2025, 7, 1)),
-    ("同一口径再做同比", "prior_year_comparison", date(2025, 12, 1)),
-])
+@pytest.mark.parametrize(
+    "query,operation,start",
+    [
+        ("接着看下一个月", "next_month", date(2026, 1, 1)),
+        ("再往前一个月呢", "previous_month", date(2025, 11, 1)),
+        ("月份纠正为七月份", "replace_month", date(2025, 7, 1)),
+        ("同一口径再做同比", "prior_year_comparison", date(2025, 12, 1)),
+    ],
+)
 def test_completed_followup_reauthorizes_and_executes(query, operation, start, provider):
     from app.tests.test_multi_goal_route_plan_v6 import compile_route, execute
 
     dialog, result, _, env = _completed_analysis(query, operation)
     handoff = result.multi_goal_handoff
-    assert handoff and handoff.route.disposition == "proceed", (result.reason_codes, result.clarification)
+    assert handoff and handoff.route.disposition == "proceed", (
+        result.reason_codes,
+        result.clarification,
+    )
     goal = handoff.route.goals[0]
     assert goal.analysis_binding.primary_period.start == start
     assert goal.analysis_binding.metric_id == "sales_amount_total"
@@ -510,12 +667,20 @@ def test_completed_followup_reauthorizes_and_executes(query, operation, start, p
     execute(compile_route(dialog.service, handoff), handoff, provider)
 
 
-@pytest.mark.parametrize("text,extra", [
-    ("对照前一个月", {}), ("下个月和十月", {}), ("不要查下月", {}),
-    ("下月改成实际应付金额", {}), ("下月", {"enabled": False}),
-    ("下月超过三万元了吗", {}), ("下月销售额和实际应付金额", {}),
-    ("下月", {"previous": False}), ("下月", {"denied": True}),
-])
+@pytest.mark.parametrize(
+    "text,extra",
+    [
+        ("对照前一个月", {}),
+        ("下个月和十月", {}),
+        ("不要查下月", {}),
+        ("下月改成实际应付金额", {}),
+        ("下月", {"enabled": False}),
+        ("下月超过三万元了吗", {}),
+        ("下月销售额和实际应付金额", {}),
+        ("下月", {"previous": False}),
+        ("下月", {"denied": True}),
+    ],
+)
 def test_completed_followup_must_not_guess_or_reuse_authority(text, extra):
     from app.tests.test_analysis_proposal import no_query
 
@@ -654,7 +819,9 @@ def test_repair_identifies_incompatible_answer_instead_of_silently_dropping_it()
     invalid = proposal(query, goal, output="comparison")
     invalid["requirements"][0]["analysis_answer"] = dict(operation="total", presentation="standard")
     model = Generator([invalid, proposal(query, goal, output="comparison")])
-    adapter = LlmSemanticUnderstander(model, contract_version="v2", analysis_clarification_enabled=True)
+    adapter = LlmSemanticUnderstander(
+        model, contract_version="v2", analysis_clarification_enabled=True
+    )
     adapter.generate(query, [], semantic_goals=(goal,))
     assert len(model.calls) == 2 and "LF_ANSWER_SCOPE_INVALID" in model.calls[1]
     assert "analysis_followup" not in model.calls[0]

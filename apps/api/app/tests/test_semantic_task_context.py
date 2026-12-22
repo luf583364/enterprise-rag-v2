@@ -42,18 +42,23 @@ class Generator:
         return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
 
 
-@pytest.mark.parametrize(("question", "expected"), [
-    ("请简要介绍青栖设备集团。", ["主要业务与产品", "业务布局"]),
-    ("青栖设备集团哪年上市？", []),
-    ("只介绍一下青栖设备集团的主营业务。", []),
-])
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("请简要介绍青栖设备集团。", ["主要业务与产品", "业务布局"]),
+        ("青栖设备集团哪年上市？", []),
+        ("只介绍一下青栖设备集团的主营业务。", []),
+    ],
+)
 def test_overview_plan_is_bound_to_a_whole_subject_question(question, expected):
     item = proposal(question, "knowledge.question_answer", output="answer")
     item["requirements"][0].update(
         subjects=[{"subject_id": "s1", "label": "青栖设备集团"}],
         overview_points=["主要业务与产品", "业务布局"],
     )
-    goal, = adapt_task_candidate(json.dumps(item), question, ("knowledge.question_answer",)).goal_candidates
+    (goal,) = adapt_task_candidate(
+        json.dumps(item), question, ("knowledge.question_answer",)
+    ).goal_candidates
     assert goal.model_dump(mode="json").get("overview_points", []) == expected
     if not expected:
         assert "overview_points" not in goal.model_dump()
@@ -68,15 +73,23 @@ def test_source_requirement_preserves_original_scope(source):
         label = source.strip("《》")
         start = query.index(label)
         candidate["requirements"][0]["subjects"] = [
-            {"subject_id": "s1", "label": label, "span": {"start": start, "end": start + len(label)}}
+            {
+                "subject_id": "s1",
+                "label": label,
+                "span": {"start": start, "end": start + len(label)},
+            }
         ]
     model = Generator([candidate])
     raw = LlmSemanticUnderstander(model, contract_version="v2").generate(
-        query, [], semantic_goals=("knowledge.question_answer",),
+        query,
+        [],
+        semantic_goals=("knowledge.question_answer",),
     )
-    goal, = json.loads(raw)["goal_candidates"]
+    (goal,) = json.loads(raw)["goal_candidates"]
     assert goal["standalone_query"] == query
-    assert [s["label"] for s in goal["subject_mentions"]] == ([source.strip("《》")] if named else [])
+    assert [s["label"] for s in goal["subject_mentions"]] == (
+        [source.strip("《》")] if named else []
+    )
     assert "来源类别" in model.calls[0]
 
 
@@ -84,23 +97,33 @@ def test_generic_source_is_quoted_in_full_request_and_objective():
     query = "只按报销规范，跨市出差的住宿费怎样报销？"
     candidate = proposal(query, "knowledge.question_answer", output="answer")
     candidate["requirements"][0].update(
-        document_answer_purpose="document_content", source_category="报销规范",
+        document_answer_purpose="document_content",
+        source_category="报销规范",
     )
-    goal, = adapt_task_candidate(
+    (goal,) = adapt_task_candidate(
         json.dumps(candidate), query, ("knowledge.question_answer",)
     ).goal_candidates
     assert goal.standalone_query == goal.objective == query
     assert not goal.subject_mentions
 
 
-@pytest.mark.parametrize("query,updates", [
-    ("只按报销规范，住宿费怎样报销？", {"source_category": "开支标准"}),
-    ("只按报销规范，住宿费怎样报销？", {"objective": "住宿费怎样报销？"}),
-    ("按《报销规范》，住宿费怎样报销？", {}),
-    ("按报销规范，现行上限是多少？", {"document_answer_purpose": "business_validity"}),
-    ("按报销规范，北方公司怎么报销？", {"subjects": [{"subject_id": "a", "label": "北方公司"}]}),
-    ("按报销规范，去年标准是多少？", {"constraints": [{"kind": "time", "value_candidate": "去年"}]}),
-])
+@pytest.mark.parametrize(
+    "query,updates",
+    [
+        ("只按报销规范，住宿费怎样报销？", {"source_category": "开支标准"}),
+        ("只按报销规范，住宿费怎样报销？", {"objective": "住宿费怎样报销？"}),
+        ("按《报销规范》，住宿费怎样报销？", {}),
+        ("按报销规范，现行上限是多少？", {"document_answer_purpose": "business_validity"}),
+        (
+            "按报销规范，北方公司怎么报销？",
+            {"subjects": [{"subject_id": "a", "label": "北方公司"}]},
+        ),
+        (
+            "按报销规范，去年标准是多少？",
+            {"constraints": [{"kind": "time", "value_candidate": "去年"}]},
+        ),
+    ],
+)
 def test_category_cannot_erase_source_or_coexist_with_identity_constraints(query, updates):
     candidate = proposal(query, "knowledge.question_answer", output="answer")
     item = candidate["requirements"][0]
@@ -121,10 +144,13 @@ def test_named_source_cannot_be_downgraded_to_a_category():
 def test_overlapping_requirements_receive_the_existing_bounded_semantic_repair():
     query = "查看第一个事项，查看第二个事项"
     base = proposal(query, "knowledge.question_answer")
-    invalid = {**base, "requirements": [
-        {**base["requirements"][0], "span": {"start": 0, "end": 10}},
-        {**base["requirements"][0], "span": {"start": 8, "end": len(query)}},
-    ]}
+    invalid = {
+        **base,
+        "requirements": [
+            {**base["requirements"][0], "span": {"start": 0, "end": 10}},
+            {**base["requirements"][0], "span": {"start": 8, "end": len(query)}},
+        ],
+    }
     model = Generator([invalid, base])
     understanding = LlmSemanticUnderstander(model, contract_version="v2")
     raw = understanding.generate(query, [], semantic_goals=("knowledge.question_answer",))
@@ -133,31 +159,43 @@ def test_overlapping_requirements_receive_the_existing_bounded_semantic_repair()
 
 
 def test_comparison_is_an_intent_not_a_display_component():
-    query = '请总结附件并比较两种条件。'
-    valid = proposal(query, 'knowledge.question_answer', output='comparison')
-    valid['deliverable_spec'] = {'response_mode': 'answer_only', 'inline_components': ['summary', 'table_preview']}
-    invalid = {**valid, 'deliverable_spec': {**valid['deliverable_spec'], 'inline_components': ['comparison']}}
+    query = "请总结附件并比较两种条件。"
+    valid = proposal(query, "knowledge.question_answer", output="comparison")
+    valid["deliverable_spec"] = {
+        "response_mode": "answer_only",
+        "inline_components": ["summary", "table_preview"],
+    }
+    invalid = {
+        **valid,
+        "deliverable_spec": {**valid["deliverable_spec"], "inline_components": ["comparison"]},
+    }
     model = Generator([invalid, valid])
-    raw = LlmSemanticUnderstander(model, contract_version='v2').generate(
-        query, [], semantic_goals=('knowledge.question_answer',))
+    raw = LlmSemanticUnderstander(model, contract_version="v2").generate(
+        query, [], semantic_goals=("knowledge.question_answer",)
+    )
     assert len(model.calls) == 2
     parsed = json.loads(raw)
-    assert parsed['deliverable_spec']['inline_components'] == ['summary', 'table_preview']
-    assert 'table_preview' in model.calls[0] and f'[0,{len(query)})' in model.calls[0]
+    assert parsed["deliverable_spec"]["inline_components"] == ["summary", "table_preview"]
+    assert "table_preview" in model.calls[0] and f"[0,{len(query)})" in model.calls[0]
 
 
-@pytest.mark.parametrize(("query", "subject", "selected_document"), [
-    ("介绍一下质检报告", "质检报告", None),
-    ("介绍一下这份资料", "这份资料", None),
-    ("介绍一下《差旅制度.pdf》", "差旅制度.pdf", None),
-    ("概述《秋日见闻》", "秋日见闻", None),
-    ("通读这篇文章后说说青栖集团的储能业务", "青栖集团", None),
-    ("根据采购合同的规定说明青栖集团的付款义务", "青栖集团", None),
-    ("介绍一下青栖设备集团", "青栖设备集团", "doc-selected"),
-    ("介绍青栖设备集团并说明主营业务", "青栖设备集团并说明主营业务", None),
-])
+@pytest.mark.parametrize(
+    ("query", "subject", "selected_document"),
+    [
+        ("介绍一下质检报告", "质检报告", None),
+        ("介绍一下这份资料", "这份资料", None),
+        ("介绍一下《差旅制度.pdf》", "差旅制度.pdf", None),
+        ("概述《秋日见闻》", "秋日见闻", None),
+        ("通读这篇文章后说说青栖集团的储能业务", "青栖集团", None),
+        ("根据采购合同的规定说明青栖集团的付款义务", "青栖集团", None),
+        ("介绍一下青栖设备集团", "青栖设备集团", "doc-selected"),
+        ("介绍青栖设备集团并说明主营业务", "青栖设备集团并说明主营业务", None),
+    ],
+)
 def test_topic_introduction_correction_keeps_document_and_composite_intent(
-    query, subject, selected_document,
+    query,
+    subject,
+    selected_document,
 ):
     from app.domain.query_routing.query_envelope import RequestedResources
 
@@ -165,18 +203,34 @@ def test_topic_introduction_correction_keeps_document_and_composite_intent(
     start = query.index(subject)
     task["requirements"][0].update(
         document_answer_purpose="document_content",
-        subjects=[{"subject_id": "subject", "label": subject, "needs_identity_confirmation": False,
-                   "span": {"start": start, "end": start + len(subject)}}],
+        subjects=[
+            {
+                "subject_id": "subject",
+                "label": subject,
+                "needs_identity_confirmation": False,
+                "span": {"start": start, "end": start + len(subject)},
+            }
+        ],
     )
     service, _, _, _, envelope, packet = runtime(query, tasks=[task])
-    envelope = envelope.model_copy(update={
-        "workspace_preference": "auto",
-        "delivery_preference": envelope.delivery_preference.model_copy(update={"mode": "answer"}),
-    })
+    envelope = envelope.model_copy(
+        update={
+            "workspace_preference": "auto",
+            "delivery_preference": envelope.delivery_preference.model_copy(
+                update={"mode": "answer"}
+            ),
+        }
+    )
     if selected_document:
-        envelope = envelope.model_copy(update={"requested_resources": RequestedResources(
-            selection_mode="scoped", knowledge_base_ids=("kb-a",), document_ids=(selected_document,),
-        )})
+        envelope = envelope.model_copy(
+            update={
+                "requested_resources": RequestedResources(
+                    selection_mode="scoped",
+                    knowledge_base_ids=("kb-a",),
+                    document_ids=(selected_document,),
+                )
+            }
+        )
     result = service._goal_routing.route(envelope=envelope, packet=packet)
     assert result.resolved.candidate.goal_candidates[0].output_intent == "summary"
 
@@ -186,16 +240,22 @@ def test_topic_introduction_preserves_company_and_business_line_as_retrieval_sub
     task = proposal(query, "knowledge.question_answer", output="summary")
     task["requirements"][0].update(
         document_answer_purpose="document_content",
-        subjects=[{"subject_id": str(i), "label": label, "needs_identity_confirmation": False}
-                  for i, label in enumerate(("东华能源", "碳纤维产业"), 1)],
+        subjects=[
+            {"subject_id": str(i), "label": label, "needs_identity_confirmation": False}
+            for i, label in enumerate(("东华能源", "碳纤维产业"), 1)
+        ],
     )
     service, _, _, _, envelope, packet = runtime(query, tasks=[task])
-    envelope = envelope.model_copy(update={
-        "workspace_preference": "auto",
-        "delivery_preference": envelope.delivery_preference.model_copy(update={"mode": "answer"}),
-    })
+    envelope = envelope.model_copy(
+        update={
+            "workspace_preference": "auto",
+            "delivery_preference": envelope.delivery_preference.model_copy(
+                update={"mode": "answer"}
+            ),
+        }
+    )
     result = service._goal_routing.route(envelope=envelope, packet=packet)
-    goal, = result.resolved.candidate.goal_candidates
+    (goal,) = result.resolved.candidate.goal_candidates
     assert goal.output_intent == "answer"
     assert [subject.label for subject in goal.subject_mentions] == ["东华能源", "碳纤维产业"]
 
@@ -207,10 +267,14 @@ def test_explicit_knowledge_reconsiders_failed_classification_once(first_kind):
     if first_kind == "uncertain":
         first = {**confirmed, "confidence": 0.4}
     else:
-        first = proposal(query, None, reason={
-            "unavailable": "CAPABILITY_NOT_AVAILABLE",
-            "cancelled": "CANCELLED_BY_USER",
-        }[first_kind])
+        first = proposal(
+            query,
+            None,
+            reason={
+                "unavailable": "CAPABILITY_NOT_AVAILABLE",
+                "cancelled": "CANCELLED_BY_USER",
+            }[first_kind],
+        )
     service, model, _, _, envelope, packet = runtime(query, tasks=[first, confirmed])
     envelope = envelope.model_copy(update={"workspace_preference": "knowledge"})
     result = service._goal_routing.route(envelope=envelope, packet=packet)
@@ -219,8 +283,8 @@ def test_explicit_knowledge_reconsiders_failed_classification_once(first_kind):
         assert not result.resolved.candidate.goal_candidates
         return
     assert len(model.calls) == 2
-    goal, = result.resolved.candidate.goal_candidates
-    local, = result.resolved.goal_resolutions
+    (goal,) = result.resolved.candidate.goal_candidates
+    (local,) = result.resolved.goal_resolutions
     assert goal.standalone_query == query
     assert local.time_scope.start == local.time_scope.end == date(2026, 5, 18)
     assert not local.missing_requirements
@@ -230,105 +294,162 @@ def test_explicit_knowledge_reconsiders_failed_classification_once(first_kind):
 def test_knowledge_reconsideration_does_not_substitute_an_unrelated_goal(wrong_goal):
     query = "执行未登记的维护操作"
     first = proposal(query, None, reason="CAPABILITY_NOT_AVAILABLE")
-    second = proposal(query, wrong_goal, reason="CAPABILITY_NOT_AVAILABLE" if wrong_goal is None else None)
+    second = proposal(
+        query, wrong_goal, reason="CAPABILITY_NOT_AVAILABLE" if wrong_goal is None else None
+    )
     service, model, _, _, envelope, packet = runtime(query, tasks=[first, second])
     result = service._goal_routing.route(
         envelope=envelope.model_copy(update={"workspace_preference": "knowledge"}), packet=packet
     )
     assert len(model.calls) == 2
     assert not result.resolved.candidate.goal_candidates
-    assert result.resolved.candidate.unmapped_requirements[0].safe_reason_code == "CAPABILITY_NOT_AVAILABLE"
+    assert (
+        result.resolved.candidate.unmapped_requirements[0].safe_reason_code
+        == "CAPABILITY_NOT_AVAILABLE"
+    )
 
 
-@pytest.mark.parametrize(("query", "value", "requires_time"), [
-    ("北站灌装线一小时可以灌装多少瓶？", "一小时", False),
-    ("北站灌装线一天里可以灌装多少瓶？", "一天里", False),
-    ("北站灌装线过去一天灌装了多少瓶？", "一天", True),
-    ("北站灌装线第三季度灌装了多少瓶？", "第三季度", True),
-])
+@pytest.mark.parametrize(
+    ("query", "value", "requires_time"),
+    [
+        ("北站灌装线一小时可以灌装多少瓶？", "一小时", False),
+        ("北站灌装线一天里可以灌装多少瓶？", "一天里", False),
+        ("北站灌装线过去一天灌装了多少瓶？", "一天", True),
+        ("北站灌装线第三季度灌装了多少瓶？", "第三季度", True),
+    ],
+)
 def test_knowledge_measurement_unit_does_not_become_calendar_slot(query, value, requires_time):
     task = proposal(query, "knowledge.question_answer", output="answer")
     start = query.index(value)
-    task["requirements"][0].update(document_answer_purpose="document_content", constraints=[
-        {"kind": "time", "value_candidate": value,
-         "span": {"start": start, "end": start + len(value)}},
-    ])
+    task["requirements"][0].update(
+        document_answer_purpose="document_content",
+        constraints=[
+            {
+                "kind": "time",
+                "value_candidate": value,
+                "span": {"start": start, "end": start + len(value)},
+            },
+        ],
+    )
     service, _, _, _, envelope, packet = runtime(query, tasks=[task])
     result = service._goal_routing.route(envelope=envelope, packet=packet)
-    goal, = result.resolved.candidate.goal_candidates
-    local, = result.resolved.goal_resolutions
+    (goal,) = result.resolved.candidate.goal_candidates
+    (local,) = result.resolved.goal_resolutions
     assert goal.standalone_query == query
     assert bool(local.missing_requirements or local.time_scope) == requires_time
 
 
-@pytest.mark.parametrize(("query", "purpose", "terms", "year"), [
-    ("按制度，员工累计工作正好12年可休几天？", "document_content", (), None),
-    ("按制度，累计工作6年、当年事假累计正好3个月符合要求吗？", "business_validity",
-     ("累计工作6年", "当年事假累计正好3个月"), None),
-    ("按制度，工龄满15年可休几天？", "document_content", ("15年",), None),
-    ("按文件，员工累计工作正好12年，年休假是多少天？病假累计多久不享受当年年休假？",
-     "document_content", ("12年", "当年"), None),
-    ("按文件，员工累计工作正好12年，年休假是多少天？病假累计多久不享受当年年休假？",
-     "document_content", ("年休假是多少天", "病假累计多久"), None),
-    ("按2021年规定，员工工龄满9年，病假累计多久不能享受当年年休假？",
-     "document_content", ("2021年", "当年"), 2021),
-    ("根据2023年规定，员工累计工作12年有多少假？", "business_validity", ("2023年",), 2023),
-    ("查阅《年度物料汇总2021》中的项目名称。", "document_content", (), None),
-    ("查阅《年度物料汇总2021》中的2022年产量。", "document_content", ("2022年",), 2022),
-    ("《20210308项目概况》能证明2025年实际运营情况吗？", "business_validity", ("2025年",), 2025),
-    ("制度中已有12年工龄的员工能休几天？", "document_content", ("12年",), None),
-    ("工作年限达到12年，查2026年标准。", "document_content", ("12年", "2026年"), 2026),
-    ("按规定，司龄为15年可获假期吗？", "document_content", ("司龄为15年",), None),
-    ("员工连续工作了 12 年，带薪假有多少？", "document_content", ("12 年",), None),
-    ("按制度，2022年工龄达到 12 年可休几天？", "business_validity", ("2022年",), 2022),
-    ("《预算汇总2020》中2024年收入是多少？", "document_content", ("2024年",), 2024),
-    ("文件说工龄15至20年能休几天？", "document_content", ("15至20年",), None),
-    ("员工在职12年3个月，年假按哪档算？", "document_content", ("12年3个月",), None),
-])
+@pytest.mark.parametrize(
+    ("query", "purpose", "terms", "year"),
+    [
+        ("按制度，员工累计工作正好12年可休几天？", "document_content", (), None),
+        (
+            "按制度，累计工作6年、当年事假累计正好3个月符合要求吗？",
+            "business_validity",
+            ("累计工作6年", "当年事假累计正好3个月"),
+            None,
+        ),
+        ("按制度，工龄满15年可休几天？", "document_content", ("15年",), None),
+        (
+            "按文件，员工累计工作正好12年，年休假是多少天？病假累计多久不享受当年年休假？",
+            "document_content",
+            ("12年", "当年"),
+            None,
+        ),
+        (
+            "按文件，员工累计工作正好12年，年休假是多少天？病假累计多久不享受当年年休假？",
+            "document_content",
+            ("年休假是多少天", "病假累计多久"),
+            None,
+        ),
+        (
+            "按2021年规定，员工工龄满9年，病假累计多久不能享受当年年休假？",
+            "document_content",
+            ("2021年", "当年"),
+            2021,
+        ),
+        ("根据2023年规定，员工累计工作12年有多少假？", "business_validity", ("2023年",), 2023),
+        ("查阅《年度物料汇总2021》中的项目名称。", "document_content", (), None),
+        ("查阅《年度物料汇总2021》中的2022年产量。", "document_content", ("2022年",), 2022),
+        (
+            "《20210308项目概况》能证明2025年实际运营情况吗？",
+            "business_validity",
+            ("2025年",),
+            2025,
+        ),
+        ("制度中已有12年工龄的员工能休几天？", "document_content", ("12年",), None),
+        ("工作年限达到12年，查2026年标准。", "document_content", ("12年", "2026年"), 2026),
+        ("按规定，司龄为15年可获假期吗？", "document_content", ("司龄为15年",), None),
+        ("员工连续工作了 12 年，带薪假有多少？", "document_content", ("12 年",), None),
+        ("按制度，2022年工龄达到 12 年可休几天？", "business_validity", ("2022年",), 2022),
+        ("《预算汇总2020》中2024年收入是多少？", "document_content", ("2024年",), 2024),
+        ("文件说工龄15至20年能休几天？", "document_content", ("15至20年",), None),
+        ("员工在职12年3个月，年假按哪档算？", "document_content", ("12年3个月",), None),
+    ],
+)
 def test_document_duration_and_title_do_not_select_a_business_period(query, purpose, terms, year):
     task = proposal(query, "knowledge.question_answer", output="answer")
     item = task["requirements"][0]
-    item.update(document_answer_purpose=purpose, constraints=[
-        {"kind": "time", "value_candidate": term,
-         "span": {"start": query.index(term), "end": query.index(term) + len(term)}}
-        for term in terms
-    ])
+    item.update(
+        document_answer_purpose=purpose,
+        constraints=[
+            {
+                "kind": "time",
+                "value_candidate": term,
+                "span": {"start": query.index(term), "end": query.index(term) + len(term)},
+            }
+            for term in terms
+        ],
+    )
     if "《" in query:
         start, end = query.index("《"), query.index("》") + 1
         if query.startswith("《") and purpose == "document_content":
             start, end = start + 1, end - 1  # The subject may exclude the quotation marks.
-        item["subjects"] = [{"subject_id": "source", "label": query[start:end],
-                             "span": {"start": start, "end": end}, "needs_identity_confirmation": False}]
+        item["subjects"] = [
+            {
+                "subject_id": "source",
+                "label": query[start:end],
+                "span": {"start": start, "end": end},
+                "needs_identity_confirmation": False,
+            }
+        ]
     service, _, _, _, envelope, packet = runtime(query, tasks=[task])
     result = service._goal_routing.route(envelope=envelope, packet=packet)
-    goal, = result.resolved.candidate.goal_candidates
-    local, = result.resolved.goal_resolutions
+    (goal,) = result.resolved.candidate.goal_candidates
+    (local,) = result.resolved.goal_resolutions
     assert goal.document_answer_purpose == purpose and goal.standalone_query == query
     assert not local.missing_requirements
     assert (local.time_scope.start.year if local.time_scope else None) == year
 
 
-@pytest.mark.parametrize(("value", "offset", "requires_time"), [
-    ("12年", None, False),
-    ("累计工作正好12年", 1, False),
-    ("员工累计工作正好12年", 0, False),
-    ("正常年休假是多少天", 0, False),
-    ("当年", None, False),
-    ("病假累计多久", -1, False),
-    ("近12年", None, True),
-    ("之前半年", None, True),
-])
-def test_only_unique_literal_leave_durations_survive_missing_or_shifted_model_spans(value, offset, requires_time):
+@pytest.mark.parametrize(
+    ("value", "offset", "requires_time"),
+    [
+        ("12年", None, False),
+        ("累计工作正好12年", 1, False),
+        ("员工累计工作正好12年", 0, False),
+        ("正常年休假是多少天", 0, False),
+        ("当年", None, False),
+        ("病假累计多久", -1, False),
+        ("近12年", None, True),
+        ("之前半年", None, True),
+    ],
+)
+def test_only_unique_literal_leave_durations_survive_missing_or_shifted_model_spans(
+    value, offset, requires_time
+):
     query = "按文件，员工累计工作正好12年，正常年休假是多少天？这一档病假累计多久不享受当年年休假？"
     task = proposal(query, "knowledge.question_answer", output="answer")
     condition = {"kind": "time", "value_candidate": value}
     if offset is not None:
         start = query.index(value) + offset
         condition["span"] = {"start": start, "end": start + len(value)}
-    task["requirements"][0].update(document_answer_purpose="document_content", constraints=[condition])
+    task["requirements"][0].update(
+        document_answer_purpose="document_content", constraints=[condition]
+    )
     service, _, _, _, envelope, packet = runtime(query, tasks=[task])
     result = service._goal_routing.route(envelope=envelope, packet=packet)
-    local, = result.resolved.goal_resolutions
+    (local,) = result.resolved.goal_resolutions
     assert local.missing_requirements == (("time_range",) if requires_time else ())
     assert local.time_scope is None
 
@@ -341,15 +462,21 @@ def test_leave_duration_can_exclude_role_from_source_span_without_erasing_calend
         task["requirements"][0].update(
             document_answer_purpose="document_content",
             constraints=[
-                {"kind": "time", "value_candidate": role[2:],
-                 "span": {"start": query.index(role), "end": query.index(role) + len(role)}},
-                {"kind": "time", "value_candidate": "当年",
-                 "span": {"start": query.index("当年"), "end": query.index("当年") + 2}},
+                {
+                    "kind": "time",
+                    "value_candidate": role[2:],
+                    "span": {"start": query.index(role), "end": query.index(role) + len(role)},
+                },
+                {
+                    "kind": "time",
+                    "value_candidate": "当年",
+                    "span": {"start": query.index("当年"), "end": query.index("当年") + 2},
+                },
             ],
         )
         service, _, _, _, envelope, packet = runtime(query, tasks=[task])
         result = service._goal_routing.route(envelope=envelope, packet=packet)
-        local, = result.resolved.goal_resolutions
+        (local,) = result.resolved.goal_resolutions
         assert not local.missing_requirements
         assert (local.time_scope.start.year if local.time_scope else None) == expected_year
 
@@ -371,7 +498,9 @@ def runtime(query, *, replies=(), tasks=None, tmp_path=None, operational=False):
         from app.infrastructure.persistence.sqlite_pending_route_store import (
             SqlitePendingRouteStore,
         )
-        from app.application.query_routing.route_clarification_service import RouteClarificationService
+        from app.application.query_routing.route_clarification_service import (
+            RouteClarificationService,
+        )
         from app.tests.test_multi_goal_original_context_store import _Secrets
 
         engine = make_engine(f"sqlite:///{(tmp_path / 'semantic-pending.db').as_posix()}")
@@ -581,7 +710,10 @@ def test_order_range_request_year_cannot_fill_a_sibling_analytics_month():
         ("business.order.lookup", "列出牌号 Y40 的销售明细及数量、销售总额"),
         ("knowledge.question_answer", "解释员工请假制度并注明资料来源"),
         ("conversation.social_reply", "解释牛顿第二定律并举例"),
-        ("conversation.social_reply", "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？"),
+        (
+            "conversation.social_reply",
+            "谢谢。接下来我上传一份文件，你能根据文件内容回答并说明不确定的地方吗？",
+        ),
         ("conversation.social_reply", "先别查数据，只讨论怎么分析销售情况。"),
         ("conversation.social_reply", "暂时不执行，先解释你能怎样整理附件。"),
         ("business.descriptive_analysis", "统计年度销售额"),
@@ -863,7 +995,9 @@ def test_cancel_uses_the_existing_unmapped_contract_and_never_executes(monkeypat
         is None
     )
     assert len(generator.calls) == 2
-    from app.application.conversation.legacy_execution_intent_adapter import LegacyExecutionIntentAdapter
+    from app.application.conversation.legacy_execution_intent_adapter import (
+        LegacyExecutionIntentAdapter,
+    )
     from app.domain.query_routing.route_plan_validator import RoutePlanValidator
     from app.schemas.chat import ChatRequest
     from app.schemas.events import AnswerDeltaEvent, CitationsEvent, RouteEvent

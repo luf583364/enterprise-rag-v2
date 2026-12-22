@@ -175,8 +175,11 @@ class SourceProvenance(ContractModel):
     @model_validator(mode="after")
     def _provider_receipt(self):
         from app.domain.analytics.sales_provider import ADAPTER_ID
+
         expected = self.connector_id == ADAPTER_ID
-        if (self.provider_receipt_id is not None) != expected or (self.provider_data_version is not None) != expected:
+        if (self.provider_receipt_id is not None) != expected or (
+            self.provider_data_version is not None
+        ) != expected:
             raise ValueError("provider provenance requires its receipt and published version")
         return self
 

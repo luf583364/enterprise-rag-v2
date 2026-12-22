@@ -327,7 +327,9 @@ def test_unexpected_tool_error_never_leaks_internal_exception_text(caplog) -> No
     assert result.results[0].error.code == "TOOL_EXECUTION_FAILED"
     assert "private customer stack detail" not in serialized
     records = [
-        record for record in caplog.records if record.name == "app.application.execution.plan_executor"
+        record
+        for record in caplog.records
+        if record.name == "app.application.execution.plan_executor"
     ]
     assert len(records) == 1
     diagnostic = records[0].getMessage()

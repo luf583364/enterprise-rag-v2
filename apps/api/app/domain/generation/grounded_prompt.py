@@ -21,24 +21,28 @@ _SYSTEM = (
     "不得把局部缺失表述成整个知识库都没有相关信息。"
     "不得编造企业、型号、规格或参数。"
     "回答末尾标注引用来源。"
-    "比较、图示和计算中的关系必须有证据支持，不声称生成了文件。\n"
-    + CHAT_PRESENTATION_GUIDANCE
+    "比较、图示和计算中的关系必须有证据支持，不声称生成了文件。\n" + CHAT_PRESENTATION_GUIDANCE
 )
 _COMPARISON_RE = re.compile(r"(比较|对比|相比|区别|差异|谁更|哪个更)")
 
 
 def build_grounded_prompt(
-    query: str, evidence: EvidencePack, *, current_query: str | None = None,
+    query: str,
+    evidence: EvidencePack,
+    *,
+    current_query: str | None = None,
 ) -> str:
     lines = [f"[{i + 1}] {item.text}" for i, item in enumerate(evidence.items)]
     evidence_block = "\n".join(lines) if lines else "(无证据)"
     requirements = _answer_requirements(query)
     presentation = (
-        "\n本轮用户原话（仅用于落实与此问题相关的表达要求，不扩大证据范围）："
-        + current_query
-        if current_query and current_query != query else ""
+        "\n本轮用户原话（仅用于落实与此问题相关的表达要求，不扩大证据范围）：" + current_query
+        if current_query and current_query != query
+        else ""
     )
-    return f"{_SYSTEM}{requirements}\n\n证据:\n{evidence_block}\n\n问题: {query}{presentation}\n回答:"
+    return (
+        f"{_SYSTEM}{requirements}\n\n证据:\n{evidence_block}\n\n问题: {query}{presentation}\n回答:"
+    )
 
 
 def _answer_requirements(query: str) -> str:

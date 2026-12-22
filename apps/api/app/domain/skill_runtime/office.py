@@ -2,7 +2,9 @@
 
 from typing import Literal
 
-OfficeSkillKind = Literal["meeting_minutes", "policy_comparison", "verified_report", "source_report", "table_processing"]
+OfficeSkillKind = Literal[
+    "meeting_minutes", "policy_comparison", "verified_report", "source_report", "table_processing"
+]
 OfficeFormat = Literal["docx", "pptx", "xlsx"]
 OFFICE_MEDIA_TYPES = {
     "docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

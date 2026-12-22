@@ -191,19 +191,24 @@ class SqliteAuthorizedKnowledgeBaseSnapshotSource:
         if content.manifest_hash != content_row.manifest_hash:
             raise KnowledgeBaseSnapshotError("KNOWLEDGE_BASE_SNAPSHOT_RELEASE_INVALID")
         tombstones = session.scalars(
-            select(KnowledgeBaseDocumentRow.document_id).where(
+            select(KnowledgeBaseDocumentRow.document_id)
+            .where(
                 KnowledgeBaseDocumentRow.kb_id == kb_id,
-                (KnowledgeBaseDocumentRow.tombstoned_at.is_not(None)
-                 | KnowledgeBaseDocumentRow.emergency_disabled.is_(True)
-                 | KnowledgeBaseDocumentRow.document_id.in_(disabled_document_ids(kb_id))),
+                (
+                    KnowledgeBaseDocumentRow.tombstoned_at.is_not(None)
+                    | KnowledgeBaseDocumentRow.emergency_disabled.is_(True)
+                    | KnowledgeBaseDocumentRow.document_id.in_(disabled_document_ids(kb_id))
+                ),
                 KnowledgeBaseDocumentRow.document_id.in_(
                     select(KnowledgeBaseContentManifestItemRow.document_id).where(
                         KnowledgeBaseContentManifestItemRow.kb_id == kb_id,
-                        KnowledgeBaseContentManifestItemRow.content_version_id == release.content_version_id,
+                        KnowledgeBaseContentManifestItemRow.content_version_id
+                        == release.content_version_id,
                         KnowledgeBaseContentManifestItemRow.enabled.is_(True),
                     )
                 ),
-            ).order_by(KnowledgeBaseDocumentRow.document_id)
+            )
+            .order_by(KnowledgeBaseDocumentRow.document_id)
         ).all()
         return AuthorizedKnowledgeBaseSnapshotRecord(
             tombstoned_manifest_documents=tuple(tombstones),

@@ -3,7 +3,10 @@
 from datetime import datetime
 from collections.abc import Mapping
 
-from app.domain.agent_run.goal_product_analysis_request import GoalAnalysisRequestV7, GoalDocumentEvidenceViewV7
+from app.domain.agent_run.goal_product_analysis_request import (
+    GoalAnalysisRequestV7,
+    GoalDocumentEvidenceViewV7,
+)
 from app.domain.analytics.time_model import TimeRange
 from app.application.query_routing.analysis_directive_service import AnalysisDirectiveService
 from app.application.analysis.claim_verifier_v2 import exact_document_excerpt_supported
@@ -39,19 +42,31 @@ from app.domain.agent_run.goal_catalog_analysis_request import (
     GoalAnalysisRequestV5,
     GoalDocumentEvidenceViewV5,
 )
-from app.domain.agent_run.goal_selection_analysis import GoalAnalysisRequestV6, GoalDocumentEvidenceViewV6
+from app.domain.agent_run.goal_selection_analysis import (
+    GoalAnalysisRequestV6,
+    GoalDocumentEvidenceViewV6,
+)
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV2
 from app.domain.evidence.goal_selection_coverage import require_selection_coverage
 
 
 def build_goal_analysis_request_v6(route, grant, status, view, budget, *, handoff_at):
     """Analyze only selected original requirements without changing the parent plan."""
-    if type(status) is not GoalEvidenceStatusBatchV2 or type(view) is not GoalDocumentEvidenceViewV6:
+    if (
+        type(status) is not GoalEvidenceStatusBatchV2
+        or type(view) is not GoalDocumentEvidenceViewV6
+    ):
         raise ValueError("GOAL_SELECTION_ANALYSIS_VERSION_UNSUPPORTED")
-    context = require_selection_coverage(route, grant, status.selection_context, assessed_at=handoff_at)
+    context = require_selection_coverage(
+        route, grant, status.selection_context, assessed_at=handoff_at
+    )
     expiry = min(filter(None, (grant.expires_at, grant.authorization_revalidate_at)))
-    if (handoff_at.tzinfo is None or handoff_at.utcoffset() is None
-            or not grant.issued_at <= handoff_at < expiry or grant.scope_outcome != "full"):
+    if (
+        handoff_at.tzinfo is None
+        or handoff_at.utcoffset() is None
+        or not grant.issued_at <= handoff_at < expiry
+        or grant.scope_outcome != "full"
+    ):
         raise ValueError("GOAL_SELECTION_ANALYSIS_AUTHORIZATION_INVALID")
     directives = AnalysisDirectiveService()
     entries = []
@@ -59,13 +74,24 @@ def build_goal_analysis_request_v6(route, grant, status, view, budget, *, handof
         if goal.goal_id not in view.eligible_goal_ids:
             continue
         built = directives.build_for_knowledge_goal_v3(route, goal.requirement_id)
-        entries.append(GoalAnalysisEntryV1(goal=goal, directive=built.directive, decision=built.decision))
+        entries.append(
+            GoalAnalysisEntryV1(goal=goal, directive=built.directive, decision=built.decision)
+        )
     return GoalAnalysisRequestV6.build(
-        request_id=grant.request_id, trace_id=grant.trace_id, actor_id=grant.actor_id,
-        release_id=grant.release_id, route_plan_id=route.route_plan_id,
-        route_plan_revision=route.revision, route_hash=canonical_sha256(route),
-        grant_hash=grant.grant_hash, status_batch=status, evidence_view=view,
-        route_plan=route, entries=tuple(entries), budget=budget, handoff_at=handoff_at,
+        request_id=grant.request_id,
+        trace_id=grant.trace_id,
+        actor_id=grant.actor_id,
+        release_id=grant.release_id,
+        route_plan_id=route.route_plan_id,
+        route_plan_revision=route.revision,
+        route_hash=canonical_sha256(route),
+        grant_hash=grant.grant_hash,
+        status_batch=status,
+        evidence_view=view,
+        route_plan=route,
+        entries=tuple(entries),
+        budget=budget,
+        handoff_at=handoff_at,
         selection_context=context,
     )
 
@@ -276,6 +302,7 @@ def build_goal_analysis_request_v5(
         view_type=GoalDocumentEvidenceViewV5,
     )
 
+
 def build_goal_analysis_request_v7(
     route: RoutePlanV3,
     grant: AuthorizedScopeGrantV3,
@@ -295,7 +322,6 @@ def build_goal_analysis_request_v7(
         request_type=GoalAnalysisRequestV7,
         view_type=GoalDocumentEvidenceViewV7,
     )
-
 
 
 def _build_goal_analysis_request_v3(

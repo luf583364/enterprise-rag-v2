@@ -40,8 +40,12 @@ class PendingRouteResume(ContractModel):
     pending_route_state_id: ContractId
     resume_token: str = Field(min_length=24, max_length=512)
     selected_option_id: ContractId | None = None
-    displayed_proposal: DisplayedProposal | None = Field(default=None, exclude_if=lambda v: v is None)
-    displayed_metric_choice: DisplayedProposal | None = Field(default=None, exclude_if=lambda v: v is None)
+    displayed_proposal: DisplayedProposal | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    displayed_metric_choice: DisplayedProposal | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
 
     @model_validator(mode="after")
     def _one_reply(self):
@@ -134,6 +138,7 @@ class PendingRouteState(ContractModel):
 
 class PendingAttachmentShipmentV7(PendingRouteState):
     """Completed attachment proof and the one outstanding shipment requirement; no document text."""
+
     schema_version: Literal["pending-route-state.v7"] = "pending-route-state.v7"
     root_query_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
     attachment_requirement_id: ContractId
@@ -145,11 +150,13 @@ class PendingAttachmentShipmentV7(PendingRouteState):
 
     @model_validator(mode="after")
     def _only_one_missing_order(self):
-        if (self.attachment_requirement_id == self.shipment_requirement_id
-                or self.unresolved_goal_types != ("business.order_shipments",)
-                or self.missing_requirements != ("business_identifier",)
-                or not self.scope_intent.requested_resource_refs.attachment_refs
-                or self.authorized_scope_grant_ref is not None):
+        if (
+            self.attachment_requirement_id == self.shipment_requirement_id
+            or self.unresolved_goal_types != ("business.order_shipments",)
+            or self.missing_requirements != ("business_identifier",)
+            or not self.scope_intent.requested_resource_refs.attachment_refs
+            or self.authorized_scope_grant_ref is not None
+        ):
             raise ValueError("MIXED_TASK_PENDING_INVALID")
         return self
 
@@ -162,7 +169,9 @@ class PendingGoalStateV1(ContractModel):
     candidate_id: ContractId
     ordinal: int = Field(ge=1, le=32)
     requirement_text_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
-    analysis_version: Literal["analysis-binding.v1"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    analysis_version: Literal["analysis-binding.v1"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     goal_type: NonEmptyStr
     status: Literal["ready", "needs_clarification", "blocked"]
     missing_requirements: tuple[NonEmptyStr, ...] = Field(default_factory=tuple, max_length=32)
@@ -225,8 +234,12 @@ class PendingRouteStateV2(PendingRouteState):
     data_profile_version: NonEmptyStr
     authorization_revision: int = Field(ge=0)
     authorization_grant_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
-    metric_choice_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
-    proposal_binding_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    metric_choice_hash: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
+    proposal_binding_hash: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
     goal_states: tuple[PendingGoalStateV1, ...] = Field(min_length=1, max_length=32)
     unmapped_requirements: tuple[PendingUnmappedRequirementV1, ...] = Field(
         default_factory=tuple, max_length=32
@@ -234,14 +247,19 @@ class PendingRouteStateV2(PendingRouteState):
 
     @model_validator(mode="after")
     def _instance_state_is_not_a_type_projection(self) -> "PendingRouteStateV2":
-        if self.metric_choice_hash and (self.proposal_binding_hash or self.missing_requirements != ("objective",)):
+        if self.metric_choice_hash and (
+            self.proposal_binding_hash or self.missing_requirements != ("objective",)
+        ):
             raise ValueError("LF_METRIC_CHOICE_INVALID")
         if (self.proposal_binding_hash or self.metric_choice_hash) and (
-            type(self) is not PendingRouteStateV2 or len(self.goal_states) != 1
+            type(self) is not PendingRouteStateV2
+            or len(self.goal_states) != 1
             or self.goal_states[0].analysis_version is None
             or self.goal_states[0].goal_type != "business.descriptive_analysis"
             or self.goal_states[0].status != "needs_clarification"
-            or self.unmapped_requirements or self.attempt != 1 or self.route_plan_revision != 1
+            or self.unmapped_requirements
+            or self.attempt != 1
+            or self.route_plan_revision != 1
         ):
             raise ValueError("LF_ANALYTICS_PROPOSAL_INVALID")
         if self.unresolved_goal_types or self.resolved_slot_refs or self.authorized_scope_grant_ref:

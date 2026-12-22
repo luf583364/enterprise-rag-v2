@@ -104,9 +104,17 @@ def test_monthly_conditions_are_private_adjacent_and_session_scoped(tmp_path, mo
     env = last.envelope
     service = _service(tmp_path, actor_id=env.actor_context.actor_id)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
-    memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
-    prepared = memory.prepare(ChatRequest(message=initial, session_id="session-1",
-        client_correlation_id="analysis-first", expected_session_revision=0))
+    memory = ServerMemoryService(
+        service, Settings(server_session_memory_mode="primary", _env_file=None)
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message=initial,
+            session_id="session-1",
+            client_correlation_id="analysis-first",
+            expected_session_revision=0,
+        )
+    )
     anchor = AnalysisAnchorV1.capture(env, last, "ready")
     assert anchor
 
@@ -116,44 +124,81 @@ def test_monthly_conditions_are_private_adjacent_and_session_scoped(tmp_path, mo
         yield DoneEvent(request_id=anchor.request_id, latency_ms=1)
 
     async def collect():
-        return [e async for e in memory.wrap_stream(source(), prepared, retrieval_progress_text="",
-                                                     analysis_turn=AnalysisTurn(completed=anchor))]
+        return [
+            e
+            async for e in memory.wrap_stream(
+                source(),
+                prepared,
+                retrieval_progress_text="",
+                analysis_turn=AnalysisTurn(completed=anchor),
+            )
+        ]
 
     events = asyncio.run(collect())
     assert all("_analysis_anchor" not in event.model_dump_json() for event in events)
     saved = service.list_messages("session-1")[-1]
     assert "_analysis_anchor" in saved.structured_result
     assert "_analysis_anchor" not in _to_message_dto(saved).model_dump_json()
-    again = memory.prepare(ChatRequest(message="下一个月呢", session_id="session-1",
-        client_correlation_id="analysis-second", expected_session_revision=2))
+    again = memory.prepare(
+        ChatRequest(
+            message="下一个月呢",
+            session_id="session-1",
+            client_correlation_id="analysis-second",
+            expected_session_revision=2,
+        )
+    )
     ctx = env.request_context.model_copy(update={"request_id": "next", "trace_id": "next"})
     env = env.model_copy(update={"request_context": ctx})
     assert AnalysisTurn.prepare(again, env, 600).previous == anchor
     for key, value in [
-        ("request_context", ctx.model_copy(update={"received_at": ctx.received_at + timedelta(seconds=600)})),
+        (
+            "request_context",
+            ctx.model_copy(update={"received_at": ctx.received_at + timedelta(seconds=600)}),
+        ),
         ("actor_context", env.actor_context.model_copy(update={"authorization_revision": 25})),
         ("actor_context", env.actor_context.model_copy(update={"auth_session_id": "elsewhere"})),
         ("runtime_snapshot", env.runtime_snapshot.model_copy(update={"release_id": "changed"})),
         ("workspace_preference", "knowledge"),
-        ("conversation_context", env.conversation_context.model_copy(update={"conversation_session_id": "other"})),
+        (
+            "conversation_context",
+            env.conversation_context.model_copy(update={"conversation_session_id": "other"}),
+        ),
     ]:
-        assert AnalysisTurn.prepare(again, env.model_copy(update={key: value}), 600).previous is None
-    for bad in [replace(saved, ordinal=0), replace(saved, delivery_status="failed"),
-                replace(saved, request_id="other"), replace(saved, structured_result={"_analysis_anchor": {}})]:
-        assert AnalysisTurn.prepare(replace(again, history_messages=(bad,)), env, 600).previous is None
+        assert (
+            AnalysisTurn.prepare(again, env.model_copy(update={key: value}), 600).previous is None
+        )
+    for bad in [
+        replace(saved, ordinal=0),
+        replace(saved, delivery_status="failed"),
+        replace(saved, request_id="other"),
+        replace(saved, structured_result={"_analysis_anchor": {}}),
+    ]:
+        assert (
+            AnalysisTurn.prepare(replace(again, history_messages=(bad,)), env, 600).previous is None
+        )
 
 
 def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_path, monkeypatch):
     _enable_memory_flags(monkeypatch)
     from app.schemas.events import AnswerViewEvent, WarningEvent
     from app.tests.test_bounded_query_delivery import governed_view
+
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
-    memory = ServerMemoryService(service, Settings(server_session_memory_mode="primary", _env_file=None))
-    prepared = memory.prepare(ChatRequest(message="总结附件并查运单", session_id="session-1",
-        client_correlation_id="mixed-history", expected_session_revision=0))
+    memory = ServerMemoryService(
+        service, Settings(server_session_memory_mode="primary", _env_file=None)
+    )
+    prepared = memory.prepare(
+        ChatRequest(
+            message="总结附件并查运单",
+            session_id="session-1",
+            client_correlation_id="mixed-history",
+            expected_session_revision=0,
+        )
+    )
     view = governed_view()
     note = "请补充要查运单的销售订单号（RD 开头）。"
+
     async def source():
         yield StartEvent(request_id=view.request_id, session_id="session-1", timestamp="now")
         yield AnswerViewEvent(view_model=view)
@@ -161,9 +206,18 @@ def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_pa
         yield WarningEvent(code="MIXED_TASK_ORDER_REQUIRED", message=note)
         yield AnswerDeltaEvent(content="\n\n" + note)
         yield DoneEvent(request_id=view.request_id, latency_ms=1)
+
     async def collect():
-        return [e async for e in memory.wrap_stream(source(), prepared, retrieval_progress_text="progress",
-                                                    attachment_reuse_key="same-attachment")]
+        return [
+            e
+            async for e in memory.wrap_stream(
+                source(),
+                prepared,
+                retrieval_progress_text="progress",
+                attachment_reuse_key="same-attachment",
+            )
+        ]
+
     asyncio.run(collect())
     saved = service.list_messages("session-1")[-1]
     assert saved.structured_result["shipment_followup"] == note
@@ -171,12 +225,20 @@ def test_mixed_attachment_history_retains_the_outstanding_shipment_notice(tmp_pa
     assert note in saved.content and "已核验摘要" in saved.content
 
 
-@pytest.mark.parametrize("change", [
-    {"kb_id": "another-kb"}, {"resource_ids": ["another-resource"]},
-    {"workspace_mode": "auto"}, {"answer_method": "cloud"},
-    {"expected_network_binding_revision": 7}, {"delivery_preference": "report"},
-])
-def test_failed_retry_rejects_changed_request_binding_after_store_reopen(tmp_path, monkeypatch, change):
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"kb_id": "another-kb"},
+        {"resource_ids": ["another-resource"]},
+        {"workspace_mode": "auto"},
+        {"answer_method": "cloud"},
+        {"expected_network_binding_revision": 7},
+        {"delivery_preference": "report"},
+    ],
+)
+def test_failed_retry_rejects_changed_request_binding_after_store_reopen(
+    tmp_path, monkeypatch, change
+):
     from app.domain.context.session_store import IdempotencyConflict
 
     _enable_memory_flags(monkeypatch)
@@ -185,7 +247,9 @@ def test_failed_retry_rejects_changed_request_binding_after_store_reopen(tmp_pat
     settings = Settings(server_session_memory_mode="primary", _env_file=None)
     memory = ServerMemoryService(service, settings)
     request = ChatRequest(
-        session_id="session-1", message="question", client_correlation_id="retry",
+        session_id="session-1",
+        message="question",
+        client_correlation_id="retry",
         expected_session_revision=0,
     )
     prepared = memory.prepare(request)
@@ -474,15 +538,20 @@ def test_route_terminal_status_is_preserved_for_history(
     }
     if outcome == "refused":
         assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
-            ("user", "blocked question")]
+            ("user", "blocked question")
+        ]
     else:
         assert messages[-1].delivery_status == "complete"
         assert len(service.context_history("session-1")) == 2
         # Closing the task is a boundary for implicit continuations only.
-        following = memory.prepare(ChatRequest(
-            message="用上年度的数据", session_id="session-1",
-            client_correlation_id="after-cancel", expected_session_revision=2,
-        ))
+        following = memory.prepare(
+            ChatRequest(
+                message="用上年度的数据",
+                session_id="session-1",
+                client_correlation_id="after-cancel",
+                expected_session_revision=2,
+            )
+        )
         assert following.history_messages == ()
         assert following.request.history == []
         assert len(service.list_messages("session-1")) == 3
@@ -496,12 +565,18 @@ def test_cancellation_boundary_is_typed_and_preserves_subsequent_questions():
 
     user = SimpleNamespace(role="user", content="取消", structured_result=None)
     quoted = SimpleNamespace(role="assistant", content="本次任务已取消。", structured_result=None)
-    cancelled = SimpleNamespace(role="assistant", content="closed", structured_result={
-        CONVERSATION_OUTCOME_KEY: stored_conversation_outcome("ready", reason_codes=("CANCELLED_BY_USER",))
-    })
+    cancelled = SimpleNamespace(
+        role="assistant",
+        content="closed",
+        structured_result={
+            CONVERSATION_OUTCOME_KEY: stored_conversation_outcome(
+                "ready", reason_codes=("CANCELLED_BY_USER",)
+            )
+        },
+    )
     assert active_history_start((user, quoted)) == 0
     history = (user, cancelled, user, cancelled, user, quoted)
-    assert history[active_history_start(history):] == (user, quoted)
+    assert history[active_history_start(history) :] == (user, quoted)
 
 
 def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicate_user(
@@ -527,7 +602,8 @@ def test_failed_turn_is_explicit_and_same_correlation_can_retry_without_duplicat
     assert failed.delivery_status == "failed"
     assert failed.error_code == "generation_failed"
     assert [(turn.role, turn.content) for turn in service.context_history("session-1")] == [
-        ("user", "介绍 T300")]
+        ("user", "介绍 T300")
+    ]
 
     retried = service.begin_turn(
         "session-1",
@@ -567,8 +643,12 @@ def test_agent_lease_renews_only_the_matching_owned_turn_and_allows_late_complet
     service = _service(tmp_path)
     service.create_session(session_type="dialogue", title="Agent", session_id="session-1")
     service.begin_turn(
-        "session-1", correlation_id="agent", role="user", content="question",
-        expected_revision=0, lease_seconds=300,
+        "session-1",
+        correlation_id="agent",
+        role="user",
+        content="question",
+        expected_revision=0,
+        lease_seconds=300,
     )
     now = started + timedelta(seconds=240)
     other_actor = SessionMessageService(service._store, owned_mode=True, actor_id="actor-b")
@@ -583,12 +663,20 @@ def test_agent_lease_renews_only_the_matching_owned_turn_and_allows_late_complet
     assert service.turn_state("session-1").active
     with pytest.raises(SessionTurnInProgress):
         service.begin_turn(
-            "session-1", correlation_id="other", role="user", content="another question",
-            expected_revision=1, lease_seconds=300,
+            "session-1",
+            correlation_id="other",
+            role="user",
+            content="another question",
+            expected_revision=1,
+            lease_seconds=300,
         )
     completed = service.complete_turn(
-        "session-1", correlation_id="agent", content="answer", citations=None,
-        request_id="request", expected_revision=1,
+        "session-1",
+        correlation_id="agent",
+        content="answer",
+        citations=None,
+        request_id="request",
+        expected_revision=1,
     )
     assert completed.session_revision == 2
     assert not service._renew_agent_turn_lease("session-1", correlation_id="agent")
@@ -604,8 +692,12 @@ def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
     service = _service(tmp_path)
     service.create_session(session_type="qa", title="QA", session_id="session-1")
     service.begin_turn(
-        "session-1", correlation_id="old", role="user", content="question",
-        expected_revision=0, lease_seconds=300,
+        "session-1",
+        correlation_id="old",
+        role="user",
+        content="question",
+        expected_revision=0,
+        lease_seconds=300,
     )
     monkeypatch.setattr(
         "app.infrastructure.persistence.sqlite_session_message_store._now_iso",
@@ -619,19 +711,31 @@ def test_expired_turn_reads_fail_without_writes_and_late_completion_is_rejected(
         assert db.get(SessionRow, "session-1").active_correlation_id == "old"
     with pytest.raises(SessionTurnStateConflict):
         service.complete_turn(
-            "session-1", correlation_id="old", content="late answer", citations=None,
-            request_id="late", expected_revision=1,
+            "session-1",
+            correlation_id="old",
+            content="late answer",
+            citations=None,
+            request_id="late",
+            expected_revision=1,
         )
     assert len(service.list_messages("session-1")) == 1
     assert service.current_revision("session-1") == 1
     with pytest.raises(SessionTurnStateConflict):
         service.begin_turn(
-            "session-1", correlation_id="old", role="user", content="question",
-            expected_revision=1, lease_seconds=300,
+            "session-1",
+            correlation_id="old",
+            role="user",
+            content="question",
+            expected_revision=1,
+            lease_seconds=300,
         )
     service.begin_turn(
-        "session-1", correlation_id="new", role="user", content="question",
-        expected_revision=1, lease_seconds=300,
+        "session-1",
+        correlation_id="new",
+        role="user",
+        content="question",
+        expected_revision=1,
+        lease_seconds=300,
     )
     assert not service.fail_turn("session-1", correlation_id="old", error_code="late")
     assert service.turn_state("session-1").active

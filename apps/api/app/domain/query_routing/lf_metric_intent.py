@@ -168,7 +168,7 @@ def _without_input_reports(clause: str) -> str:
         if roles:
             return match.group() if roles[-1].lastgroup == "output" else ""
         if re.search(r"(?:请|要|需)在", prefix) and re.match(
-            r"(?:中|里|内)(?:列出|展示|注明)", clause[match.end():]
+            r"(?:中|里|内)(?:列出|展示|注明)", clause[match.end() :]
         ):
             return match.group()
         return "" if _REPORT_FIELD.match(clause, match.end()) else match.group()
@@ -178,7 +178,8 @@ def _without_input_reports(clause: str) -> str:
 
 def _report_granularities(text: str) -> tuple[str, ...]:
     return tuple(
-        period for period, terms in _REPORT_GRANULARITY_TERMS.items()
+        period
+        for period, terms in _REPORT_GRANULARITY_TERMS.items()
         if any(term in text for term in terms)
     )
 
@@ -278,8 +279,10 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     metric_id = matches[0]
     is_sales = metric_id.startswith("sales_")
     trend = any(term in normalized for term in ("趋势", "按月", "月度"))
-    comparison_requested = (is_lf_two_month_comparison_request(normalized)
-                            or calendar_half_comparison_year(normalized) is not None)
+    comparison_requested = (
+        is_lf_two_month_comparison_request(normalized)
+        or calendar_half_comparison_year(normalized) is not None
+    )
     return LfMetricIntent(
         metric_id=metric_id,
         subject_ref="sales_order" if is_sales else "logistics_shipment",
@@ -304,26 +307,32 @@ def calendar_half_comparison_year(query: str) -> int | None:
 
 def file_generation_forbidden(query: str) -> bool:
     """An explicit refusal constrains effects, regardless of model tool arguments."""
-    chat_only = r'(?:只|仅)(?:需要|需|要)?在(?:当前|本次)?(?:聊天|对话)(?:中|里|内|窗口中)?(?:展示|显示|呈现|回答|输出)'
-    text = re.sub(r'\s+', '', query)
+    chat_only = r"(?:只|仅)(?:需要|需|要)?在(?:当前|本次)?(?:聊天|对话)(?:中|里|内|窗口中)?(?:展示|显示|呈现|回答|输出)"
+    text = re.sub(r"\s+", "", query)
     # A negated chat-only requirement permits an explicit file request.
-    text = re.sub(r'(?:不要|不用|无需|不需要|别|禁止|不)' + chat_only, '', text)
+    text = re.sub(r"(?:不要|不用|无需|不需要|别|禁止|不)" + chat_only, "", text)
     if re.search(chat_only, text):
         return True
-    return bool(re.search(r'(?:不要|不用|无需|不需要|别|禁止|不)(?:再|另外|额外|给我|帮我|为我|任何|新|的|\s)*(?:(?:生成|导出|创建|制作|输出)(?:任何|新|的|\s)*)?(?:文件|excel|xlsx|工作簿)', query, re.IGNORECASE))
+    return bool(
+        re.search(
+            r"(?:不要|不用|无需|不需要|别|禁止|不)(?:再|另外|额外|给我|帮我|为我|任何|新|的|\s)*(?:(?:生成|导出|创建|制作|输出)(?:任何|新|的|\s)*)?(?:文件|excel|xlsx|工作簿)",
+            query,
+            re.IGNORECASE,
+        )
+    )
 
 
 def lf_chat_total_only(query: str) -> bool:
-    text = ''.join(query.split()).lower()
-    target=r'(?:只要|只看|仅需|仅要|只需|仅看|仅返回|只返回)(?:本期|当前|期间|本月|本年|全年|的)*(?:总额|总数|合计|汇总值)'
-    text=re.sub(r'(?:不要|不用|不需要|无需|别)'+target,'',text)
-    return bool(re.search(target,text))
+    text = "".join(query.split()).lower()
+    target = r"(?:只要|只看|仅需|仅要|只需|仅看|仅返回|只返回)(?:本期|当前|期间|本月|本年|全年|的)*(?:总额|总数|合计|汇总值)"
+    text = re.sub(r"(?:不要|不用|不需要|无需|别)" + target, "", text)
+    return bool(re.search(target, text))
 
 
 def lf_chat_concise_answer(query: str) -> bool:
-    text = ''.join(query.split()).lower()
-    text = re.sub(r'(?:不要|不用|无需|不需要|别)(?:只用|只要|用)?(?:一句话|简短回答)', '', text)
-    return lf_chat_total_only(text) or any(term in text for term in ('一句话', '简短回答'))
+    text = "".join(query.split()).lower()
+    text = re.sub(r"(?:不要|不用|无需|不需要|别)(?:只用|只要|用)?(?:一句话|简短回答)", "", text)
+    return lf_chat_total_only(text) or any(term in text for term in ("一句话", "简短回答"))
 
 
 def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
@@ -331,15 +340,51 @@ def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
     text = "".join(query.split()).lower()
     if lf_chat_concise_answer(query):
         return ("answer",)
-    analysis = any(term in text for term in (
-        "分析", "情况", "表现", "怎么样", "趋势", "按月", "月度", "为什么", "原因",
-        "对比", "比较", "环比", "变化", "同比", "分布", "占比",
-    ))
-    no_table = bool(re.search(r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,6}(?:表格|数据表|列表)|(?:无表格|纯文字|仅文字|只用文字)", text))
-    table = not no_table and (analysis or any(term in text for term in (
-        "表格", "明细", "列表", "每月", "每个月", "逐月", "各月",
-    )))
-    chart = table and analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    analysis = any(
+        term in text
+        for term in (
+            "分析",
+            "情况",
+            "表现",
+            "怎么样",
+            "趋势",
+            "按月",
+            "月度",
+            "为什么",
+            "原因",
+            "对比",
+            "比较",
+            "环比",
+            "变化",
+            "同比",
+            "分布",
+            "占比",
+        )
+    )
+    no_table = bool(
+        re.search(
+            r"(?:不要|不用|无需|不需要|别|不生成|不做|不出).{0,6}(?:表格|数据表|列表)|(?:无表格|纯文字|仅文字|只用文字)",
+            text,
+        )
+    )
+    table = not no_table and (
+        analysis
+        or any(
+            term in text
+            for term in (
+                "表格",
+                "明细",
+                "列表",
+                "每月",
+                "每个月",
+                "逐月",
+                "各月",
+            )
+        )
+    )
+    chart = (
+        table and analysis and not any(term in text for term in ("不要图", "不用图", "不需要图"))
+    )
     return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 
 
@@ -352,9 +397,10 @@ def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
         return False
     if not any(term in requested_text for term in _SALES_MONTHLY_REPORT_TERMS):
         return False
-    return explicit_report_work_intent(
-        _DOCUMENT_NAME.sub("", query), delivery="report"
-    ).work_mode == "standard"
+    return (
+        explicit_report_work_intent(_DOCUMENT_NAME.sub("", query), delivery="report").work_mode
+        == "standard"
+    )
 
 
 def classify_lf_report_intent(
@@ -420,7 +466,9 @@ LF_METRIC_IDS = frozenset(key for _, key in _APPROVED)
 _METRIC_BY_LABEL = {name: key for names, key in _APPROVED for name in names}
 
 
-_CATALOG_LABEL = re.compile("|".join(map(re.escape, sorted(_METRIC_BY_LABEL, key=len, reverse=True))))
+_CATALOG_LABEL = re.compile(
+    "|".join(map(re.escape, sorted(_METRIC_BY_LABEL, key=len, reverse=True)))
+)
 _OPTION_DIGIT = r"[0-9０-９零〇一二三四五六七八九十]"
 OPTION_POSITION = re.compile(
     rf"第\s*({_OPTION_DIGIT}+)(?!{_OPTION_DIGIT}|\s*[季年月周天])"
@@ -440,13 +488,18 @@ def changes_metric_choice_scope(text: str) -> bool:
         or extract_order_identifiers(text)
         or is_lf_two_month_comparison_request(text)
         or any(term in normalized for term in _LOOKUP_PROJECTION_TERMS)
-        or any(term in normalized for term in _ANALYTICS_ACTION_TERMS
-               if term not in {"统计", "汇总", "月度", "按月", "aggregate", "summarize"})
+        or any(
+            term in normalized
+            for term in _ANALYTICS_ACTION_TERMS
+            if term not in {"统计", "汇总", "月度", "按月", "aggregate", "summarize"}
+        )
     )
 
 
 def has_unbound_position(text: str) -> bool:
-    return bool(OPTION_POSITION.search(text) or re.fullmatch(_OPTION_DIGIT + "+", text.strip(" 。！!？?")))
+    return bool(
+        OPTION_POSITION.search(text) or re.fullmatch(_OPTION_DIGIT + "+", text.strip(" 。！!？?"))
+    )
 
 
 def mask_bound_metric(text: str, metric_id: str) -> str:
@@ -464,9 +517,11 @@ def lf_metric_choices() -> str:
 def approved_goal_metric(goal, query: str) -> str | None:
     """Only a local, source-backed proposal may resolve an unfamiliar metric phrase."""
     span = goal.requirement_span
-    original = query[span.start:span.end]
+    original = query[span.start : span.end]
     if (
-        goal.entity_mentions or goal.subject_mentions or extract_order_identifiers(original)
+        goal.entity_mentions
+        or goal.subject_mentions
+        or extract_order_identifiers(original)
         or any(s.slot_type in {"business_identifier", "entity"} for s in goal.slot_candidates)
         or any(c.kind in {"business_identifier", "entity"} for c in goal.per_goal_constraints)
     ):
@@ -481,7 +536,7 @@ def approved_goal_metric(goal, query: str) -> str | None:
         source = item.span
         if not source or not span.start <= source.start < source.end <= span.end:
             raise LfAnalyticsRequestRejected("LF_ANALYTICS_METRIC_SOURCE_INVALID")
-        phrase = query[source.start:source.end]
+        phrase = query[source.start : source.end]
         if not phrase.strip() or hashlib.sha256(phrase.encode()).hexdigest() != source.text_sha256:
             raise LfAnalyticsRequestRejected("LF_ANALYTICS_METRIC_SOURCE_INVALID")
         anchored = True
@@ -502,8 +557,11 @@ def approved_goal_metric(goal, query: str) -> str | None:
     # A quantity expression proves neither which document nor which ledger to count.
     # Require a unique document family in the source, even for high-confidence spans.
     if metric in {"sales_order_count", "shipment_count"}:
-        families = {key for noun, key in (("销售订单", "sales_order_count"), ("运单", "shipment_count"))
-                    if noun in original}
+        families = {
+            key
+            for noun, key in (("销售订单", "sales_order_count"), ("运单", "shipment_count"))
+            if noun in original
+        }
         if families != {metric}:
             return None
     return metric

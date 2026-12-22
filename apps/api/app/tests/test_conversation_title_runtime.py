@@ -263,12 +263,20 @@ def test_real_title_route_returns_published_title_and_sanitized_denial(title):
         assert response.json() == {"detail": {"code": "network_title_source_unavailable"}}
         assert len(h.title_client.calls) == 1
         session_id = h.context.conversation_session_id
-        title_before = next(s.title for s in h.messages.list_sessions() if s.session_id == session_id)
+        title_before = next(
+            s.title for s in h.messages.list_sessions() if s.session_id == session_id
+        )
         path = f"/api/sessions/{session_id}/generated-title"
-        generate = lambda: client.post(path, params={"expected_title": title_before},
-                                       json={"first_message": h.prepared.request.message})
+        generate = lambda: client.post(
+            path,
+            params={"expected_title": title_before},
+            json={"first_message": h.prepared.request.message},
+        )
         assert generate().json()["title"] == "Synthetic title"
-        assert next(s.title for s in h.messages.list_sessions() if s.session_id == session_id) == "Synthetic title"
+        assert (
+            next(s.title for s in h.messages.list_sessions() if s.session_id == session_id)
+            == "Synthetic title"
+        )
         h.messages.rename_session(session_id, "人工标题")
         assert generate().json()["title"] == "人工标题"
 

@@ -16,7 +16,8 @@ from app.domain.agent_run.goal_continuation import GoalContinuationRefV1, GoalEx
 from app.domain.agent_run.goal_membership import GoalMembershipReceiptV1
 from app.domain.agent_run.knowledge_evidence_gap import KnowledgeEvidenceGapV1
 from app.domain.agent_run.knowledge_supplement import (
-    GoalKnowledgeSupplementBatchV1, KnowledgeSupplementRequestV1,
+    GoalKnowledgeSupplementBatchV1,
+    KnowledgeSupplementRequestV1,
 )
 from app.domain.query_routing.hashing import canonical_sha256
 from app.infrastructure.storage.bounded_agent_runs import AgentRunStore, SUPERVISOR_RUNNER
@@ -45,7 +46,8 @@ class RetainedTool(_KnowledgeTool):
 
     def membership_receipt_for(self, result):
         return GoalMembershipReceiptV1(
-            node_id=result.node_id, result_hash=result.content_hash,
+            node_id=result.node_id,
+            result_hash=result.content_hash,
             lineages_hash=canonical_sha256(result.typed_payload),
             verified_at=result.completed_at,
         )
@@ -61,18 +63,24 @@ async def prepared(tmp_path, *, max_calls=3):
     store = AgentRunStore(tmp_path / "r")
     state, _ = store.bind("owner", request(), 300, runner_id=SUPERVISOR_RUNNER)
     control = SupervisorGoalExecution(
-        store=store, run_id=state["run_id"],
+        store=store,
+        run_id=state["run_id"],
         check=lambda: store.require_live(store.read(state["run_id"])),
     )
     executor = PlanExecutor(
-        (), goal_tools=(tool,), goal_execution_enabled=True, goal_feedback_enabled=True,
+        (),
+        goal_tools=(tool,),
+        goal_execution_enabled=True,
+        goal_feedback_enabled=True,
         clock=lambda: NOW,
     )
     versions = {goal.goal_id: dict(tool.versions) for goal in context.route.goals}
 
     async def invoke():
         return await executor.execute_goals(
-            context, goal_control=control, current_source_versions=versions,
+            context,
+            goal_control=control,
+            current_source_versions=versions,
         )
 
     ready = await control.advance([], invoke)
@@ -81,15 +89,22 @@ async def prepared(tmp_path, *, max_calls=3):
     feedback, snapshot, checked = case()
     snapshot["outcome"]["batch"] = batch.model_dump(mode="json")
     snapshot["material"]["status"].update(
-        compilation_hash=context.compilation.content_hash, execution_batch_hash=batch.content_hash,
+        compilation_hash=context.compilation.content_hash,
+        execution_batch_hash=batch.content_hash,
     )
     snapshot["material"]["status"] = seal(snapshot["material"]["status"])
     snapshot = seal(snapshot)
     gap = KnowledgeEvidenceGapV1.build(
-        feedback, snapshot, assessment="missing_in_retained_material", checked_evidence_ids=checked,
+        feedback,
+        snapshot,
+        assessment="missing_in_retained_material",
+        checked_evidence_ids=checked,
     )
     action = KnowledgeSupplementRequestV1.from_material(
-        feedback, gap, snapshot, context.compilation,
+        feedback,
+        gap,
+        snapshot,
+        context.compilation,
     )
     return tool, context, store, control, executor, versions, action, snapshot
 
@@ -97,14 +112,18 @@ async def prepared(tmp_path, *, max_calls=3):
 async def supplement(prepared_case, *, action=None, cancellation=None):
     tool, context, store, control, executor, versions, original, snapshot = prepared_case
     return await executor.execute_goals(
-        context, goal_control=SupervisorKnowledgeSupplement(control, action or original),
-        current_source_versions=versions, supplement=action or original,
+        context,
+        goal_control=SupervisorKnowledgeSupplement(control, action or original),
+        current_source_versions=versions,
+        supplement=action or original,
         cancellation=cancellation,
     )
 
 
 @pytest.mark.anyio
-async def test_once_only_supplement_uses_shared_scheduler_budget_and_keeps_original_receipts(tmp_path):
+async def test_once_only_supplement_uses_shared_scheduler_budget_and_keeps_original_receipts(
+    tmp_path,
+):
     fixture = await prepared(tmp_path)
     tool, context, store, control, executor, versions, action, snapshot = fixture
     before = deepcopy(store.read(control.run_id)["supervisor_goal_execution"])
@@ -169,13 +188,18 @@ async def test_supported_or_unknown_is_not_automatic_retrieval_permission(tmp_pa
     fixture = await prepared(tmp_path)
     action, snapshot = fixture[-2:]
     gap = KnowledgeEvidenceGapV1.build(
-        action.feedback, snapshot, assessment=classification,
+        action.feedback,
+        snapshot,
+        assessment=classification,
         checked_evidence_ids=action.gap.checked_evidence_ids,
         supporting_evidence_ids=("e2",) if classification == "supported" else (),
     )
     with pytest.raises(ValueError, match="SUPPLEMENT_INVALID"):
         KnowledgeSupplementRequestV1.from_material(
-            action.feedback, gap, snapshot, fixture[1].compilation,
+            action.feedback,
+            gap,
+            snapshot,
+            fixture[1].compilation,
         )
     assert len(fixture[0].calls) == 2
 
@@ -193,7 +217,8 @@ async def test_supplement_unpersisted_window_is_unknown_and_never_retried(tmp_pa
         await supplement(fixture)
     assert len(tool.calls) == 3
     assert store.read(control.run_id)["supervisor_goal_execution"]["supplements"][
-        action.feedback.goal_id]["in_flight"]
+        action.feedback.goal_id
+    ]["in_flight"]
 
 
 @pytest.mark.anyio
@@ -236,8 +261,9 @@ async def test_changed_action_does_not_gain_another_attempt_after_terminal_failu
     repeated = await supplement(fixture)
     assert repeated.results == first.results and len(fixture[0].calls) == 3
     action = fixture[-2]
-    altered = KnowledgeSupplementRequestV1.model_validate(seal(
-        action.model_dump(mode="json") | {"original_result_hash": "f" * 64}))
+    altered = KnowledgeSupplementRequestV1.model_validate(
+        seal(action.model_dump(mode="json") | {"original_result_hash": "f" * 64})
+    )
     with pytest.raises(ExecutionScopeViolation, match="ALREADY_ATTEMPTED"):
         await supplement(fixture, action=altered)
     assert len(fixture[0].calls) == 3
@@ -245,7 +271,9 @@ async def test_changed_action_does_not_gain_another_attempt_after_terminal_failu
 
 @pytest.mark.anyio
 @pytest.mark.parametrize("late_state", ["new_attempt", "completed", "cancelled"])
-async def test_late_supplement_cannot_commit_to_another_attempt_or_terminal_run(tmp_path, late_state):
+async def test_late_supplement_cannot_commit_to_another_attempt_or_terminal_run(
+    tmp_path, late_state
+):
     fixture = await prepared(tmp_path)
     tool, context, store, control, executor, versions, action, snapshot = fixture
     tool.entered, tool.release = asyncio.Event(), asyncio.Event()
@@ -303,7 +331,8 @@ async def test_model_action_is_derived_only_from_persisted_missing_evidence_gap(
     }
 
     derived = build_knowledge_supplement_action(
-        state, context.compilation,
+        state,
+        context.compilation,
         goal_id=action.feedback.goal_id,
         requirement_id=action.feedback.requirement_id,
         subject_id=action.feedback.subject_id,
@@ -336,7 +365,8 @@ async def test_model_action_rejects_non_missing_evidence_gap(tmp_path, classific
 
     with pytest.raises(ValueError, match="KNOWLEDGE_SUPPLEMENT_INVALID"):
         build_knowledge_supplement_action(
-            state, context.compilation,
+            state,
+            context.compilation,
             goal_id=action.feedback.goal_id,
             requirement_id=action.feedback.requirement_id,
             subject_id=action.feedback.subject_id,
@@ -387,7 +417,10 @@ async def test_supplement_request_accepts_resumed_parent_batch_v2(tmp_path):
     )
 
     resumed_action = KnowledgeSupplementRequestV1.from_material(
-        action.feedback, gap, resumed_snapshot, fixture[1].compilation,
+        action.feedback,
+        gap,
+        resumed_snapshot,
+        fixture[1].compilation,
     )
 
     assert isinstance(resumed_action.parent_batch, GoalExecutionBatchV2)

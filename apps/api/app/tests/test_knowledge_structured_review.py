@@ -73,8 +73,11 @@ def test_real_table_conditions_produce_verified_clarification_or_selected_answer
             answer_kind="direct_answer" if specific else "clarification",
             missing_conditions=() if specific else ("出差地区", "员工级别"),
         ),
-        supported(ids, relevance="answers_question" if specific else "necessary_clarification",
-                  checks=() if specific else ("rule", "supported")),
+        supported(
+            ids,
+            relevance="answers_question" if specific else "necessary_clarification",
+            checks=() if specific else ("rule", "supported"),
+        ),
     )
     proposed = KnowledgeQuestionAnswerStrategy(completion).propose(value)
     verified = ClaimVerifierV2(
@@ -204,25 +207,31 @@ def test_independently_supported_rows_do_not_cite_neighbouring_values():
     items = _table_items([("doc-1", "table-1", "v1", True)] * 2)
     for i, (code, strength) in enumerate((("A12X", "3"), ("B16X", "4"))):
         candidate = items[f"evidence-{i}"].candidate
-        candidate.content = candidate.content.model_copy(update={
-            "text": f"table_title: Data\nheaders: Model / Strength\nrow: Model={code}; Strength={strength}"
-        })
+        candidate.content = candidate.content.model_copy(
+            update={
+                "text": f"table_title: Data\nheaders: Model / Strength\nrow: Model={code}; Strength={strength}"
+            }
+        )
     assert _close_table_citations(("evidence-0",), items, row_claim=True) == ("evidence-0",)
     assert _close_table_citations(("evidence-0",), items) == ("evidence-0", "evidence-1")
 
 
 def test_prose_identifying_one_complete_model_and_spec_row_keeps_its_sources():
     items = _table_items([("doc", "t", "v1", True)] * 3)
-    for i, (model, spec, force) in enumerate((
-        ("A19", "4K", "125"), ("A19", "14K", "115"), ("A19B", "4K", "110")
-    )):
+    for i, (model, spec, force) in enumerate(
+        (("A19", "4K", "125"), ("A19", "14K", "115"), ("A19B", "4K", "110"))
+    ):
         candidate = items[f"evidence-{i}"].candidate
-        candidate.content = candidate.content.model_copy(update={
-            "sheet_name": "材料", "row_id": f"r{i + 1}",
-            "text": "table_title: 材料\nheaders: 型号 / 规格 / 载荷 N\n"
-                    f"row: 型号={model}; 规格={spec}; 载荷 N={force}",
-        })
+        candidate.content = candidate.content.model_copy(
+            update={
+                "sheet_name": "材料",
+                "row_id": f"r{i + 1}",
+                "text": "table_title: 材料\nheaders: 型号 / 规格 / 载荷 N\n"
+                f"row: 型号={model}; 规格={spec}; 载荷 N={force}",
+            }
+        )
     claim = "### 材料工作表 A19（4K）\n\n- 载荷：125 N"
+
     def close(text, ids=("evidence-0",)):
         return _close_table_citations(ids, items, claim_text=text)
 
@@ -232,25 +241,31 @@ def test_prose_identifying_one_complete_model_and_spec_row_keeps_its_sources():
     assert close(claim.replace("4K", "")) == tuple(items)
     assert close(claim, ("evidence-0", "evidence-1")) == tuple(items)
     other = items["evidence-1"].candidate
-    other.content = other.content.model_copy(update={"text": other.content.text.replace("14K", "4K")})
+    other.content = other.content.model_copy(
+        update={"text": other.content.text.replace("14K", "4K")}
+    )
     assert close(claim) == tuple(items)
 
 
 def test_spreadsheet_section_citations_keep_the_data_row_and_its_own_heading():
     items = _table_items([("doc-1", "materials", "v1", True)] * 4)
     prefix = "table_title: Materials\nheaders: Type / Spec / Strength / Modulus\nrow: "
-    for index, text in enumerate((
-        "Type=First grade; Spec=; Strength=; Modulus=",
-        "Type=Fiber; Spec=12K; Strength=5490; Modulus=290",
-        "Type=Second grade; Spec=; Strength=; Modulus=",
-        "Type=Fiber; Spec=25K; Strength=4000; Modulus=240",
-    )):
+    for index, text in enumerate(
+        (
+            "Type=First grade; Spec=; Strength=; Modulus=",
+            "Type=Fiber; Spec=12K; Strength=5490; Modulus=290",
+            "Type=Second grade; Spec=; Strength=; Modulus=",
+            "Type=Fiber; Spec=25K; Strength=4000; Modulus=240",
+        )
+    ):
         candidate = items[f"evidence-{index}"].candidate
-        candidate.content = candidate.content.model_copy(update={
-            "text": prefix + text,
-            "sheet_name": "Sheet",
-            "source_span": f"Sheet:r{index}",
-        })
+        candidate.content = candidate.content.model_copy(
+            update={
+                "text": prefix + text,
+                "sheet_name": "Sheet",
+                "source_span": f"Sheet:r{index}",
+            }
+        )
     assert _close_table_citations(("evidence-1",), items) == ("evidence-0", "evidence-1")
     assert _close_table_citations(("evidence-2",), items) == ("evidence-2",)
     sections = _spreadsheet_sections(items)
@@ -261,5 +276,9 @@ def test_spreadsheet_section_citations_keep_the_data_row_and_its_own_heading():
             "Strength: 5490 MPa。\n\nSource: First grade.", ("evidence-1",), sections
         )
     with pytest.raises(_Failure, match="KNOWLEDGE_SPREADSHEET_SECTION_SCOPE_MISSING"):
-        _require_spreadsheet_section_scope("First grade strength: 5490 MPa", ("evidence-1",), sections)
-    _require_spreadsheet_section_scope("First grade 12K strength: 5490 MPa", ("evidence-1",), sections)
+        _require_spreadsheet_section_scope(
+            "First grade strength: 5490 MPa", ("evidence-1",), sections
+        )
+    _require_spreadsheet_section_scope(
+        "First grade 12K strength: 5490 MPa", ("evidence-1",), sections
+    )

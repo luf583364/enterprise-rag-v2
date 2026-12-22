@@ -262,9 +262,12 @@ def test_admin_delete_kb_retains_files_but_blocks_access_and_id_reuse(tmp_path):
         assert client.get("/api/admin/summary", headers=headers).json()["file_count"] == 0
         assert client.get("/api/admin/files/f1", headers=headers).status_code == 404
         assert client.post("/api/admin/kb/kb1/archive", headers=headers).status_code == 404
-        assert client.post(
-            "/api/admin/kb", json={"kb_id": "kb1", "name": "Other"}, headers=headers
-        ).status_code == 409
+        assert (
+            client.post(
+                "/api/admin/kb", json={"kb_id": "kb1", "name": "Other"}, headers=headers
+            ).status_code
+            == 409
+        )
     finally:
         app.dependency_overrides.clear()
 
@@ -334,9 +337,17 @@ def test_archive_restore_and_purge_are_scoped_and_retryable(tmp_path, monkeypatc
         with sessions() as session:
             assert session.get(KnowledgeBasePurgeRow, "kb1").completed_at
             assert session.query(OutboxRow).one().payload_json["query_type"] == "admin_kb_purge"
-        assert client.post("/api/admin/kb", headers=headers, json={
-            "kb_id": "kb1", "name": "Reused",
-        }).status_code == 409
+        assert (
+            client.post(
+                "/api/admin/kb",
+                headers=headers,
+                json={
+                    "kb_id": "kb1",
+                    "name": "Reused",
+                },
+            ).status_code
+            == 409
+        )
     finally:
         app.dependency_overrides.clear()
         engine.dispose()
@@ -1243,20 +1254,33 @@ def _enable_release_admin(
     container.knowledge_base_change_store = store
 
 
-def test_admin_can_preview_exact_candidate_without_active_release_or_index_writes(tmp_path, monkeypatch):
+def test_admin_can_preview_exact_candidate_without_active_release_or_index_writes(
+    tmp_path, monkeypatch
+):
     container = _container_with_text_file(tmp_path)
     document_id = "candidate-document"
     payload = ("Candidate document text for preview. " * 10).encode()
     blob = container.file_store.save_revision_blob("kb1", payload)
     now = datetime.now(UTC)
     item = ContentVersionManifestItem(
-        document_id=document_id, revision_id="candidate-revision", revision_number=1,
-        content_hash=blob.content_hash, display_name="candidate.txt", enabled=True,
+        document_id=document_id,
+        revision_id="candidate-revision",
+        revision_number=1,
+        content_hash=blob.content_hash,
+        display_name="candidate.txt",
+        enabled=True,
     )
     revision = DocumentRevision(
-        kb_id="kb1", document_id=document_id, revision_id=item.revision_id, revision_number=1,
-        content_hash=blob.content_hash, byte_size=len(payload), media_type="text/plain",
-        storage_ref=blob.storage_ref, created_at=now, retain_until=now + timedelta(days=360),
+        kb_id="kb1",
+        document_id=document_id,
+        revision_id=item.revision_id,
+        revision_number=1,
+        content_hash=blob.content_hash,
+        byte_size=len(payload),
+        media_type="text/plain",
+        storage_ref=blob.storage_ref,
+        created_at=now,
+        retain_until=now + timedelta(days=360),
     )
     store = _FakeReleaseReadStore(kb_id="kb1", item=item, revision=revision)
     _enable_release_admin(container, store=store, service=object())
@@ -1267,7 +1291,9 @@ def test_admin_can_preview_exact_candidate_without_active_release_or_index_write
         pytest.fail("candidate preview attempted to write or resolve table facts")
 
     monkeypatch.setattr(container.vector_store, "upsert", unexpected_write)
-    monkeypatch.setattr(container.ingestion_service._evidence_builder, "_build_facts", unexpected_write)
+    monkeypatch.setattr(
+        container.ingestion_service._evidence_builder, "_build_facts", unexpected_write
+    )
     base = f"/api/admin/files/{document_id}/chunks"
     headers = {"X-API-Key": _SECRET}
     _enable_admin(container, api_key=_SECRET)
@@ -1275,8 +1301,12 @@ def test_admin_can_preview_exact_candidate_without_active_release_or_index_write
         assert client.get(base, params={"kb_id": "kb1"}, headers=headers).status_code == 409
         params = {"kb_id": "kb1", "candidate_revision_id": revision.revision_id}
         assert client.get(base, params=params).status_code == 401
-        assert client.get(base, params={**params, "candidate_revision_id": "stale"},
-                          headers=headers).status_code == 404
+        assert (
+            client.get(
+                base, params={**params, "candidate_revision_id": "stale"}, headers=headers
+            ).status_code
+            == 404
+        )
         preview = client.get(base, params=params, headers=headers)
         assert preview.status_code == 200, preview.json()
         assert preview.headers["cache-control"] == "no-store"

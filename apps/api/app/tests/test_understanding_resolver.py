@@ -46,17 +46,23 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         source_binding_registry=_Bindings(), reference_date=date(2025, 12, 31)
     )
     fields = dict(
-        candidate_id="comparison", ordinal=1, goal_type="business.comparison",
-        objective="Compare sales", standalone_query=query,
+        candidate_id="comparison",
+        ordinal=1,
+        goal_type="business.comparison",
+        objective="Compare sales",
+        standalone_query=query,
         slot_candidates=(SlotCandidate(slot_type="comparison_basis", value="model proposal"),),
         confidence=0.95,
     )
     delivery = DeliverableSpec(response_mode="inline_analysis")
     if version == "v1":
         candidate = UnderstandingCandidate(
-            workspace_candidate="business", task_candidate="comparison",
+            workspace_candidate="business",
+            task_candidate="comparison",
             goal_candidates=(GoalUnderstandingCandidate(**fields),),
-            desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
+            desired_output="analysis",
+            deliverable_spec=delivery,
+            confidence=0.95,
         )
         result = resolver.resolve(candidate, _packet(query))
         scope = result.time_range
@@ -64,13 +70,20 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         comparison_range = result.comparison_time_range
     else:
         candidate = UnderstandingCandidateV2(
-            workspace_candidate="business", task_candidate="comparison",
-            goal_candidates=(GoalUnderstandingCandidateV2(
-                **fields, requirement_span=RequirementSpanV1(
-                    start=0, end=len(query), text_sha256=sha256(query.encode()).hexdigest()
+            workspace_candidate="business",
+            task_candidate="comparison",
+            goal_candidates=(
+                GoalUnderstandingCandidateV2(
+                    **fields,
+                    requirement_span=RequirementSpanV1(
+                        start=0, end=len(query), text_sha256=sha256(query.encode()).hexdigest()
+                    ),
+                    output_intent="comparison",
                 ),
-                output_intent="comparison",
-            ),), desired_output="analysis", deliverable_spec=delivery, confidence=0.95,
+            ),
+            desired_output="analysis",
+            deliverable_spec=delivery,
+            confidence=0.95,
         )
         registry = GoalRegistry.from_yaml(
             Path(__file__).resolve().parents[2] / "config/goal_registry.example.yaml"
@@ -82,7 +95,11 @@ def test_calendar_half_comparison_basis_uses_deterministic_query(
         comparison_range = None
         assert ("comparison_basis" not in local.missing_requirements) is expected_basis
     assert any(ref.startswith("slot:comparison_basis:") for ref in refs) is expected_basis
-    if query.startswith(("对比2025年上半年", "比较2025年下半年")) and "上半年" in query and "下半年" in query:
+    if (
+        query.startswith(("对比2025年上半年", "比较2025年下半年"))
+        and "上半年" in query
+        and "下半年" in query
+    ):
         assert scope is not None
         assert (scope.start, scope.end) == (date(2025, 1, 1), date(2025, 12, 31))
         assert comparison_range is None
@@ -362,20 +379,28 @@ def test_registry_entity_from_query_overrides_conflicting_model_mention() -> Non
     assert "ENTITY_CANDIDATE_OVERRIDDEN" in resolved.candidate_conflicts
 
 
-@pytest.mark.parametrize(("query", "proposal", "year"), [
-    ("工龄达到12年可休几天？", "12年", None),
-    ("工作年限12年，按2024年制度能休假几天？", "12年", 2024),
-    ("工作年限12年，查2025年制度里12年的规定。", "12年", 2025),
-    ("查《预算模板2020.xlsx》里的2026年金额。", "2020", 2026),
-    ("按《采购年度计划2021》说明2023年预算。", "2021", 2023),
-])
+@pytest.mark.parametrize(
+    ("query", "proposal", "year"),
+    [
+        ("工龄达到12年可休几天？", "12年", None),
+        ("工作年限12年，按2024年制度能休假几天？", "12年", 2024),
+        ("工作年限12年，查2025年制度里12年的规定。", "12年", 2025),
+        ("查《预算模板2020.xlsx》里的2026年金额。", "2020", 2026),
+        ("按《采购年度计划2021》说明2023年预算。", "2021", 2023),
+    ],
+)
 def test_legacy_knowledge_duration_and_title_do_not_replace_a_calendar_query(query, proposal, year):
     candidate = UnderstandingCandidate(
-        workspace_candidate="knowledge", task_candidate="knowledge.question_answer",
-        time_expression=proposal, desired_output="answer",
-        deliverable_spec=DeliverableSpec(response_mode="answer_only"), confidence=0.91,
+        workspace_candidate="knowledge",
+        task_candidate="knowledge.question_answer",
+        time_expression=proposal,
+        desired_output="answer",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        confidence=0.91,
     )
-    resolved = DeterministicResolver(reference_date=date(2026, 1, 1)).resolve(candidate, _packet(query))
+    resolved = DeterministicResolver(reference_date=date(2026, 1, 1)).resolve(
+        candidate, _packet(query)
+    )
     assert (resolved.time_range.start.year if resolved.time_range else None) == year
 
 

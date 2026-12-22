@@ -16,7 +16,11 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.retrieval.business_terms import (
-    mask_distinct_terms, matches_term, qualifier_pairs, query_qualifiers, question_qualifiers,
+    mask_distinct_terms,
+    matches_term,
+    qualifier_pairs,
+    query_qualifiers,
+    question_qualifiers,
 )
 from app.domain.retrieval.request_context import RetrievalRequestContext
 
@@ -81,6 +85,7 @@ def term_candidates(
         selected = [scored[0]]
         covered = matched[scored[0].record.id].copy()
         while len(selected) < min(top_k, len(parts)):
+
             def gain(hit: ScoredRecord) -> float:
                 extra = matched[hit.record.id] - covered
                 return max(len(extra & part) / max(1, len(part)) for part in parts)

@@ -116,7 +116,11 @@ class ReleaseDocumentReviewV2(ContractModel):
 
     @model_validator(mode="after")
     def _closed(self) -> "ReleaseDocumentReviewV2":
-        if not self.entries and not self.topic_entries and not isinstance(self, ReleaseDocumentReviewV4):
+        if (
+            not self.entries
+            and not self.topic_entries
+            and not isinstance(self, ReleaseDocumentReviewV4)
+        ):
             raise ValueError("publication review must contain dates or topics")
         for entries in (self.entries, self.topic_entries):
             ids = tuple(item.document_id for item in entries)

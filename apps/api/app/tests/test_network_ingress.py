@@ -167,7 +167,9 @@ def test_http_network_preferences_reject_unknown_authority_and_types(forged):
     ],
 )
 @pytest.mark.parametrize("bounded", [False, True])
-def test_mode_requests_fail_before_touching_any_legacy_provider(fields, status, code, bounded, monkeypatch):
+def test_mode_requests_fail_before_touching_any_legacy_provider(
+    fields, status, code, bounded, monkeypatch
+):
     class NoProviderAccess:
         def __getattr__(self, _):
             raise AssertionError("a rejected preference touched the legacy container")
@@ -182,10 +184,14 @@ def test_mode_requests_fail_before_touching_any_legacy_provider(fields, status, 
                 ChatRequest(message="synthetic", stream=True, **fields),
                 role="analyst",
                 container=NoProviderAccess(),
-                settings=SimpleNamespace(flags=FeatureFlags(
-                    _env_file=None, network_modes_v1=False, bounded_chat_agent_v1=bounded,
-                    attachment_shipment_continuation_v1=False,
-                )),
+                settings=SimpleNamespace(
+                    flags=FeatureFlags(
+                        _env_file=None,
+                        network_modes_v1=False,
+                        bounded_chat_agent_v1=bounded,
+                        attachment_shipment_continuation_v1=False,
+                    )
+                ),
                 principal=None,
             )
         )

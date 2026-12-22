@@ -24,7 +24,9 @@ from app.domain.ingestion.parsers.text_parser import read_document_text
 from app.domain.ingestion.parsers.xlsx_parser import XlsxParser
 
 
-def candidate_topic_full_text(raw: bytes, *, file_id: str, file_name: str, content_type: str, local_router) -> str:
+def candidate_topic_full_text(
+    raw: bytes, *, file_id: str, file_name: str, content_type: str, local_router
+) -> str:
     """Serialize the complete locally parsed body; never substitute retrieval chunks for it."""
     suffix = Path(file_name).suffix.lower()
     identity = dict(file_id=file_id, file_name=file_name, content_type=content_type)
@@ -38,7 +40,9 @@ def candidate_topic_full_text(raw: bytes, *, file_id: str, file_name: str, conte
             return read_document_text(str(path))
         # Preserve all embedded page text, including repeated margins. The PDF
         # parser rejects pages that still need OCR, including mixed body images.
-        parser = PdfTextParser() if suffix == ".pdf" else local_router.select(content_type, file_name)
+        parser = (
+            PdfTextParser() if suffix == ".pdf" else local_router.select(content_type, file_name)
+        )
         if isinstance(parser, XlsxParser):
             parsed = parser.parse(str(path), **identity, preserve_formulas=True)
         else:

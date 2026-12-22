@@ -11,7 +11,11 @@ MAX_DELIVERY_CHUNKS = 4096
 _WHOLE_KINDS = {"key_findings", "limitations", "citations", "refusal"}
 
 
-def delivery_chunks(view: AnswerViewModel, *, version: Literal["delivery-stream.v1", "delivery-stream.v2"] = "delivery-stream.v1") -> Iterator[DeliveryChunkEvent]:
+def delivery_chunks(
+    view: AnswerViewModel,
+    *,
+    version: Literal["delivery-stream.v1", "delivery-stream.v2"] = "delivery-stream.v1",
+) -> Iterator[DeliveryChunkEvent]:
     blocks = sorted(
         (b for b in view.blocks if b.kind not in {"actions", "artifact"}), key=lambda b: b.order
     )

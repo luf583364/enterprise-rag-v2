@@ -46,32 +46,48 @@ def _run(*, max_calls=3, child_ms=1000, deadline_ms=1000):
         scope_grant_ref=binding.scope_grant_ref,
         runtime_lineage_ref=first[2],
         execution_budget=AgentExecutionBudget(max_calls=max_calls, max_elapsed_ms=1000),
-        max_model_steps=3, max_parallel_tools=1, max_evidence_replans=1,
-        started_at=V2_NOW, deadline_at=V2_NOW + timedelta(milliseconds=deadline_ms),
+        max_model_steps=3,
+        max_parallel_tools=1,
+        max_evidence_replans=1,
+        started_at=V2_NOW,
+        deadline_at=V2_NOW + timedelta(milliseconds=deadline_ms),
     )
     ticks, wall = [100000], [V2_NOW]
     token = ExecutionCancellation()
     budget = ExecutionLoopBudgetV1(
-        anchor, cancellation=token, clock=lambda: wall[0], monotonic_ms=lambda: ticks[0],
+        anchor,
+        cancellation=token,
+        clock=lambda: wall[0],
+        monotonic_ms=lambda: ticks[0],
     )
     tool = _TimedTool(ticks)
     executor = PlanExecutor(
-        [], tools_v2=[tool], clock=lambda: wall[0], monotonic_ms=lambda: ticks[0],
+        [],
+        tools_v2=[tool],
+        clock=lambda: wall[0],
+        monotonic_ms=lambda: ticks[0],
     )
     return SimpleNamespace(
-        steps=(first, second), budget=budget, token=token, ticks=ticks,
-        wall=wall, tool=tool, executor=executor,
+        steps=(first, second),
+        budget=budget,
+        token=token,
+        ticks=ticks,
+        wall=wall,
+        tool=tool,
+        executor=executor,
     )
 
 
 async def _dispatch(run, index, *, shared=True, context=None, lineage=None, typed_input=None):
     plan, original_context, original_lineage, _ = run.steps[index]
     return await run.executor.execute_v2(
-        plan, context or original_context,
+        plan,
+        context or original_context,
         {"analytics": typed_input or _NodeInput(value=str(index + 1))},
         lineage or original_lineage,
         idempotency_key=f"loop-dispatch-{index + 1}",
-        superstep=index, cancellation=run.token,
+        superstep=index,
+        cancellation=run.token,
         **({"loop_budget": run.budget} if shared else {}),
     )
 
@@ -236,9 +252,13 @@ def test_copied_invalid_input_cannot_spend_shared_budget():
     async def execute():
         await _dispatch(run, 0)
         with pytest.raises(ValueError):
-            await _dispatch(run, 1, typed_input=_NodeInput(value="1").model_copy(
-                update={"value": ""},
-            ))
+            await _dispatch(
+                run,
+                1,
+                typed_input=_NodeInput(value="1").model_copy(
+                    update={"value": ""},
+                ),
+            )
 
     asyncio.run(execute())
     assert len(run.tool.calls) == run.budget.snapshot().execution.total_calls == 1
@@ -252,21 +272,38 @@ def test_runtime_forwards_shared_budget_and_exact_replay_does_not_reserve_again(
         first_plan, first_context, lineage, options = run.steps[0]
         options = options.model_copy(update={"idempotency_key": "loop-runtime-first"})
         first = await runtime.execute_v2(
-            first_plan, first_context, options, {"analytics": _NodeInput(value="1")},
-            lineage, cancellation=run.token, loop_budget=run.budget,
+            first_plan,
+            first_context,
+            options,
+            {"analytics": _NodeInput(value="1")},
+            lineage,
+            cancellation=run.token,
+            loop_budget=run.budget,
         )
         replay = await runtime.execute_v2(
-            first_plan, first_context, options, {"analytics": _NodeInput(value="1")},
-            lineage, cancellation=run.token, loop_budget=run.budget,
+            first_plan,
+            first_context,
+            options,
+            {"analytics": _NodeInput(value="1")},
+            lineage,
+            cancellation=run.token,
+            loop_budget=run.budget,
         )
         second_plan, second_context, _, second_options = run.steps[1]
-        second_options = second_options.model_copy(update={
-            "idempotency_key": "loop-runtime-second", "superstep": 1,
-        })
+        second_options = second_options.model_copy(
+            update={
+                "idempotency_key": "loop-runtime-second",
+                "superstep": 1,
+            }
+        )
         second = await runtime.execute_v2(
-            second_plan, second_context, second_options,
-            {"analytics": _NodeInput(value="2")}, lineage,
-            cancellation=run.token, loop_budget=run.budget,
+            second_plan,
+            second_context,
+            second_options,
+            {"analytics": _NodeInput(value="2")},
+            lineage,
+            cancellation=run.token,
+            loop_budget=run.budget,
         )
         return first, replay, second
 
@@ -278,57 +315,85 @@ def test_runtime_forwards_shared_budget_and_exact_replay_does_not_reserve_again(
 
 @pytest.mark.parametrize("deadline", ["root", "child"])
 def test_late_provider_result_is_not_accepted_past_either_deadline(deadline):
-    run = _run(child_ms=100 if deadline == "child" else 1000,
-               deadline_ms=100 if deadline == "root" else 1000)
+    run = _run(
+        child_ms=100 if deadline == "child" else 1000,
+        deadline_ms=100 if deadline == "root" else 1000,
+    )
     run.tool.advance_ms = 100
     batch = asyncio.run(_dispatch(run, 0))
     assert batch.results[0].status == "denied"
     assert batch.budget_usage.exhausted and batch.budget_usage.used_calls == 1
     assert batch.budget_usage.reason_code == (
-        "ELAPSED_BUDGET_EXHAUSTED" if deadline == "root"
-        else "DISPATCH_ELAPSED_BUDGET_EXHAUSTED"
+        "ELAPSED_BUDGET_EXHAUSTED" if deadline == "root" else "DISPATCH_ELAPSED_BUDGET_EXHAUSTED"
     )
-    assert run.budget.snapshot().execution.state == (
-        "limited" if deadline == "root" else "active"
-    )
+    assert run.budget.snapshot().execution.state == ("limited" if deadline == "root" else "active")
 
 
 def test_child_call_limit_never_spends_root_spare_allowance():
     run = _run()
     source_ids = run.steps[0][0].nodes[0].source_ids
-    plan, context, lineage, _ = _case([
-        ExecutionNode(node_id=name, tool_name="descriptive_analytics",
-                      requirement_ids=["data"], source_ids=source_ids)
-        for name in ("first", "second")
-    ], execution_id="loop-child-cap")
+    plan, context, lineage, _ = _case(
+        [
+            ExecutionNode(
+                node_id=name,
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=source_ids,
+            )
+            for name in ("first", "second")
+        ],
+        execution_id="loop-child-cap",
+    )
     # Rebind through the existing producer fixture with a one-call child cap.
     from app.application.execution.execution_control_context import (
-        bind_execution_plan_v2, build_execution_control_context_v2,
+        bind_execution_plan_v2,
+        build_execution_control_context_v2,
     )
+
     compiled = _compiled()
     plan = plan.model_copy(update={"max_calls": 1})
     binding = bind_execution_plan_v2(
-        plan, binding_id="loop-child-cap-binding", grant=compiled.scope_grant,
-        request_ref=context.control.binding.request_ref, runtime_ref=lineage,
-        query_spec=compiled.query_spec, data_profiles=(compiled.data_profile,),
-        source_bindings=(compiled.source_binding,), row_policies=(compiled.row_policy,),
-        field_policies=(compiled.field_policy,), route_plan_id="route:p0-sales-v2",
-        route_plan_revision=1, route_plan_hash="b" * 64,
+        plan,
+        binding_id="loop-child-cap-binding",
+        grant=compiled.scope_grant,
+        request_ref=context.control.binding.request_ref,
+        runtime_ref=lineage,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
+        route_plan_id="route:p0-sales-v2",
+        route_plan_revision=1,
+        route_plan_hash="b" * 64,
     )
     control = build_execution_control_context_v2(
-        plan, context_id="loop-child-cap-control", binding=binding,
-        grant=compiled.scope_grant, query_spec=compiled.query_spec,
-        data_profiles=(compiled.data_profile,), source_bindings=(compiled.source_binding,),
-        row_policies=(compiled.row_policy,), field_policies=(compiled.field_policy,),
+        plan,
+        context_id="loop-child-cap-control",
+        binding=binding,
+        grant=compiled.scope_grant,
+        query_spec=compiled.query_spec,
+        data_profiles=(compiled.data_profile,),
+        source_bindings=(compiled.source_binding,),
+        row_policies=(compiled.row_policy,),
+        field_policies=(compiled.field_policy,),
         validated_at=V2_NOW,
     )
     context = ToolExecutionContextV2(
-        control=control, effective_query="synthetic child cap", source_ids=source_ids,
+        control=control,
+        effective_query="synthetic child cap",
+        source_ids=source_ids,
     )
-    batch = asyncio.run(run.executor.execute_v2(
-        plan, context, {name: _NodeInput(value="1") for name in ("first", "second")},
-        lineage, cancellation=run.token, loop_budget=run.budget,
-    ))
+    batch = asyncio.run(
+        run.executor.execute_v2(
+            plan,
+            context,
+            {name: _NodeInput(value="1") for name in ("first", "second")},
+            lineage,
+            cancellation=run.token,
+            loop_budget=run.budget,
+        )
+    )
     assert [item.status for item in batch.results] == ["ok", "denied"]
     assert batch.budget_usage.used_calls == batch.budget_usage.max_calls == 1
     assert batch.budget_usage.exhausted
@@ -346,7 +411,9 @@ def test_cached_replay_cannot_deliver_after_shared_run_is_terminal(stop):
         plan, context, lineage, options = run.steps[0]
         arguments = (plan, context, options, {"analytics": _NodeInput(value="1")}, lineage)
         first = await runtime.execute_v2(
-            *arguments, cancellation=run.token, loop_budget=run.budget,
+            *arguments,
+            cancellation=run.token,
+            loop_budget=run.budget,
         )
         if stop == "cancel":
             run.token.cancel("OWNER_CANCELLED")
@@ -392,19 +459,39 @@ def test_default_runtime_does_not_pass_new_keyword_to_legacy_executor_signature(
 
     class LegacyExecutor:
         async def execute_v2(
-            self, plan, context, node_inputs, lineage, *, idempotency_key=None,
-            execution_round=1, superstep=0, cancellation=None,
+            self,
+            plan,
+            context,
+            node_inputs,
+            lineage,
+            *,
+            idempotency_key=None,
+            execution_round=1,
+            superstep=0,
+            cancellation=None,
         ):
             return await run.executor.execute_v2(
-                plan, context, node_inputs, lineage, idempotency_key=idempotency_key,
-                execution_round=execution_round, superstep=superstep, cancellation=cancellation,
+                plan,
+                context,
+                node_inputs,
+                lineage,
+                idempotency_key=idempotency_key,
+                execution_round=execution_round,
+                superstep=superstep,
+                cancellation=cancellation,
             )
 
     runtime = CurrentOrchestrationRuntime(LegacyExecutor(), clock=lambda: run.wall[0])
     plan, context, lineage, options = run.steps[0]
-    batch = asyncio.run(runtime.execute_v2(
-        plan, context, options, {"analytics": _NodeInput(value="1")}, lineage,
-    ))
+    batch = asyncio.run(
+        runtime.execute_v2(
+            plan,
+            context,
+            options,
+            {"analytics": _NodeInput(value="1")},
+            lineage,
+        )
+    )
     assert batch.results[0].status == "ok" and len(run.tool.calls) == 1
     assert run.budget.snapshot().execution.total_calls == 0
 
@@ -412,11 +499,18 @@ def test_default_runtime_does_not_pass_new_keyword_to_legacy_executor_signature(
 def test_shared_child_composite_never_exceeds_one_actual_provider_call_at_a_time():
     run = _run()
     source_ids = run.steps[0][0].nodes[0].source_ids
-    plan, context, lineage, _ = _case([
-        ExecutionNode(node_id=name, tool_name="descriptive_analytics",
-                      requirement_ids=["data"], source_ids=source_ids)
-        for name in ("first", "second")
-    ], execution_id="loop-child-serial")
+    plan, context, lineage, _ = _case(
+        [
+            ExecutionNode(
+                node_id=name,
+                tool_name="descriptive_analytics",
+                requirement_ids=["data"],
+                source_ids=source_ids,
+            )
+            for name in ("first", "second")
+        ],
+        execution_id="loop-child-serial",
+    )
 
     class ObservedTool(_V2Tool):
         def __init__(self):
@@ -433,12 +527,21 @@ def test_shared_child_composite_never_exceeds_one_actual_provider_call_at_a_time
 
     tool = ObservedTool()
     executor = PlanExecutor(
-        [], tools_v2=[tool], clock=lambda: run.wall[0], monotonic_ms=lambda: run.ticks[0],
+        [],
+        tools_v2=[tool],
+        clock=lambda: run.wall[0],
+        monotonic_ms=lambda: run.ticks[0],
     )
-    batch = asyncio.run(executor.execute_v2(
-        plan, context, {name: _NodeInput(value="1") for name in ("first", "second")},
-        lineage, cancellation=run.token, loop_budget=run.budget,
-    ))
+    batch = asyncio.run(
+        executor.execute_v2(
+            plan,
+            context,
+            {name: _NodeInput(value="1") for name in ("first", "second")},
+            lineage,
+            cancellation=run.token,
+            loop_budget=run.budget,
+        )
+    )
     assert [item.status for item in batch.results] == ["ok", "ok"]
     assert tool.peak == batch.dependency_summary.max_parallel_nodes == 1
     assert batch.budget_usage.used_calls == run.budget.snapshot().execution.total_calls == 2

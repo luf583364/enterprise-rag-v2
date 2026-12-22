@@ -7,7 +7,10 @@ import hashlib
 import logging
 from app.domain.query_routing.metric_choice import MetricChoiceV1, MetricSelectionV1
 from app.domain.query_routing.analysis_binding import (
-    AnalysisAnswerV1, AnalysisBindingV1, AnalysisPeriodV1, unchanged_monthly_measure,
+    AnalysisAnswerV1,
+    AnalysisBindingV1,
+    AnalysisPeriodV1,
+    unchanged_monthly_measure,
 )
 from collections.abc import Callable
 from datetime import date
@@ -30,7 +33,12 @@ from app.domain.agent_run.understanding import (
     retain_unregistered_requirements,
     validate_shared_constraint_scope,
 )
-from app.domain.analytics.time_model import TimeRange, TimeResolution, followup_months, resolve_time_expression
+from app.domain.analytics.time_model import (
+    TimeRange,
+    TimeResolution,
+    followup_months,
+    resolve_time_expression,
+)
 from app.domain.context.requested_fields import specification_lookup
 from app.domain.db.slots import (
     DbQueryType,
@@ -107,13 +115,21 @@ class ResolvedGoalV1(BaseModel):
     record_query_type: DbQueryType = "unknown"
     resolved_slot_refs: tuple[str, ...] = ()
     time_scope: TimeRange | None = None
-    pending_time_text: str | None = Field(default=None, max_length=512, exclude_if=lambda v: v is None)
+    pending_time_text: str | None = Field(
+        default=None, max_length=512, exclude_if=lambda v: v is None
+    )
     threshold_reply: AnalysisAnswerV1 | None = Field(default=None, exclude_if=lambda v: v is None)
-    analysis_version: Literal["analysis-binding.v1"] | None = Field(default=None, exclude_if=lambda v: v is None)
-    confirmed_proposal_hash: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    analysis_version: Literal["analysis-binding.v1"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    confirmed_proposal_hash: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
     metric_id: str | None = Field(default=None, exclude_if=lambda v: v is None)
     comparison_period: TimeRange | None = Field(default=None, exclude_if=lambda v: v is None)
-    comparison_direction: Literal["primary_minus_comparison"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    comparison_direction: Literal["primary_minus_comparison"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     version_intent: str | None = None
     missing_requirements: tuple[str, ...] = ()
     conflicts: tuple[str, ...] = ()
@@ -129,8 +145,12 @@ class ResolvedGoalsV1(BaseModel):
     sales_monthly_period: TimeRange | None = Field(default=None, exclude_if=lambda v: v is None)
     metric_choice: MetricChoiceV1 | None = Field(default=None, exclude_if=lambda v: v is None)
     metric_selection: MetricSelectionV1 | None = Field(default=None, exclude_if=lambda v: v is None)
-    analysis_proposal: AnalysisBindingV1 | None = Field(default=None, exclude_if=lambda v: v is None)
-    review_followup: Literal["explain", "unsupported_metric", "year", "explicit"] | None = Field(default=None, exclude_if=lambda v: v is None)
+    analysis_proposal: AnalysisBindingV1 | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    review_followup: Literal["explain", "unsupported_metric", "year", "explicit"] | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     goal_resolutions: tuple[ResolvedGoalV1, ...]
 
     @model_validator(mode="after")
@@ -151,20 +171,37 @@ class ResolvedGoalsV1(BaseModel):
 
         goals = self.candidate.goal_candidates
         period = self.sales_monthly_period
-        if (not requests_lf_fixed_sales_monthly_report(query)
-                or period.period_type != "month" or self.candidate.unmapped_requirements
-                or self.candidate.shared_constraints or len(goals) != len(P0_SALES_DEFAULT_METRIC_IDS) + 1
-                or goals[-1].goal_type != "delivery.report_request"
-                or goals[-1].depends_on_candidate_ids != tuple(g.candidate_id for g in goals[:-1])
-                or any(g.standalone_query != query or g.requirement_span != goals[0].requirement_span
-                       or g.subject_mentions or g.per_goal_constraints for g in goals)):
+        if (
+            not requests_lf_fixed_sales_monthly_report(query)
+            or period.period_type != "month"
+            or self.candidate.unmapped_requirements
+            or self.candidate.shared_constraints
+            or len(goals) != len(P0_SALES_DEFAULT_METRIC_IDS) + 1
+            or goals[-1].goal_type != "delivery.report_request"
+            or goals[-1].depends_on_candidate_ids != tuple(g.candidate_id for g in goals[:-1])
+            or any(
+                g.standalone_query != query
+                or g.requirement_span != goals[0].requirement_span
+                or g.subject_mentions
+                or g.per_goal_constraints
+                for g in goals
+            )
+        ):
             raise MultiGoalUnderstandingError("MONTHLY_REPORT_SOURCE_MISMATCH")
         validate_requirement_span_coverage((goals[0].requirement_span,), query)
-        for goal, local, key in zip(goals[:-1], self.goal_resolutions[:-1], P0_SALES_DEFAULT_METRIC_IDS, strict=True):
-            if (goal.goal_type != "business.descriptive_analysis" or goal.depends_on_candidate_ids
-                    or local.metric_id != key or local.time_scope != period or local.comparison_period
-                    or not local.analysis_version or not local.source_binding
-                    or local.source_binding.binding_id != LF_SALES_SOURCE_ID):
+        for goal, local, key in zip(
+            goals[:-1], self.goal_resolutions[:-1], P0_SALES_DEFAULT_METRIC_IDS, strict=True
+        ):
+            if (
+                goal.goal_type != "business.descriptive_analysis"
+                or goal.depends_on_candidate_ids
+                or local.metric_id != key
+                or local.time_scope != period
+                or local.comparison_period
+                or not local.analysis_version
+                or not local.source_binding
+                or local.source_binding.binding_id != LF_SALES_SOURCE_ID
+            ):
                 raise MultiGoalUnderstandingError("MONTHLY_REPORT_METRIC_MISMATCH")
 
     @property
@@ -352,18 +389,23 @@ def _matches_title(local: str, title: re.Match[str], name: str) -> bool:
     stem = name.rsplit(".", 1)[0]
     prefix = FILENAME_SUFFIX_HINT.search(local)
     if prefix and prefix.end() == title.start():
-        return (stem.startswith((title[1] + "：", title[1] + ":"))
-                and stem.endswith(prefix["suffix"]))
+        return stem.startswith((title[1] + "：", title[1] + ":")) and stem.endswith(
+            prefix["suffix"]
+        )
     series = SERIES_TITLE_PAIR.match(local)
     if series and title.end() <= series.end():
         family, sep, part = stem.replace("：", ":").partition(":")
-        return bool(sep and family == series["series"]
-                    and (part == title[1] or re.fullmatch(re.escape(title[1]) + r"[0-9]{8}", part)))
+        return bool(
+            sep
+            and family == series["series"]
+            and (part == title[1] or re.fullmatch(re.escape(title[1]) + r"[0-9]{8}", part))
+        )
     return stem == title[1]
 
 
 def mask_bound_document_titles(text: str, names: tuple[str, ...]) -> str:
     """Mask source selectors only when the authorized file names prove their scope."""
+
     def mask(line: str) -> str:
         titles = list(_QUOTED_TITLE_RE.finditer(line))
         if len(titles) != len(names) or not titles:
@@ -373,9 +415,9 @@ def mask_bound_document_titles(text: str, names: tuple[str, ...]) -> str:
         series = SERIES_TITLE_PAIR.match(line)
         prefix = FILENAME_SUFFIX_HINT.search(line)
         if series and len(titles) == 2:
-            return line[:series.start("series")] + " " + line[series.end():]
+            return line[: series.start("series")] + " " + line[series.end() :]
         if prefix and prefix.end() == titles[0].start():
-            return line[:prefix.start()] + " " + line[titles[0].end():]
+            return line[: prefix.start()] + " " + line[titles[0].end() :]
         return _QUOTED_TITLE_RE.sub(" ", line)
 
     return "\n".join(mask(line) for line in text.split("\n"))
@@ -385,9 +427,9 @@ def _matches_quoted_subject(
     requirement: RequirementSpanV1, subject: SubjectMentionV1, query: str, name: str
 ) -> bool:
     span = subject.span
-    if span is None or query[span.start:span.end] != subject.label:
+    if span is None or query[span.start : span.end] != subject.label:
         return False
-    local = query[requirement.start:requirement.end]
+    local = query[requirement.start : requirement.end]
     position = span.start - requirement.start, span.end - requirement.start
     return any(
         position in (title.span(), title.span(1)) and _matches_title(local, title, name)
@@ -395,19 +437,23 @@ def _matches_quoted_subject(
     )
 
 
-def _reviewed_title_match(requirement, subject, query: str, identity: AuthorizedDocumentIdentityV1) -> bool:
+def _reviewed_title_match(
+    requirement, subject, query: str, identity: AuthorizedDocumentIdentityV1
+) -> bool:
     alias = identity.reviewed_title
     span = subject.span
-    if not alias or span is None or query[span.start:span.end] != subject.label:
+    if not alias or span is None or query[span.start : span.end] != subject.label:
         return False
-    local = query[requirement.start:requirement.end]
+    local = query[requirement.start : requirement.end]
     if _NEGATED_SOURCE.search(local):
         return False
     start, end = span.start - requirement.start, span.end - requirement.start
     if subject.label == alias and local[start:end] == alias:
-        if start > 0 and local[start - 1:end + 1] == f"《{alias}》":
+        if start > 0 and local[start - 1 : end + 1] == f"《{alias}》":
             return True
-        return start == 0 and (not local[end:] or local[end:].startswith(("中", "里", "的", "，", " ")))
+        return start == 0 and (
+            not local[end:] or local[end:].startswith(("中", "里", "的", "，", " "))
+        )
     return subject.label == f"《{alias}》" and local[start:end] == subject.label
 
 
@@ -416,9 +462,16 @@ def derived_subject_label(grant, goal_id, source, subject, query: str) -> str:
     proof = grant.document_scope_derivation
     if proof and source.document_answer_purpose == "document_content":
         for pair in proof.pairs:
-            if (pair.goal_id == goal_id and pair.subject_id == subject.subject_id
-                    and (_matches_quoted_subject(source.requirement_span, subject, query, pair.identity.display_name)
-                         or _reviewed_title_match(source.requirement_span, subject, query, pair.identity))):
+            if (
+                pair.goal_id == goal_id
+                and pair.subject_id == subject.subject_id
+                and (
+                    _matches_quoted_subject(
+                        source.requirement_span, subject, query, pair.identity.display_name
+                    )
+                    or _reviewed_title_match(source.requirement_span, subject, query, pair.identity)
+                )
+            ):
                 return pair.identity.display_name
     return subject.label
 
@@ -447,21 +500,29 @@ def _match_document_subject(
         )
         return None
     matching = [
-        item for item in identities
-        if item.display_name == subject.label or (
-            allow_title_aliases and (
+        item
+        for item in identities
+        if item.display_name == subject.label
+        or (
+            allow_title_aliases
+            and (
                 _matches_quoted_subject(requirement, subject, effective_query, item.display_name)
                 or _reviewed_title_match(requirement, subject, effective_query, item)
             )
         )
     ]
-    if historical_market_lookup(effective_query[requirement.start:requirement.end]):
-        matching = [item for item in matching if allow_title_aliases
-                    and _reviewed_title_match(requirement, subject, effective_query, item)]
+    if historical_market_lookup(effective_query[requirement.start : requirement.end]):
+        matching = [
+            item
+            for item in matching
+            if allow_title_aliases
+            and _reviewed_title_match(requirement, subject, effective_query, item)
+        ]
     if any(_reviewed_title_match(requirement, subject, effective_query, item) for item in matching):
         alias = subject.label.removeprefix("《").removesuffix("》")
         if len(matching) != 1 or any(
-            item != matching[0] and alias in (item.display_name.rsplit(".", 1)[0], item.reviewed_title)
+            item != matching[0]
+            and alias in (item.display_name.rsplit(".", 1)[0], item.reviewed_title)
             for item in identities
         ):
             return None
@@ -683,10 +744,14 @@ _VERSION_SIGNAL_RE = re.compile(
 _MEASUREMENT_DURATION_RE = re.compile(
     r"(?:每|[一二两三四五六七八九十百\d]+\s*(?:个\s*)?)(?:秒钟?|分钟|小时|天|日|班次?|周)(?:里)?"
 )
-_CALENDAR_DURATION_PREFIX_RE = re.compile(r"(?:(?:过去|最近|近|前|后|这|上|本|下|第)(?:的|个)?|\d)\s*$")
+_CALENDAR_DURATION_PREFIX_RE = re.compile(
+    r"(?:(?:过去|最近|近|前|后|这|上|本|下|第)(?:的|个)?|\d)\s*$"
+)
 _CALENDAR_DURATION_SUFFIX_RE = re.compile(r"^\s*(?:前|后|以来|之前|之后|之内|以内|内)")
 _MEASUREMENT_CAPACITY_RE = re.compile(r"能|可|最多")
-_NEGATED_SOURCE = re.compile(r"(?:不要|无需|别|勿|不)(?:按|依据|使用|看|查阅|查|根据|对照|比较|对比)")
+_NEGATED_SOURCE = re.compile(
+    r"(?:不要|无需|别|勿|不)(?:按|依据|使用|看|查阅|查|根据|对照|比较|对比)"
+)
 _DURATION_COUNT = r"(?:\d{1,2}|[一二两三四五六七八九十百]{1,4})\s*"
 _POLICY_DURATION_RE = re.compile(
     r"(?:员工|职工)?(?:当年)?(?:累计|连续)?(?:工作(?:年限)?|任职|在职|入职|工龄|司龄|年资|服务年限|[病事休请]假)"
@@ -721,8 +786,10 @@ def requires_source_name_confirmation(resolved: ResolvedGoalsV1) -> bool:
     ):
         return False
     if len(goal.subject_mentions) == 2:
-        return (document_point_difference(goal.standalone_query) is not None
-                or document_field_lookup(goal.standalone_query) is not None)
+        return (
+            document_point_difference(goal.standalone_query) is not None
+            or document_field_lookup(goal.standalone_query) is not None
+        )
     if len(goal.subject_mentions) != 1:
         return False
     subject = goal.subject_mentions[0]
@@ -744,7 +811,7 @@ def requires_source_name_confirmation(resolved: ResolvedGoalsV1) -> bool:
         or hashlib.sha256(subject.label.encode()).hexdigest() != span.text_sha256
     ):
         return False
-    before, after = text[:title.start()], text[title.end():]
+    before, after = text[: title.start()], text[title.end() :]
     if _NEGATED_SOURCE.search(before):
         return False
     if FILENAME_SUFFIX_HINT.search(text):
@@ -758,7 +825,8 @@ def requires_source_name_confirmation(resolved: ResolvedGoalsV1) -> bool:
         return False
     return bool(
         re.search(r"手册|说明书|资料表|图册|折页", subject.label)
-        or re.search(r"(?:仅看|只看)$", before) and title.group().endswith("页》")
+        or re.search(r"(?:仅看|只看)$", before)
+        and title.group().endswith("页》")
         or extract_brand_identifiers(before + " " + after)
     )
 
@@ -773,7 +841,7 @@ def _document_measurement_duration(
     ):
         return False
     span = goal.requirement_span
-    text = query[span.start:span.end]
+    text = query[span.start : span.end]
     value = constraint.value_candidate.strip()
     offset = text.find(value)
     end = offset + len(value)
@@ -824,9 +892,13 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         # references outside these clauses available to the original time guard.
         text = _LEAVE_RULE_DURATION.sub(lambda match: " " * len(match[0]), text)
         text = mask_filename_suffix_hints(text)
-        if (goal.output_intent == "answer" and not goal.per_goal_constraints
-                and len(goal.subject_mentions) == 1 and (historical := historical_market_lookup(text))
-                and goal.subject_mentions[0].label == historical[0]):
+        if (
+            goal.output_intent == "answer"
+            and not goal.per_goal_constraints
+            and len(goal.subject_mentions) == 1
+            and (historical := historical_market_lookup(text))
+            and goal.subject_mentions[0].label == historical[0]
+        ):
             return re.sub(r"[0-9]{4}年", " " * 5, text)
     characters = list(text)
     for subject in goal.subject_mentions:
@@ -836,8 +908,10 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
         if not requirement.start <= span.start < span.end <= requirement.end:
             raise MultiGoalUnderstandingError("REQUIREMENT_SPAN_MISMATCH")
         inner_title = (
-            requirement.start < span.start and span.end < requirement.end
-            and query[span.start - 1] == "《" and query[span.end] == "》"
+            requirement.start < span.start
+            and span.end < requirement.end
+            and query[span.start - 1] == "《"
+            and query[span.end] == "》"
         )
         literal_file = inner_title and NAMED_FILE_REFERENCE_RE.fullmatch(f"《{subject.label}》")
         quoted_title = (inner_title or _QUOTED_TITLE_RE.fullmatch(subject.label)) and not (
@@ -854,8 +928,11 @@ def _document_condition_text(goal: GoalUnderstandingCandidateV2, query: str) -> 
             constraint.span is not None
             and constraint.span.start < span.end
             and span.start < constraint.span.end
-            and not (literal_file and constraint.kind == "version"
-                     and span.start <= constraint.span.start < constraint.span.end <= span.end)
+            and not (
+                literal_file
+                and constraint.kind == "version"
+                and span.start <= constraint.span.start < constraint.span.end <= span.end
+            )
             for constraint in goal.per_goal_constraints
         ):
             continue  # A named source cannot erase an explicit semantic condition.
@@ -965,7 +1042,8 @@ class DeterministicResolver:
 
         def resolve_period(text: str) -> TimeResolution:
             return resolve_time_expression(
-                text, reference_date=self._reference_date,
+                text,
+                reference_date=self._reference_date,
                 compact_same_year_ranges=self._compact_date_range_enabled,
                 relative_periods=self._relative_time_enabled,
             )
@@ -977,7 +1055,10 @@ class DeterministicResolver:
             # V1 has no verified title subjects. Prefer a period explicitly
             # outside the title without discarding the only time condition.
             calendar_query = _QUOTED_TITLE_RE.sub(" ", time_query)
-            if candidate_time_expression in packet.effective_query and candidate_time_expression not in time_query:
+            if (
+                candidate_time_expression in packet.effective_query
+                and candidate_time_expression not in time_query
+            ):
                 candidate_time_expression = ""
         query_time_resolution = resolve_period(calendar_query)
         if calendar_query != time_query and query_time_resolution.time_range is None:
@@ -1117,14 +1198,26 @@ class DeterministicResolver:
             anchor = packet.analysis_anchor if goal.analysis_followup else None
             threshold_edit = goal.analysis_followup == "replace_threshold"
             if goal.analysis_followup and (
-                not analytics or not bind_analysis or len(candidate.goal_candidates) != 1
-                or candidate.shared_constraints or candidate.unmapped_requirements
-                or original != packet.effective_query or goal.recent_business_review
-                or (goal.analysis_followup == "prior_year_comparison") != (goal.goal_type == "business.comparison")
-                or anchor and bool(anchor.threshold_only) != threshold_edit
-                or threshold_edit and (not anchor or not goal.analysis_answer
-                                       or goal.analysis_answer.operation != "threshold")
-                or not threshold_edit and goal.analysis_answer and goal.analysis_answer.operation != "total"
+                not analytics
+                or not bind_analysis
+                or len(candidate.goal_candidates) != 1
+                or candidate.shared_constraints
+                or candidate.unmapped_requirements
+                or original != packet.effective_query
+                or goal.recent_business_review
+                or (goal.analysis_followup == "prior_year_comparison")
+                != (goal.goal_type == "business.comparison")
+                or anchor
+                and bool(anchor.threshold_only) != threshold_edit
+                or threshold_edit
+                and (
+                    not anchor
+                    or not goal.analysis_answer
+                    or goal.analysis_answer.operation != "threshold"
+                )
+                or not threshold_edit
+                and goal.analysis_answer
+                and goal.analysis_answer.operation != "total"
             ):
                 raise MultiGoalUnderstandingError("LF_FOLLOWUP_SCOPE_INVALID")
             if analytics and bind_analysis:
@@ -1135,22 +1228,43 @@ class DeterministicResolver:
                     # A partial or duplicate menu must never collapse into a direct query.
                     raise MultiGoalUnderstandingError("LF_METRIC_CHOICE_SCOPE_INVALID")
                 if goal.analysis_followup:
-                    if anchor and (not threshold_edit and not unchanged_monthly_measure(original, anchor.metric_id)
-                                   or metric_id and metric_id != anchor.metric_id):
+                    if anchor and (
+                        not threshold_edit
+                        and not unchanged_monthly_measure(original, anchor.metric_id)
+                        or metric_id
+                        and metric_id != anchor.metric_id
+                    ):
                         raise MultiGoalUnderstandingError("LF_ANALYTICS_METRIC_CONFLICT")
                     metric_id = anchor.metric_id if anchor else None
                     # A default presentation carries no new display constraint.
-                    if (anchor and not threshold_edit and goal.goal_type == "business.descriptive_analysis"
-                            and (not goal.analysis_answer or goal.analysis_answer.presentation == "standard")
-                            and anchor.presentation != "standard"):
-                        answer = AnalysisAnswerV1(operation="total", presentation=anchor.presentation)
+                    if (
+                        anchor
+                        and not threshold_edit
+                        and goal.goal_type == "business.descriptive_analysis"
+                        and (
+                            not goal.analysis_answer
+                            or goal.analysis_answer.presentation == "standard"
+                        )
+                        and anchor.presentation != "standard"
+                    ):
+                        answer = AnalysisAnswerV1(
+                            operation="total", presentation=anchor.presentation
+                        )
                         goal = goal.model_copy(update={"analysis_answer": answer})
                 if goal.analysis_answer and goal.analysis_answer.needs_threshold:
-                    if (len(candidate.goal_candidates) != 1 or candidate.unmapped_requirements
-                            or goal.analysis_followup or goal.goal_type != "business.descriptive_analysis"):
+                    if (
+                        len(candidate.goal_candidates) != 1
+                        or candidate.unmapped_requirements
+                        or goal.analysis_followup
+                        or goal.goal_type != "business.descriptive_analysis"
+                    ):
                         raise MultiGoalUnderstandingError("LF_THRESHOLD_INVALID")
                     missing.append("threshold")
-                elif goal.analysis_answer and goal.analysis_answer.operation == "threshold" and metric_id:
+                elif (
+                    goal.analysis_answer
+                    and goal.analysis_answer.operation == "threshold"
+                    and metric_id
+                ):
                     try:
                         if threshold_edit:
                             goal.analysis_answer.verify_threshold_edit(original, metric_id)
@@ -1162,7 +1276,9 @@ class DeterministicResolver:
                     checked_threshold = goal.analysis_answer
                     condition_text = condition_text.replace(goal.analysis_answer.threshold, " ")
                 if metric_id:
-                    slot_refs.extend((_slot_ref("objective", original), _slot_ref("metric", metric_id)))
+                    slot_refs.extend(
+                        (_slot_ref("objective", original), _slot_ref("metric", metric_id))
+                    )
                 else:
                     missing.append("objective")
                 goal = goal.model_copy(update={"standalone_query": original})
@@ -1180,7 +1296,14 @@ class DeterministicResolver:
             identifier = (
                 slots.order_number or slots.express_no or slots.brand_number or slots.driver_name
             )
-            from app.domain.db.lf_order_detail import DETAIL_GOAL_RULES, DETAIL_SOURCES, ORDER_GRADE_GOAL, PRODUCT_TREND_GOAL, resolve_detail_buyer
+            from app.domain.db.lf_order_detail import (
+                DETAIL_GOAL_RULES,
+                DETAIL_SOURCES,
+                ORDER_GRADE_GOAL,
+                PRODUCT_TREND_GOAL,
+                resolve_detail_buyer,
+            )
+
             detail_rule = DETAIL_GOAL_RULES.get(goal.goal_type)
             if goal.goal_type == PRODUCT_TREND_GOAL and not goal.depends_on_candidate_ids:
                 products = extract_brand_identifiers(condition_text)
@@ -1190,14 +1313,27 @@ class DeterministicResolver:
                 if len(products) > 1:
                     conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
             if goal.goal_type == ORDER_GRADE_GOAL:
-                from app.domain.query_routing.order_grade import ORDER_GRADE_REFERENCE, order_grade_identifiers
+                from app.domain.query_routing.order_grade import (
+                    ORDER_GRADE_REFERENCE,
+                    order_grade_identifiers,
+                )
 
-                history = packet.recent_window if (
-                    packet.query_plan.rule_hit == ORDER_GRADE_REFERENCE and original == packet.envelope.raw_query
-                ) else ()
-                identifiers = order_grade_identifiers(original, history) if (
-                    original == packet.envelope.raw_query[span.start:span.end] and not goal.depends_on_candidate_ids
-                ) else ()
+                history = (
+                    packet.recent_window
+                    if (
+                        packet.query_plan.rule_hit == ORDER_GRADE_REFERENCE
+                        and original == packet.envelope.raw_query
+                    )
+                    else ()
+                )
+                identifiers = (
+                    order_grade_identifiers(original, history)
+                    if (
+                        original == packet.envelope.raw_query[span.start : span.end]
+                        and not goal.depends_on_candidate_ids
+                    )
+                    else ()
+                )
                 identifier = identifiers[0] if len(identifiers) == 1 else None
             if goal.goal_type == "business.order.lookup":
                 identifier = (
@@ -1212,12 +1348,20 @@ class DeterministicResolver:
                 and goal.goal_type == "business.order.lookup"
                 and slots.is_record_range
             )
-            if record_range or detail_rule or (
-                goal.goal_type == "knowledge.question_answer"
-                and goal.document_answer_purpose == "document_content"
-                and (FILENAME_SUFFIX_HINT.search(original) or document_point_difference(original) is not None
-                     or document_field_lookup(original) or historical_market_lookup(original)
-                     or specification_lookup(original))
+            if (
+                record_range
+                or detail_rule
+                or (
+                    goal.goal_type == "knowledge.question_answer"
+                    and goal.document_answer_purpose == "document_content"
+                    and (
+                        FILENAME_SUFFIX_HINT.search(original)
+                        or document_point_difference(original) is not None
+                        or document_field_lookup(original)
+                        or historical_market_lookup(original)
+                        or specification_lookup(original)
+                    )
+                )
             ):
                 goal = goal.model_copy(update={"standalone_query": original})
             canonical_goals.append(goal)
@@ -1234,12 +1378,19 @@ class DeterministicResolver:
                 if proposed and {value.upper() for value in proposed} != {identifier.upper()}:
                     conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
 
-            calendar_text = mask_bound_metric(condition_text, metric_id) if metric_id else condition_text
+            calendar_text = (
+                mask_bound_metric(condition_text, metric_id) if metric_id else condition_text
+            )
             if goal.analysis_followup:
                 if entity_refs or identifier:
                     raise MultiGoalUnderstandingError("LF_FOLLOWUP_SCOPE_INVALID")
-                time = (followup_months(calendar_text, goal.analysis_followup, *anchor.primary_period.bounds)
-                        if anchor else TimeResolution(missing_slots=["time_range"]))
+                time = (
+                    followup_months(
+                        calendar_text, goal.analysis_followup, *anchor.primary_period.bounds
+                    )
+                    if anchor
+                    else TimeResolution(missing_slots=["time_range"])
+                )
             else:
                 time = resolve_time_expression(
                     mask_order_identifiers(calendar_text),
@@ -1295,8 +1446,11 @@ class DeterministicResolver:
                         goal.goal_type == "knowledge.question_answer"
                         and item.span is not None
                         and span.start <= item.span.start < item.span.end <= span.end
-                        and item.value_candidate == packet.effective_query[item.span.start:item.span.end]
-                        and not condition_text[item.span.start - span.start:item.span.end - span.start].strip()
+                        and item.value_candidate
+                        == packet.effective_query[item.span.start : item.span.end]
+                        and not condition_text[
+                            item.span.start - span.start : item.span.end - span.start
+                        ].strip()
                     )
                     for item in goal.per_goal_constraints
                 )
@@ -1313,16 +1467,24 @@ class DeterministicResolver:
                     )
                 )
             if (
-                bind_analysis and analytics and time.comparison_time_range is None
+                bind_analysis
+                and analytics
+                and time.comparison_time_range is None
                 and (
-                    goal.goal_type == "business.comparison" or goal.output_intent == "comparison"
+                    goal.goal_type == "business.comparison"
+                    or goal.output_intent == "comparison"
                     or _has_resolved_comparison_basis(condition_text, time)
                     or is_lf_two_month_comparison_request(condition_text)
                     or any(
                         c.kind == "comparison_basis"
                         and not (
-                            checked_threshold and c.span and checked_threshold.repeats_limit(
-                                c.value_candidate, original, c.span.start - span.start, c.span.end - span.start
+                            checked_threshold
+                            and c.span
+                            and checked_threshold.repeats_limit(
+                                c.value_candidate,
+                                original,
+                                c.span.start - span.start,
+                                c.span.end - span.start,
                             )
                         )
                         for c in goal.per_goal_constraints
@@ -1335,10 +1497,11 @@ class DeterministicResolver:
 
             version_intent = None
             if _VERSION_SIGNAL_RE.search(condition_text) or any(
-                item.kind == "version" for item in goal.per_goal_constraints
+                item.kind == "version"
+                for item in goal.per_goal_constraints
                 if item.span is None
                 or not span.start <= item.span.start < item.span.end <= span.end
-                or condition_text[item.span.start - span.start:item.span.end - span.start].strip()
+                or condition_text[item.span.start - span.start : item.span.end - span.start].strip()
             ):
                 # Catalog-backed effective-version selection belongs to a later
                 # boundary. A model claim of "latest" is not a resolved version.
@@ -1353,15 +1516,22 @@ class DeterministicResolver:
                     slot_refs.append(_slot_ref("detail_buyer", buyer))
                 else:
                     missing.append("entity")
-            if goal.goal_type == "business.order_shipments" and not identifiers and not goal.depends_on_candidate_ids:
+            if (
+                goal.goal_type == "business.order_shipments"
+                and not identifiers
+                and not goal.depends_on_candidate_ids
+            ):
                 missing.append("business_identifier")
             results.append(
                 ResolvedGoalV1(
                     candidate_id=goal.candidate_id,
                     entity_refs=entity_refs,
                     source_binding=(
-                        SourceBindingReference(binding_id=DETAIL_SOURCES[detail_rule], status="enabled")
-                        if detail_rule else self._source_binding_registry.resolve(candidate.workspace_candidate)
+                        SourceBindingReference(
+                            binding_id=DETAIL_SOURCES[detail_rule], status="enabled"
+                        )
+                        if detail_rule
+                        else self._source_binding_registry.resolve(candidate.workspace_candidate)
                         if definition.domain == "business"
                         else None
                     ),
@@ -1370,8 +1540,12 @@ class DeterministicResolver:
                     time_scope=effective_time,
                     analysis_version="analysis-binding.v1" if bind_analysis and analytics else None,
                     metric_id=metric_id,
-                    comparison_period=time.comparison_time_range if bind_analysis and analytics else None,
-                    comparison_direction="primary_minus_comparison" if bind_analysis and analytics and time.comparison_time_range else None,
+                    comparison_period=time.comparison_time_range
+                    if bind_analysis and analytics
+                    else None,
+                    comparison_direction="primary_minus_comparison"
+                    if bind_analysis and analytics and time.comparison_time_range
+                    else None,
                     version_intent=version_intent,
                     missing_requirements=tuple(dict.fromkeys(missing)),
                     conflicts=tuple(dict.fromkeys(conflicts)),

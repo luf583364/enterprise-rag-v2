@@ -65,18 +65,24 @@ from app.infrastructure.observability.jsonl_sink import JsonlSink
 _logger = logging.getLogger(__name__)
 
 
-async def _purge_pending_original_contexts(store, *, feedback_store=None, interval_seconds: int = 60) -> None:
+async def _purge_pending_original_contexts(
+    store, *, feedback_store=None, interval_seconds: int = 60
+) -> None:
     """Bound encrypted continuation retention even when no new chat arrives."""
 
     while True:
         try:
             if store is not None:
-                await asyncio.to_thread(store.purge_expired_original_contexts, now=datetime.now(UTC))
+                await asyncio.to_thread(
+                    store.purge_expired_original_contexts, now=datetime.now(UTC)
+                )
         except Exception:
             _logger.exception("pending original context purge failed")
         if feedback_store is not None:
             try:
-                await asyncio.to_thread(feedback_store.purge_expired_feedback, now=datetime.now(UTC))
+                await asyncio.to_thread(
+                    feedback_store.purge_expired_feedback, now=datetime.now(UTC)
+                )
             except Exception:
                 _logger.error("feedback retention purge failed")
         await asyncio.sleep(interval_seconds)
@@ -135,7 +141,9 @@ def create_app(*, start_background_workers: bool = False) -> FastAPI:
         if not callable(getattr(feedback_store, "purge_expired_feedback", None)):
             feedback_store = None
         if store is not None or feedback_store is not None:
-            purge_task = asyncio.create_task(_purge_pending_original_contexts(store, feedback_store=feedback_store))
+            purge_task = asyncio.create_task(
+                _purge_pending_original_contexts(store, feedback_store=feedback_store)
+            )
         try:
             yield
         finally:

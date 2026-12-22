@@ -76,7 +76,8 @@ class EligibleKnowledgeBaseResolver:
                 excluded = snapshot_ref.excluded_document_ids
                 if (excluded or records[0].content_version.manifest) and (
                     not set(excluded).isdisjoint(grant.document_ids)
-                    if grant.document_ids else not readable_document_count(records[0])
+                    if grant.document_ids
+                    else not readable_document_count(records[0])
                 ):
                     exclusions.append(_exclusion(kb_id, "RELEASE_CONTAINS_DELETED_DOCUMENTS"))
                     continue

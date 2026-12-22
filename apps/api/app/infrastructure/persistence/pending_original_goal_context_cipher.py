@@ -209,9 +209,11 @@ def _require_binding(
             state.original_request_id != context.original.query_envelope.request_context.request_id
             or state.current_request_id != current.query_envelope.request_context.request_id
             or state.query_envelope_hash != current.query_envelope_hash
-            or state.proposal_binding_hash != (
+            or state.proposal_binding_hash
+            != (
                 current.resolved_goals.analysis_proposal.binding_hash
-                if current.resolved_goals.analysis_proposal else None
+                if current.resolved_goals.analysis_proposal
+                else None
             )
             or tuple(item.analysis_version for item in state.goal_states)
             != tuple(local.analysis_version for local in current.resolved_goals.goal_resolutions)

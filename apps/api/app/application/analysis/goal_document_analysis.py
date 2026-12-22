@@ -13,7 +13,11 @@ from collections.abc import Callable
 
 from app.application.analysis.claim_verifier_v2 import SEMANTIC_VERIFICATION_INCOMPLETE_REASONS
 from app.application.analysis.goal_analysis_handoff import verify_goal_exact_excerpt_claim
-from app.application.analysis.document_lookup import document_lookup, lookup_row_matches, metric_observations
+from app.application.analysis.document_lookup import (
+    document_lookup,
+    lookup_row_matches,
+    metric_observations,
+)
 from app.application.analysis.knowledge_semantic_analysis import (
     KnowledgeQuestionAnswerStrategy,
     KnowledgeSemanticEntailmentVerifier,
@@ -99,7 +103,8 @@ def analyze_goal_documents(
     coverage_consumer: Callable[[KnowledgeCoverageFeedbackV1], None] | None = None,
     evidence_gap_consumer: Callable[
         [KnowledgeCoverageFeedbackV1, RetainedEvidenceAssessmentV1], None
-    ] | None = None,
+    ]
+    | None = None,
 ) -> GoalAnalysisBatchV1 | GoalAnalysisBatchV2 | GoalAnalysisBatchV4:
     """Produce verified per-Goal Claims without Delivery or a second orchestrator."""
     request = require_goal_analysis_request(request)
@@ -135,7 +140,10 @@ def analyze_goal_documents(
         if type(request) is GoalAnalysisRequestV6:
             original_goals = sorted(request.route_plan.goals, key=lambda goal: goal.ordinal)
             allocations = split_goal_analysis_budget(request.budget, len(original_goals))
-            by_goal = {goal.goal_id: budget for goal, budget in zip(original_goals, allocations, strict=True)}
+            by_goal = {
+                goal.goal_id: budget
+                for goal, budget in zip(original_goals, allocations, strict=True)
+            }
             budgets = tuple(by_goal[entry.goal.goal_id] for entry in ready_entries)
         else:
             budgets = split_goal_analysis_budget(request.budget, len(ready_entries))
@@ -177,8 +185,10 @@ def analyze_goal_documents(
                 )
             )
         elif (
-            (entry.goal.output_intent == "comparison" or metric or paired_fields) and not document_synthesis_v1
-            or paired_fields and not fact_partial_delivery_v1
+            (entry.goal.output_intent == "comparison" or metric or paired_fields)
+            and not document_synthesis_v1
+            or paired_fields
+            and not fact_partial_delivery_v1
         ):
             results.append(
                 _terminal_entry(
@@ -194,10 +204,17 @@ def analyze_goal_documents(
         elif metric:
             results.append(_analyze_point_difference(request, entry, budget, metric))
         elif paired_fields and not _has_distinct_field_sources(request, entry.goal):
-            results.append(_terminal_entry(
-                request, entry, None, None, outcome="refused",
-                reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",), elapsed_ms=0,
-            ))
+            results.append(
+                _terminal_entry(
+                    request,
+                    entry,
+                    None,
+                    None,
+                    outcome="refused",
+                    reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
+                    elapsed_ms=0,
+                )
+            )
         elif (
             fact_partial_delivery_v1
             and entry.goal.subjects
@@ -254,8 +271,10 @@ def _metric_operand(items, subject, metric):
     """Accept a single explicit observation, never a chart axis, range or forecast."""
     values = {}
     for item in items:
-        if (item.subject_refs != (subject.subject_id,)
-                or item.content.file_name != subject.display_label):
+        if (
+            item.subject_refs != (subject.subject_id,)
+            or item.content.file_name != subject.display_label
+        ):
             continue
         for observation in metric_observations(item.content.text, metric):
             value = re.search(r"([+-]?\d+(?:\.\d+)?)\s*[%％]$", observation)[1]
@@ -267,40 +286,65 @@ def _analyze_point_difference(request, entry, budget, metric):
     goal = entry.goal
     items = tuple(i for i in request.evidence_view.items if i.goal_id == goal.goal_id)
     inputs = tuple(_metric_operand(items, subject, metric) for subject in goal.subjects)
-    digest = canonical_sha256({"goal": canonical_sha256(goal), "evidence": [i.evidence_hash for i in items]})
+    digest = canonical_sha256(
+        {"goal": canonical_sha256(goal), "evidence": [i.evidence_hash for i in items]}
+    )
     if not all(inputs) or inputs[0][1].content.file_id == inputs[1][1].content.file_id:
         return _terminal_entry(
-            request, entry, budget, digest, outcome="refused",
-            reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",), elapsed_ms=0,
+            request,
+            entry,
+            budget,
+            digest,
+            outcome="refused",
+            reason_codes=("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",),
+            elapsed_ms=0,
         )
     (first, left), (second, right) = inputs
     delta = second - first
     direction = "高" if delta > 0 else "低"
     difference = (
         f"后者的{metric}比前者{direction} {abs(delta):f} 个百分点"
-        if delta else f"两份文档的{metric}相同，差值为 0 个百分点"
+        if delta
+        else f"两份文档的{metric}相同，差值为 0 个百分点"
     )
     text = f"{difference}。前一份文档为 {first:f}%，后一份文档为 {second:f}%。"
     if budget.max_comparison_cells < 2 or len(text.encode("utf-8")) > budget.max_output_tokens:
         return _budget_failed_entry(request, entry)
     calculation = CalculationLineageV2(
-        calculation_id="point-difference:" + digest[:24], formula_id="second_minus_first_percentage_points",
-        input_evidence_ids=(left.evidence_id, right.evidence_id), result=format(delta, "f"), unit="百分点",
+        calculation_id="point-difference:" + digest[:24],
+        formula_id="second_minus_first_percentage_points",
+        input_evidence_ids=(left.evidence_id, right.evidence_id),
+        result=format(delta, "f"),
+        unit="百分点",
     )
     claim = VerifiedClaimV2(
-        claim_id="calculated-claim:" + digest[:24], statement_kind="calculation", text=text,
+        claim_id="calculated-claim:" + digest[:24],
+        statement_kind="calculation",
+        text=text,
         calculation_ref=calculation.calculation_id,
         scope=ClaimScopeV2(subject_refs=tuple(s.subject_id for s in goal.subjects)),
-        evidence_refs=tuple(EvidenceReferenceV2(
-            evidence_id=i.evidence_id, evidence_hash=i.evidence_hash, requirement_id=goal.requirement_id,
-        ) for i in (left, right)),
+        evidence_refs=tuple(
+            EvidenceReferenceV2(
+                evidence_id=i.evidence_id,
+                evidence_hash=i.evidence_hash,
+                requirement_id=goal.requirement_id,
+            )
+            for i in (left, right)
+        ),
         verification_reason_code="ANALYSIS_PERCENTAGE_POINT_DIFFERENCE_VERIFIED",
     )
     limited = any(is_undated_document_content(i.freshness, i.temporal_scope) for i in items)
     return _result_entry(
-        request, entry, budget, digest, outcome="verified", verified_claims=(claim,),
-        calculations=(calculation,), limitation_codes=(DOCUMENT_CONTENT_DATE_UNREVIEWED,) if limited else (),
-        reason_codes=("GOAL_ANALYSIS_VERIFIED",), elapsed_ms=0,
+        request,
+        entry,
+        budget,
+        digest,
+        outcome="verified",
+        verified_claims=(claim,),
+        calculations=(calculation,),
+        limitation_codes=(DOCUMENT_CONTENT_DATE_UNREVIEWED,) if limited else (),
+        reason_codes=("GOAL_ANALYSIS_VERIFIED",),
+        elapsed_ms=0,
     )
 
 
@@ -431,17 +475,25 @@ def _verify_lookup(request, entry, budget, facts, started, clock):
     cells = 0
     for item, value in facts:
         scope = ClaimScopeV2(
-            subject_refs=item.subject_refs, entity_refs=item.entity_refs,
-            period_start=item.temporal_scope.period_start, period_end=item.temporal_scope.period_end,
+            subject_refs=item.subject_refs,
+            entity_refs=item.entity_refs,
+            period_start=item.temporal_scope.period_start,
+            period_end=item.temporal_scope.period_end,
             data_as_of=item.freshness.data_as_of,
         )
         text = value if isinstance(value, str) else value.text
         claim_id = "lookup:" + canonical_sha256((item.evidence_hash, text))[:24]
         if isinstance(value, str):
             claim = verify_goal_exact_excerpt_claim(
-                request, entry.goal.requirement_id, CandidateClaimV1(
-                    claim_id=claim_id, statement_kind="fact", text=text, scope=scope,
-                    verification_mode="exact_excerpt", evidence_ids=(item.evidence_id,),
+                request,
+                entry.goal.requirement_id,
+                CandidateClaimV1(
+                    claim_id=claim_id,
+                    statement_kind="fact",
+                    text=text,
+                    scope=scope,
+                    verification_mode="exact_excerpt",
+                    evidence_ids=(item.evidence_id,),
                 ),
             )
         else:
@@ -449,32 +501,51 @@ def _verify_lookup(request, entry, budget, facts, started, clock):
             if not lookup_row_matches(item, value):
                 break
             claim = VerifiedClaimV2(
-                claim_id=claim_id, statement_kind="fact", text=text, scope=scope,
-                evidence_refs=(EvidenceReferenceV2(
-                    evidence_id=item.evidence_id, evidence_hash=item.evidence_hash,
-                    requirement_id=item.requirement_id,
-                ),),
+                claim_id=claim_id,
+                statement_kind="fact",
+                text=text,
+                scope=scope,
+                evidence_refs=(
+                    EvidenceReferenceV2(
+                        evidence_id=item.evidence_id,
+                        evidence_hash=item.evidence_hash,
+                        requirement_id=item.requirement_id,
+                    ),
+                ),
                 verification_reason_code="ANALYSIS_RECORD_ROW_VERIFIED",
             )
         if isinstance(claim, ClaimRejectionV2):
             break
         claims.append(claim)
     elapsed = _elapsed_ms(started, clock)
-    if (len(claims) > budget.max_claims or cells > budget.max_comparison_cells
-            or sum(len(c.text.encode("utf-8")) for c in claims) > budget.max_output_tokens
-            or elapsed >= budget.max_duration_ms):
+    if (
+        len(claims) > budget.max_claims
+        or cells > budget.max_comparison_cells
+        or sum(len(c.text.encode("utf-8")) for c in claims) > budget.max_output_tokens
+        or elapsed >= budget.max_duration_ms
+    ):
         return _budget_failed_entry(request, entry)
     if len(claims) != len(facts):
         return _terminal_entry(
-            request, entry, budget, None, outcome="refused",
-            reason_codes=("ANALYSIS_EXCERPT_OR_SCOPE_NOT_BACKED",), elapsed_ms=elapsed,
+            request,
+            entry,
+            budget,
+            None,
+            outcome="refused",
+            reason_codes=("ANALYSIS_EXCERPT_OR_SCOPE_NOT_BACKED",),
+            elapsed_ms=elapsed,
         )
     limited = any(is_undated_document_content(i.freshness, i.temporal_scope) for i, _ in facts)
     return _result_entry(
-        request, entry, budget, canonical_sha256([c.claim_id for c in claims]),
-        outcome="verified", verified_claims=tuple(claims),
+        request,
+        entry,
+        budget,
+        canonical_sha256([c.claim_id for c in claims]),
+        outcome="verified",
+        verified_claims=tuple(claims),
         limitation_codes=(DOCUMENT_CONTENT_DATE_UNREVIEWED,) if limited else (),
-        reason_codes=("GOAL_ANALYSIS_VERIFIED",), elapsed_ms=elapsed,
+        reason_codes=("GOAL_ANALYSIS_VERIFIED",),
+        elapsed_ms=elapsed,
     )
 
 
@@ -596,8 +667,11 @@ def _analyze_goal_entry_impl(
         missing_codes = []
 
         def report_coverage(feedback):
-            missing_codes.extend(point.missing_code for point in entry.goal.overview_points
-                                 if point in feedback.missing_dimension_ids)
+            missing_codes.extend(
+                point.missing_code
+                for point in entry.goal.overview_points
+                if point in feedback.missing_dimension_ids
+            )
             if coverage_consumer is not None:
                 coverage_consumer(feedback)
 
@@ -607,10 +681,17 @@ def _analyze_goal_entry_impl(
             tuple(verified),
             subject_id=subject_id,
             **({"document_synthesis": True} if document_synthesis else {}),
-            **({"feedback_consumer": report_coverage}
-               if entry.goal.overview_points or (coverage_consumer is not None and not rejected) else {}),
-            **({"evidence_gap_consumer": evidence_gap_consumer}
-               if evidence_gap_consumer is not None and (not rejected or entry.goal.overview_points) else {}),
+            **(
+                {"feedback_consumer": report_coverage}
+                if entry.goal.overview_points or (coverage_consumer is not None and not rejected)
+                else {}
+            ),
+            **(
+                {"evidence_gap_consumer": evidence_gap_consumer}
+                if evidence_gap_consumer is not None
+                and (not rejected or entry.goal.overview_points)
+                else {}
+            ),
         )
         if coverage_reason:
             reasons = tuple(dict.fromkeys((*reasons, coverage_reason)))
@@ -684,9 +765,12 @@ def _has_distinct_field_sources(request, goal) -> bool:
         if item.goal_id != goal.goal_id:
             continue
         file_id = item.content.file_id
-        if (not file_id or item.subject_refs not in labels
-                or labels[item.subject_refs] != item.content.file_name
-                or files.setdefault(item.subject_refs, file_id) != file_id):
+        if (
+            not file_id
+            or item.subject_refs not in labels
+            or labels[item.subject_refs] != item.content.file_name
+            or files.setdefault(item.subject_refs, file_id) != file_id
+        ):
             return False
     return len(set(files.values())) == 2
 
@@ -737,8 +821,12 @@ def _analyze_subjects(
         missing = part.reason_codes == ("KNOWLEDGE_EVIDENCE_DOES_NOT_ANSWER_QUERY",)
         if paired_fields and (missing or "KNOWLEDGE_ANSWER_INCOMPLETE" in part.limitation_codes):
             return _terminal_entry(
-                request, entry, budget, canonical_sha256([p.candidate_set_hash for p in parts]),
-                outcome="refused", reason_codes=("KNOWLEDGE_ANSWER_INCOMPLETE",),
+                request,
+                entry,
+                budget,
+                canonical_sha256([p.candidate_set_hash for p in parts]),
+                outcome="refused",
+                reason_codes=("KNOWLEDGE_ANSWER_INCOMPLETE",),
                 elapsed_ms=_elapsed_ms(started, monotonic_clock_ns),
             )
         if not missing and (part.outcome != "verified" or part.rejected_claims):
@@ -834,7 +922,9 @@ def _rejection(claim: CandidateClaimV1, reason: str) -> ClaimRejectionV2:
 
 
 def _result_entry(request, entry, budget, candidate_hash, **values) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -873,7 +963,9 @@ def _terminal_entry(
 
 
 def _budget_failed_entry(request, entry) -> GoalAnalysisResultV1:
-    status = next(item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id)
+    status = next(
+        item for item in request.status_batch.entries if item.goal_id == entry.goal.goal_id
+    )
     return GoalAnalysisResultV1(
         ordinal=entry.goal.ordinal,
         goal_id=entry.goal.goal_id,
@@ -976,7 +1068,11 @@ def _batch(request, entries, *, elapsed_ms, fact_partial_delivery_v1=False) -> G
         outcome=outcome,
         entries=entries,
         elapsed_ms=elapsed_ms,
-        **({"selection_context": request.selection_context} if batch_type is GoalAnalysisBatchV4 else {}),
+        **(
+            {"selection_context": request.selection_context}
+            if batch_type is GoalAnalysisBatchV4
+            else {}
+        ),
     )
 
 

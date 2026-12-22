@@ -364,10 +364,12 @@ class FrozenSnapshotProfileIndexBuilderFactory:
         if profile_update is not None and (len(members) != 1 or first_release_source is not None):
             raise EgressPolicyDenied("source_version_changed")
         snapshot = self._snapshots.resolve(model_access_snapshot_id, network_mode)
-        if first_release_source is not None and members != (ProfileIndexMember(
-            kb_id=first_release_source.kb_id,
-            profile_version_id=first_release_source.profile_version_id,
-        ),):
+        if first_release_source is not None and members != (
+            ProfileIndexMember(
+                kb_id=first_release_source.kb_id,
+                profile_version_id=first_release_source.profile_version_id,
+            ),
+        ):
             raise EgressPolicyDenied("source_version_changed")
         profiles: list[KnowledgeBaseProfileVersion] = []
         tasks: list[ProfileIndexKnowledgeBaseTaskV1] = []
@@ -385,9 +387,11 @@ class FrozenSnapshotProfileIndexBuilderFactory:
                 raise EgressPolicyDenied("source_version_changed")
             release = None
             if first_release_source is not None:
-                if (kb.active_release_id is not None
-                        or kb.row_version != first_release_source.expected_row_version
-                        or profile.profile_hash != first_release_source.profile_hash):
+                if (
+                    kb.active_release_id is not None
+                    or kb.row_version != first_release_source.expected_row_version
+                    or profile.profile_hash != first_release_source.profile_hash
+                ):
                     raise EgressPolicyDenied("source_version_changed")
                 content_version_id = first_release_source.content_version_id
             else:
@@ -399,13 +403,20 @@ class FrozenSnapshotProfileIndexBuilderFactory:
                     or release.status != "ready"
                     or release.kb_id != kb.kb_id
                     or release.release_id != kb.active_release_id
-                    or (profile_update is None and release.profile_version_id != member.profile_version_id)
+                    or (
+                        profile_update is None
+                        and release.profile_version_id != member.profile_version_id
+                    )
                 ):
                     raise EgressPolicyDenied("source_version_changed")
                 content_version_id = release.content_version_id
             content = self._versions.get_content_version(member.kb_id, content_version_id)
-            if (not isinstance(content, KnowledgeBaseContentVersion) or content.status != "ready"
-                    or content.kb_id != member.kb_id or content.content_version_id != content_version_id):
+            if (
+                not isinstance(content, KnowledgeBaseContentVersion)
+                or content.status != "ready"
+                or content.kb_id != member.kb_id
+                or content.content_version_id != content_version_id
+            ):
                 raise EgressPolicyDenied("source_version_changed")
             if profile_update is not None and (
                 kb.active_release_id != profile_update.expected_active_release_id
@@ -414,7 +425,10 @@ class FrozenSnapshotProfileIndexBuilderFactory:
                 or content.manifest_hash != profile_update.expected_content_manifest_hash
             ):
                 raise KnowledgeBaseOperationsError("KNOWLEDGE_BASE_WORKFLOW_CONFLICT")
-            if first_release_source is not None and content.manifest_hash != first_release_source.content_manifest_hash:
+            if (
+                first_release_source is not None
+                and content.manifest_hash != first_release_source.content_manifest_hash
+            ):
                 raise EgressPolicyDenied("source_version_changed")
             profiles.append(profile)
             tasks.append(

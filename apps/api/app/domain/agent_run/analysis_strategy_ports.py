@@ -74,8 +74,11 @@ class IncrementalBatchSemanticEntailmentVerifierPort(Protocol):
     """
 
     def verify_many_iter(
-        self, claims: tuple[CandidateClaimV1, ...], evidence: GovernedEvidenceBundle,
-        *, timeout_ms: int | None = None,
+        self,
+        claims: tuple[CandidateClaimV1, ...],
+        evidence: GovernedEvidenceBundle,
+        *,
+        timeout_ms: int | None = None,
     ) -> Iterator[tuple[int, SemanticVerificationDecisionV1]]: ...
 
 
@@ -91,8 +94,11 @@ class RequestCoverageVerifierPort(Protocol):
     """Review completeness against the same approved request, without changing its plan."""
 
     def review_request_coverage(
-        self, analysis_input: AnalysisInputV1, candidates: AnalysisCandidateSetV1,
-        *, timeout_ms: int | None = None,
+        self,
+        analysis_input: AnalysisInputV1,
+        candidates: AnalysisCandidateSetV1,
+        *,
+        timeout_ms: int | None = None,
     ) -> AttachmentRequestCoverageV1: ...
 
 

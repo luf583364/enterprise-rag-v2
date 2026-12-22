@@ -115,11 +115,19 @@ class AdvancedPdfParser:
         is_pdf = content_type.lower() in _PDF_TYPES or file_name.lower().endswith(".pdf")
         if is_pdf:
             doc, ocr_pages, mixed_pages = self._text.read_pages(
-                path, file_id=file_id, file_name=file_name, content_type=content_type,
+                path,
+                file_id=file_id,
+                file_name=file_name,
+                content_type=content_type,
             )
             if ocr_pages:
                 ocr_doc = self._ocr_parse(
-                    path, file_id, file_name, content_type, pages=ocr_pages, mixed_pages=mixed_pages,
+                    path,
+                    file_id,
+                    file_name,
+                    content_type,
+                    pages=ocr_pages,
+                    mixed_pages=mixed_pages,
                 )
                 doc.blocks = sorted(
                     [block for block in doc.blocks if block.page not in ocr_pages] + ocr_doc.blocks,
@@ -128,7 +136,9 @@ class AdvancedPdfParser:
                 doc.tables.extend(ocr_doc.tables)
                 doc.pdf_ocr_pages = frozenset(ocr_pages)
             if self._tables is not None:
-                raw_tables = [table for table in self._tables.extract(path) if table.page not in ocr_pages]
+                raw_tables = [
+                    table for table in self._tables.extract(path) if table.page not in ocr_pages
+                ]
                 doc.tables.extend(_to_parsed_tables(raw_tables, self._tables.name))
             return doc
 
@@ -138,13 +148,23 @@ class AdvancedPdfParser:
         return self._ocr_parse(path, file_id, file_name, content_type)
 
     def _ocr_parse(
-        self, path: str, file_id: str, file_name: str, content_type: str,
-        *, pages: set[int] | None = None, mixed_pages: dict[int, PdfMixedPageText] | None = None,
+        self,
+        path: str,
+        file_id: str,
+        file_name: str,
+        content_type: str,
+        *,
+        pages: set[int] | None = None,
+        mixed_pages: dict[int, PdfMixedPageText] | None = None,
     ) -> ParsedDocument:
         if self._ocr is None:
-            raise NeedsOcrError("NEEDS_OCR: PDF 页面需要文字识别，当前没有可用的 OCR", pages=pages or set())
+            raise NeedsOcrError(
+                "NEEDS_OCR: PDF 页面需要文字识别，当前没有可用的 OCR", pages=pages or set()
+            )
         try:
-            result = self._ocr.recognize(path, content_type=content_type, lang=self._lang, pages=pages)
+            result = self._ocr.recognize(
+                path, content_type=content_type, lang=self._lang, pages=pages
+            )
         except (EgressPolicyDenied, NeedsOcrError):
             raise
         except Exception as exc:
@@ -160,10 +180,14 @@ class AdvancedPdfParser:
             if pages is not None and (page.page not in pages or page.page in seen):
                 raise NeedsOcrError("NEEDS_OCR: OCR 返回页码不匹配，以下页识别未确认", pages=pages)
             seen.add(page.page)
-            if pages is not None and any(table.page not in {None, page.page} for table in page.tables):
+            if pages is not None and any(
+                table.page not in {None, page.page} for table in page.tables
+            ):
                 raise NeedsOcrError("NEEDS_OCR: OCR 表格页码与返回页面不一致", pages={page.page})
             usable_tables = [
-                table for table in page.tables if any(cell.strip() for row in table.raw_matrix for cell in row)
+                table
+                for table in page.tables
+                if any(cell.strip() for row in table.raw_matrix for cell in row)
             ]
             scan_text = page.text.strip()
             native = mixed_pages.get(page.page) if mixed_pages else None
@@ -173,7 +197,9 @@ class AdvancedPdfParser:
                 recognized.add(page.page)
             text = scan_text
             if native is not None:
-                text = "\n".join(part for part in (native.before_image, scan_text, native.after_image) if part)
+                text = "\n".join(
+                    part for part in (native.before_image, scan_text, native.after_image) if part
+                )
             if text:
                 blocks.append(
                     ParsedBlock(
@@ -181,7 +207,9 @@ class AdvancedPdfParser:
                         kind="ocr_text" if scan_text else "paragraph",
                         text=text,
                         page=page.page,
-                        source_span=f"page:{page.page}" if pages is not None else f"page={page.page}",
+                        source_span=f"page:{page.page}"
+                        if pages is not None
+                        else f"page={page.page}",
                     )
                 )
             tables.extend(_to_parsed_tables(usable_tables, self._ocr.name, page=page.page))
@@ -206,7 +234,9 @@ def _remove_native_line_echoes(ocr_text: str, native_text: str) -> str:
         return "".join(_MARKDOWN_BOLD_LINE.sub(r"\2", normalized).split())
 
     native_keys = {line_key(line) for line in native_text.splitlines()}
-    return "\n".join(line for line in ocr_text.splitlines() if (key := line_key(line)) and key not in native_keys).strip()
+    return "\n".join(
+        line for line in ocr_text.splitlines() if (key := line_key(line)) and key not in native_keys
+    ).strip()
 
 
 def _to_parsed_tables(

@@ -41,14 +41,22 @@ class LfPeriodCoverageV1(ContractModel):
     @model_validator(mode="after")
     def _outside_coverage(self):
         months = (
-            self.requested_first_month, self.requested_last_month,
-            self.covered_first_month, self.covered_last_month,
+            self.requested_first_month,
+            self.requested_last_month,
+            self.covered_first_month,
+            self.covered_last_month,
         )
         if any(month.day != 1 for month in months):
             raise ValueError("coverage bounds must be calendar months")
-        if self.requested_first_month > self.requested_last_month or self.covered_first_month > self.covered_last_month:
+        if (
+            self.requested_first_month > self.requested_last_month
+            or self.covered_first_month > self.covered_last_month
+        ):
             raise ValueError("coverage bounds must be ordered")
-        if self.covered_first_month <= self.requested_first_month and self.requested_last_month <= self.covered_last_month:
+        if (
+            self.covered_first_month <= self.requested_first_month
+            and self.requested_last_month <= self.covered_last_month
+        ):
             raise ValueError("requested period falls inside coverage")
         return self
 

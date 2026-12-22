@@ -1,4 +1,5 @@
 """List available tasks without granting access to invalid historical tasks."""
+
 import json
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -22,8 +23,12 @@ def listing(tmp_path, monkeypatch):
     principal = SimpleNamespace(user_id="owner", session_id="auth")
 
     def create(actor, session, correlation):
-        request = ChatRequest(message="private input", session_id=session,
-                              client_correlation_id=correlation, expected_session_revision=0)
+        request = ChatRequest(
+            message="private input",
+            session_id=session,
+            client_correlation_id=correlation,
+            expected_session_revision=0,
+        )
         state, _ = store.bind(actor, request, 300)
         return store.update(state["run_id"], status="completed")
 
@@ -38,8 +43,11 @@ def listing(tmp_path, monkeypatch):
         return 0
 
     identities = SimpleNamespace(
-        store=SimpleNamespace(get_session=lambda _: SimpleNamespace(
-            revoked_at=None, expires_at=datetime.now(UTC) + timedelta(hours=1))),
+        store=SimpleNamespace(
+            get_session=lambda _: SimpleNamespace(
+                revoked_at=None, expires_at=datetime.now(UTC) + timedelta(hours=1)
+            )
+        ),
         authorization=SimpleNamespace(resolve=lambda _: SimpleNamespace()),
     )
     container = SimpleNamespace()
@@ -55,14 +63,27 @@ def listing(tmp_path, monkeypatch):
     app.dependency_overrides[api.require_authenticated] = lambda: principal
     app.dependency_overrides[api.router.dependencies[0].dependency] = lambda: None
     with TestClient(app) as client:
-        yield SimpleNamespace(client=client, store=store, old=old, current=current,
-                              container=container, identities=identities,
-                              foreign_actor=foreign_actor, foreign_session=foreign_session)
+        yield SimpleNamespace(
+            client=client,
+            store=store,
+            old=old,
+            current=current,
+            container=container,
+            identities=identities,
+            foreign_actor=foreign_actor,
+            foreign_session=foreign_session,
+        )
 
 
-@pytest.mark.parametrize("failure,status", [
-    ("revoked_rule", 403), ("disabled_rule_catalog", 403), ("removed_attachment", 404), ("changed_rule", 409),
-])
+@pytest.mark.parametrize(
+    "failure,status",
+    [
+        ("revoked_rule", 403),
+        ("disabled_rule_catalog", 403),
+        ("removed_attachment", 404),
+        ("changed_rule", 409),
+    ],
+)
 def test_inaccessible_old_task_does_not_hide_current_task(listing, failure, status):
     h = listing
     if failure == "removed_attachment":
@@ -81,7 +102,9 @@ def test_inaccessible_old_task_does_not_hide_current_task(listing, failure, stat
             return SimpleNamespace(definition_hash="changed-hash")
 
         h.container.data_query_rule_service = (
-            None if failure == "disabled_rule_catalog" else SimpleNamespace(require_query=require_query)
+            None
+            if failure == "disabled_rule_catalog"
+            else SimpleNamespace(require_query=require_query)
         )
 
     response = h.client.get(api.router.prefix, params={"session_id": "owned"})
@@ -90,8 +113,12 @@ def test_inaccessible_old_task_does_not_hide_current_task(listing, failure, stat
     assert not {"payload", "sources", "rules", "transcript", "files"} & response.json()[0].keys()
 
     # Listing filters the inaccessible task; its protected operations still refuse access.
-    for method, suffix in [("GET", ""), ("GET", "/events"), ("POST", "/resume"),
-                           ("GET", "/files/missing")]:
+    for method, suffix in [
+        ("GET", ""),
+        ("GET", "/events"),
+        ("POST", "/resume"),
+        ("GET", "/files/missing"),
+    ]:
         denied = h.client.request(method, f"{api.router.prefix}/{h.old['run_id']}{suffix}")
         assert denied.status_code == status
 
@@ -101,7 +128,9 @@ def test_task_list_preserves_user_and_session_isolation(listing):
     response = h.client.get(api.router.prefix, params={"session_id": "owned"})
     assert response.status_code == 200
     assert [item["run_id"] for item in response.json()] == [h.old["run_id"], h.current["run_id"]]
-    assert h.client.get(api.router.prefix, params={"session_id": "other-session"}).status_code == 404
+    assert (
+        h.client.get(api.router.prefix, params={"session_id": "other-session"}).status_code == 404
+    )
     for state in (h.foreign_actor, h.foreign_session):
         assert h.client.get(f"{api.router.prefix}/{state['run_id']}").status_code == 404
 
@@ -118,29 +147,49 @@ def test_operation_metadata_survives_owned_run_and_event_replay(listing, monkeyp
 
     listing.container.data_query_rule_service = SimpleNamespace(require_query=require_query)
     listing.store.update(run_id, rules={"monthly-sales": "pinned"}, status="running")
-    listing.store.append(run_id, {"type": "start", "request_id": "request-1",
-                                  "session_id": "owned", "timestamp": "2026-11-30T00:00:00Z"})
-    operation = dict(operation_id="op-0123456789abcdef", kind="query", label="查询指标",
-                     status="completed", actor="sales", parent_operation_id="op-fedcba9876543210",
-                     tool_name="fixed_monthly_query")
-    publish_progress(listing.store, run_id, "request-1", "delivery", "completed", operation=operation)
+    listing.store.append(
+        run_id,
+        {
+            "type": "start",
+            "request_id": "request-1",
+            "session_id": "owned",
+            "timestamp": "2026-11-30T00:00:00Z",
+        },
+    )
+    operation = dict(
+        operation_id="op-0123456789abcdef",
+        kind="query",
+        label="查询指标",
+        status="completed",
+        actor="sales",
+        parent_operation_id="op-fedcba9876543210",
+        tool_name="fixed_monthly_query",
+    )
+    publish_progress(
+        listing.store, run_id, "request-1", "delivery", "completed", operation=operation
+    )
     listing.store.update(run_id, status="completed")
     path = f"{api.router.prefix}/{run_id}"
     detail = listing.client.get(path)
     replay = listing.client.get(path + "/events", params={"after": 1})
     assert detail.status_code == replay.status_code == 200
-    frame, = [json.loads(line[6:]) for line in replay.text.splitlines() if line.startswith("data: ")]
+    (frame,) = [
+        json.loads(line[6:]) for line in replay.text.splitlines() if line.startswith("data: ")
+    ]
     assert frame["type"] == "task_progress"
     progress = detail.json()["execution_progress"]
     assert progress == frame["progress"]
     assert progress["agent_run_id"] == detail.json()["run_id"] == run_id
     assert progress["request_id"] == detail.json()["request_id"] == "request-1"
-    child, = progress["operations"]
+    (child,) = progress["operations"]
     assert {key: child[key] for key in operation} == operation
 
     with monkeypatch.context() as foreign:
-        foreign.setitem(listing.client.app.dependency_overrides, api.require_authenticated,
-                        lambda: SimpleNamespace(user_id="sales", session_id="auth"))
+        foreign.setitem(
+            listing.client.app.dependency_overrides,
+            api.require_authenticated,
+            lambda: SimpleNamespace(user_id="sales", session_id="auth"),
+        )
         for endpoint in (path, path + "/events"):
             assert listing.client.get(endpoint).status_code == 404
     granted = False
@@ -151,7 +200,9 @@ def test_operation_metadata_survives_owned_run_and_event_replay(listing, monkeyp
 
 
 @pytest.mark.parametrize("status", [401, 500])
-def test_task_listing_does_not_suppress_authentication_or_internal_errors(listing, monkeypatch, status):
+def test_task_listing_does_not_suppress_authentication_or_internal_errors(
+    listing, monkeypatch, status
+):
     def unavailable(*args):
         raise HTTPException(status, "unexpected_failure")
 

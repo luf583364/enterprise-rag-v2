@@ -429,7 +429,8 @@ def _builder(
         KnowledgeBaseCandidateIndexBuilder(
             version_store=versions,
             blob_store=blob_store or _BlobStore(),
-            ingestion_service=ingestion_service or _Ingestion(
+            ingestion_service=ingestion_service
+            or _Ingestion(
                 vector_store,
                 outside_fact=outside_fact,
                 on_ingest=on_ingest,
@@ -623,17 +624,29 @@ def test_candidate_indexes_bind_ready_immutable_manifest_and_are_reinspectable(
 
 
 @pytest.mark.parametrize(
-    "outcome", [
-        "complete", "short_native", "empty_page", "tiny_ocr", "ocr_unavailable", "request_failed",
-        "header_echo", "header_missing", "header_only", "header_unindexable_table",
-        "header_full_page_image", "header_existing_layer",
+    "outcome",
+    [
+        "complete",
+        "short_native",
+        "empty_page",
+        "tiny_ocr",
+        "ocr_unavailable",
+        "request_failed",
+        "header_echo",
+        "header_missing",
+        "header_only",
+        "header_unindexable_table",
+        "header_full_page_image",
+        "header_existing_layer",
     ],
 )
 def test_mixed_pdf_candidate_ingestion_accounts_for_scan_pages(tmp_path, monkeypatch, outcome):
     mixed_page = outcome.startswith("header_")
     native_header = "Safety manual 2026"
-    native_text = "Native procedure." if outcome == "short_native" else (
-        "Native page contains the independently retrievable safety procedure."
+    native_text = (
+        "Native procedure."
+        if outcome == "short_native"
+        else ("Native page contains the independently retrievable safety procedure.")
     )
     scan_texts = {
         2: "Scanned second page contains the pressure inspection procedure.",
@@ -651,13 +664,16 @@ def test_mixed_pdf_candidate_ingestion_accounts_for_scan_pages(tmp_path, monkeyp
                     image = scan.get_pixmap()
                     if mixed_page and number == 2:
                         body_area = (
-                            page.rect if outcome == "header_full_page_image"
+                            page.rect
+                            if outcome == "header_full_page_image"
                             else fitz.Rect(20, 70, page.rect.width - 20, 440)
                         )
                         page.insert_image(body_area, pixmap=image)
                         page.insert_text((20, 25), native_header, fontsize=11)
                         if outcome == "header_existing_layer":
-                            page.insert_text((30, 150), scan_texts[number], fontsize=7, render_mode=3)
+                            page.insert_text(
+                                (30, 150), scan_texts[number], fontsize=7, render_mode=3
+                            )
                         # A small image on a native-text page is a negative control.
                         pdf[0].insert_image(fitz.Rect(20, 90, 76, 150), pixmap=image)
                     else:
@@ -681,43 +697,78 @@ def test_mixed_pdf_candidate_ingestion_accounts_for_scan_pages(tmp_path, monkeyp
             elif outcome == "header_only":
                 text = native_header
             elif outcome == "header_unindexable_table":
-                return {"layout_details": [[
-                    {"label": "header", "content": native_header},
-                    {"label": "table", "content": "<table><tr><th>Item</th><th>Value</th></tr></table>"},
-                ]]}
+                return {
+                    "layout_details": [
+                        [
+                            {"label": "header", "content": native_header},
+                            {
+                                "label": "table",
+                                "content": "<table><tr><th>Item</th><th>Value</th></tr></table>",
+                            },
+                        ]
+                    ]
+                }
         return {"md_results": text}
 
-    vectors = InMemoryVectorStore(SimpleNamespace(
-        fingerprint="fake:embedding-v1",
-        embed_documents=lambda texts: [[1.0] for _ in texts],
-        embed_query=lambda _text: [1.0],
-    ))
-    parser = PdfTextParser() if outcome == "ocr_unavailable" else AdvancedPdfParser(
-        ocr_engine=GlmOcrEngine(api_key="offline-test", transport=transport),
+    vectors = InMemoryVectorStore(
+        SimpleNamespace(
+            fingerprint="fake:embedding-v1",
+            embed_documents=lambda texts: [[1.0] for _ in texts],
+            embed_query=lambda _text: [1.0],
+        )
+    )
+    parser = (
+        PdfTextParser()
+        if outcome == "ocr_unavailable"
+        else AdvancedPdfParser(
+            ocr_engine=GlmOcrEngine(api_key="offline-test", transport=transport),
+        )
     )
     ingestion = IngestionService(
-        ParserRouter([parser]), vectors,
-        InMemoryTableFactRepository(), collection="compatibility",
+        ParserRouter([parser]),
+        vectors,
+        InMemoryTableFactRepository(),
+        collection="compatibility",
     )
     digest = hashlib.sha256(payload).hexdigest()
     versions = _VersionStore(revision_hash=digest)
-    versions.revision = versions.revision.model_copy(update={
-        "byte_size": len(payload), "media_type": "application/pdf",
-    })
-    content = KnowledgeBaseContentVersion.model_validate({
-        **_content().model_dump(exclude={"manifest", "manifest_hash"}),
-        "manifest": [_content().manifest[0].model_copy(update={
-            "content_hash": digest, "display_name": "mixed.pdf",
-        })],
-    })
+    versions.revision = versions.revision.model_copy(
+        update={
+            "byte_size": len(payload),
+            "media_type": "application/pdf",
+        }
+    )
+    content = KnowledgeBaseContentVersion.model_validate(
+        {
+            **_content().model_dump(exclude={"manifest", "manifest_hash"}),
+            "manifest": [
+                _content()
+                .manifest[0]
+                .model_copy(
+                    update={
+                        "content_hash": digest,
+                        "display_name": "mixed.pdf",
+                    }
+                )
+            ],
+        }
+    )
     monkeypatch.setattr(versions, "get_content_version", lambda _kb, _id: content)
     builder, _, artifacts = _builder(
-        tmp_path, version_store=versions, blob_store=_BlobStore(payload),
-        vectors=vectors, ingestion_service=ingestion,
+        tmp_path,
+        version_store=versions,
+        blob_store=_BlobStore(payload),
+        vectors=vectors,
+        ingestion_service=ingestion,
     )
 
     if outcome in {
-        "complete", "short_native", "header_echo", "header_missing", "header_full_page_image", "header_existing_layer",
+        "complete",
+        "short_native",
+        "header_echo",
+        "header_missing",
+        "header_full_page_image",
+        "header_existing_layer",
     }:
         result = _build(builder, content)
         assert result.document_index_version.status == "ready"
@@ -759,7 +810,11 @@ def test_mixed_pdf_candidate_ingestion_accounts_for_scan_pages(tmp_path, monkeyp
 @pytest.mark.parametrize(("suffix", "media_type"), [("txt", "text/plain"), ("md", "text/markdown")])
 @pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "gb18030", "utf-16", "invalid"])
 def test_candidate_ingestion_decodes_text_without_losing_content(
-    tmp_path, monkeypatch, suffix, media_type, encoding,
+    tmp_path,
+    monkeypatch,
+    suffix,
+    media_type,
+    encoding,
 ):
     statement = "库存下限为 10 件，领用前请核对安全库存和设备编号 A-17。"
     markdown = (
@@ -769,35 +824,56 @@ def test_candidate_ingestion_decodes_text_without_losing_content(
         "```text\r\n查询口令：库存巡检 A-17\r\n```\r\n"
     )
     source = markdown if suffix == "md" else statement
-    payload = source.encode(encoding) if encoding != "invalid" else (
-        source.encode("utf-8") + b"\n\nCorrupted trailing bytes: \xff\xfe\xff"
+    payload = (
+        source.encode(encoding)
+        if encoding != "invalid"
+        else (source.encode("utf-8") + b"\n\nCorrupted trailing bytes: \xff\xfe\xff")
     )
     digest = hashlib.sha256(payload).hexdigest()
     versions = _VersionStore(revision_hash=digest)
-    versions.revision = versions.revision.model_copy(update={
-        "byte_size": len(payload), "media_type": media_type,
-    })
-    content = KnowledgeBaseContentVersion.model_validate({
-        **_content().model_dump(exclude={"manifest", "manifest_hash"}),
-        "manifest": [_content().manifest[0].model_copy(update={
-            "content_hash": digest, "display_name": f"source.{suffix}",
-        })],
-    })
+    versions.revision = versions.revision.model_copy(
+        update={
+            "byte_size": len(payload),
+            "media_type": media_type,
+        }
+    )
+    content = KnowledgeBaseContentVersion.model_validate(
+        {
+            **_content().model_dump(exclude={"manifest", "manifest_hash"}),
+            "manifest": [
+                _content()
+                .manifest[0]
+                .model_copy(
+                    update={
+                        "content_hash": digest,
+                        "display_name": f"source.{suffix}",
+                    }
+                )
+            ],
+        }
+    )
     monkeypatch.setattr(versions, "get_content_version", lambda _kb, _id: content)
     monkeypatch.setenv("FF_V2_MARKDOWN_STRUCTURAL_INGESTION", "true")
-    vectors = InMemoryVectorStore(SimpleNamespace(
-        fingerprint="fake:embedding-v1",
-        embed_documents=lambda texts: [[1.0] for _ in texts],
-        embed_query=lambda _text: [1.0],
-    ))
+    vectors = InMemoryVectorStore(
+        SimpleNamespace(
+            fingerprint="fake:embedding-v1",
+            embed_documents=lambda texts: [[1.0] for _ in texts],
+            embed_query=lambda _text: [1.0],
+        )
+    )
     ingestion = IngestionService(
-        build_parser_router(Settings(_env_file=None)), vectors,
-        InMemoryTableFactRepository(), collection="compatibility",
+        build_parser_router(Settings(_env_file=None)),
+        vectors,
+        InMemoryTableFactRepository(),
+        collection="compatibility",
         markdown_structural_ingestion=True,
     )
     builder, _, artifacts = _builder(
-        tmp_path, version_store=versions, blob_store=_BlobStore(payload),
-        vectors=vectors, ingestion_service=ingestion,
+        tmp_path,
+        version_store=versions,
+        blob_store=_BlobStore(payload),
+        vectors=vectors,
+        ingestion_service=ingestion,
     )
 
     if encoding == "invalid":
@@ -838,14 +914,32 @@ def _build_candidate_for_api(builder, content):
         raise _workflow_failure(exc) from exc
 
 
-@pytest.mark.parametrize("layout", [
-    "stacked", "single", "merged", "stacked_merged", "gap_with_error",
-    "parallel", "declared", "declared_and_plain", "gap_column", "parallel_merged",
-    "parallel_ambiguous", "parallel_styled", "parallel_review_resolved",
-    "stacked_ambiguous", "stacked_styled",
-    "stacked_same_width", "stacked_repeated_header", "stacked_captioned",
-    "stacked_same_width_declared", "single_repeated_record", "stacked_sparse_same_width",
-])
+@pytest.mark.parametrize(
+    "layout",
+    [
+        "stacked",
+        "single",
+        "merged",
+        "stacked_merged",
+        "gap_with_error",
+        "parallel",
+        "declared",
+        "declared_and_plain",
+        "gap_column",
+        "parallel_merged",
+        "parallel_ambiguous",
+        "parallel_styled",
+        "parallel_review_resolved",
+        "stacked_ambiguous",
+        "stacked_styled",
+        "stacked_same_width",
+        "stacked_repeated_header",
+        "stacked_captioned",
+        "stacked_same_width_declared",
+        "single_repeated_record",
+        "stacked_sparse_same_width",
+    ],
+)
 def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monkeypatch, layout):
     workbook = Workbook()
     sheet = workbook.active
@@ -854,14 +948,19 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
     review_range = None
     titles = {}
     if layout in {
-        "stacked_same_width", "stacked_repeated_header", "stacked_same_width_declared",
+        "stacked_same_width",
+        "stacked_repeated_header",
+        "stacked_same_width_declared",
         "stacked_sparse_same_width",
     }:
         first_header = ("岗位", "负责人")
         second_header = first_header if layout == "stacked_repeated_header" else ("项目", "阶段")
         for row in (
-            first_header, ("仓库", "张三"), (None, None),
-            second_header, ("盘点", None if layout == "stacked_sparse_same_width" else "完成"),
+            first_header,
+            ("仓库", "张三"),
+            (None, None),
+            second_header,
+            ("盘点", None if layout == "stacked_sparse_same_width" else "完成"),
             ("培训", "计划"),
         ):
             sheet.append(row)
@@ -877,8 +976,12 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
             review_range = "A1:B6"
     elif layout == "stacked_captioned":
         for row in (
-            ("岗位", "负责人"), ("仓库", "张三"), (None, None),
-            ("项目进度表", None), ("项目", "阶段"), ("盘点", "完成"),
+            ("岗位", "负责人"),
+            ("仓库", "张三"),
+            (None, None),
+            ("项目进度表", None),
+            ("项目", "阶段"),
+            ("盘点", "完成"),
         ):
             sheet.append(row)
         sheet.merge_cells("A4:B4")
@@ -912,15 +1015,21 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         table_count = 2
     elif layout == "stacked_ambiguous":
         for row in (
-            ("岗位", "负责人"), ("仓库", "张三"), (None, None),
-            ("项目", "阶段", "核验人"), ("盘点", "完成", "李四"),
+            ("岗位", "负责人"),
+            ("仓库", "张三"),
+            (None, None),
+            ("项目", "阶段", "核验人"),
+            ("盘点", "完成", "李四"),
         ):
             sheet.append(row)
         review_range = "A1:C5"
     elif layout == "stacked_styled":
         for row in (
-            ("岗位", "负责人"), ("仓库", "张三"), (None, None),
-            ("项目", "阶段"), ("盘点", "完成"),
+            ("岗位", "负责人"),
+            ("仓库", "张三"),
+            (None, None),
+            ("项目", "阶段"),
+            ("盘点", "完成"),
         ):
             sheet.append(row)
         for row in (sheet[1], sheet[4]):
@@ -932,8 +1041,10 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         }
     elif layout == "parallel":
         for row in (
-            ("设备", "数量"), ("泵", 6, None, "支出", "金额"),
-            ("阀门", 8, None, "培训", 300), (None, None, None, "运输", 200),
+            ("设备", "数量"),
+            ("泵", 6, None, "支出", "金额"),
+            ("阀门", 8, None, "培训", 300),
+            (None, None, None, "运输", 200),
         ):
             sheet.append(row)
         expected = {
@@ -955,7 +1066,10 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         expected = {
             "A2:B2": ("设备 / 数量", "设备=泵; 数量=6"),
             "A3:B3": ("设备 / 数量", "设备=阀门; 数量=8"),
-            "D3:F3": ("试样 / 性能 / 强度 / 性能 / 模量", "试样=试样甲; 性能 / 强度=3500; 性能 / 模量=230"),
+            "D3:F3": (
+                "试样 / 性能 / 强度 / 性能 / 模量",
+                "试样=试样甲; 性能 / 强度=3500; 性能 / 模量=230",
+            ),
         }
         table_count = 2
     elif layout == "declared":
@@ -987,7 +1101,11 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         }
         table_count = 2
     elif layout == "gap_column":
-        for row in (("设备", "数量", None, "备注"), ("泵", 6, None, "检修"), ("阀门", 8, None, "备件")):
+        for row in (
+            ("设备", "数量", None, "备注"),
+            ("泵", 6, None, "检修"),
+            ("阀门", 8, None, "备件"),
+        ):
             sheet.append(row)
         expected = {
             2: ("设备 / 数量 / 备注", "第3列=; 设备=泵; 数量=6; 备注=检修"),
@@ -999,10 +1117,18 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         sheet.merge_cells("A1:A2")
         sheet.merge_cells("B1:C1")
         sheet.append(["试样", 3500, 230])
-        expected = {3: ("设备 / 性能 / 强度 / 性能 / 模量", "设备=试样; 性能 / 强度=3500; 性能 / 模量=230")}
+        expected = {
+            3: ("设备 / 性能 / 强度 / 性能 / 模量", "设备=试样; 性能 / 强度=3500; 性能 / 模量=230")
+        }
     elif layout in {"single", "single_repeated_record"}:
         after_gap = ("仓库", "张三") if layout == "single_repeated_record" else ("机房", "李四")
-        for row in (("位置", "负责人"), ("仓库", "张三"), (None, None), after_gap, ("展厅", "王五")):
+        for row in (
+            ("位置", "负责人"),
+            ("仓库", "张三"),
+            (None, None),
+            after_gap,
+            ("展厅", "王五"),
+        ):
             sheet.append(row)
         if layout == "single":
             review_range = "A1:B5"
@@ -1014,8 +1140,13 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
             }
     elif layout == "gap_with_error":
         for row in (
-            ("设备", "数量"), (None, None), ("泵", "未盘点"), ("阀门", 6),
-            (None, None), ("风扇", "#N/A"), ("电机", 2),
+            ("设备", "数量"),
+            (None, None),
+            ("泵", "未盘点"),
+            ("阀门", 6),
+            (None, None),
+            ("风扇", "#N/A"),
+            ("电机", 2),
         ):
             sheet.append(row)
         expected = {
@@ -1026,20 +1157,32 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
         }
     elif layout == "stacked_merged":
         for row in (
-            ("设备", "数量"), ("泵", 6), (None, None),
-            ("试样", "性能", None), (None, "强度", "模量"), ("试样甲", 3500, 230),
+            ("设备", "数量"),
+            ("泵", 6),
+            (None, None),
+            ("试样", "性能", None),
+            (None, "强度", "模量"),
+            ("试样甲", 3500, 230),
         ):
             sheet.append(row)
         sheet.merge_cells("A4:A5")
         sheet.merge_cells("B4:C4")
         expected = {
             2: ("设备 / 数量", "设备=泵; 数量=6"),
-            6: ("试样 / 性能 / 强度 / 性能 / 模量", "试样=试样甲; 性能 / 强度=3500; 性能 / 模量=230"),
+            6: (
+                "试样 / 性能 / 强度 / 性能 / 模量",
+                "试样=试样甲; 性能 / 强度=3500; 性能 / 模量=230",
+            ),
         }
     else:
         for row in (
-            ("设备", "数量"), ("泵", 6), (None, None), ("阀门", 8),
-            (None, None), ("支出", "金额"), ("培训", 300),
+            ("设备", "数量"),
+            ("泵", 6),
+            (None, None),
+            ("阀门", 8),
+            (None, None),
+            ("支出", "金额"),
+            ("培训", 300),
         ):
             sheet.append(row)
         expected = {
@@ -1057,30 +1200,48 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
     payload = buffer.getvalue()
     digest = hashlib.sha256(payload).hexdigest()
     versions = _VersionStore(revision_hash=digest)
-    versions.revision = versions.revision.model_copy(update={
-        "byte_size": len(payload),
-        "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-    })
-    content = KnowledgeBaseContentVersion.model_validate({
-        **_content().model_dump(exclude={"manifest", "manifest_hash"}),
-        "manifest": [_content().manifest[0].model_copy(update={
-            "content_hash": digest, "display_name": "ledger.xlsx",
-        })],
-    })
+    versions.revision = versions.revision.model_copy(
+        update={
+            "byte_size": len(payload),
+            "media_type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }
+    )
+    content = KnowledgeBaseContentVersion.model_validate(
+        {
+            **_content().model_dump(exclude={"manifest", "manifest_hash"}),
+            "manifest": [
+                _content()
+                .manifest[0]
+                .model_copy(
+                    update={
+                        "content_hash": digest,
+                        "display_name": "ledger.xlsx",
+                    }
+                )
+            ],
+        }
+    )
     monkeypatch.setattr(versions, "get_content_version", lambda _kb, _id: content)
     monkeypatch.setenv("FF_V2_ENHANCED_XLSX_NORMALIZATION", "true")
-    vectors = InMemoryVectorStore(SimpleNamespace(
-        fingerprint="fake:embedding-v1",
-        embed_documents=lambda texts: [[1.0] for _ in texts],
-        embed_query=lambda _text: [1.0],
-    ))
+    vectors = InMemoryVectorStore(
+        SimpleNamespace(
+            fingerprint="fake:embedding-v1",
+            embed_documents=lambda texts: [[1.0] for _ in texts],
+            embed_query=lambda _text: [1.0],
+        )
+    )
     ingestion = IngestionService(
-        build_parser_router(Settings(_env_file=None)), vectors,
-        InMemoryTableFactRepository(), collection="compatibility",
+        build_parser_router(Settings(_env_file=None)),
+        vectors,
+        InMemoryTableFactRepository(),
+        collection="compatibility",
     )
     builder, _, artifacts = _builder(
-        tmp_path, version_store=versions, blob_store=_BlobStore(payload),
-        vectors=vectors, ingestion_service=ingestion,
+        tmp_path,
+        version_store=versions,
+        blob_store=_BlobStore(payload),
+        vectors=vectors,
+        ingestion_service=ingestion,
     )
 
     if review_range:
@@ -1104,8 +1265,9 @@ def test_candidate_xlsx_preserves_table_headers_and_physical_rows(tmp_path, monk
     _, collection = artifacts.resolve_document_index_artifact("kb-1", "document-index-server")
     records = vectors.list_by_file(collection, "doc-1", kb_id="kb-1")
     assert {record.metadata["source_span"]: record.text for record in records} == {
-        (f"台账:r{sheet_row - 1}" if isinstance(sheet_row, int) else f"台账!{sheet_row}"):
-        (f"table_title: {titles[sheet_row]}\n" if sheet_row in titles else "")
+        (f"台账:r{sheet_row - 1}" if isinstance(sheet_row, int) else f"台账!{sheet_row}"): (
+            f"table_title: {titles[sheet_row]}\n" if sheet_row in titles else ""
+        )
         + (f"headers: {headers}\nrow: {row}" if headers else f"row: {row}")
         for sheet_row, (headers, row) in expected.items()
     }

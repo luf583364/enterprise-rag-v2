@@ -6,7 +6,10 @@ from app.domain.db.slots import extract_brand_identifiers
 from app.domain.evidence.candidates import DocumentSupportContent
 from app.domain.query_routing.hashing import resolved_slot_ref
 from app.domain.query_routing.route_plan import GoalSpecV2
-from app.domain.query_routing.intent_taxonomy import NAMED_FILE_REFERENCE_RE, historical_market_lookup
+from app.domain.query_routing.intent_taxonomy import (
+    NAMED_FILE_REFERENCE_RE,
+    historical_market_lookup,
+)
 
 
 # Conservative request-level exclusion also catches dates the model omitted.
@@ -39,11 +42,16 @@ def historical_market_excerpts(query: str, text: str) -> tuple[str, ...]:
                 continue
             if re.search(r"预计|估计|或将|预测|有望|可能|并未|并非|没有|未实现|计划|假设", clean):
                 return ()
-            if "全球" in title and re.search(r"中国|国内|地区|区域|本地|海外|境内", clean) and "全球" not in clean:
+            if (
+                "全球" in title
+                and re.search(r"中国|国内|地区|区域|本地|海外|境内", clean)
+                and "全球" not in clean
+            ):
                 return ()
             if not re.search(
                 rf"{base}年(?:同比|相比|比较|对比|保持|为|，|,)*"
-                r"(?:(?:增长|上升|增加|下降|下滑|减少)了?\d+(?:\.\d+)?[%％]|零增长|持平)$", clean
+                r"(?:(?:增长|上升|增加|下降|下滑|减少)了?\d+(?:\.\d+)?[%％]|零增长|持平)$",
+                clean,
             ):
                 return ()
             matches.append(sentence.strip())
@@ -54,7 +62,11 @@ def historical_market_excerpts(query: str, text: str) -> tuple[str, ...]:
 
 
 def allows_undated_content(
-    goal: GoalSpecV2, *, query: str, enabled: bool, bound_content: DocumentSupportContent | None = None
+    goal: GoalSpecV2,
+    *,
+    query: str,
+    enabled: bool,
+    bound_content: DocumentSupportContent | None = None,
 ) -> bool:
     text = query + "\n" + goal.standalone_query
     # A source filename is not a business date; dates outside it still apply.
@@ -67,10 +79,16 @@ def allows_undated_content(
         lambda match: "" if match.group("name") in source_names else match.group(), text
     )
     constraints = tuple(ref for ref in goal.constraint_refs if ref.kind != "entity")
-    model_refs = {
-        resolved_slot_ref("business_identifier", identifier)
-        for identifier in set(extract_brand_identifiers(query)).intersection(extract_brand_identifiers(goal.standalone_query))
-    } if constraints else set()
+    model_refs = (
+        {
+            resolved_slot_ref("business_identifier", identifier)
+            for identifier in set(extract_brand_identifiers(query)).intersection(
+                extract_brand_identifiers(goal.standalone_query)
+            )
+        }
+        if constraints
+        else set()
+    )
     return (
         enabled
         and goal.goal_type == "knowledge.question_answer"
@@ -84,13 +102,16 @@ def allows_undated_content(
                 and (lookup := bound_specification_lookup(goal)) is not None
                 and bound_content.sheet_name == lookup.sheet
                 and bool(query.strip())
-                and all(line.strip() == goal.standalone_query.strip() for line in query.splitlines())
+                and all(
+                    line.strip() == goal.standalone_query.strip() for line in query.splitlines()
+                )
             )
         )
         and goal.document_answer_purpose != "business_validity"
         and not goal.depends_on_goal_ids
         and all(
-            ref.kind == "business_identifier" and ref.resolved_ref in model_refs
+            ref.kind == "business_identifier"
+            and ref.resolved_ref in model_refs
             and ref.origin_requirement_id == goal.requirement_id
             for ref in constraints
         )
@@ -108,9 +129,13 @@ def allows_undated_content(
                 bound_content is not None
                 and goal.document_answer_purpose == "document_content"
                 and goal.output_intent == "answer"
-                and len(goal.subjects) == 1 and bound_content.file_name in source_names
-                and not goal.constraint_refs and bool(query.strip())
-                and all(line.strip() == goal.standalone_query.strip() for line in query.splitlines())
+                and len(goal.subjects) == 1
+                and bound_content.file_name in source_names
+                and not goal.constraint_refs
+                and bool(query.strip())
+                and all(
+                    line.strip() == goal.standalone_query.strip() for line in query.splitlines()
+                )
                 and bool(historical_market_excerpts(goal.standalone_query, bound_content.text))
             )
         )

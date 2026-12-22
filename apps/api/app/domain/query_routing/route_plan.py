@@ -11,7 +11,11 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator, model_serializer
 
-from app.domain.query_routing.analysis_binding import ANALYSIS_GOALS, AnalysisAnswerV1, AnalysisBindingV1
+from app.domain.query_routing.analysis_binding import (
+    ANALYSIS_GOALS,
+    AnalysisAnswerV1,
+    AnalysisBindingV1,
+)
 from app.domain.query_routing.query_envelope import (
     AnalysisOutputArtifactRefV2,
     ContractId,
@@ -22,7 +26,10 @@ from app.domain.query_routing.query_envelope import (
 )
 from app.domain.query_routing.knowledge_overview import OverviewPoints, is_subject_overview
 from app.domain.query_routing.report_work_intent import AttachmentSalesQuestion
-from app.domain.query_routing.attachment_order_question import AttachmentOrderQuestion, attachment_order_question
+from app.domain.query_routing.attachment_order_question import (
+    AttachmentOrderQuestion,
+    attachment_order_question,
+)
 from app.domain.query_routing.goal_registry import (
     DocumentAnswerPurpose,
     EvidenceKind,
@@ -73,8 +80,12 @@ class EvidenceRequirement(ContractModel):
 
 
 class GoalSpec(ContractModel):
-    attachment_order_question: AttachmentOrderQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
-    attachment_sales_question: AttachmentSalesQuestion | None = Field(default=None, exclude_if=lambda v: v is None)
+    attachment_order_question: AttachmentOrderQuestion | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    attachment_sales_question: AttachmentSalesQuestion | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
     goal_id: ContractId
     ordinal: int = Field(ge=1)
     domain: GoalDomain
@@ -97,14 +108,20 @@ class GoalSpec(ContractModel):
         if question and (
             self.attachment_sales_question is not None
             or self.goal_type != "knowledge.attachment_full_text_analysis"
-            or question != attachment_order_question(
-                self.standalone_query, replacement=question.replacement, proposal=question.proposal,
+            or question
+            != attachment_order_question(
+                self.standalone_query,
+                replacement=question.replacement,
+                proposal=question.proposal,
                 framing_review_sha256=question.framing_review_sha256,
                 scope_partition=question.scope_partition,
             )
         ):
             raise ValueError("ATTACHMENT_ORDER_INTENT_MISMATCH")
-        if self.attachment_sales_question and self.goal_type != "knowledge.attachment_full_text_analysis":
+        if (
+            self.attachment_sales_question
+            and self.goal_type != "knowledge.attachment_full_text_analysis"
+        ):
             raise ValueError("ATTACHMENT_SALES_GOAL_MISMATCH")
         return self
 
@@ -222,8 +239,12 @@ class SubjectChoiceViewV1(ContractModel):
 
 
 class ClarificationRequest(ContractModel):
-    metric_choice_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
-    proposal_ref: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None)
+    metric_choice_ref: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
+    proposal_ref: str | None = Field(
+        default=None, pattern=r"^[0-9a-f]{64}$", exclude_if=lambda v: v is None
+    )
     clarification_id: ContractId
     pending_route_state_ref: ContractId
     missing_requirements: tuple[NonEmptyStr, ...] = Field(min_length=1, max_length=32)
@@ -413,7 +434,9 @@ class GoalSpecV2(GoalSpec):
 
     @property
     def threshold_reply_ref(self) -> str | None:
-        return next((ref for ref in self.resolved_slot_refs if ref.startswith("slot:threshold:")), None)
+        return next(
+            (ref for ref in self.resolved_slot_refs if ref.startswith("slot:threshold:")), None
+        )
 
     @field_validator("analysis_binding", mode="before")
     @classmethod
@@ -443,9 +466,12 @@ class GoalSpecV2(GoalSpec):
     @model_validator(mode="after")
     def _overview_scope(self):
         if self.overview_points and (
-            self.goal_type != "knowledge.question_answer" or self.output_intent not in {"answer", "summary"}
+            self.goal_type != "knowledge.question_answer"
+            or self.output_intent not in {"answer", "summary"}
             or len(set(self.overview_points)) != len(self.overview_points)
-            or not is_subject_overview(self.standalone_query, tuple(s.display_label for s in self.subjects))
+            or not is_subject_overview(
+                self.standalone_query, tuple(s.display_label for s in self.subjects)
+            )
         ):
             raise ValueError("KNOWLEDGE_OVERVIEW_SCOPE_MISMATCH")
         return self
@@ -477,7 +503,8 @@ class RoutePlanV3(RoutePlan):
     @model_validator(mode="after")
     def _complete_requirement_ordinals(self) -> "RoutePlanV3":
         if self.schema_version != ROUTE_PLAN_V6_SCHEMA_VERSION and any(
-            goal.analysis_binding is not None or goal.analysis_answer is not None
+            goal.analysis_binding is not None
+            or goal.analysis_answer is not None
             or any(ref.kind == "metric" for ref in goal.constraint_refs)
             or any(ref.startswith("slot:metric:") for ref in goal.resolved_slot_refs)
             for goal in self.goals
@@ -515,11 +542,13 @@ class RoutePlanV6(RoutePlanV3):
                 ):
                     raise ValueError("LF_ANSWER_SCOPE_INVALID")
                 if binding and goal.analysis_answer.operation == "threshold":
-                    goal.analysis_answer.limit(goal.standalone_query, binding.metric_id,
-                                               reply_ref=goal.threshold_reply_ref)
+                    goal.analysis_answer.limit(
+                        goal.standalone_query, binding.metric_id, reply_ref=goal.threshold_reply_ref
+                    )
             if goal.goal_type not in ANALYSIS_GOALS:
                 if (
-                    goal.analysis_binding or any(r.kind == "metric" for r in goal.constraint_refs)
+                    goal.analysis_binding
+                    or any(r.kind == "metric" for r in goal.constraint_refs)
                     or any(ref.startswith("slot:metric:") for ref in goal.resolved_slot_refs)
                 ):
                     raise ValueError("LF_ANALYTICS_BINDING_SCOPE_INVALID")

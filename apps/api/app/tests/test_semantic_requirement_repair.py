@@ -20,8 +20,12 @@ def partition_proposals():
     cuts = [len(sales), len(sales + shipments)]
     boundaries = [0, *cuts, len(query)]
     requirements = [
-        {"goal_type": goal, "span": {"start": boundaries[index], "end": boundaries[index + 1]},
-         "depends_on": [1] if index == 1 else [], "output_intent": "answer"}
+        {
+            "goal_type": goal,
+            "span": {"start": boundaries[index], "end": boundaries[index + 1]},
+            "depends_on": [1] if index == 1 else [],
+            "output_intent": "answer",
+        }
         for index, goal in enumerate(goals)
     ]
     valid = {**base, "requirements": requirements}
@@ -37,25 +41,40 @@ def partition_proposals():
 def test_partition_repairs_original_dependencies_and_covers_presentation():
     query, goals, invalid, repaired = partition_proposals()
     generator = Generator([invalid, repaired])
-    result = json.loads(LlmSemanticUnderstander(generator, contract_version="v2").generate(
-        query, [], semantic_goals=goals,
-    ))
+    result = json.loads(
+        LlmSemanticUnderstander(generator, contract_version="v2").generate(
+            query,
+            [],
+            semantic_goals=goals,
+        )
+    )
     candidates = result["goal_candidates"]
     assert [item["goal_type"] for item in candidates] == list(goals)
     spans = [item["requirement_span"] for item in candidates]
     assert spans[0]["start"] == 0 and spans[-1]["end"] == len(query)
     assert all(left["end"] == right["start"] for left, right in zip(spans, spans[1:]))
     assert candidates[1]["depends_on_candidate_ids"] == ["g1"]
-    assert "请简短回答并保留引用" in query[spans[-1]["start"]:spans[-1]["end"]]
+    assert "请简短回答并保留引用" in query[spans[-1]["start"] : spans[-1]["end"]]
     assert len(generator.calls) == 2
     assert "requirement_cut_ids" not in generator.calls[0]
     assert "requirement_cut_ids" in generator.calls[1]
 
 
-@pytest.mark.parametrize("fault", [
-    "unoffered", "reversed", "duplicate", "bool", "span", "changed_goal", "missing_goal",
-    "subject_outside", "subject_mismatch", "shared",
-])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "unoffered",
+        "reversed",
+        "duplicate",
+        "bool",
+        "span",
+        "changed_goal",
+        "missing_goal",
+        "subject_outside",
+        "subject_mismatch",
+        "shared",
+    ],
+)
 def test_partition_cannot_change_goals_or_supply_unverified_positions(fault):
     query, goals, invalid, repaired = partition_proposals()
     cuts = repaired["requirement_cut_ids"]
@@ -76,14 +95,19 @@ def test_partition_cannot_change_goals_or_supply_unverified_positions(fault):
     elif fault in {"subject_outside", "subject_mismatch"}:
         target = 1 if fault == "subject_outside" else 0
         repaired["requirements"][target]["subjects"] = [
-            {"subject_id": "buyer", "label": "青栖设备" if fault == "subject_outside" else "其他设备",
-             "span": {"start": 1, "end": 5}},
+            {
+                "subject_id": "buyer",
+                "label": "青栖设备" if fault == "subject_outside" else "其他设备",
+                "span": {"start": 1, "end": 5},
+            },
         ]
     elif fault == "shared":
         repaired["shared_constraints"] = [{}]
     generator = Generator([invalid, repaired])
     with pytest.raises(MultiGoalUnderstandingError, match="SEMANTIC_TASK_CANDIDATE_INVALID"):
-        LlmSemanticUnderstander(generator, contract_version="v2").generate(query, [], semantic_goals=goals)
+        LlmSemanticUnderstander(generator, contract_version="v2").generate(
+            query, [], semantic_goals=goals
+        )
     assert len(generator.calls) == 2
 
 
@@ -91,7 +115,9 @@ def test_partition_is_not_accepted_without_an_offered_repair():
     query, goals, _, repaired = partition_proposals()
     generator = Generator([repaired, repaired])
     with pytest.raises(MultiGoalUnderstandingError, match="SEMANTIC_TASK_CANDIDATE_INVALID"):
-        LlmSemanticUnderstander(generator, contract_version="v2").generate(query, [], semantic_goals=goals)
+        LlmSemanticUnderstander(generator, contract_version="v2").generate(
+            query, [], semantic_goals=goals
+        )
     assert len(generator.calls) == 2
 
 
@@ -99,8 +125,12 @@ def test_repair_keeps_explicit_spans_available_when_goal_decomposition_changes()
     query, goals, invalid, _ = partition_proposals()
     valid = proposal(query, "knowledge.question_answer")
     generator = Generator([invalid, valid])
-    result = json.loads(LlmSemanticUnderstander(generator, contract_version="v2").generate(
-        query, [], semantic_goals=goals,
-    ))
+    result = json.loads(
+        LlmSemanticUnderstander(generator, contract_version="v2").generate(
+            query,
+            [],
+            semantic_goals=goals,
+        )
+    )
     assert len(result["goal_candidates"]) == 1
     assert result["goal_candidates"][0]["requirement_span"]["end"] == len(query)

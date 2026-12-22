@@ -286,7 +286,9 @@ def test_v4_exports_recover_from_persisted_jobs_after_refresh(tmp_path):
     for fmt, response in downloaded.items():
         filename = f"2022年6月销售经营月报_r1.{fmt}"
         assert unquote(response.headers["content-disposition"]).endswith(filename)
-        assert (container.report_export_dir / f"{by_format[fmt]['artifact_id']}-{filename}").is_file()
+        assert (
+            container.report_export_dir / f"{by_format[fmt]['artifact_id']}-{filename}"
+        ).is_file()
     assert downloaded["html"].content == b"<html><body>durable canonical</body></html>"
     assert downloaded["pdf"].content.startswith(b"%PDF-1.7")
     assert downloaded["xlsx"].content.startswith(b"PK")
