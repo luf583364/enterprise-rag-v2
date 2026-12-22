@@ -674,6 +674,28 @@ async def test_submission_before_read_recovers_only_for_authorized_source(tmp_pa
         assert state["error"] == "AGENT_ATTACHMENT_OUT_OF_SCOPE"
 
 
+def test_oversized_finding_reports_only_the_field_and_limit():
+    from pydantic import ValidationError
+    from app.application.orchestration.bounded_chat_agent import tool_validation_feedback
+    from app.domain.agent_run.attachment_analysis_draft import AttachmentAnalysisDraftV1
+
+    finding = {"slot": "finding", "title": "合成材料", "body": "合成正文" * 301}
+    draft = {
+        "claims": [
+            {"source_refs": ["attachment"], "document": finding},
+            {"source_refs": ["attachment"], "document": {"slot": "conclusion", "body": "摘要"}},
+        ]
+    }
+    with pytest.raises(ValidationError) as exc:
+        AttachmentAnalysisDraftV1.model_validate(draft)
+    feedback = tool_validation_feedback(exc.value)
+    (error,) = json.loads(feedback)["errors"]
+    assert error["type"] == "string_too_long"
+    assert error["loc"] == ["claims", 0, "document", "body"]
+    assert "input" not in error and "ctx" not in error
+    assert "合成正文" not in feedback
+
+
 def test_recorded_business_drafts_identify_actual_finding_limit_without_echoing_content():
     from pydantic import ValidationError
     from app.application.orchestration.bounded_chat_agent import tool_validation_feedback
@@ -683,7 +705,11 @@ def test_recorded_business_drafts_identify_actual_finding_limit_without_echoing_
         "tests/dsh_comparison_runtime/ws/data/bounded-chat-runs/"
         "7cac4ae6157c09ac67d3a95420b4b875f7dc5014746cb6badbe9fcfd1aeb3460/state.json"
     )
-    recorded = json.loads(state_path.read_text(encoding="utf-8"))
+    try:
+        raw = state_path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        pytest.skip("Private DSH comparison run is unavailable for historical replay")
+    recorded = json.loads(raw)
     drafts = [
         call["args"]["draft"]
         for message in recorded["transcript"]
