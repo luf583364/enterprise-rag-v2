@@ -12,7 +12,11 @@ from pydantic import field_validator, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.understanding import DeliverableSpec
-from app.domain.analytics.time_model import named_calendar_month_start
+from app.domain.analytics.time_model import (
+    CURRENT_MONTH_TERMS,
+    named_calendar_month_start,
+    requests_report_cutoff,
+)
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.reporting.report_period_policy import ReportPeriodPolicyResult, ReportPeriodWindow
 from app.domain.reporting.request_plan_v1 import ReportRequestPlanV1, StandardReportRequestV1
@@ -155,19 +159,7 @@ def resolve_period_selection_v2(
     text = "".join(query.split()).lower()
     cutoff = (
         as_of.astimezone(ZoneInfo(timezone))
-        if any(
-            term in text
-            for term in (
-                "截至目前",
-                "截至当前",
-                "截至现在",
-                "至今",
-                "到现在",
-                "今天",
-                "今日",
-                "本日",
-            )
-        )
+        if requests_report_cutoff(text) or any(term in text for term in ("今天", "今日", "本日"))
         else None
     )
     cutoff_end = (
@@ -183,6 +175,8 @@ def resolve_period_selection_v2(
         else "previous_equivalent"
     )
     dates = _DATE.findall(text)
+    if dates and cutoff is not None:
+        raise ValueError("as-of cutoff conflicts with explicit dates")
     if len(dates) == 2:
         start, end = (date(*(int(n) for n in parts)) for parts in dates)
         return ReportingPeriodRequestV2(
@@ -236,7 +230,7 @@ def resolve_period_selection_v2(
     )
     natural = []
     for names, kind, months in (
-        (("上个月", "上月", "本月", "这个月", "月报", "月度报告"), "month", 1),
+        (("上个月", "上月", *CURRENT_MONTH_TERMS, "月报", "月度报告", "月份报告"), "month", 1),
         (("上季度", "上个季度", "本季度", "这个季度", "季报"), "quarter", 3),
         (("上半年", "下半年", "半年度报告", "半年报"), "half_year", 6),
         (("去年", "今年", "年报", "年度报告"), "year", 12),
@@ -274,7 +268,7 @@ def resolve_period_selection_v2(
         kind, months = natural[0]
         current = today.replace(month=((today.month - 1) // months) * months + 1, day=1)
         is_current = (
-            any(term in text for term in ("本月", "这个月", "本季度", "这个季度", "今年"))
+            any(term in text for term in (*CURRENT_MONTH_TERMS, "本季度", "这个季度", "今年"))
             or cutoff is not None
             and not any(
                 term in text

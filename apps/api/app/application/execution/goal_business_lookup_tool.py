@@ -18,6 +18,7 @@ from app.application.query_routing.multi_goal_route_handoff import MultiGoalRout
 from app.application.execution.tool_payload_adapters import db_result_to_business_records
 from app.domain.agent_run.budget import ExecutionCancellation
 from app.domain.agent_run.goal_execution_result import GoalToolResponseV1
+from app.domain.context.requested_fields import requested_order_fields
 from app.domain.db.models import DbResultDTO
 from app.domain.db.policy import QueryPolicyError
 from app.domain.db.result_status import classify_db_result, DB_RECORD_SOURCE_TIMESTAMP_UNKNOWN
@@ -90,17 +91,18 @@ class GoalBusinessLookupTool:
             return GoalToolResponseV1(status="failed", error_code="DATABASE_CONCURRENCY_LIMIT")
 
         def query():
+            options = {}
+            if access.range_query is not None:
+                options.update(order_range=access.range_query, cancellation_token=cancellation)
+            elif fields := requested_order_fields(invocation.query):
+                options["requested_fields"] = list(fields)
             # DbService revalidates this exact proof both before and after SQL.
             return self._service.query(
                 invocation.query,
                 role=access.context.grant.role,
                 request_id=access.context.grant.request_id,
                 query_access=access,
-                **(
-                    {"order_range": access.range_query, "cancellation_token": cancellation}
-                    if access.range_query is not None
-                    else {}
-                ),
+                **options,
             )
 
         try:

@@ -500,7 +500,9 @@ def test_unsupported_projects_to_non_retryable_capability_rejection(monkeypatch,
         (
             "LF_ANALYTICS_METRIC_NOT_APPROVED",
             "unsupported",
-            "无法确认统计口径，本次未查询数据。请指定一个可用指标。",
+            "当前汇总查询不支持你要求的统计口径。"
+            "本次未查询数据，也未改用其他指标。"
+            "可联系管理员核对该指标是否有可用的查询规则。",
         ),
         (
             "LF_ANALYTICS_METRIC_NOT_APPROVED",

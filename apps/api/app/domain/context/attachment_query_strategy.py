@@ -15,11 +15,61 @@ _ATTACHMENT_ONLY = re.compile(
     r"(?:本次|当前|这次|这份|所选|已选|我)?(?:新?上传)?的?附件(?!上传|管理|功能)"
 )
 
+_TABLE_SOURCE = (
+    r"(?:(?:只|仅|就)?(?:看|用|按|根据|依据|基于))?"
+    r"(?:我?(?:发来?|传来?|上传|提供)的|这(?:张|份|个)|该|本次)?"
+    r"(?:附件(?:中的?表格?)?|表格?|文件|工作表)"
+)
+_BLANK_CELL = r"(?:空白单元格|空单元格|空白|空值|缺失值)"
+_BLANK_REQUEST = re.compile(
+    r"(?:请帮我|请|帮我)?(?:(?:统计|数一数|数数|核对|查)(?:一下|下)?)?\s*"
+    rf"(?:(?P<source>{_TABLE_SOURCE})(?:里|中)?的?[,，:：]?\s*)?"
+    r"(?P<names>.+?)\s*(?:(?P<n>[一二两三四五六七八九十]|\d{1,2})?列)?"
+    r"(?:分别|各自|各)?的?"
+    rf"(?:空了?(?:几|多少)个?格|有?(?:几|多少)(?:个|处|格)?{_BLANK_CELL}"
+    rf"|{_BLANK_CELL}(?:数量|个数|数|有(?:几|多少)个?))"
+    rf"(?:[，,。？?；;]\s*(?P<only>{_TABLE_SOURCE}))?[。？?！!]?"
+)
+_COLUMN_NAME = re.compile(
+    r"""\s*(?P<name>‘[^’]+’|“[^”]+”|「[^」]+」|'[^']+'|"[^"]+"|(?P<bare>[\w]+?))"""
+    r"\s*(?:[、,，和及与](?=.)|$)"
+)
+
+
+def attachment_blank_columns(query: str) -> tuple[str, ...]:
+    """Only an explicit, unfiltered table question can count entire columns."""
+    text = query.strip()
+    if len(text) > 1024:
+        return ()
+    match = _BLANK_REQUEST.fullmatch(text)
+    if not match or not (match["source"] or match["only"]):
+        return ()
+    names: list[str] = []
+    pos = 0
+    while pos < len(match["names"]):
+        label = _COLUMN_NAME.match(match["names"], pos)
+        if not label:
+            return ()
+        name = label["bare"] or label["name"][1:-1].strip()
+        if (
+            name in names
+            or not re.fullmatch(r"[\w .()（）%/-]{1,80}", name)
+            or (label["bare"] and re.search(r"第|的|只|含|排除|非空|统计|合计|共|不要", name))
+        ):
+            return ()
+        names.append(name)
+        pos = label.end()
+    if match["n"]:
+        n = match["n"].replace("两", "二")
+        if len(names) != (int(n) if n.isdecimal() else "一二三四五六七八九十".index(n) + 1):
+            return ()
+    return tuple(names)
+
 
 def requires_attachment_only(query: str) -> bool:
     """Recognize an explicit source restriction, not any mention of a file."""
     compact = "".join(query.split())
-    return any(
+    return bool(attachment_blank_columns(query)) or any(
         not re.search(r"(?:不(?:要|能|可|用|是)?|别|无需|禁止|并非)$", compact[: match.start()])
         for match in _ATTACHMENT_ONLY.finditer(compact)
     )
@@ -104,7 +154,7 @@ def select_attachment_query_strategy(query: str) -> AttachmentQueryStrategyDecis
     """Choose conservatively: only bounded questions may leave full-text analysis."""
 
     normalized = " ".join(str(query or "").strip().split())
-    if _FULL_TEXT_RE.search(normalized):
+    if _FULL_TEXT_RE.search(normalized) or attachment_blank_columns(query):
         return AttachmentQueryStrategyDecision(
             strategy="full_text",
             reason_codes=("ATTACHMENT_FULL_TEXT_COMPOSITE_REQUEST",),
@@ -130,6 +180,7 @@ def select_attachment_query_strategy(query: str) -> AttachmentQueryStrategyDecis
 
 
 __all__ = [
+    "attachment_blank_columns",
     "attachment_execution_query",
     "requires_attachment_only",
     "replacement_month_query",

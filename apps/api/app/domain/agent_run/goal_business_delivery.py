@@ -48,9 +48,11 @@ ANALYTICS_METRIC_LABELS = {
 }
 
 
-def _format_metric_number(value: object, unit: str | None, *, in_wan: bool = False) -> str:
+def _format_metric_number(
+    value: object, unit: str | None, *, in_wan: bool = False, missing_reason: str | None = None
+) -> str:
     if value is None:
-        return "无数据"
+        return "月份不全，无法汇总" if missing_reason == "MONTHS_INCOMPLETE" else "无数据"
     if in_wan and unit == "CNY":
         # Move the decimal point without rounding the verified amount.
         exact = Decimal(str(value)).as_tuple()
@@ -66,11 +68,34 @@ def _format_metric_number(value: object, unit: str | None, *, in_wan: bool = Fal
     return f"{formatted} {unit}".strip() if unit else formatted
 
 
+def monthly_summary_line(entry: GoalBusinessAnalysisEntryV1) -> str | None:
+    """Project a verified single-month total. Keep ordinary rendering for incomplete answers."""
+    answer = entry.monthly_answer
+    if (
+        not answer
+        or entry.has_known_gaps
+        # Unknown policy filter counts are retained on the evidence; they say
+        # nothing about the completeness of an authorized monthly total.
+        or set(entry.limitation_codes) - {"POLICY_FILTER_COUNTS_UNAVAILABLE"}
+        or len(entry.payload.metrics) != 2
+    ):
+        return None
+    total = entry.payload.metrics[0]
+    unit = {"CNY": "元", "count": "单"}.get(total.unit)
+    if not unit:
+        return None
+    number = format(Decimal(str(total.value)), ",f")
+    if "." in number:
+        number = number.rstrip("0").rstrip(".")
+    return f"{ANALYTICS_METRIC_LABELS[total.metric_id]} {number} {unit}"
+
+
 def render_goal_business_entry(
     entry: GoalBusinessAnalysisEntryV1,
     citation_numbers: dict[str, int] | None = None,
     *,
     binding: AnalysisBindingV1 | None = None,
+    sectioned: bool = False,
 ) -> str:
     numbers = citation_numbers or {
         item.citation_id: index for index, item in enumerate(entry.citations, start=1)
@@ -138,46 +163,81 @@ def render_goal_business_entry(
         in_wan = bool(
             answer
             and answer.request.operation != "threshold"
-            and re.search(r"(?<![\d一二两三四五六七八九十百千])万元", entry.standalone_query)
-            and not re.search(r"(?:不|别|非)[^，。！？,;；]*万元|(?<!万)元", entry.standalone_query)
+            and re.search(
+                r"(?<![\d零一二两三四五六七八九十百千亿])万(?:元|(?=\s*(?:[，。！？,;；!?]|$)))",
+                entry.standalone_query,
+            )
+            and not re.search(r"(?:不|别|非)[^，。！？,;；]*万|(?<!万)元", entry.standalone_query)
         )
         if answer and answer.request.presentation == "brief":
-            lines = []
-        if answer and answer.missing:
-            lines.append(f"缺少{'、'.join(answer.missing)}的数据，无法给出完整期间结果。 {cite}")
-        elif answer and answer.mean is not None:
-            refs = " ".join(f"【{numbers[c.citation_id]}】" for c in entry.citations[1:])
-            lines.append(
-                f"{label}月均：{_format_metric_number(answer.mean, primary.unit, in_wan=in_wan)} {refs}"
-            )
-        elif answer and answer.satisfied is not None:
+            if sectioned:
+                period = answer.period.directive_scope.replace("/", " 至 ")
+                lines[0] += f"（{period}）"
+            else:
+                lines = []
+        decisions = answer.monthly_satisfied if answer else None
+        if answer and (decisions is not None or answer.satisfied is not None):
             yes, no = {
                 "ge": ("已达到", "未达到"),
                 "gt": ("已超过", "未超过"),
                 "le": ("不高于", "高于"),
                 "lt": ("低于", "不低于"),
             }[answer.request.operator]
-            result = yes if answer.satisfied else no
+            threshold = answer.request.threshold
+            if threshold.endswith(("千", "万", "亿")):
+                threshold += "元"
+        if answer and answer.missing:
+            lines.append(f"缺少{'、'.join(answer.missing)}的数据，无法给出完整期间结果。 {cite}")
+        elif answer and answer.mean is not None:
+            refs = " ".join(f"【{numbers[c.citation_id]}】" for c in entry.citations[1:])
+            amount = _format_metric_number(answer.mean, primary.unit, in_wan=in_wan)
+            verdict = ""
+            if answer.satisfied is not None:
+                verdict = f"，按未舍入值判断，{yes if answer.satisfied else no}{threshold}"
+            lines.append(f"{label}月均：{amount}{verdict} {refs}")
+        elif answer and answer.satisfied is not None:
             amount = _format_metric_number(
                 primary.value, "单" if primary.unit == "count" else primary.unit
             )
-            lines.append(f"{label}合计 {amount}，{result}{answer.request.threshold}。 {cite}")
+            shortfall = (
+                f"，还差{answer.threshold_shortfall}{'单' if primary.unit == 'count' else '元'}"
+                if answer.threshold_shortfall is not None
+                else ""
+            )
+            lines.append(
+                f"{label}合计 {amount}，{yes if answer.satisfied else no}{threshold}{shortfall}。 {cite}"
+            )
         elif not answer or answer.request.presentation != "monthly_only":
-            lines.append(
-                f"- {label}{summary}：{_format_metric_number(primary.value, primary.unit, in_wan=in_wan)} {cite}".strip()
+            amount = _format_metric_number(
+                primary.value, primary.unit, in_wan=in_wan, missing_reason=primary.missing_reason
             )
-        if primary.previous_value is not None:
-            lines.append(
-                f"- {baseline_label}：{_format_metric_number(primary.previous_value, primary.unit)}"
+            lines.append(f"- {label}{summary}：{amount} {cite}".strip())
+        if primary.previous_value is not None or primary.previous_missing_reason is not None:
+            baseline = _format_metric_number(
+                primary.previous_value, primary.unit, missing_reason=primary.previous_missing_reason
             )
-        if primary.delta is not None:
+            lines.append(f"- {baseline_label}：{baseline}")
+        if entry.comparison_incomplete:
+            lines.append("- 缺少比较所需的数据，无法计算差额和变化率。")
+        elif entry.comparison_display and entry.comparison_display.presentation == "brief":
+            direction, magnitude = entry.comparison_change
+            change = _format_metric_number(
+                magnitude, "单" if primary.unit == "count" else primary.unit
+            )
+            lines = lines[:1] if sectioned else []
+            lines.append(f"{label}{summary}相比{baseline_label}{direction}，差额 {change}。 {cite}")
+        elif primary.delta is not None:
             pct_text = ""
-            if isinstance(primary.previous_value, (int, float)) and primary.previous_value <= 0:
+            if entry.comparison_display:
+                direction, _ = entry.comparison_change
+                change_label = f"{direction}，{change_label}"
+            if primary.previous_value is not None and Decimal(str(primary.previous_value)) <= 0:
                 pct_text = "（基期为零或负数，不计算变化率）"
             elif isinstance(primary.delta_pct, (int, float)):
                 pct_text = f"（{primary.delta_pct:+.2f}%）"
             lines.append(
                 f"- {change_label}：{_format_metric_number(primary.delta, primary.unit)}{pct_text}"
+                + (f" {cite}" if entry.comparison_display else "")
             )
         monthly = [
             (item, cite_item)
@@ -185,16 +245,22 @@ def render_goal_business_entry(
             if "@" in item.metric_id
             and not item.metric_id.startswith(f"{primary.metric_id}@baseline:")
         ]
-        if monthly and (not answer or answer.request.presentation != "brief"):
+        if (
+            monthly
+            and not entry.comparison_display
+            and (not answer or answer.request.presentation != "brief")
+        ):
+            predicate = f" 门槛 {threshold} |" if decisions is not None else ""
             lines += [
                 "",
-                f"| 月份 | {label} | 来源 |",
-                "| --- | --- | --- |",
+                f"| 月份 | {label} |{predicate} 来源 |",
+                "| --- | --- | --- |" + (" --- |" if predicate else ""),
             ]
-            for item, cite_item in monthly:
+            for index, (item, cite_item) in enumerate(monthly):
                 month_label = item.metric_id.split("@", 1)[1]
+                verdict = f" {yes if decisions[index] else no} |" if decisions is not None else ""
                 lines.append(
-                    f"| {_safe_markdown(month_label)} | {_format_metric_number(item.value, item.unit, in_wan=in_wan)} | 【{numbers[cite_item.citation_id]}】 |"
+                    f"| {_safe_markdown(month_label)} | {_format_metric_number(item.value, item.unit, in_wan=in_wan)} |{verdict} 【{numbers[cite_item.citation_id]}】 |"
                 )
     elif len(entry.payload.records) == 1 and not entry.trend_insights:
         (row,) = entry.payload.records

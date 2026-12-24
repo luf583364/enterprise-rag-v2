@@ -692,6 +692,7 @@ LF_ANALYTICS_FAILURE_MESSAGES = {
 
 
 GOAL_FAILURE_MESSAGES = {
+    "GOAL_EVIDENCE_EMPTY": "本次在获准的知识库中未检索到相关资料，无法确认该项。请补充对应文档",
     **LF_ANALYTICS_FAILURE_MESSAGES,
     "CAPABILITY_GRAIN_UNAVAILABLE": "当前获准工具不支持本次要求的统计粒度，未擅自改用其它粒度计算",
     "RELATION_NOT_APPROVED": "这两个来源之间尚无已核验的关联规则，未根据同名字段拼接结果",
@@ -888,7 +889,9 @@ def render_goal_delivery_entry(
                 )
             )
         )
-        lines.append(f"- {reason}，暂无可交付的事实回答。" if include_heading else f"{reason}。")
+        if include_heading and entry.reason_codes != ("GOAL_EVIDENCE_EMPTY",):
+            reason += "，暂无可交付的事实回答"
+        lines.append(("- " if include_heading else "") + reason + "。")
     return (
         "\n\n" if narrative or not include_heading or any("\n" in line for line in lines) else "\n"
     ).join(lines)

@@ -11,6 +11,7 @@ from typing import Literal
 
 from pydantic import Field, field_validator, model_validator, model_serializer
 
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.query_routing.analysis_binding import (
     ANALYSIS_GOALS,
     AnalysisAnswerV1,
@@ -537,11 +538,25 @@ class RoutePlanV6(RoutePlanV3):
         for goal in self.goals:
             if goal.analysis_answer:
                 binding = goal.analysis_binding
-                if goal.goal_type != "business.descriptive_analysis" or (
+                if goal.goal_type == "business.comparison":
+                    if (
+                        len(self.goals) != 1
+                        or self.unmapped_requirements
+                        or not binding
+                        or binding.origin != "explicit"
+                        or not binding.comparison_period
+                        or binding.metric_id not in SALES_METRICS
+                        or not goal.analysis_answer.is_comparison_display(goal.standalone_query)
+                    ):
+                        raise ValueError("LF_ANSWER_SCOPE_INVALID")
+                elif goal.goal_type != "business.descriptive_analysis" or (
                     binding and (binding.origin != "explicit" or binding.comparison_period)
                 ):
                     raise ValueError("LF_ANSWER_SCOPE_INVALID")
-                if binding and goal.analysis_answer.operation == "threshold":
+                if binding and (
+                    goal.analysis_answer.needs_threshold
+                    or goal.analysis_answer.threshold is not None
+                ):
                     goal.analysis_answer.limit(
                         goal.standalone_query, binding.metric_id, reply_ref=goal.threshold_reply_ref
                     )

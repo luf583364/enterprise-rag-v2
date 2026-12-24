@@ -3,17 +3,24 @@
 import re
 from datetime import date, datetime, timedelta
 from decimal import Decimal
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from pydantic import Field, model_validator
 
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.query_routing.hashing import canonical_sha256, resolved_slot_ref
 from app.domain.query_routing.lf_metric_intent import (
     LF_METRIC_IDS,
     analytical_metric_status,
+    comparison_condition_text,
+    corroborates_metric,
+    mask_bound_metric,
     select_lf_metric_intent,
 )
 from app.domain.query_routing.query_envelope import ContractModel
+
+if TYPE_CHECKING:
+    from app.domain.agent_run.resolver import ResolvedGoalV1
 
 ANALYSIS_GOALS = frozenset({"business.descriptive_analysis", "business.comparison"})
 ANALYSIS_VERSION = "analysis-binding.v1"
@@ -51,6 +58,8 @@ class AnalysisPeriodV1(ContractModel):
 
 
 AnalysisFollowup = Literal[
+    "replace_metric",
+    "replace_period",
     "replace_month",
     "replace_year_month",
     "previous_month",
@@ -108,7 +117,7 @@ class AnalysisAnchorV1(ContractModel):
             not binding
             or binding.comparison_period
             or answer
-            and answer.operation not in {"total", "threshold"}
+            and (answer.operation not in {"total", "threshold"} or answer.per_month_threshold)
         ):
             return None
         binding.verify_goal(goal)
@@ -137,8 +146,14 @@ class AnalysisAnchorV1(ContractModel):
     def has_threshold_operand(self, text: str) -> bool:
         if not self.threshold_only:
             return False
-        literals = list(_LIMIT.finditer(text))
-        return len(literals) == 1 and literals[0]["unit"] in _LIMIT_UNITS.get(self.metric_id, ())
+        literal = _single_limit(text)
+        if literal is None:
+            return False
+        try:
+            _limit_value(literal, self.metric_id)
+        except ValueError:
+            return False
+        return True
 
 
 class AnalysisAnswerV1(ContractModel):
@@ -149,16 +164,28 @@ class AnalysisAnswerV1(ContractModel):
     operator: Literal["ge", "gt", "le", "lt"] | None = None
     threshold: str | None = Field(default=None, max_length=40)
 
+    @property
+    def is_total_display(self) -> bool:
+        return self.operation == "total" and self.presentation in {"brief", "standard"}
+
+    def is_comparison_display(self, query: str) -> bool:
+        return self.is_total_display and comparison_condition_text(query) != query
+
     @model_validator(mode="after")
     def _shape(self):
-        if self.operation == "threshold":
-            if (self.operator is None) != (self.threshold is None) or self.threshold == "":
-                raise ValueError("LF_THRESHOLD_REQUIRED")
-        elif self.operator is not None or self.threshold is not None:
+        if (self.operator is None) != (self.threshold is None) or self.threshold == "":
+            raise ValueError("LF_THRESHOLD_REQUIRED")
+        if self.operation == "total" and self.threshold is not None:
             raise ValueError("LF_THRESHOLD_UNEXPECTED")
-        if self.presentation == "monthly_only" and self.operation != "total":
+        if self.presentation == "monthly_only" and (
+            self.operation == "monthly_mean" or self.needs_threshold
+        ):
             raise ValueError("LF_ANSWER_CONFLICT")
         return self
+
+    @property
+    def per_month_threshold(self) -> bool:
+        return self.operation == "threshold" and self.presentation == "monthly_only"
 
     @property
     def needs_threshold(self) -> bool:
@@ -170,7 +197,7 @@ class AnalysisAnswerV1(ContractModel):
 
     def verify_threshold_edit(self, query: str, metric_id: str) -> str:
         """Only a complete new predicate can reuse the previous measure and period."""
-        if self.operation != "threshold" or self.needs_threshold:
+        if self.operation != "threshold" or self.needs_threshold or self.per_month_threshold:
             raise ValueError("LF_THRESHOLD_REQUIRED")
         self.limit(query, metric_id, require_operator=True)
         rest = query.replace(self.threshold, " ")
@@ -178,10 +205,14 @@ class AnalysisAnswerV1(ContractModel):
             raise ValueError("LF_THRESHOLD_SCOPE_CONFLICT")
         return rest
 
+    @staticmethod
+    def explicit_operators(query: str) -> set[str]:
+        return {match.lastgroup for match in _BOUNDARY.finditer(query)}
+
     def _check_operator(self, query: str, *, required: bool) -> None:
         # The model interprets the predicate. Explicit inequalities and equality
         # boundaries in the user's text must agree with the proposed operator.
-        signs = {match.lastgroup for match in _BOUNDARY.finditer(query)}
+        signs = self.explicit_operators(query)
         inclusive = _INCLUSIVE.search(query)
         exclusive = _EXCLUSIVE.search(query)
         if (
@@ -198,8 +229,8 @@ class AnalysisAnswerV1(ContractModel):
             raise ValueError("LF_THRESHOLD_OPERATOR_CONFLICT")
 
     def _literal(self, query: str) -> re.Match[str] | None:
-        matches = list(_LIMIT.finditer(query))
-        return matches[0] if len(matches) == 1 and matches[0][0] == self.threshold else None
+        literal = _single_limit(query)
+        return literal if literal and literal[0] == self.threshold else None
 
     def repeats_limit(self, candidate: str, source: str, start: int, end: int) -> bool:
         """The comparison span can omit the unit but must cover the original number."""
@@ -227,16 +258,45 @@ class AnalysisAnswerV1(ContractModel):
         literal = self._literal(query)
         if literal is None:
             raise ValueError("LF_THRESHOLD_SOURCE_MISMATCH")
-        unit = literal["unit"]
-        if unit not in _LIMIT_UNITS.get(metric_id, ()):
-            raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
-        if literal["currency"] and unit != "元":
-            raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
+        value = _limit_value(literal, metric_id)
         self._check_operator(query, required=require_operator)
-        value = literal["value"].replace(",", "")
-        if not value[0].isdigit():
-            return _chinese_integer(value + literal["scale"])
-        return Decimal(value) * {"万": 10000, "千": 1000, "亿": 100000000}.get(literal["scale"], 1)
+        return value
+
+
+def _single_limit(text: str) -> re.Match[str] | None:
+    matches = _LIMIT.finditer(text)
+    first = next(matches, None)
+    if first is None or next(matches, None) is not None:
+        return None
+    # A second scaled amount may lack a closing unit before a conjunction.
+    if any(m.start() != first.start() and _has_scale(m) for m in _LIMIT_NUMBER.finditer(text)):
+        return None
+    return first
+
+
+def _has_scale(literal: re.Match[str]) -> bool:
+    return bool(literal["scale"] or literal["value"].endswith(("千", "万", "亿")))
+
+
+def _limit_value(literal: re.Match[str], metric_id: str) -> Decimal:
+    """Use the same unit and precision checks before interpretation and at approval."""
+    unit = literal["unit"]
+    if not unit:
+        if (
+            re.search(
+                r"[$€£¥]|美元|美金|欧元|港币|日元|英镑|外币|USD|EUR|HKD", literal.string, re.I
+            )
+            or metric_id not in {SALES_AMOUNT, "sales_actual_payable_total"}
+            or not _has_scale(literal)
+        ):
+            raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
+        unit = "元"
+    if unit not in _LIMIT_UNITS.get(metric_id, ()) or (literal["currency"] and unit != "元"):
+        raise ValueError("LF_THRESHOLD_UNIT_MISMATCH")
+    value = literal["value"].replace(",", "")
+    if not value[0].isdigit():
+        return _chinese_integer(value + literal["scale"])
+    return Decimal(value) * {"万": 10000, "千": 1000, "亿": 100000000}.get(literal["scale"], 1)
 
 
 def _chinese_integer(value: str) -> Decimal:
@@ -298,22 +358,107 @@ _LIMIT_UNITS = {
     "delivery_quantity_total": ("吨",),
     "shipment_count": ("单", "笔"),
 }
-_LIMIT = re.compile(
+_LIMIT_NUMBER = re.compile(
     r"(?<![\d,.+\-负零一二两三四五六七八九十百千万亿点])(?P<currency>人民币\s*)?"
     r"(?P<value>(?:\d{1,3}(?:,\d{3}){1,5}|\d{1,18})(?:\.\d{1,6})?|[零一二两三四五六七八九十百千万亿]{1,26})"
-    r"\s*(?P<scale>[千亿万]?)\s*(?P<unit>元|笔|单|吨)(?![/／])"
+    r"\s*(?P<scale>[千亿万]?)"
+)
+_LIMIT = re.compile(
+    _LIMIT_NUMBER.pattern
+    + r"\s*(?P<unit>元|笔|单|吨|(?<=[千亿万])(?=\s*(?:了?[吗呢么吧]\s*)?(?:[，。！？,;；!?]|$)))(?![/／])"
 )
 
 
-def unchanged_monthly_measure(text: str, metric_id: str) -> bool:
+def has_order_count_limit(text: str) -> bool:
+    return any(
+        literal["unit"] in _LIMIT_UNITS["sales_order_count"] for literal in _LIMIT.finditer(text)
+    )
+
+
+_RATIO = r"占比例?|比重|比例|份额|占(?!位|用)|(?:是|为)(?:几成|百分之几)"
+_MEAN = r"平均|均值|[月日周季年人单笔]均"
+_PER_MONTH = r"(?:每一?个?|逐|各|分|按(?:照)?)(?:自然)?月"
+
+
+def without_monthly_display(text: str) -> str:
+    """A monthly summary display does not request individual records."""
+    return re.sub(rf"{_PER_MONTH}明细(?=\s*(?:[，。！？,;；!?]|$))", " ", text)
+
+
+_MONTHLY_MEAN = re.compile(
+    rf"{_PER_MONTH}|平均(?:到)?一个(?:自然)?月|(?<![\d一二三四五六七八九十本上下])月(?:度?平均|均)"
+)
+_DECLINE = r"(?:不(?:是?要|用|需要)?|无需|别)"
+_DECLINED = re.compile(rf"{_DECLINE}(?:看|计算|算|求|查|做|统计)?(?:{_RATIO}|{_MEAN})")
+
+
+def strip_monthly_granularity(text: str) -> str:
+    """Keep a monthly denominator distinct from a second date operand."""
+    return _MONTHLY_MEAN.sub(" ", text)
+
+
+def conflicting_monthly_operation(
+    answer: AnalysisAnswerV1 | None, query: str, prior_query: str | None
+) -> bool:
+    """Veto unrepresented calculations. A date alone never supplies a denominator."""
+    text = "\n".join(_DECLINED.sub("", "".join(t.split())) for t in (prior_query, query) if t)
+    operation = answer.operation if answer else "total"
+    if re.search(_RATIO, text):
+        return True
+    mean = bool(re.search(_MEAN, text))
+    if mean != (operation == "monthly_mean"):
+        return True
+    if mean and (
+        not _MONTHLY_MEAN.search(text)
+        or re.search(r"[日周季年人单笔]均|每一?[个张]?(?:客户|订单|[天日周季年人单笔])", text)
+    ):
+        return True
+    if answer and (operation == "threshold" or answer.threshold is not None):
+        if answer.needs_threshold and _LIMIT.search(text):
+            return True
+        if operation == "monthly_mean":
+            return False
+        return bool(re.search(_PER_MONTH, text)) != answer.per_month_threshold
+    return bool(
+        re.search(r"达标|(?:达到|完成)目标", text)
+        or _LIMIT.search(text)
+        and (_BOUNDARY.search(text) or "达到" in text)
+    )
+
+
+def unchanged_monthly_measure(text: str, metric_id: str, *, implicit_only: bool = False) -> bool:
     """A calendar-only edit cannot add a limit, another metric or an ambiguous pair."""
-    if _LIMIT.search(text):
+    if _LIMIT.search(text) or not corroborates_metric(text, metric_id, source="inherited"):
         return False
     status = analytical_metric_status(text)
     if status is not None:
         return status == "unconfirmed"
+    if implicit_only:
+        return False
     selected = select_lf_metric_intent(text)
     return bool(selected and selected.metric_id == metric_id)
+
+
+def compatible_measure_edit(
+    text: str, previous: str, approved: str | None, action: AnalysisFollowup
+) -> bool:
+    """Check current approval once. Only an omitted measure needs inheritance checks."""
+    if action != "replace_metric":
+        if approved and approved != previous:
+            return False
+        if action == "replace_threshold":
+            return True  # verify_threshold_edit checks the complete new predicate.
+        return not _LIMIT.search(text) if approved else unchanged_monthly_measure(text, previous)
+    if approved not in SALES_METRICS or approved == previous or _LIMIT.search(text):
+        return False
+    if not re.search(_DECLINE, text):
+        return True
+    operands = [
+        clause
+        for clause in re.split(r"[,，。;；!?！？]", text)
+        if mask_bound_metric(clause, approved) != clause
+    ]
+    return bool(operands) and not any(re.search(_DECLINE, clause) for clause in operands)
 
 
 class AnalysisBindingV1(ContractModel):
@@ -357,10 +502,10 @@ class AnalysisBindingV1(ContractModel):
         )
 
     @classmethod
-    def from_resolved(cls, local, *, goal_id: str, requirement_id: str):
+    def from_resolved(cls, local: "ResolvedGoalV1", *, goal_id: str, requirement_id: str):
         if local.analysis_version is None or local.missing_requirements:
             return None
-        if local.time_scope is None or local.conflicts:
+        if not local.analysis_ready:
             raise ValueError("LF_ANALYTICS_BINDING_MISSING")
         primary = AnalysisPeriodV1.from_range(local.time_scope)
         comparison = (

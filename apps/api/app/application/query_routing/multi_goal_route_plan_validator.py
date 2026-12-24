@@ -704,7 +704,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
             )
         resolved = ResolvedGoalsV1.model_validate(resolved.model_dump(mode="json"))
         try:
-            resolved.validate_sources(packet.effective_query)
+            resolved.validate_sources(packet.effective_query, envelope=envelope)
         except MultiGoalUnderstandingError as exc:
             raise RoutePlanValidationError(
                 "REQUIREMENT_SOURCE_INVALID", path="goals", detail=str(exc)
@@ -1005,7 +1005,7 @@ class MultiGoalRoutePlanValidator(RoutePlanValidator):
                 or goal.output_intent != source.output_intent
                 or goal.document_answer_purpose != source.document_answer_purpose
                 or goal.overview_points != source.overview_points
-                or goal.analysis_answer != (local.threshold_reply or source.analysis_answer)
+                or goal.analysis_answer != local.analysis_answer_for(source)
                 or source.confidence < 0.6
                 or goal.requirement_span_ref.start != span.start
                 or goal.requirement_span_ref.end != span.end

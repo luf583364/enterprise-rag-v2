@@ -22,7 +22,10 @@ from app.domain.agent_run.attachment_analysis_draft import (
     ATTACHMENT_SELECTED_RANGE_ONLY,
 )
 from app.domain.agent_run.attachment_document_proposal import attachment_record_from_view
-from app.domain.agent_run.analysis_candidates import ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE
+from app.domain.agent_run.analysis_candidates import (
+    ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
+    ATTACHMENT_TABLE_EVIDENCE_LIMITED,
+)
 
 DB_RECORD_FRESHNESS_LIMITATION_MESSAGE = "来源未提供数据更新时间；以下为本次查询返回的记录。"
 
@@ -63,6 +66,7 @@ def _attachment_check_summary(snapshot: VerifiedAnalysisSnapshotV2) -> str | Non
 
 _LIMITATION_MESSAGES = {
     "SALES_REPORT_EVIDENCE_LIMITED": "当前销售记录仅支持正文所列结论，待核对项见正文。",
+    ATTACHMENT_TABLE_EVIDENCE_LIMITED: "附件表格证据不足，未返回未经核实的统计值。",
     "ATTACHMENT_REQUEST_COVERAGE_UNAVAILABLE": "本次未能完成请求覆盖核对，以下内容不能视为已完整回答全部要求。",
     "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE": "本次仅交付已核验的部分内容，尚未完成的请求列在下方。",
     ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE: "当前已核验材料不足以回答该问题。",

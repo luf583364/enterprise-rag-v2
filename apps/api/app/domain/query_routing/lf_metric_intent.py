@@ -7,6 +7,7 @@ import hashlib
 import re
 from typing import Literal
 
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.db.slots import extract_order_identifiers
 from app.domain.query_routing.report_work_intent import explicit_report_work_intent
 
@@ -157,9 +158,20 @@ _REPORT_ROLE = re.compile(
 _REPORT_FIELD = re.compile(
     r"中|里|内|《|》|期|写的|的(?:结论|正文|标题|摘要|作者)|(?:的)?(?:发布|印发|出具)?(?:日期|时间)"
 )
+_TEXT_FRAGMENT = re.compile(
+    r"[这那上下前后][一几]?(?:句|段(?!时间|时期|日子))|(?:以下|如下|下面|上面)(?:文字|内容|表述|原文)"
+)
+_TEXT_EDIT = re.compile(r"润色|改写|改得|写得|精简|翻译|翻成|修订|修改|调整措辞")
+_REPORT_CONTEXT = re.compile(
+    r"(?P<instruction>请|帮我|替我)?(?:提交|上交)|[要得需]交|赶(?!紧|快)|用于|用在|放进|放入|写入|写进|插入"
+)
 
 
-def _without_input_reports(clause: str) -> str:
+def _edits_fragment(clauses: list[str]) -> bool:
+    return any(_TEXT_FRAGMENT.search(c) and _TEXT_EDIT.search(c) for c in clauses)
+
+
+def _without_input_reports(clause: str, *, editing: bool = False) -> str:
     """Resolve each mention locally, so reading a weekly report can produce a monthly one."""
 
     def strip_source(match: re.Match[str]) -> str:
@@ -171,6 +183,10 @@ def _without_input_reports(clause: str) -> str:
             r"(?:中|里|内)(?:列出|展示|注明)", clause[match.end() :]
         ):
             return match.group()
+        # A report deadline or destination can frame an inline editing task.
+        # Explicit report instructions above still own their individual mentions.
+        if editing and (context := _REPORT_CONTEXT.search(prefix)) and not context["instruction"]:
+            return ""
         return "" if _REPORT_FIELD.match(clause, match.end()) else match.group()
 
     return _REPORT_MENTION.sub(strip_source, clause)
@@ -198,8 +214,10 @@ def _report_request_text(query: str) -> str:
     # A report being read, a report field and an output report can coexist.
     # Keep quoted titles opaque even when they contain clause punctuation.
     text = "".join(_DOCUMENT_NAME.sub(source_or_output, query).split()).lower()
-    for clause in _REPORT_CLAUSES.split(text):
-        clause = _without_input_reports(clause)
+    clauses = _REPORT_CLAUSES.split(text)
+    editing = _edits_fragment(clauses)
+    for clause in clauses:
+        clause = _without_input_reports(clause, editing=editing)
         if not any(term in clause for term in _REPORT_TERMS) and not _REPORT_PURPOSE.search(clause):
             continue
         if _REPORT_NEGATION.search(clause):
@@ -207,6 +225,16 @@ def _report_request_text(query: str) -> str:
             if requested and declined and set(requested).isdisjoint(declined):
                 continue
             selected = ""
+        elif (
+            selected
+            and re.fullmatch(
+                r"(?:只|仅)(?:要|需要?|输出|生成|提供|看)?(?:一份)?(?:标准)?(?:报告|报表|月报)",
+                clause,
+            )
+            and (not _report_granularities(clause) or "month" in _report_granularities(selected))
+        ):
+            # A delivery-only suffix does not replace the preceding report family or period.
+            selected += "，" + clause
         else:
             selected = clause
     return selected
@@ -257,9 +285,12 @@ def select_lf_metric_intent(query: str) -> LfMetricIntent | None:
     # aggregate-metric request.  Let semantic routing keep it on the lookup or
     # explicitly selected knowledge path unless the user separately asks for
     # an analytical operation.
+    clauses = _REPORT_CLAUSES.split(normalized)
+    editing = _edits_fragment(clauses)
     if any(
-        _without_input_reports(clause) != clause and not _REPORT_NEGATION.search(clause)
-        for clause in _REPORT_CLAUSES.split(normalized)
+        _without_input_reports(clause, editing=editing) != clause
+        and not _REPORT_NEGATION.search(clause)
+        for clause in clauses
     ):
         return None
     if extract_order_identifiers(query) or (
@@ -388,25 +419,115 @@ def lf_chat_output_shapes(query: str) -> tuple[str, ...]:
     return ("answer",) + (("table",) if table else ()) + (("chart",) if chart else ())
 
 
+_REPORT_PAUSE = re.compile(
+    r"(?:不要|不允许|不准|禁止|别|不)(?:再)?"
+    r"(?:(?:执行)?查询?(?:任何|销售|业务)?(?:库|数据库?)?|访问数据库|取数|执行|生成|制作)了?(?=[，。；,;！？!?]|$)"
+    r"|(?:暂停|暂缓|取消(?:这项|这个)?|(?:确认|同意|批准)后再)(?:查|取数|执行|生成|任务)"
+)
+# These terms can veto a fixed template. They cannot choose a metric or grant access.
+_REPORT_SUBSET = re.compile(
+    r"(?:(?P<only>只|仅)(?:需要?|要|想|限于?)?|不要|不需要|不用|无需|排除|去掉|扣除|不含|不包含|禁止|别)"
+    r"(?P<action>查询?|汇总|统计|计算|算|显示|展示|列出?|保留|输出|包含|包括|含|给(?:出|我)?|提供|关注|写|出|使用|用|放|分析|看)?"
+    r"(?:一个指标|本月|当月|本期)?[的：:‘“]?"
+)
+_REPORT_SUBJECT = re.compile(r"订单|销售单|应付|营业额|营收|前[一二三四五六七八九十\d]+名")
+
+
+def _restricted_sales_report(text: str) -> bool:
+    for clause in _REPORT_CLAUSES.split(text):
+        if re.search(r"(?:即可|就够了?|不需要)$", clause) and (
+            named_metrics(clause) or _REPORT_SUBJECT.search(clause)
+        ):
+            return True
+        limits = list(_REPORT_SUBSET.finditer(clause))
+        for i, match in enumerate(limits):
+            if clause.endswith(("不要", "不必", "不用", "无需", "不需要", "别"), 0, match.start()):
+                continue
+            end = limits[i + 1].start() if i + 1 < len(limits) else len(clause)
+            selected = clause[match.end() : end]
+            metrics = named_metrics(selected)
+            if (
+                selected
+                and not metrics
+                and not _REPORT_MENTION.search(selected)
+                and (
+                    match["action"] in {"统计", "计算", "汇总", "包括", "包含", "含"}
+                    or match[0].startswith(("仅限", "扣除", "不含", "不包含", "排除"))
+                    or match["action"] in {"用", "使用"}
+                    and "数据" in selected
+                )
+            ):
+                return True
+            # A bare negation may govern an explanation or negate the restriction itself.
+            if not match["action"] and not (
+                _CATALOG_LABEL.match(selected) or _REPORT_SUBJECT.match(selected)
+            ):
+                continue
+            if not metrics and not _REPORT_SUBJECT.search(selected):
+                continue
+            if (
+                match["only"]
+                and {key for _, key in metrics} == SALES_METRICS
+                and re.fullmatch(r"[、和及与]*(?:[三3]项)?", _CATALOG_LABEL.sub("", selected))
+            ):
+                continue
+            return True
+    return False
+
+
+# A destination can veto file delivery, but only a fully accounted-for request
+# can bind metrics. Never remove unknown words (filters, arithmetic, negation).
+_CHAT_DESTINATION = re.compile(
+    r"(?:发送?|写|贴|放|列|显示|展示|呈现|输出|回复|回答)?(?:在|到|至)"
+    r"(?:(?:当前|本次)?(?:聊天|对话)(?:窗口|框)?(?:中|里|内)?|这里|这儿)"
+    r"|(?:聊天|对话)(?:中|里|内)(?:显示|展示|回复|回答|给出|列出?)"
+)
+_MONTHLY_BRIEF = re.compile("|".join((*_SALES_MONTHLY_REPORT_TERMS, "销售月度简报")))
+_BRIEF_WORDS = re.compile(
+    r"(?:不需要|无需|不用|不要|别)(?:生成|导出|创建)?文件(?=[，,。；;！!？?]|$)"
+    r"|(?:每个?指标|每项|一项|各|分别|每项各)(?:占|写|列)?[一1]行"
+    r"|麻烦|请|帮我|给我|给出|直接|就行|即可|就好|简短|简洁|简要|一份|一个|个|把|将"
+    r"|只|仅|需要?|要|生成|制作|整理|写|出|做|看|显示|展示|提供|列出?|输出|回复|回答"
+    r"|统计|汇总|合计|包括|包含|保留|指标|分别|以及|并|和|与|及|的"
+    r"|[，,、。；;：:！!？?\s]"
+)
+
+
+def mentions_sales_monthly_report(query: str) -> bool:
+    return bool(_MONTHLY_BRIEF.search("".join(query.split())))
+
+
+def requests_inline_monthly_metrics(text: str) -> bool:
+    return bool(mentions_sales_monthly_report(text) and _CHAT_DESTINATION.search(text))
+
+
+def inline_monthly_metrics(remainder: str) -> tuple[str, ...]:
+    """Preserve the explicit catalog order after the calendar has claimed its single month."""
+    remainder, titles = _MONTHLY_BRIEF.subn(" ", remainder)
+    remainder, destinations = _CHAT_DESTINATION.subn(" ", remainder)
+    if titles != 1 or not destinations:
+        return ()
+    from app.domain.analytics.metric_registry import resolve_metric_alias
+
+    metrics: list[str] = []
+    for phrase in filter(None, _BRIEF_WORDS.split(remainder)):
+        key = _METRIC_BY_LABEL.get(phrase) or resolve_metric_alias(phrase).resolved_id
+        if not key or key not in SALES_METRICS or key in metrics:
+            return ()
+        metrics.append(key)
+    return tuple(metrics)
+
+
 def requests_lf_fixed_sales_monthly_report(query: str) -> bool:
-    normalized = "".join(query.split()).lower()
-    requested_text = _report_request_text(query)
-    if not requested_text or any(term in normalized for term in _BLOCKED):
-        return False
-    if any(term in normalized for term in ("物流", "履约", "成本", "客户", "产品")):
-        return False
-    if not any(term in requested_text for term in _SALES_MONTHLY_REPORT_TERMS):
-        return False
-    return (
-        explicit_report_work_intent(_DOCUMENT_NAME.sub("", query), delivery="report").work_mode
-        == "standard"
-    )
+    signal = classify_lf_report_intent(query, fixed_monthly_only=True)
+    return signal.requested and signal.reason_code is None
 
 
 def classify_lf_report_intent(
     query: str,
     *,
     logistics_reports_enabled: bool = False,
+    fixed_monthly_only: bool = False,
 ) -> LfReportIntent:
     """Classify only the phase-one governed report surface.
 
@@ -416,11 +537,36 @@ def classify_lf_report_intent(
 
     requested_text = _report_request_text(query)
     normalized = "".join(_DOCUMENT_NAME.sub("", query).split()).lower()
+    # A chat-only request which failed binding must never fall back to the
+    # fixed report, including when inline sales analysis is unavailable.
+    if requests_inline_monthly_metrics(normalized) and requested_text:
+        return LfReportIntent(
+            requested=True,
+            reason_code="LF_EXECUTION_DEFERRED"
+            if _REPORT_PAUSE.search(normalized)
+            else "REPORT_FOCUS_BINDING_REQUIRED",
+        )
     if not requested_text:
         return LfReportIntent(
             requested=False,
             reason_code="REPORT_DELIVERY_DECLINED" if _REPORT_NEGATION.search(normalized) else None,
         )
+    if fixed_monthly_only and not any(
+        term in requested_text for term in _SALES_MONTHLY_REPORT_TERMS
+    ):
+        return LfReportIntent(requested=False)
+    if "销售" in normalized:
+        # time_model imports analysis_binding, which imports this metric catalog.
+        from app.domain.analytics.time_model import limits_monthly_report_period
+
+        if _REPORT_PAUSE.search(normalized):
+            return LfReportIntent(requested=True, reason_code="LF_EXECUTION_DEFERRED")
+        if "month" in _report_granularities(requested_text) and limits_monthly_report_period(
+            normalized, fixed_monthly_only=fixed_monthly_only
+        ):
+            return LfReportIntent(requested=True, reason_code="REPORT_GRANULARITY_NOT_SUPPORTED")
+        if _restricted_sales_report(normalized):
+            return LfReportIntent(requested=True, reason_code="REPORT_FOCUS_BINDING_REQUIRED")
     work = explicit_report_work_intent(normalized, delivery="report")
     if work.fixed_template_rejection:
         return LfReportIntent(requested=True, reason_code=work.fixed_template_rejection)
@@ -428,8 +574,14 @@ def classify_lf_report_intent(
     unsupported_scope_terms = tuple(
         term for term in _UNSUPPORTED_REPORT_SCOPE_TERMS if term not in {"物流", "logistics"}
     )
-    if any(term in normalized for term in unsupported_scope_terms) or (
-        logistics_requested and not logistics_reports_enabled
+    # The verb ending in “生成” and a period starting with “本” do not name a cost field.
+    scope_text = re.sub(r"生成(?=本[年月周日季期])", " ", normalized)
+    if (
+        any(term in scope_text for term in unsupported_scope_terms)
+        or logistics_requested
+        and not logistics_reports_enabled
+        or "销售" in normalized
+        and any(term in normalized for term in (*_BLOCKED, "履约"))
     ):
         return LfReportIntent(
             requested=True,
@@ -480,6 +632,11 @@ def named_metrics(text: str) -> tuple[tuple[str, str], ...]:
     return tuple((m[0], _METRIC_BY_LABEL[m[0]]) for m in _CATALOG_LABEL.finditer(text))
 
 
+def metric_candidate_id(value: str, phrase: str | None) -> str:
+    """Only an exact source label denotes its catalog ID. This does not approve a metric."""
+    return _METRIC_BY_LABEL.get(value, value) if value == phrase else value
+
+
 def changes_metric_choice_scope(text: str) -> bool:
     """Selection cannot introduce another operation, document, or record request."""
     normalized = "".join(text.split()).lower()
@@ -514,7 +671,219 @@ def lf_metric_choices() -> str:
     return "、".join(f"{names[0]}={key}" for names, key in _APPROVED)
 
 
-def approved_goal_metric(goal, query: str) -> str | None:
+def corroborates_metric(
+    text: str, metric: str, *, source: Literal["explicit", "inherited", "candidate"]
+) -> bool:
+    """Check a proposed, directly named or already bound measure against all mentions."""
+    from app.domain.analytics.metric_registry import mentioned_metric_candidates
+
+    # Check the full requirement against the unfiltered catalog. Removing denied
+    # options must never make an ambiguous alias unique.
+    mentions = mentioned_metric_candidates(text)
+    if any(
+        metric not in group or (len(group) != 1 and source != "inherited") for group in mentions
+    ):
+        return False
+    text = "".join(text.split())
+    if metric == "sales_order_count" and _COUNT_CONFLICT.search(text):
+        return False
+    if metric in _MEASURE_BASIS:
+        # A catalog name or an inherited binding cannot hide a second measure.
+        if _conflicting_sales_measure(text, metric):
+            return False
+        if source == "candidate" and len(_MEASURE_BASIS[metric].findall(text)) > 1:
+            return False
+    evidence = {metric} if mentions or source != "candidate" else set()
+    if source == "candidate" and metric in {"sales_order_count", "shipment_count"}:
+        families = {
+            key
+            for noun, key in (("销售订单", "sales_order_count"), ("运单", "shipment_count"))
+            if noun in text
+        }
+        if families != {metric} or (metric == "sales_order_count" and not _count_dimension(text)):
+            return False
+        evidence.add(metric)
+    # Unregistered wording still needs an independent measure distinction.
+    # These signals can only veto a sourced proposal, never select a metric.
+    if re.search(r"营收|卖[^，。；、]{0,8}(?:元|钱)", text):
+        evidence.add("sales_amount_total")
+    if "应付" in text:
+        evidence.add("sales_actual_payable_total")
+    if re.search(r"(?:出库|配送)[^，。；、]{0,8}(?:吨|量)", text):
+        evidence.add("delivery_quantity_total")
+    return evidence == {metric}
+
+
+def comparison_condition_text(text: str) -> str:
+    """Ignore only a complete, standalone opt-out from a detail display."""
+    return re.sub(
+        r"(?:^|(?<=[，,。；;！？!?]))\s*(?:不要|不需要|不用|无需|别|不)"
+        r"(?:列出?|展示|显示|给出?|输出)?(?:明细|列表|表格)(?=\s*(?:[，,。；;！？!?]|$))",
+        lambda m: " " * len(m[0]),
+        text,
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class SalesMeasureEvidence:
+    metric_id: str
+    phrase: str | None = None
+
+    def agrees(self, label: str | None, quote: str | None, query: str) -> bool:
+        if self.phrase is None:
+            from app.domain.analytics.metric_registry import mentioned_metric_ids
+
+            # A direct binding needs no repeated evidence, but a supplied
+            # quotation must belong to this request and identify its measure.
+            if label is None:
+                return quote is None
+            if _METRIC_BY_LABEL.get(label) != self.metric_id:
+                return False
+            if quote is None:
+                return True
+            if quote not in query:
+                return False
+            registered = mentioned_metric_ids(quote)
+            if registered is None:
+                return False
+            return (
+                registered == {self.metric_id}
+                if registered
+                else _measure_basis(quote, self.metric_id)
+            )
+        if not quote or query.count(quote) != 1 or _METRIC_BY_LABEL.get(label) != self.metric_id:
+            return False
+        if quote in self.phrase:
+            return _measure_basis(quote, self.metric_id)
+        if self.metric_id != "sales_order_count" or query.count(self.phrase) != 1:
+            return False
+        # Locate the count expression once in the source. An offset may cut a
+        # modifier, but neither span may cut the noun or include a qualifier.
+        matches = list(_COUNTED_ORDER.finditer(query))
+        if len(matches) != 1:
+            return False
+        anchor = matches[0]
+        for fragment in (self.phrase, quote):
+            start = query.index(fragment)
+            if not (
+                anchor.start() <= start <= anchor.start("noun")
+                and anchor.end("noun") <= start + len(fragment) <= anchor.end()
+            ):
+                return False
+        return True
+
+
+_ORDER_NOUN = r"销售(?:订)?单"
+_COUNT_QUESTION = r"(?:多少|几)"
+_COUNT_CLASSIFIER = rf"{_COUNT_QUESTION}\s*[张笔单]"
+_COUNT_SUFFIX = r"(?:的\s*)?(?:数量|数目|总数|总?[笔单]数)"
+# A count quote cannot authorize a status subset, another unit or a regrouping
+# elsewhere in the request, even if the two model judgments agree.
+_COUNT_CONFLICT = re.compile(
+    r"退款|退货|退单|撤单|作废|锁定|总价|总额|付款|(?:合并|拆分)后"
+    rf"|{_COUNT_QUESTION}[千亿万]?[元钱吨家位名]"
+    rf"|(?:不要|不用|无需|不需要|别)(?:看|查|算|统计)?{_COUNT_SUFFIX}"
+)
+_COUNT_MODIFIER = rf"(?:(?:一共|总共|共)\s*)?(?:有\s*)?{_COUNT_CLASSIFIER}"
+_COUNTED_ORDER = re.compile(
+    rf"(?:{_COUNT_MODIFIER}\s*)?(?P<noun>{_ORDER_NOUN})(?:\s*(?:{_COUNT_SUFFIX}|{_COUNT_MODIFIER}))?"
+)
+
+
+def _count_dimension(text: str) -> bool:
+    from app.domain.query_routing.analysis_binding import has_order_count_limit
+
+    return has_order_count_limit(text) or bool(
+        re.search(rf"{_COUNT_CLASSIFIER}|(?:订单|销售单)\s*{_COUNT_SUFFIX}|单量", text)
+    )
+
+
+_MEASURE_BASIS = {
+    "sales_order_count": re.compile(
+        rf"{_ORDER_NOUN}(?![价据位品项])|销售[^，。；、]{{0,12}}{_COUNT_QUESTION}[张笔]?单"
+    ),
+    "sales_actual_payable_total": re.compile(r"(?:应|该|须|需)(?:当|要)?支?付"),
+    "sales_amount_total": re.compile(r"销售款(?:额)?|(?:售出|卖)[^，。；、]{0,8}(?:元|钱)"),
+}
+
+
+def _measure_basis(phrase: str, metric: str) -> bool:
+    """An independent reading must still identify the quantity in the actual wording."""
+    text = "".join(phrase.split())
+    return metric in _MEASURE_BASIS and len(_MEASURE_BASIS[metric].findall(text)) == 1
+
+
+def _conflicting_sales_measure(text: str, metric: str) -> bool:
+    if re.search(r"实收|实付|应收|收款|回款|已付|单价|税后|税前", text):
+        return True
+    return any(
+        pattern.search(text)
+        for other, pattern in _MEASURE_BASIS.items()
+        if other != metric and (other != "sales_order_count" or _count_dimension(text))
+    )
+
+
+def metric_condition_text(goal, text: str) -> str:
+    """Project only display clauses. Source checks always use the unmodified request."""
+    if goal.goal_type == "business.comparison":
+        return comparison_condition_text(text)
+    if goal.analysis_answer and goal.analysis_answer.presentation == "monthly_only":
+        from app.domain.query_routing.analysis_binding import without_monthly_display
+
+        return without_monthly_display(text)
+    return text
+
+
+def _measure_text(goal, text: str, metric: str) -> str:
+    if goal.goal_type == "business.comparison" and metric in {
+        "sales_amount_total",
+        "sales_actual_payable_total",
+    }:
+        from app.domain.query_routing.attachment_order_question import mask_change_amount
+
+        return mask_change_amount(text)
+    return text
+
+
+def reviewable_sales_measure(goal, query: str) -> SalesMeasureEvidence | None:
+    """Only an already source-checked, unresolved metric may spend the spare review."""
+    from app.domain.analytics.metric_registry import mentioned_metric_candidates
+    from app.domain.query_routing.attachment_order_question import has_explicit_population_limit
+
+    metrics = [c for c in goal.per_goal_constraints if c.kind == "metric"]
+    span = goal.requirement_span
+    if len(metrics) != 1 or not metrics[0].span:
+        return None
+    item = metrics[0]
+    text = _measure_text(goal, metric_condition_text(goal, query), item.value_candidate)
+    if (
+        goal.analysis_followup
+        or goal.metric_alternatives
+        or goal.recent_business_review
+        or query[: span.start].strip()
+        or query[span.end :].strip(" \t\n\r。！？!?")
+        or analytical_metric_status(text) != "unconfirmed"
+        or _METRIC_UNCONFIRMED.search(query)
+        or mentioned_metric_candidates(text)
+        or any(t in text for t in _LOOKUP_PROJECTION_TERMS)
+        or has_explicit_population_limit(text)
+    ):
+        return None
+    if not _measure_basis(text, item.value_candidate):
+        return None
+    if item.value_candidate == "sales_order_count" and not _count_dimension(text):
+        return None
+    phrase = query[item.span.start : item.span.end]
+    if not _measure_basis(phrase, item.value_candidate) or not corroborates_metric(
+        text, item.value_candidate, source="explicit"
+    ):
+        return None
+    return SalesMeasureEvidence(item.value_candidate, phrase)
+
+
+def approved_goal_metric(
+    goal, query: str, *, reviewed_metric: SalesMeasureEvidence | None = None
+) -> str | None:
     """Only a local, source-backed proposal may resolve an unfamiliar metric phrase."""
     span = goal.requirement_span
     original = query[span.start : span.end]
@@ -529,7 +898,7 @@ def approved_goal_metric(goal, query: str) -> str | None:
     if _METRIC_UNCONFIRMED.search(original):
         return None
     proposed = {s.value for s in goal.slot_candidates if s.slot_type == "metric"}
-    anchored = False
+    phrases = []
     for item in goal.per_goal_constraints:
         if item.kind != "metric":
             continue
@@ -539,29 +908,31 @@ def approved_goal_metric(goal, query: str) -> str | None:
         phrase = query[source.start : source.end]
         if not phrase.strip() or hashlib.sha256(phrase.encode()).hexdigest() != source.text_sha256:
             raise LfAnalyticsRequestRejected("LF_ANALYTICS_METRIC_SOURCE_INVALID")
-        anchored = True
-        # A verbatim catalog label is independently resolvable. Never translate an
-        # ungrounded label, or accept it in the signed binding instead of an ID.
-        value = item.value_candidate
-        proposed.add(_METRIC_BY_LABEL.get(value, value) if value == phrase else value)
+        phrases.append(phrase)
+        proposed.add(metric_candidate_id(item.value_candidate, phrase))
     if len(proposed) > 1 or not proposed.issubset(LF_METRIC_IDS):
         raise LfAnalyticsRequestRejected()
+    original = metric_condition_text(goal, original)
     selected = select_lf_metric_intent(original)
     if selected:
         if proposed and selected.metric_id not in proposed:
             raise LfAnalyticsRequestRejected("LF_ANALYTICS_METRIC_CONFLICT")
-        return selected.metric_id
-    if not anchored or analytical_metric_status(original) != "unconfirmed":
+        metric = selected.metric_id
+    elif phrases and analytical_metric_status(original) == "unconfirmed":
+        metric = next(iter(proposed))
+    else:
         return None
-    metric = next(iter(proposed))
-    # A quantity expression proves neither which document nor which ledger to count.
-    # Require a unique document family in the source, even for high-confidence spans.
-    if metric in {"sales_order_count", "shipment_count"}:
-        families = {
-            key
-            for noun, key in (("销售订单", "sales_order_count"), ("运单", "shipment_count"))
-            if noun in original
-        }
-        if families != {metric}:
+    text = _measure_text(goal, original, metric)
+    if selected:
+        return metric if corroborates_metric(text, metric, source="explicit") else None
+    if corroborates_metric(text, metric, source="candidate"):
+        # A phrase quoting only the masked calculation cannot serve as the measure.
+        if text != original and not all(
+            corroborates_metric(_measure_text(goal, phrase, metric), metric, source="candidate")
+            for phrase in phrases
+        ):
             return None
-    return metric
+        return metric
+    if reviewed_metric and reviewed_metric == reviewable_sales_measure(goal, query):
+        return metric
+    return None

@@ -6,13 +6,13 @@ role, form a database query, or produce an executable tool invocation.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import hashlib
 import logging
 import re
-from collections.abc import Callable
-from dataclasses import dataclass
-from typing import Annotated, Literal, Protocol, get_args
+from collections.abc import Callable, Iterator
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, get_args
 from app.domain.observability.sink import observe_stage
 
 from app.domain.query_routing.analysis_binding import AnalysisAnswerV1, AnalysisFollowup
@@ -37,6 +37,12 @@ from app.domain.query_routing.intent_taxonomy import IntentFamily, IntentSubtype
 from app.domain.query_routing.lf_metric_intent import file_generation_forbidden
 from app.domain.query_routing.query_envelope import DeliveryPreference
 
+if TYPE_CHECKING:
+    from app.domain.query_routing.semantic_task_context import AnalysisScopeV1
+    from app.domain.query_routing.lf_metric_intent import SalesMeasureEvidence
+
+    SalesReview = Callable[[str, bool, SalesMeasureEvidence | None, bool], bool]
+
 # Explicit document slots remain untrusted names until the authorized catalog binds them.
 _EXPLICIT_FULLTEXT_FILENAME = re.compile(
     r"《([^《》\r\n]{1,250}\.(?:pdf|docx|txt|md))》", re.IGNORECASE
@@ -52,6 +58,7 @@ SERIES_TITLE_PAIR = re.compile(
 
 
 _MAX_UNDERSTANDING_RESPONSE_CHARS = 65_536
+MIN_SEMANTIC_CONFIDENCE = 0.6
 ReportCandidateStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
@@ -407,12 +414,58 @@ class UnderstandingCandidate(BaseModel):
         )
 
 
-@dataclass
+@dataclasses.dataclass(slots=True)
 class SalesReviewWindow:
-    """One turn only. A pending decision or a repair uses the remaining attempt."""
+    """Two calls per turn, shared by reply interpretation, candidates and review."""
 
     after_reply: bool = False
-    review: Callable[[str, bool], bool] | None = None
+    # Only for an isolated single requirement. Never serialized as an execution grant.
+    scope: AnalysisScopeV1 | None = None
+    _remaining: int = dataclasses.field(init=False, repr=False)
+    _review: SalesReview | None = dataclasses.field(default=None, init=False, repr=False)
+    _consumed: bool = dataclasses.field(default=False, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self._remaining = 1 if self.after_reply else 2
+
+    def candidate_attempts(self) -> Iterator[bool]:
+        """Charge before generation and yield whether a repair is still possible."""
+        while self._remaining:
+            self._remaining -= 1
+            self.scope = None
+            yield self._remaining > 0
+
+    @property
+    def can_reserve_review(self) -> bool:
+        return self._remaining == 1 and not self.after_reply
+
+    def reserve_review(self, review: SalesReview) -> None:
+        if self.can_reserve_review:
+            self._remaining = 0
+            self._review = review
+
+    @property
+    def can_review(self) -> bool:
+        return self._review is not None
+
+    @property
+    def review_required(self) -> bool:
+        """A spent veto must never become an unreviewed first-pass decision."""
+        return self.can_review or self._consumed
+
+    def verify(
+        self,
+        query: str,
+        *,
+        has_comparison: bool,
+        evidence: SalesMeasureEvidence | None = None,
+        calendar_edit: bool = False,
+    ) -> bool:
+        if self._review is None:
+            return False
+        review, self._review = self._review, None
+        self._consumed = True
+        return review(query, has_comparison, evidence, calendar_edit)
 
 
 class SemanticUnderstander(Protocol):
@@ -586,7 +639,11 @@ def parse_understanding_candidate(raw: str) -> UnderstandingCandidate:
         candidate = UnderstandingCandidate.model_validate(payload)
     except (TypeError, ValueError):
         return UnderstandingCandidate.empty()
-    return candidate if candidate.confidence >= 0.6 else UnderstandingCandidate.empty()
+    return (
+        candidate
+        if candidate.confidence >= MIN_SEMANTIC_CONFIDENCE
+        else UnderstandingCandidate.empty()
+    )
 
 
 class MultiGoalUnderstandingError(ValueError):
@@ -703,8 +760,8 @@ def parse_understanding_candidate_v2(raw: str, *, effective_query: str) -> Under
         raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID") from exc
     except (TypeError, ValueError) as exc:
         raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID") from exc
-    if candidate.confidence < 0.6 or any(
-        goal.confidence < 0.6 for goal in candidate.goal_candidates
+    if candidate.confidence < MIN_SEMANTIC_CONFIDENCE or any(
+        goal.confidence < MIN_SEMANTIC_CONFIDENCE for goal in candidate.goal_candidates
     ):
         raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
 

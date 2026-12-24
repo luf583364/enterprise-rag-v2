@@ -10,7 +10,11 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
-from app.domain.analytics.time_model import named_calendar_month_start
+from app.domain.analytics.time_model import (
+    CURRENT_MONTH_TERMS,
+    named_calendar_month_start,
+    requests_report_cutoff,
+)
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.lf_metric_intent import classify_lf_report_intent
 from app.domain.query_routing.lf_metric_intent import report_response_mode
@@ -21,7 +25,10 @@ from app.domain.query_routing.query_envelope import (
     has_historical_analysis_ref,
 )
 from app.domain.query_routing.scope_grant import AuthorizedScopeGrantV2
-from app.domain.reporting.report_period_policy import resolve_report_period
+from app.domain.reporting.report_period_policy import (
+    ReportPeriodUnavailableError,
+    resolve_report_period,
+)
 from app.domain.reporting.request_plan_v1 import (
     REPORT_PROFILE_V1_SCHEMA_VERSION,
     AdHocReportRequestV1,
@@ -48,7 +55,6 @@ def report_request_version_error(envelope: QueryEnvelope) -> str | None:
 _CN_DATE_RE = re.compile(r"(?P<year>\d{4})年(?P<month>\d{1,2})月(?P<day>\d{1,2})日")
 _ISO_DATE_RE = re.compile(r"(?<!\d)(?P<year>\d{4})-(?P<month>\d{1,2})-(?P<day>\d{1,2})(?!\d)")
 _ISO_MONTH_RE = re.compile(r"(?<!\d)(?P<year>\d{4})-(?P<month>\d{1,2})(?!-?\d)")
-_CURRENT_TO_DATE_TERMS = ("截至当前", "截至目前", "至今", "currenttodate")
 
 
 class ReportRequestResolution(BaseModel):
@@ -224,7 +230,9 @@ class ReportRequestResolver:
                 ZoneInfo(envelope.query_input.timezone)
             ).date(),
         )
-        current_to_date = any(term in query for term in _CURRENT_TO_DATE_TERMS)
+        current_to_date = requests_report_cutoff(query) or (
+            signal.granularity == "month" and any(term in query for term in CURRENT_MONTH_TERMS)
+        )
         if exact_date is _INVALID_EXACT_DATE:
             return ReportRequestResolution(
                 status="clarify",
@@ -244,13 +252,25 @@ class ReportRequestResolver:
             if isinstance(exact_date, date)
             else "completed"
         )
-        period = resolve_report_period(
-            granularity=signal.granularity,
-            period_mode=period_mode,
-            as_of=envelope.request_context.received_at,
-            timezone=envelope.query_input.timezone,
-            exact_date=exact_date if isinstance(exact_date, date) else None,
-        )
+        try:
+            period = resolve_report_period(
+                granularity=signal.granularity,
+                period_mode=period_mode,
+                as_of=envelope.request_context.received_at,
+                timezone=envelope.query_input.timezone,
+                exact_date=exact_date if isinstance(exact_date, date) else None,
+            )
+        except ReportPeriodUnavailableError as exc:
+            return ReportRequestResolution(status="unsupported", reason_code=exc.code)
+        except ValueError:
+            if not current_to_date:
+                raise
+            # At a natural period boundary no positive interval has elapsed.
+            return ReportRequestResolution(
+                status="clarify",
+                reason_code="REPORT_EXACT_PERIOD_UNRESOLVED",
+                missing_requirement="time_scope",
+            )
         start = period.primary_window.start_at.date()
         end = (period.primary_window.end_at_exclusive - timedelta(microseconds=1)).date()
         profile_payload = {

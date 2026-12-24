@@ -233,6 +233,57 @@ def _direct_stream(request, generator, **kwargs):
     )
 
 
+@pytest.mark.parametrize(
+    "query",
+    [
+        "你是谁",
+        "你好，你是谁啊？",
+        "介绍一下自己吧",
+        "请介绍一下你自己。",
+        "你叫什么名字？",
+        "你都能做什么？",
+        "您能帮我做些什么？",
+        "你是谁？你有哪些功能？",
+    ],
+)
+def test_assistant_introduction_uses_a_fixed_reply(monkeypatch, query):
+    _enable_direct_context(monkeypatch)
+    generator = _CountingGenerator()
+
+    async def collect():
+        return [event async for event in _direct_stream(ChatRequest(message=query), generator)]
+
+    events = asyncio.run(collect())
+    answer = "".join(e.content for e in events if isinstance(e, AnswerDeltaEvent))
+    assert answer.startswith("我是东华能源的专属智能助手。")
+    assert generator.calls == 0
+    assert isinstance(events[-1], DoneEvent) and not any(isinstance(e, ErrorEvent) for e in events)
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "我是谁？",
+        "你是什么模型？",
+        "你能查物流吗？",
+        "你是谁？再查一下上个月的销售额。",
+        "请介绍一下东华能源。",
+        "把“你是谁”翻译成英文。",
+        "请用一句话介绍你自己。",
+    ],
+)
+def test_specific_or_quoted_request_is_not_replaced_by_the_introduction(monkeypatch, query):
+    _enable_direct_context(monkeypatch)
+    generator = _CountingGenerator()
+
+    async def collect():
+        return [event async for event in _direct_stream(ChatRequest(message=query), generator)]
+
+    events = asyncio.run(collect())
+    assert generator.calls == 1 and generator.prompts[0].endswith(f"user: {query}")
+    assert not any(isinstance(e, ErrorEvent) for e in events)
+
+
 @pytest.mark.parametrize("emit_partial", [False, True])
 def test_direct_stream_failure_is_typed_before_done_without_failure_text_deltas(
     monkeypatch,

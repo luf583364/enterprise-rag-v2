@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from typing import Literal, get_args
 
 from pydantic import model_validator
 
 from app.domain.query_routing.continuation_context import GoalContinuationContextV1
 from app.domain.query_routing.hashing import canonical_sha256
-from app.domain.query_routing.route_plan import RoutePlanV3
+from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
 
 
 class RoutePlanV4(RoutePlanV3):
@@ -54,3 +54,8 @@ class RoutePlanV5(RoutePlanV4):
         ):
             raise ValueError("document subject source hash is invalid")
         return self
+
+
+# Composite handoffs must preserve the exact signed route, including LF bindings.
+CompositeRoutePlan = RoutePlanV3 | RoutePlanV4 | RoutePlanV5 | RoutePlanV6
+COMPOSITE_ROUTE_TYPES = get_args(CompositeRoutePlan)

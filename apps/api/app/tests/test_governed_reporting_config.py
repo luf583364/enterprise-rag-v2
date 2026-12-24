@@ -207,6 +207,28 @@ def test_disabled_boundary_preserves_the_fixed_monthly_v3_write_path(monkeypatch
     assert calls == ["fixed-v3-selection"]
 
 
+def test_current_month_checks_all_three_rules_before_standard_execution():
+    from app.domain.db.catalog import P0_SALES_DEFAULT_METRIC_IDS
+
+    primary = _primary(enabled=True)
+    plan = _route_plan()
+    plan.query_resolution.effective_query = "销售月报，截至目前"
+    seen = []
+
+    def denied(_envelope, rules):
+        seen.append(rules)
+        raise PermissionError("denied")
+
+    primary.attach_query_access_guard(denied)
+    with pytest.raises(PermissionError, match="denied"):
+        asyncio.run(
+            primary.run(
+                query_envelope=object(), context_packet=object(), route_plan=plan, grant=object()
+            )
+        )
+    assert seen == [P0_SALES_DEFAULT_METRIC_IDS]
+
+
 def test_enabled_boundary_admits_only_eligible_v4_and_never_writes_v3(
     monkeypatch,
 ) -> None:

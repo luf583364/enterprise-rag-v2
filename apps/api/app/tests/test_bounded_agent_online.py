@@ -41,6 +41,23 @@ def request():
     )
 
 
+def test_unavailable_attachment_gives_the_same_recovery_without_identifying_owner(harness):
+    settings, principal, sessions = harness
+    store = online.store_for(settings)
+    state, _ = store.bind(principal.user_id, request(), 300)
+    run = state["run_id"]
+    store.append(run, {"type": "start", "request_id": "one"})
+    code = "attachment_delivery_source_unavailable"
+    online.finalize(store, run, state, sessions, status="failed", done=None, error=code)
+    final = store.read(run)
+    assert final["status"] == "failed" and final["error"] == code
+    assert final["events"][-2] == {
+        "type": "error",
+        "code": code,
+        "message": "当前附件不可用，无法核对文件内容。请重新上传或选择可读取的附件。",
+    }
+
+
 def wire(event):
     return "data: " + json.dumps(event) + "\n\n"
 

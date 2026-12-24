@@ -93,8 +93,13 @@ from app.domain.agent_run.state import ExecutionBudgetState
 from app.domain.agent_run.state_v2 import AgentRunNextActionV2
 from app.domain.agent_run.state_v4 import AgentRunStateV4
 from app.domain.agent_run.versioned_refs import RuntimeLineageRefV1, VersionedArtifactRefV1
-from app.domain.db.catalog import QueryCatalog, build_lf_request_analytics_catalog
+from app.domain.db.catalog import (
+    P0_SALES_DEFAULT_METRIC_IDS,
+    QueryCatalog,
+    build_lf_request_analytics_catalog,
+)
 from app.domain.query_routing.hashing import canonical_sha256
+from app.domain.query_routing.lf_metric_intent import classify_lf_report_intent
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
     StructuredDataQueryEnvelopeV1,
@@ -291,19 +296,19 @@ class GovernedAnalyticsChatPrimary:
             if isinstance(query_envelope, StructuredDataQueryEnvelopeV1):
                 rule_ids = (query_envelope.data_query.rule_id,)
             else:
-                report = select_lf_fixed_sales_monthly_report(
-                    route_plan.query_resolution.effective_query
-                )
-                selected = (
-                    None
-                    if report is not None
-                    else select_lf_analytics_request(route_plan.query_resolution.effective_query)
-                )
-                rule_ids = (
-                    report.metric_ids
-                    if report
-                    else ((selected.metric_id,) if selected is not None else ())
-                )
+                query = route_plan.query_resolution.effective_query
+                # Standard and fixed monthly reports require the same three rules,
+                # even when the fixed aggregate cannot express the requested cutoff.
+                report = classify_lf_report_intent(query)
+                if (
+                    report.family == "sales_standard_v1"
+                    and report.granularity == "month"
+                    and report.reason_code is None
+                ):
+                    rule_ids = P0_SALES_DEFAULT_METRIC_IDS
+                else:
+                    selected = select_lf_analytics_request(query)
+                    rule_ids = (selected.metric_id,) if selected is not None else ()
             if rule_ids:
                 guard(query_envelope, rule_ids)
         request_scope = nullcontext()

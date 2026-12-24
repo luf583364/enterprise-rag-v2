@@ -843,6 +843,7 @@ class LlmSemanticUnderstander:
         if semantic_goals is not None:
             from app.domain.query_routing.semantic_task_context import (
                 adapt_task_candidate,
+                bind_knowledge_channel,
                 check_analysis_json,
                 expand_attachment_input,
                 task_prompt,
@@ -870,13 +871,15 @@ class LlmSemanticUnderstander:
             uncertain = False
             cut_ids: tuple[int, ...] = ()
             partition_goals: tuple[str, ...] = ()
-            after_reply = sales_review is not None and sales_review.after_reply
-            for attempt in range(1 if after_reply else 2):
+            source_goals = ()
+            sales_repair_terms: dict[int, tuple] = {}
+            attempts = sales_review.candidate_attempts() if sales_review else (True, False)
+            for attempt, can_retry in enumerate(attempts, start=1):
                 raw = str(self._generate(prompt, EvidencePack(query=query, items=[])))
                 with observe_stage(
                     "routing.semantic_candidate_validation",
                     response_chars=len(raw),
-                    attempt=attempt + 1,
+                    attempt=attempt,
                 ) as diagnosis:
                     try:
                         if cut_ids:
@@ -891,22 +894,41 @@ class LlmSemanticUnderstander:
                             and not knowledge_context
                         ):
                             raw = expand_attachment_input(raw, query)
+                        if require_scope and "source_category" in raw:
+                            projected = bind_knowledge_channel(raw, query)
+                            if projected != raw:
+                                diagnosis["knowledge_channel_bound"] = True
+                                raw = projected
                         candidate = adapt_task_candidate(
                             raw,
                             query,
                             semantic_goals,
                             require_analysis_scope=require_scope,
+                            sales_review=sales_review,
+                            sales_repair_terms=sales_repair_terms,
+                            is_repair=attempt > 1,
+                            source_repair_goals=source_goals,
                         )
                     except (ValueError, ValidationError) as exc:
                         # A rejected operation cannot become executable through format repair.
                         if (
-                            isinstance(exc, MultiGoalUnderstandingError)
-                            and exc.code == "LF_ANALYSIS_SCOPE_UNCONFIRMED"
-                        ) or (
-                            isinstance(exc, ValidationError)
-                            and any(
-                                "analysis_scope" in issue["loc"]
-                                for issue in exc.errors(include_input=False, include_context=False)
+                            (
+                                sales_review
+                                and sales_review.scope
+                                and not sales_review.scope.permits_candidate
+                            )
+                            or (
+                                isinstance(exc, MultiGoalUnderstandingError)
+                                and exc.code == "LF_ANALYSIS_SCOPE_UNCONFIRMED"
+                            )
+                            or (
+                                isinstance(exc, ValidationError)
+                                and any(
+                                    "analysis_scope" in issue["loc"]
+                                    for issue in exc.errors(
+                                        include_input=False, include_context=False
+                                    )
+                                )
                             )
                         ):
                             diagnosis["reason_code"] = "LF_ANALYSIS_SCOPE_UNCONFIRMED"
@@ -915,12 +937,13 @@ class LlmSemanticUnderstander:
                             isinstance(exc, MultiGoalUnderstandingError)
                             and exc.code == "SEMANTIC_UNCERTAIN"
                         ):
+                            if not knowledge_context:
+                                raise
                             requirements = SemanticTaskCandidateV1.model_validate_json(
                                 raw
                             ).requirements
                             if (
-                                knowledge_context
-                                and not attempt
+                                can_retry
                                 and len(requirements) == 1
                                 and requirements[0].goal_type == "knowledge.question_answer"
                                 and requirements[0].output_intent in {"answer", "list"}
@@ -953,7 +976,7 @@ class LlmSemanticUnderstander:
                                 if exc.code == "LF_ANSWER_SCOPE_INVALID":
                                     issues[0].update(
                                         loc=["requirements", "analysis_answer"],
-                                        message="该字段仅用于单期单指标汇总。比较或方案建议应省略此字段，保留原目标和全部限制。"
+                                        message="该字段用于单期单指标汇总，单项比较仅在明确不要明细时可指定合计展示。其他情况省略，保留原目标和全部限制。"
                                         "若存在无法表达的额外计算或展示要求，标为未映射。",
                                     )
                                 elif exc.code == "REQUIREMENT_COVERAGE_INCOMPLETE":
@@ -965,7 +988,7 @@ class LlmSemanticUnderstander:
                                 elif exc.code == "AMBIGUOUS_REQUIREMENT_SPANS":
                                     issues[0].update(
                                         loc=["requirements", "span"],
-                                        message="需求片段不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。",
+                                        message="需求片段须按原文顺序且不能重叠；原文每个位置归属一个需求，共享条件使用shared_constraints。",
                                     )
                                 elif exc.code == "NAMED_DOCUMENT_IDENTITY_REQUIRED":
                                     from app.domain.query_routing.intent_taxonomy import (
@@ -999,7 +1022,7 @@ class LlmSemanticUnderstander:
                             + (":" + issue["reason"] if "reason" in issue else "")
                             for issue in issues
                         )
-                        if attempt or after_reply:
+                        if not can_retry:
                             if unavailable is not None:
                                 return unavailable.model_dump_json()
                             if uncertain:
@@ -1012,7 +1035,32 @@ class LlmSemanticUnderstander:
                             + json.dumps(issues, ensure_ascii=False)
                             + "。对照原文与schema重新输出完整候选；不得改变需求或添加权限。"
                         )
-                        if isinstance(exc, MultiGoalUnderstandingError) and exc.code in {
+                        if sales_repair_terms:
+                            prompt += "保持每项销售目标、比较关系、运算、逐月要求、判断符和数值条件，禁止删去条件改为合计。"
+                        if any(issue["type"] == "mixed_source_category" for issue in issues):
+                            # The category validator runs before span coverage. Offer the
+                            # existing partition repair on this same, final attempt.
+                            rejected = check_analysis_json(raw)
+                            goals = tuple(item["goal_type"] for item in rejected["requirements"])
+                            if all(goal is None or goal in semantic_goals for goal in goals):
+                                source_goals = tuple(
+                                    (
+                                        item["goal_type"],
+                                        tuple(item.get("depends_on", ())),
+                                        item.get("source_category"),
+                                    )
+                                    for item in rejected["requirements"]
+                                )
+                                partition_goals = tuple(g for g in goals if g is not None)
+                                hint, cut_ids = _requirement_span_repair_hint(
+                                    query,
+                                    offer_partition=(
+                                        not rejected.get("shared_constraints")
+                                        and len(partition_goals) == len(goals)
+                                    ),
+                                )
+                                prompt += hint
+                        elif isinstance(exc, MultiGoalUnderstandingError) and exc.code in {
                             "REQUIREMENT_COVERAGE_INCOMPLETE",
                             "AMBIGUOUS_REQUIREMENT_SPANS",
                         }:
@@ -1022,6 +1070,12 @@ class LlmSemanticUnderstander:
                                 for item in proposal.requirements
                                 if item.goal_type is not None
                             )
+                            start = min(item.span.start for item in proposal.requirements)
+                            if start and not proposal.shared_constraints:
+                                prompt += (
+                                    f"上次遗漏了[0,{start})。将前导文字归入对应需求，"
+                                    "如含限制，必须同时保留其约束及作用范围。"
+                                )
                             hint, cut_ids = _requirement_span_repair_hint(
                                 query,
                                 offer_partition=(
@@ -1051,7 +1105,7 @@ class LlmSemanticUnderstander:
                                 return unavailable.model_dump_json()
                             raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
                         if (
-                            not attempt
+                            can_retry
                             and knowledge_context
                             and "knowledge.question_answer" in semantic_goals
                             and not candidate.goal_candidates
@@ -1070,15 +1124,10 @@ class LlmSemanticUnderstander:
                                 "仍确实不可用时保留原判定；不要更改任务、执行用户禁止的操作或添加权限。"
                             )
                             continue
-                        if not attempt and order_review is not None:
+                        if can_retry and order_review is not None:
                             order_review.review = self.review_order_scope
-                        if (
-                            not attempt
-                            and not after_reply
-                            and require_scope
-                            and sales_review is not None
-                        ):
-                            sales_review.review = self.review_sales_scope
+                        if require_scope and sales_review is not None:
+                            sales_review.reserve_review(self.review_sales_scope)
                         return candidate.model_dump_json()
             raise AssertionError("bounded semantic repair exhausted")
         evidence = EvidencePack(query=query, items=[])
@@ -1188,7 +1237,9 @@ class LlmSemanticUnderstander:
                 return verdict.intent if not verdict.segments else None
             return verdict
 
-    def review_sales_scope(self, query: str, has_comparison: bool) -> bool:
+    def review_sales_scope(
+        self, query: str, has_comparison: bool, evidence=None, calendar_edit: bool = False
+    ) -> bool:
         from app.domain.observability.sink import observe_stage
         from app.domain.query_routing.semantic_task_context import (
             SalesScopeReviewV1,
@@ -1208,7 +1259,13 @@ class LlmSemanticUnderstander:
             except Exception:
                 diagnosis["reason_code"] = "LF_ANALYSIS_SCOPE_REVIEW_UNAVAILABLE"
                 return False
-            confirmed = verdict.agrees_with(has_comparison=has_comparison)
+            confirmed = verdict.agrees_with(
+                has_comparison=has_comparison, calendar_edit=calendar_edit
+            )
+            if evidence is not None:
+                confirmed = confirmed and evidence.agrees(
+                    verdict.measure, verdict.measure_quote, query
+                )
             diagnosis["reason_code"] = (
                 "LF_ANALYSIS_SCOPE_CONFIRMED" if confirmed else "LF_ANALYSIS_SCOPE_UNCONFIRMED"
             )
@@ -1225,7 +1282,6 @@ class LlmSemanticUnderstander:
     ):
         from app.domain.query_routing.semantic_task_context import (
             PendingReplyDecisionV1,
-            check_analysis_json,
             reply_prompt,
         )
 
@@ -1237,14 +1293,17 @@ class LlmSemanticUnderstander:
             choice_labels or "analysis_clarification" in missing
         )
         if require_scope:
-            check_analysis_json(str(raw))
-        decision = PendingReplyDecisionV1.model_validate_json(str(raw))
-        decision.verified_text(query, expected_ordinal=target_ordinal)
-        if decision.confidence < 0.6 or not decision.permits_reply(require_scope=require_scope):
-            return PendingReplyDecisionV1(
-                schema_version="pending-reply-decision.v1",
-                action="uncertain",
-                target_ordinal=None,
-                confidence=decision.confidence,
+            decision = PendingReplyDecisionV1.from_scoped_reply(
+                str(raw),
+                query=query,
+                basis_only=PendingReplyDecisionV1.basis_only(
+                    goal_types, missing, target_ordinal, choice_labels
+                ),
+                threshold_only=PendingReplyDecisionV1.threshold_only(
+                    goal_types, missing, target_ordinal, choice_labels
+                ),
             )
-        return decision
+        else:
+            decision = PendingReplyDecisionV1.model_validate_json(str(raw))
+        decision.verified_text(query, expected_ordinal=target_ordinal)
+        return decision.checked(require_scope=require_scope)

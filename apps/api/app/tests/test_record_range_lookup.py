@@ -418,7 +418,7 @@ def test_real_model_format_failures_have_payload_free_diagnostics():
         (
             "slot_type",
             "brand_number",
-            "'business_identifier', 'time_scope', 'entity' or 'comparison_basis'",
+            "'business_identifier', 'time_scope', 'entity', 'comparison_basis' or 'metric'",
         ),
         ("desired_output", "list", "'answer', 'analysis' or 'report'"),
         ("desired_output", "table", "'answer', 'analysis' or 'report'"),

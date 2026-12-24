@@ -181,6 +181,7 @@ from app.application.delivery.goal_delivery_projection import (
 from app.domain.agent_run.goal_delivery import GoalDeliveryProjectionV1, GoalDeliveryRequestV3
 from app.application.delivery.goal_composite_delivery_projection import (
     GoalCompositeDeliveryProjectionV2,
+    independent_analytics_with_empty_search,
     project_goal_composite_answer_view,
 )
 from app.application.delivery.goal_composite_delivery_projection import (
@@ -206,7 +207,7 @@ from app.domain.agent_run.analysis import AnalysisBudget
 from app.domain.agent_run.goal_execution_result import GoalExecutionBatchV1
 from app.domain.agent_run.goal_continuation import GoalExecutionBatchV2
 from app.application.execution.multi_goal_execution_context import GoalToolExecutionContext
-from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
+from app.domain.query_routing.continuation_route_plan import COMPOSITE_ROUTE_TYPES
 from app.domain.agent_run.knowledge_supplement import GoalKnowledgeSupplementBatchV1
 from app.domain.evidence.decisions import default_admission_policy
 from app.domain.evidence.ingestion import EvidenceAdmissionGate
@@ -217,6 +218,7 @@ from app.domain.agent_run.models import AgentRunEnvelope, ContextPacket
 from app.domain.agent_run.answer_view_model import AnswerViewModelV1
 from app.domain.agent_run.answer_view_model_v2 import AnswerViewModelV2
 from app.domain.context.decomposer import QuestionDecomposer, looks_multi_question
+from app.domain.context.assistant_introduction import render_assistant_introduction
 from app.domain.context.current_time import render_current_time_reply
 from app.domain.context.agent import ConversationQueryAgent
 from app.domain.context.history_executor import ConversationHistoryExecutor
@@ -767,6 +769,10 @@ async def run_chat_stream(
         if supervisor_plan_consumer is not None:
             if route_planning is None or shared_packet is None:
                 raise ValueError(route_plan_failure_code or "SUPERVISOR_PLAN_UNAVAILABLE")
+            if request.clarification_resume is not None:
+                shared_packet = route_planning.context_after_reply(
+                    shared_packet, request.clarification_resume
+                )
             supervisor_plan_consumer(route_planning, shared_packet)
             return
 
@@ -1077,6 +1083,8 @@ async def run_chat_stream(
                     rejection is not None
                     and getattr(rejection, "safe_message_key", None) == "route.request.unsupported"
                 )
+                from app.domain.query_routing.semantic_task_context import ANALYSIS_STOP_MESSAGES
+                from app.domain.query_routing.lf_metric_intent import mentions_sales_monthly_report
                 from app.application.reporting.report_request_resolver import (
                     AD_HOC_REPORT_VERSION_UNSUPPORTED,
                 )
@@ -1084,7 +1092,14 @@ async def run_chat_stream(
                 report_support_message = {
                     AD_HOC_REPORT_VERSION_UNSUPPORTED: "当前会话尚不支持将指定的历史分析重新生成为报表，本次未生成文件或重新查询数据。请在原分析中核对可用的报表操作。",
                     "REPORT_FAMILY_NOT_SUPPORTED": "当前请求的报表类别尚未支持或未启用，本次未生成文件。请核对当前已开放的标准报表范围。",
-                    "REPORT_FOCUS_BINDING_REQUIRED": "当前标准报告提供整个授权范围的汇总。要核算你指定的范围及其贡献，还缺少同一期间、同一指标口径的分项数据。本次未生成报表。",
+                    "REPORT_FOCUS_BINDING_REQUIRED": (
+                        "当前标准报告按固定指标汇总整个授权范围，本次未生成报表。"
+                        "销售月报包含销售订单数、销售额和实际应付金额。"
+                        "请确认是否需要完整的标准报告。若只想查看其中几项，请写明已结束的年月、"
+                        "指标名称，并注明在聊天中列出。"
+                        if mentions_sales_monthly_report(request.message)
+                        else "当前标准报告按固定指标汇总整个授权范围，无法按你指定的范围生成。本次未生成报表。如只需要某项指标，请单独说明指标和期间。"
+                    ),
                     "REPORT_INVESTIGATION_REQUIRED": "当前标准报告可以呈现指标变化。要判断原因，还需要确认比较期间，并用相关明细核对变化集中在哪里。现有汇总数据不足以解释原因。",
                     "REPORT_GRANULARITY_NOT_SUPPORTED": "当前报表配置不支持所要求的统计周期，本次未生成文件。请核对该报表已开放的周期。",
                 }.get(getattr(rejection, "rejection_code", None))
@@ -1121,9 +1136,15 @@ async def run_chat_stream(
                     if capability_unavailable
                     else report_support_message
                     if report_support_message is not None
+                    else ANALYSIS_STOP_MESSAGES[rejection.rejection_code]
+                    if rejection and rejection.rejection_code in ANALYSIS_STOP_MESSAGES
                     else {
                         "LF_ANALYTICS_SCOPE_UNSUPPORTED": "无法按这组条件统计，本次未查询数据。请核对统计范围。",
-                        "LF_ANALYTICS_METRIC_NOT_APPROVED": "无法确认统计口径，本次未查询数据。请指定一个可用指标。",
+                        "LF_ANALYTICS_METRIC_NOT_APPROVED": (
+                            "当前汇总查询不支持你要求的统计口径。"
+                            "本次未查询数据，也未改用其他指标。"
+                            "可联系管理员核对该指标是否有可用的查询规则。"
+                        ),
                     }.get(rejection.rejection_code, "当前请求未通过路由校验，请调整问题后重试。")
                     if request_unsupported
                     else "当前授权范围无法完成该请求。"
@@ -1586,7 +1607,11 @@ async def _emit_multi_goal_projection_events(
         result.capability_id for result in outcome.batch.results if result.status != "blocked"
     }
     ran_business = bool(
-        executed & (PROTECTED_DETAIL_RULES | {"business_lookup", "business_order_range_lookup"})
+        executed
+        & (
+            PROTECTED_DETAIL_RULES
+            | {"business_lookup", "business_order_range_lookup", "descriptive_analytics"}
+        )
     )
     ran_documents = bool(
         executed
@@ -1821,10 +1846,23 @@ async def _stream_multi_goal_handoff(
 
                 product_dependency_evidence = None
 
+                def has_business_result(*, include_analytics=True):
+                    return any(
+                        result.status in {"ok", "empty"}
+                        and (
+                            result.capability_id
+                            in {"business_lookup", "business_order_range_lookup"}
+                            and goal_database_query_access_factory is not None
+                            or result.capability_id in PROTECTED_DETAIL_RULES
+                            and lf_detail_execution is not None
+                            or include_analytics
+                            and result.capability_id == "descriptive_analytics"
+                        )
+                        for result in outcome.batch.results
+                    )
+
                 def finish_business_delivery():
                     nonlocal stage
-                    if goal_database_query_access_factory is None and lf_detail_execution is None:
-                        raise ValueError("GOAL_BUSINESS_EVIDENCE_SOURCE_UNAVAILABLE")
                     stage = "delivery"
                     return _project_business_handoff(
                         handoff,
@@ -1846,22 +1884,7 @@ async def _stream_multi_goal_handoff(
                         )
                         else None
                     )
-                    business = (
-                        finish_business_delivery()
-                        if any(
-                            (
-                                result.capability_id
-                                in {"business_lookup", "business_order_range_lookup"}
-                                and goal_database_query_access_factory is not None
-                                or result.capability_id == "descriptive_analytics"
-                                or result.capability_id in PROTECTED_DETAIL_RULES
-                                and lf_detail_execution is not None
-                            )
-                            and result.status in {"ok", "empty"}
-                            for result in outcome.batch.results
-                        )
-                        else None
-                    )
+                    business = finish_business_delivery() if has_business_result() else None
                     composite_type = (
                         GoalCompositeDeliveryProjectionV2
                         if type(knowledge_request) is GoalDeliveryRequestV3
@@ -2075,19 +2098,14 @@ async def _stream_multi_goal_handoff(
                             for entry in status.entries
                         ):
                             stage, reason = "execution", execution_reason_codes[0]
-                        if outcome.admission_context is None and any(
-                            result.status in {"ok", "empty"}
-                            and (
-                                result.capability_id == "knowledge_catalog"
-                                and goal_document_catalog_enabled
-                                or result.capability_id
-                                in {"business_lookup", "business_order_range_lookup"}
-                                and goal_database_query_access_factory is not None
-                                or result.capability_id == "descriptive_analytics"
-                                or result.capability_id in PROTECTED_DETAIL_RULES
-                                and lf_detail_execution is not None
+                        if outcome.admission_context is None and (
+                            has_business_result()
+                            or goal_document_catalog_enabled
+                            and any(
+                                result.status in {"ok", "empty"}
+                                and result.capability_id == "knowledge_catalog"
+                                for result in outcome.batch.results
                             )
-                            for result in outcome.batch.results
                         ):
                             async with aclosing(
                                 _primary_progress_events(
@@ -2424,26 +2442,8 @@ async def _stream_multi_goal_handoff(
                                 governance=governance,
                                 scopes=outcome.knowledge_scopes,
                             )
-                            business_result_available = any(
-                                result.status in {"ok", "empty"}
-                                and (
-                                    (
-                                        result.capability_id
-                                        in {
-                                            "business_lookup",
-                                            "business_order_range_lookup",
-                                        }
-                                        and goal_database_query_access_factory is not None
-                                    )
-                                    or (
-                                        result.capability_id in PROTECTED_DETAIL_RULES
-                                        and lf_detail_execution is not None
-                                    )
-                                )
-                                for result in outcome.batch.results
-                            )
                             business_failure_partial = (
-                                business_result_available
+                                has_business_result(include_analytics=False)
                                 and any(
                                     goal.goal_type
                                     in {
@@ -2459,7 +2459,21 @@ async def _stream_multi_goal_handoff(
                                     for entry in status.entries
                                 )
                             )
-                            if business_failure_partial:
+                            # Only actual empty searches, never rejected documents,
+                            # can accompany independently verified analytics.
+                            empty_search_partial = (
+                                not admission.decisions
+                                and independent_analytics_with_empty_search(handoff.route, status)
+                                and all(
+                                    (result.capability_id, result.status)
+                                    in {
+                                        ("knowledge_search", "empty"),
+                                        ("descriptive_analytics", "ok"),
+                                    }
+                                    for result in batch.results
+                                )
+                            )
+                            if business_failure_partial or empty_search_partial:
                                 projection = compose_delivery(status)
                                 if projection.outcome in {"ready", "partial"}:
                                     return projection, "GOAL_DELIVERY_READY", ""
@@ -2480,7 +2494,7 @@ async def _stream_multi_goal_handoff(
                                 == {"failed", "covered_not_ready"}
                             )
                             partial_v3 = (
-                                type(handoff.route) in {RoutePlanV3, RoutePlanV4, RoutePlanV5}
+                                type(handoff.route) in COMPOSITE_ROUTE_TYPES
                                 and any(
                                     item.outcome == "covered_not_ready" for item in status.entries
                                 )
@@ -4697,23 +4711,32 @@ async def _stream_standard_chat_pipeline(
             )
             query_log.observe(event)
             yield event
-            clock_started, clock_started_at = _start_span()
-            current_time_reply = _current_time_direct_reply(
+            reply_started, reply_started_at = _start_span()
+            fixed_reply = _current_time_direct_reply(
                 query=request.message,
                 query_envelope=query_envelope,
             )
-            if current_time_reply is not None:
+            reply_reason = "DETERMINISTIC_CLOCK_REPLY"
+            if (
+                fixed_reply is None
+                and direct_answer_no_tools
+                and not request.attachment_refs
+                and request.clarification_resume is None
+            ):
+                fixed_reply = render_assistant_introduction(request.message)
+                reply_reason = "ASSISTANT_INTRODUCTION"
+            if fixed_reply is not None:
                 from app.domain.observability.sink import record_operation_stage
                 from app.domain.observability.operation_result_projection import stage_result
 
                 record_operation_stage(
                     stage_result("analysis", "ready", authority="legacy").model_copy(
-                        update={"reason_codes": ("DETERMINISTIC_CLOCK_REPLY",)}
+                        update={"reason_codes": (reply_reason,)}
                     ),
-                    started_at=datetime.fromisoformat(clock_started_at),
-                    duration_ms=max(0, int((time.monotonic() - clock_started) * 1000)),
+                    started_at=datetime.fromisoformat(reply_started_at),
+                    duration_ms=max(0, int((time.monotonic() - reply_started) * 1000)),
                 )
-                event = AnswerDeltaEvent(content=current_time_reply)
+                event = AnswerDeltaEvent(content=fixed_reply)
                 query_log.observe(event)
                 yield event
             else:

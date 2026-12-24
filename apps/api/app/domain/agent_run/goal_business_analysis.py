@@ -1,6 +1,7 @@
 """Exact scalar Analysis over policy-protected per-order Evidence."""
 
-from decimal import Decimal, ROUND_HALF_EVEN, localcontext
+from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN, localcontext
+import operator
 from app.domain.agent_run.claims_v3 import _complete_month_periods, _period_sum_unit
 from app.domain.query_routing.analysis_binding import (
     ANALYSIS_GOALS,
@@ -9,6 +10,7 @@ from app.domain.query_routing.analysis_binding import (
     SALES_AMOUNT,
     REVIEW_MONTHS,
 )
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.analytics.time_model import recent_complete_months
 from app.domain.observability.sink import observe_result
 from app.domain.observability.operation_result_projection import goal_entry_analysis
@@ -123,9 +125,13 @@ class VerifiedMonthlyAnswerV1(ContractModel):
     missing: tuple[str, ...] = ()
     mean: str | None = None
     satisfied: bool | None = None
+    monthly_satisfied: tuple[bool, ...] | None = Field(default=None, exclude_if=lambda v: v is None)
+    threshold_shortfall: str | None = Field(default=None, exclude_if=lambda v: v is None)
 
 
-def _monthly_answer(request, period, metric_id, query, payload, *, threshold_reply_ref=None):
+def _monthly_answer(
+    request, period, metric_id, query, payload, *, threshold_reply_ref=None, include_shortfall=True
+):
     if not isinstance(payload, AggregateMetricsPayload) or not payload.metrics:
         raise ValueError("LF_ANSWER_EVIDENCE_MISSING")
     total, *rows = payload.metrics
@@ -160,24 +166,47 @@ def _monthly_answer(request, period, metric_id, query, payload, *, threshold_rep
     with localcontext() as arithmetic:
         arithmetic.prec = 50
         arithmetic.rounding = ROUND_HALF_EVEN
-        amount = sum(Decimal(str(row.value)) for row in rows)
+        values = tuple(Decimal(str(row.value)) for row in rows)
+        amount = sum(values)
         if total.value is None or not amount.is_finite() or amount != Decimal(str(total.value)):
             raise ValueError("LF_ANSWER_TOTAL_MISMATCH")
         if request.operation == "monthly_mean":
             result["mean"] = format(amount / len(expected), ".2f")
-        elif request.operation == "threshold":
+        if request.threshold is not None or request.needs_threshold:
             limit = request.limit(query, metric_id, reply_ref=threshold_reply_ref)
-            result["satisfied"] = {
-                "ge": amount >= limit,
-                "gt": amount > limit,
-                "le": amount <= limit,
-                "lt": amount < limit,
+            compare = {
+                "ge": operator.ge,
+                "gt": operator.gt,
+                "le": operator.le,
+                "lt": operator.lt,
             }[request.operator]
+            if request.per_month_threshold:
+                result["monthly_satisfied"] = tuple(compare(value, limit) for value in values)
+            else:
+                # Compare the numerator before division or display rounding.
+                divisor = len(values) if request.operation == "monthly_mean" else 1
+                result["satisfied"] = compare(amount, limit * divisor)
+                if (
+                    include_shortfall
+                    and request.operation == "threshold"
+                    and request.operator == "ge"
+                    and not result["satisfied"]
+                    and metric_id in SALES_METRICS
+                    and (
+                        total.unit != "count"
+                        or limit == limit.to_integral_value()
+                        and amount == amount.to_integral_value()
+                    )
+                ):
+                    result["threshold_shortfall"] = format((limit - amount).normalize(), "f")
     return VerifiedMonthlyAnswerV1(**result)
 
 
 class GoalBusinessAnalysisEntryV1(ContractModel):
     monthly_answer: VerifiedMonthlyAnswerV1 | None = Field(
+        default=None, exclude_if=lambda v: v is None
+    )
+    comparison_display: AnalysisAnswerV1 | None = Field(
         default=None, exclude_if=lambda v: v is None
     )
     review_period: AnalysisPeriodV1 | None = Field(default=None, exclude_if=lambda v: v is None)
@@ -203,6 +232,24 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
         return data
 
     @property
+    def comparison_incomplete(self) -> bool:
+        """Only an explicit missing operand marks a comparison incomplete."""
+        if not isinstance(self.payload, AggregateMetricsPayload) or not self.payload.metrics:
+            return False
+        total = self.payload.metrics[0]
+        return total.previous_missing_reason is not None or (
+            total.previous_value is not None and total.missing_reason is not None
+        )
+
+    @property
+    def comparison_change(self) -> tuple[str, Decimal] | None:
+        """Derive the direction only from the checked primary-minus-baseline delta."""
+        if not self.comparison_display or self.comparison_incomplete:
+            return None
+        delta = Decimal(str(self.payload.metrics[0].delta))
+        return ("增加" if delta > 0 else "减少" if delta < 0 else "持平", delta.copy_abs())
+
+    @property
     def has_known_gaps(self) -> bool:
         """Available records do not imply complete requested fields or rows."""
         missing = bool(
@@ -210,6 +257,7 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
         )
         return (
             missing
+            or self.comparison_incomplete
             or bool(self.monthly_answer and self.monthly_answer.missing)
             or (
                 bool(
@@ -220,6 +268,37 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
             )
         )
 
+    def _check_comparison_display(self):
+        if (
+            self.monthly_answer
+            or self.review_period
+            or "RESULT_TRUNCATED" in self.limitation_codes
+            or not self.comparison_display.is_comparison_display(self.standalone_query)
+            or not isinstance(self.payload, AggregateMetricsPayload)
+            or not self.payload.metrics
+        ):
+            raise ValueError("LF_ANSWER_MISMATCH")
+        total = self.payload.metrics[0]
+        if total.metric_id not in SALES_METRICS or not _period_sum_unit(
+            total.metric_id, total.unit
+        ):
+            raise ValueError("LF_ANSWER_METRIC_MISMATCH")
+        if self.comparison_incomplete:
+            if total.delta is not None or total.delta_pct is not None:
+                raise ValueError("LF_ANSWER_COMPARISON_MISMATCH")
+            return
+        try:
+            with localcontext() as arithmetic:
+                arithmetic.prec = 50
+                current, previous, delta = (
+                    Decimal(str(value))
+                    for value in (total.value, total.previous_value, total.delta)
+                )
+                if not delta.is_finite() or current - previous != delta:
+                    raise ValueError("LF_ANSWER_COMPARISON_MISMATCH")
+        except InvalidOperation as exc:
+            raise ValueError("LF_ANSWER_COMPARISON_MISMATCH") from exc
+
     @model_validator(mode="after")
     def _closed(self):
         if isinstance(self.payload, AggregateMetricsPayload):
@@ -228,6 +307,8 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
         else:
             count = len(self.payload.records) if self.payload is not None else 0
             expected_trend = analyze_product_trend(self.payload)
+        if self.comparison_display:
+            self._check_comparison_display()
         answer = self.monthly_answer
         if answer and (
             self.review_period
@@ -240,6 +321,8 @@ class GoalBusinessAnalysisEntryV1(ContractModel):
                 self.standalone_query,
                 self.payload,
                 threshold_reply_ref=answer.threshold_reply_ref,
+                # Replaying a sealed legacy result must not change its claims or hash.
+                include_shortfall=answer.threshold_shortfall is not None,
             )
         ):
             raise ValueError("LF_ANSWER_MISMATCH")
@@ -395,6 +478,11 @@ def analyze_goal_business(
                 citations=entry.citations,
                 limitation_codes=entry.limitation_codes,
                 review_period=review,
+                comparison_display=(
+                    goal.analysis_answer
+                    if binding and binding.comparison_period and entry.outcome == "ready"
+                    else None
+                ),
                 monthly_answer=(
                     _monthly_answer(
                         goal.analysis_answer,
@@ -404,7 +492,10 @@ def analyze_goal_business(
                         entry.payload,
                         threshold_reply_ref=goal.threshold_reply_ref,
                     )
-                    if goal.analysis_answer and binding and entry.outcome == "ready"
+                    if goal.analysis_answer
+                    and binding
+                    and not binding.comparison_period
+                    and entry.outcome == "ready"
                     else None
                 ),
                 trend_insights=(

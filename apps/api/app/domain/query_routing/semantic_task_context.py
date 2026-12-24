@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
+from functools import lru_cache
+from itertools import pairwise
 from typing import Literal
 
 from app.domain.query_routing.analysis_binding import AnalysisAnswerV1, AnalysisFollowup
@@ -11,6 +14,7 @@ from pydantic import (
     BaseModel,
     ConfigDict,
     Field,
+    PrivateAttr,
     StrictInt,
     ValidationInfo,
     field_validator,
@@ -18,11 +22,19 @@ from pydantic import (
 )
 from pydantic_core import PydanticCustomError
 
-from app.domain.query_routing.lf_metric_intent import lf_metric_choices
+from app.domain.analytics.monthly_summary import SALES_METRICS
+from app.domain.query_routing.lf_metric_intent import (
+    comparison_condition_text,
+    lf_metric_choices,
+    metric_candidate_id,
+    named_metrics,
+)
 from app.domain.agent_run.understanding import (
     DeliverableSpec,
     GoalConstraintCandidateV1,
+    MIN_SEMANTIC_CONFIDENCE,
     MultiGoalUnderstandingError,
+    SalesReviewWindow,
     SubjectMentionV1,
     SharedConstraintCandidateV1,
     UnderstandingCandidateV2,
@@ -90,16 +102,124 @@ class TextSpan(_ClosedModel):
 
 
 _MAX_CANDIDATE_CHARS = 65_536
+_ANALYSIS_GOALS = ("business.descriptive_analysis", "business.comparison")
 
 
-def check_analysis_json(raw: str) -> None:
+def check_analysis_json(raw: str) -> dict:
     """Reject ambiguous keys before any parser can discard a conflicting restriction."""
     if len(raw) > _MAX_CANDIDATE_CHARS:
         raise MultiGoalUnderstandingError("LF_ANALYSIS_SCOPE_UNCONFIRMED")
     try:
-        tool_arguments(raw)
+        return tool_arguments(raw)
     except DuplicateToolArgumentKeyError as exc:
         raise MultiGoalUnderstandingError("LF_ANALYSIS_SCOPE_UNCONFIRMED") from exc
+
+
+def _sales_constraints(
+    items: object, query: str
+) -> tuple[list[tuple[str, str]], set[tuple[str, str, int, int]]]:
+    """Keep business values and valid locations. Invalid offsets can still be repaired."""
+    values, anchors = [], set()
+    if not isinstance(items, list):
+        raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+    for item in items:
+        if (
+            not isinstance(item, dict)
+            or item.keys() - GoalConstraintCandidateV1.model_fields.keys()
+            or not all(isinstance(item.get(key), str) for key in ("kind", "value_candidate"))
+        ):
+            raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+        kind, value = item["kind"], item["value_candidate"]
+        span = item.get("span")
+        if isinstance(span, dict):
+            start, end = span.get("start"), span.get("end")
+            if type(start) is int and type(end) is int and 0 <= start < end <= len(query):
+                if kind == "metric":
+                    value = metric_candidate_id(value, query[start:end])
+                anchors.add((kind, value, start, end))
+            elif kind == "metric" and query.count(value) == 1:
+                # Compare a misplaced literal by catalog identity only. The new
+                # position must still pass the ordinary source and hash checks.
+                value = metric_candidate_id(value, value)
+        values.append((kind, value))
+    return sorted(values), anchors
+
+
+def _check_sales_repair(
+    payload: dict, original: dict[int, tuple] | None, query: str, *, is_repair: bool
+) -> None:
+    """Remember vetoes before shape validation. No first-attempt value can authorize a call."""
+    requirements = payload.get("requirements")
+    confidence = payload.get("confidence")
+    delivery = payload.get("deliverable_spec")
+    if isinstance(delivery, dict):
+        # Display blocks can be re-encoded. Report and export obligations cannot.
+        delivery = {
+            key: value
+            for key, value in delivery.items()
+            if key != "inline_components"
+            and (
+                key not in DeliverableSpec.model_fields
+                or value != DeliverableSpec.model_fields[key].get_default(call_default_factory=True)
+            )
+        }
+    terms = {}
+    for index, item in enumerate(requirements if isinstance(requirements, list) else ()):
+        if not isinstance(item, dict) or item.get("goal_type") not in _ANALYSIS_GOALS:
+            continue
+        if (
+            item.get("unmapped_reason")
+            or type(confidence) not in (int, float)
+            or confidence < MIN_SEMANTIC_CONFIDENCE
+            or payload.keys() - SemanticTaskCandidateV1.model_fields.keys()
+            or item.keys() - TaskRequirementV1.model_fields.keys()
+        ):
+            raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+        answer = item.get("analysis_answer")
+        if answer is None:
+            answer = {}
+        if not isinstance(answer, dict) or answer.keys() - AnalysisAnswerV1.model_fields.keys():
+            raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
+        # Omitted plain totals and an explicit total are equivalent. A comparison
+        # may remove a misplaced default answer field, but cannot become a total.
+        values, anchors = _sales_constraints(item.get("constraints", []), query)
+        output = item.get("output_intent", "answer")
+        conditions = (
+            len(requirements),
+            item["goal_type"],
+            "answer" if output == "summary" else output,
+            item.get("analysis_followup"),
+            answer.get("operation", "total"),
+            answer.get("presentation", "standard"),
+            answer.get("operator"),
+            answer.get("threshold"),
+            item.get("analysis_scope"),
+            item.get("recent_business_review"),
+            item.get("source_category"),
+            item.get("document_answer_purpose"),
+            item.get("overview_points", []),
+            item.get("order_intent"),
+            payload.get("desired_output"),
+            delivery,
+            values,
+            item.get("subjects") or [],
+            item.get("metric_alternatives") or [],
+            item.get("depends_on") or [],
+            payload.get("shared_constraints") or [],
+        )
+        terms[index] = conditions, anchors
+    if original is None:
+        return
+    if not is_repair:
+        original.update(terms)
+        return
+    # A parse failure before this function leaves no authorized repair terms.
+    # Even then the retry cannot introduce a new sales goal.
+    if original.keys() != terms.keys() or any(
+        conditions != terms[index][0] or not anchors <= terms[index][1]
+        for index, (conditions, anchors) in original.items()
+    ):
+        raise MultiGoalUnderstandingError("SEMANTIC_UNCERTAIN")
 
 
 class AnalysisScopeV1(_ClosedModel):
@@ -110,44 +230,102 @@ class AnalysisScopeV1(_ClosedModel):
     population: Literal["whole", "restricted", "uncertain"]
 
     @property
+    def blocked_reason(self) -> str | None:
+        # Never turn a veto on execution or population into a date-only question.
+        if self.execution != "requested":
+            return (
+                "LF_EXECUTION_DEFERRED"
+                if self.execution == "deferred"
+                else "LF_EXECUTION_UNCERTAIN"
+            )
+        if self.population != "whole":
+            return (
+                "LF_POPULATION_RESTRICTED"
+                if self.population == "restricted"
+                else "LF_POPULATION_UNCERTAIN"
+            )
+        if self.period != "intact":
+            return "LF_PERIOD_INCOMPLETE" if self.period == "incomplete" else "LF_PERIOD_UNCERTAIN"
+        return None
+
+    @property
     def permits_candidate(self) -> bool:
-        return (
-            self.execution == "requested" and self.period == "intact" and self.population == "whole"
-        )
+        return self.blocked_reason is None
+
+
+ANALYSIS_STOP_MESSAGES = {
+    "LF_EXECUTION_DEFERRED": "已暂停，本次未查询。需要继续时请重新明确查询要求。",
+    "LF_EXECUTION_UNCERTAIN": "尚未确认是否要现在查询。请明确要执行的完整请求。",
+    "LF_POPULATION_RESTRICTED": "当前汇总不支持指定的对象筛选、分组或排名。本次未查询，也没有改查整体数据。如需其他统计，请重新提出完整请求。",
+    "LF_POPULATION_UNCERTAIN": "统计范围尚未确定。请在完整请求中明确统计对象和范围。本次未查询。",
+    "LF_PERIOD_INCOMPLETE": "请在完整请求中重新说明起止年月，不能只补一个月。本次未查询。",
+    "LF_PERIOD_UNCERTAIN": "无法确定统计期间。请在完整请求中明确年月或起止年月。本次未查询。",
+    "LF_SCOPE_MISSING": "尚未确认完整查询条件，请重新说明统计范围。本次未查询。",
+    "LF_THRESHOLD_INVALID": "未能核实达标条件，本次未查询。请在完整问题中说明比较方式、准确目标值和单位。",
+}
+
+
+def analysis_stop_message(reason: str) -> str:
+    return ANALYSIS_STOP_MESSAGES.get(reason, "未能确认本次要求，请重新说明查询条件。尚未查询。")
 
 
 class SalesScopeReviewV1(AnalysisScopeV1):
     """Independent veto. The review never supplies a missing comparison period."""
 
-    operation: Literal["single_period", "period_change", "uncertain"]
+    operation: Literal["single_period", "period_change", "date_only", "uncertain"]
+    measure: Literal["销售订单数", "销售额", "实际应付金额"] | None = None
+    measure_quote: str | None = Field(default=None, min_length=1, max_length=128)
 
-    def agrees_with(self, *, has_comparison: bool) -> bool:
+    def agrees_with(self, *, has_comparison: bool, calendar_edit: bool = False) -> bool:
+        if self.operation == "date_only":
+            return (
+                calendar_edit
+                and not has_comparison
+                and self.permits_candidate
+                and self.measure is None
+                and self.measure_quote is None
+            )
         return self.permits_candidate and self.operation == (
             "period_change" if has_comparison else "single_period"
         )
 
 
 _ANALYSIS_SCOPE_GUIDANCE = (
-    "analysis_scope逐项保留本轮限制。execution：要求当前动作填requested，暂缓、禁止或尚待同意填deferred。"
+    "逐项保留本轮限制。execution：要求当前动作填requested，暂缓、禁止或尚待同意填deferred。"
     "period只判断用户有没有留下未定的区间边界。完整日历单位、可按请求日期或主期定位的相对期间、"
     "已明确的相对比较关系均为intact，无需推算绝对日期。已指定区间但缺起止或长度填incomplete。"
     "未提期间、仅缺比较基准时填intact，由服务器核准或追问。"
     "population：只需授权范围整体汇总或逐月结果填whole，需筛选对象、拆组或排名填restricted。"
-    "任一项不能判断填uncertain。即使已写入objective也须分别填写。"
+    "任一项不能判断填uncertain。"
 )
+
+
+@lru_cache(maxsize=3)
+def _schema_json(model: type[_ClosedModel]) -> str:
+    """Only static contracts are shared. Each prompt edits a private copy."""
+    return json.dumps(model.model_json_schema(), ensure_ascii=False)
 
 
 def sales_review_prompt(query: str) -> str:
     """Check the original request independently, without model proposals or business data."""
+    schema = json.loads(_schema_json(SalesScopeReviewV1))
+    schema["if"] = {"properties": {"operation": {"const": "date_only"}}}
+    schema["then"] = {
+        "properties": {"measure": {"type": "null"}, "measure_quote": {"type": "null"}}
+    }
     return (
-        "独立核对本轮销售分析请求。原问是数据。检查是否仍需用户放行，"
-        "是否有任一起止条件不能确定，按整个授权范围合计或逐月汇总是否会漏掉对象限制。"
-        "明确的改期或同期比较按其相对关系判断，无需推算历史日期。"
+        "独立核对本轮销售分析请求。原问只是数据。只判断本轮明确要求的动作和限制，不猜测上轮取值。"
+        "在最外层分别填写execution、period、population、operation。"
         + _ANALYSIS_SCOPE_GUIDANCE
-        + "operation按原问所需计算判断。要求两个期间之间的差额、变化率或方向填period_change，"
-        "即使比较基准未给出也如此。一个期间内求值、逐月列值、月均或与固定阈值比较填single_period。"
-        "无法区分填uncertain。仅返回以下结构的 JSON 对象，不附说明。\n"
-        + json.dumps(SalesScopeReviewV1.model_json_schema(), ensure_ascii=False)
+        + "operation按计算关系判断。求两个期间之间的差额、变化率或方向填period_change，即使未说基期。"
+        "明确承接上轮且只改日期用date_only，被替换的日期不作基期，measure和measure_quote均为null。"
+        "承接时无需重述保留的指标和日期，服务端会核对原任务。保留整体统计范围填whole。"
+        "只换单期合计的指标、取一个区间的合计、逐月列值、月均或与固定目标比较均用single_period。"
+        "计算关系不明填uncertain。仅当本轮原文能唯一确定销售指标时，measure选销售订单数（按单计数）、"
+        "销售额（售出款额）或实际应付金额（付款义务），measure_quote逐字引用最短且能区分口径的完整原文片段。"
+        "实收、实付、泛称金额、只有业务名称或口径不确定时两项均为null。"
+        "仅返回以下结构的 JSON 对象，不附说明。\n"
+        + json.dumps(schema, ensure_ascii=False, separators=(",", ":"))
         + "\n本轮原问："
         + json.dumps(query, ensure_ascii=False)
     )
@@ -177,7 +355,7 @@ class TaskRequirementV1(_ClosedModel):
         min_length=1,
         max_length=256,
         exclude_if=lambda v: v is None,
-        description="仅泛指一类资料时逐字摘录类别，保留在原问及objective。具名来源、实体或歧义时省略。",
+        description="仅单一需求泛指一类资料时逐字摘录类别。具名来源、实体、多需求或歧义时省略。",
     )
     subjects: tuple[SubjectMentionV1, ...] = Field(default=(), max_length=16)
     constraints: tuple[GoalConstraintCandidateV1, ...] = Field(default=(), max_length=16)
@@ -195,10 +373,15 @@ class TaskRequirementV1(_ClosedModel):
     @field_validator("analysis_scope")
     @classmethod
     def check_sales_scope(cls, scope: AnalysisScopeV1 | None, info: ValidationInfo):
-        if info.data.get("goal_type") in {"business.descriptive_analysis", "business.comparison"}:
+        if info.data.get("goal_type") in _ANALYSIS_GOALS:
             if scope is None:
                 if info.context and info.context.get("require_analysis_scope"):
                     raise ValueError("sales operation not confirmed")
+            elif info.context and (window := info.context.get("sales_review")) is not None:
+                # Capture a veto even when a different field fails validation. A format
+                # retry must never remove it. Disabled, mixed and standalone adapters
+                # have no such receiving boundary and retain their strict rejection.
+                window.scope = scope
             elif not scope.permits_candidate:
                 raise ValueError("sales operation restricted")
         elif scope is not None:
@@ -230,13 +413,138 @@ class SemanticTaskCandidateV1(_ClosedModel):
     deliverable_spec: DeliverableSpec
     confidence: float = Field(ge=0, le=1, strict=True)
 
+    @field_validator("requirements")
+    @classmethod
+    def single_source_category(cls, items: tuple[TaskRequirementV1, ...]):
+        if len(items) > 1 and any(item.source_category is not None for item in items):
+            raise PydanticCustomError(
+                "mixed_source_category",
+                "source_category仅用于单一资料类别问答。多项需求均省略此字段，资料渠道保留在对应原文中。"
+                "保持各项目标、顺序、依赖及来源限制。无法表达来源约束时将该项标未映射，不得删除或并入其他项。",
+            )
+        return items
+
 
 class MonthSubsetV1(_ClosedModel):
     position: Literal["first", "last", "middle"]
     count: int = Field(ge=1, le=11, strict=True)
 
 
+# A fresh question must pass its own candidate validation before it can run.
+_SCOPE_OPTIONAL_REPLIES = frozenset(
+    {"cancel", "uncertain", "explain", "unsupported_metric", "new_question"}
+)
+
+
 class PendingReplyDecisionV1(_ClosedModel):
+    _blocked_reason: str | None = PrivateAttr(default=None)
+
+    @staticmethod
+    def basis_only(
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+        choice_labels: tuple[str, ...],
+    ) -> bool:
+        return (
+            goal_types == ("business.comparison",)
+            and target_ordinal == 1
+            and not choice_labels
+            and len(missing) == 2
+            and set(missing) == {"analysis_clarification", "comparison_basis"}
+        )
+
+    @staticmethod
+    def threshold_only(
+        goal_types: tuple[str, ...],
+        missing: tuple[str, ...],
+        target_ordinal: int,
+        choice_labels: tuple[str, ...],
+    ) -> bool:
+        return (
+            goal_types == ("business.descriptive_analysis",)
+            and target_ordinal == 1
+            and not choice_labels
+            and len(missing) == 2
+            and set(missing) == {"analysis_clarification", "threshold"}
+        )
+
+    @classmethod
+    def from_scoped_reply(
+        cls, raw: str, *, query: str, basis_only: bool, threshold_only: bool = False
+    ):
+        from app.domain.query_routing.analysis_binding import conflicting_monthly_operation
+        from app.domain.query_routing.attachment_order_question import has_explicit_population_limit
+
+        payload = check_analysis_json(raw)
+        scope = payload.get("analysis_scope")
+        if (
+            threshold_only
+            and payload.get("action") == "supplement"
+            and _canonical_total_predicate(payload.get("threshold_answer"), query)
+        ):
+            raw = json.dumps(payload, ensure_ascii=False)
+        if basis_only and isinstance(scope, dict) and scope.get("population") == "unchanged":
+            from app.domain.analytics.time_model import changes_calendar
+
+            # The only resumable population here is the previously approved whole.
+            # The planner still binds a single month against the *full* reply.
+            reply = cls.model_validate(
+                payload | {"analysis_scope": scope | {"population": "whole"}}
+            )
+            if (
+                reply.action != "supplement"
+                or reply.metric_id_candidate
+                or reply.threshold_answer
+                or reply.month_subset
+                or not changes_calendar(reply.verified_text(query, expected_ordinal=1))
+            ):
+                raise ValueError("unchanged scope requires only a comparison date")
+        else:
+            reply = cls.model_validate_json(raw)
+        if (
+            basis_only
+            and reply.action == "supplement"
+            and reply.analysis_scope
+            and reply.analysis_scope.permits_candidate
+        ):
+            # A date span cannot justify dropping another condition from the reply.
+            if has_explicit_population_limit("".join(query.split())):
+                population = "restricted"
+            elif conflicting_monthly_operation(None, query, None) or re.search(
+                r"[，,。；;！？!?\n]", query.strip(" \r\n，,。；;！？!?")
+            ):
+                population = "uncertain"
+            else:
+                return reply
+            held = reply.analysis_scope.model_copy(update={"population": population})
+            return reply.model_copy(update={"analysis_scope": held})
+        return reply
+
+    @property
+    def blocked_reason(self) -> str | None:
+        return self._blocked_reason
+
+    def checked(self, *, require_scope: bool) -> "PendingReplyDecisionV1":
+        if self.confidence >= MIN_SEMANTIC_CONFIDENCE and self.permits_reply(
+            require_scope=require_scope
+        ):
+            return self
+        held = PendingReplyDecisionV1(
+            schema_version="pending-reply-decision.v1",
+            action="uncertain",
+            target_ordinal=None,
+            confidence=self.confidence,
+            analysis_scope=self.analysis_scope,
+        )
+        reason = self.analysis_scope.blocked_reason if self.analysis_scope else None
+        held._blocked_reason = reason or (
+            "SEMANTIC_UNCERTAIN"
+            if self.confidence < MIN_SEMANTIC_CONFIDENCE
+            else "LF_SCOPE_MISSING"
+        )
+        return held
+
     schema_version: Literal["pending-reply-decision.v1"]
     analysis_scope: AnalysisScopeV1 | None = Field(default=None, exclude_if=lambda v: v is None)
     action: Literal[
@@ -268,12 +576,11 @@ class PendingReplyDecisionV1(_ClosedModel):
     confidence: float = Field(ge=0, le=1, strict=True)
 
     def permits_reply(self, *, require_scope: bool) -> bool:
-        if self.action in {"cancel", "uncertain", "explain", "unsupported_metric"}:
+        if self.action == "cancel":
             return True
         if self.analysis_scope is not None:
             return self.analysis_scope.permits_candidate
-        # A fresh question must pass its own candidate validation before it can run.
-        return self.action == "new_question" or not require_scope
+        return self.action in _SCOPE_OPTIONAL_REPLIES or not require_scope
 
     @model_validator(mode="after")
     def _metric_source(self):
@@ -450,40 +757,66 @@ def task_prompt(
 ) -> str:
     if attachment_context and order_calculation_enabled and not knowledge_context:
         return _attachment_task_prompt(query, goal_types)
-    schema = SemanticTaskCandidateV1.model_json_schema()
+    schema = json.loads(_schema_json(SemanticTaskCandidateV1))
     schema["$defs"].pop("OrderIntentProposal")
     schema["$defs"].pop("OrderSegment")
-    properties = schema["$defs"]["TaskRequirementV1"]["properties"]
+    requirement = schema["$defs"]["TaskRequirementV1"]
+    properties = requirement["properties"]
     properties.pop("order_intent")
     review_instruction = ""
     if analysis_clarification_enabled and not (attachment_context or knowledge_context):
+        properties["analysis_scope"].pop("default", None)
+        requirement["if"] = {"properties": {"goal_type": {"enum": _ANALYSIS_GOALS}}}
+        requirement["then"] = {
+            "required": ["analysis_scope"],
+            "properties": {"analysis_scope": {"$ref": "#/$defs/AnalysisScopeV1"}},
+        }
+        requirement["else"] = {"properties": {"analysis_scope": {"type": "null"}}}
+        requirements = schema["properties"]["requirements"]
+        requirements["if"] = {"minItems": 2}
+        requirements["then"] = {"items": {"properties": {"source_category": {"type": "null"}}}}
         review_instruction = (
             "每个business.descriptive_analysis和business.comparison必须填analysis_scope，其他目标省略。"
             f"{_ANALYSIS_SCOPE_GUIDANCE}"
+            "多个需求一律省略source_category，来源限制逐项保留在原文、objective及相应主体中，无法表达则标未映射。"
             "只要求列选项或提出经营回顾方案时，requested仅表示请求准备，不能取数。"
             "用户要求从单月多个明确合计指标中选一项时，即使暂缓取数，仍用一个business.descriptive_analysis目标发起选择，不取数。"
             "metric_alternatives按用户原序逐个给指标名称的原文区间，不填metric约束。要求同时查多项、筛选或比较时禁止使用。"
-            "先区分比较对象。两个期间的同一指标用business.comparison，日期分别锚定原文，"
-            "相对基期以主期为准，不猜具体日期。一个期间与固定数值比较用business.descriptive_analysis，"
-            "数值条件只放analysis_answer，不填comparison_basis。指标候选必须是目录右侧的ID，不能填中文名。"
-            "已明确的单指标自然月汇总用analysis_answer保留答复要求。operation依用户计算目标选择："
-            "monthly_mean为完整期间逐月算术平均，threshold为期间合计与一个明确阈值比较，total为原数。"
-            "threshold须逐字复制数字和单位，operator按大于等于、大于、小于等于、小于分别为ge、gt、le、lt。"
-            "presentation按展示限制选brief简答、monthly_only只列逐月数据不合计（仅total）、standard常规。"
+            "先分清计算目标。跨期差额、变化率或方向用business.comparison，即使只说了一个期间，"
+            "也保留比较目标待补基准，不改查单期合计。每个已知日期分别用time锚定原文，不猜基期。"
+            "单期、跨期均需把用户明确给出的指标单列到constraints，kind=metric、value_candidate为目录ID、"
+            "span精确指向当前原文中完整的指标表述。不能只写在objective，原文不明确不得代选。"
+            "同一期间用business.descriptive_analysis，固定数值判断留在analysis_answer，不填comparison_basis。"
+            "operation为total取合计，monthly_mean仅取各月算术平均，平均的分母不明时不能代选。presentation为standard常规、brief简答、"
+            "monthly_only只列逐月数据。考核月均仍用monthly_mean并带operator和threshold；"
+            "考核各月用threshold与monthly_only；考核期间合计用threshold与standard或brief。"
+            "threshold逐字复制目标数值、倍率和单位，不换算不补写。operator依次用ge、gt、le、lt表达≥、>、≤、<。"
             "若单指标达标问题尚未说目标数值，仍保留指标和时间，用threshold且operator和threshold均为null，"
             "不要填unmapped_reason。不能履行的计算、筛选、单位或冲突阈值请标未映射，不能改为普通合计。"
-            "跨期比较、经营回顾建议、非业务分析省略analysis_answer。"
+            "与固定目标的差距属于达标判断，不能当作跨期变化。"
         )
+        # Expose the optional comparison form only when the same source
+        # check used to authorize it can succeed.
+        if "business.comparison" in goal_types and comparison_condition_text(query) != query:
+            review_instruction += (
+                "单项跨期比较只有明确拒绝明细或表格时才填analysis_answer，operation为total，"
+                "仅要方向和差额用brief，否则用standard。其余比较、经营回顾建议、非业务分析省略analysis_answer。"
+            )
+        else:
+            review_instruction += "跨期比较、经营回顾建议、非业务分析省略analysis_answer。"
         if analysis_followup_available:
             review_instruction += (
-                "仅当本轮明确承接刚完成的单一业务合计或达标判断、原指标不变，使用analysis_followup标记操作。"
+                "仅当本轮明确承接刚完成的单项合计或达标判断时，必须用analysis_followup标记操作。"
+                "上次为销售合计，本轮只纠正指标时用replace_metric并标注新指标的原文，期间由服务端保留。"
+                "只改为明确起止年月的连续多月区间用replace_period，保留上轮指标。"
+                "两者均为business.descriptive_analysis。明确改为只列分月结果时附total与monthly_only。"
                 "上次已判断达标，本轮明确要求按新界限重查同一范围时，用business.descriptive_analysis、"
-                "replace_threshold和完整的analysis_answer阈值（含单位和比较符）。不从历史复制数值。"
+                "replace_threshold和完整的analysis_answer阈值（operation=threshold，含单位和比较符）。不从历史复制数值。"
                 "只更正月用replace_month，明确年月一起改用replace_year_month。"
                 "相邻前月或后月用previous_month或next_month，相邻完整自然季度用previous_quarter或next_quarter。均用"
                 "business.descriptive_analysis。原期间与上年同期重新比较用business.comparison及prior_year_comparison。"
-                "只给操作，不从历史抄写日期和指标，不推算绝对日期；没有新展示要求就省略analysis_answer。"
-                "新问题、独立相对日期、改指标、增加限制、取消后的输入不得标记承接。歧义保持不确定。"
+                "只标本轮变动，不从历史抄写日期和指标，不推算绝对日期。没有新展示要求时合计省略analysis_answer。"
+                "新问题、独立相对日期、同时改日期和指标、增加限制、取消后的输入不得标记承接。歧义保持不确定。"
             )
         else:
             properties.pop("analysis_followup")
@@ -502,13 +835,13 @@ def task_prompt(
         schema["$defs"].pop("AnalysisAnswerV1", None)
     schema["$defs"].pop("OrderRoleLabels")
     schema["$defs"].pop("OrderSemantics")
-    schema["$defs"]["TaskRequirementV1"]["properties"]["goal_type"] = {
+    properties["goal_type"] = {
         "enum": [*(name for name in goal_types if name in GOAL_DESCRIPTIONS), None]
     }
     if attachment_context:
         # The native projection accepts only content conditions carried in the
         # original text. Keep the broader schema for independent business goals.
-        schema["$defs"]["TaskRequirementV1"]["allOf"] = [
+        requirement["allOf"] = [
             {
                 "if": {
                     "properties": {
@@ -555,7 +888,8 @@ def task_prompt(
         "可新增的辅助步骤必须是完成原始要求所必需的查询，不能自行追加性能、趋势、建议或联系方式。"
         "单位、时间角色、粒度、目标字段按用户要求及已登记能力分别保留；能力不支持时明确缺口，不替换诉求。"
         "依赖只表达实际输入消费关系，不能把独立的制度查询绑定到订单。禁止虚构未查出的牌号或把建议另拆成缺乏证据的目标。"
-        "多个requirement的span不能重叠；一个需求的额外要求并入同一片段，不重复创建重叠片段。"
+        "多个需求的span按原序分段，不遗漏开场说明、衔接语和结尾。无共享条件时从0起首尾相接，"
+        "一个需求的额外要求并入同一片段，不重复创建重叠片段。"
         "知识问答出现《文件名.pdf/docx等》时，subjects必须包含完整原始文件名及准确span，不能只给文件内主题；"
         "文件名里的年份、版号属于文件身份，不是额外的version条件。内容焦点放objective。"
         "只解释指定文档中的内容时，subjects以指定文档为对象，文中要了解的公司、产品或指标保留在objective和需求原话中，"
@@ -578,7 +912,7 @@ def task_prompt(
         + QUERY_SOURCE_BOUNDARY_RULES
         + DOCUMENT_ANSWER_PURPOSE_RULES
         + OVERVIEW_PLANNING_GUIDANCE
-        + "\n知识问答先判断来源角色。仅说明按哪类资料查条款，未指定实体、原件、版本或时效，"
+        + "\n知识问答先判断来源角色。资料渠道不是类别。只有单一需求仅说明按哪类资料查条款，未指定实体、原件、版本或时效，"
         "且无歧义时，用source_category逐字记录来源类别，subjects=[]。保留完整原问和来源条件。"
         '例如“按维修规程，停电时如何交接？”填 {"source_category":"维修规程","subjects":[],'
         '"objective":"按维修规程说明停电交接要求"}。流程、行为和条款条件留在原问中。'
@@ -649,16 +983,141 @@ def expand_attachment_input(raw: str, query: str) -> str:
     return json.dumps(payload, ensure_ascii=False)
 
 
+# Only a positive reference to the channel itself can be redundant with a
+# knowledge QA goal. A named collection, title or source alternative is not.
+_KNOWLEDGE_LOOKUP = re.compile(
+    r"[，,；;。\s]*(?:先|再|然后|另外|同时|并且|并|还)?(?:请)?(?:帮我|给我)?"
+    r"(?:查(?:询|阅|找|一下)?|检索|搜索|根据|依据|按|从|在|到)"
+    r"(?P<channel>(?:企业|公司|内部)?知识库)(?:里|中|内|的|关于|查|检索|搜索|[，,：:\s])"
+    r"(?P<topic>[^《》“”‘’\"'；;。！？!?]+)[。！？!?\s]*"
+)
+
+
+def bind_knowledge_channel(raw: str, query: str) -> str:
+    """Project an echoed channel onto the existing, source-bound QA request.
+
+    This is an input adapter, not a new category accepted by the task schema.
+    A failed proof leaves the original proposal for ordinary validation/repair.
+    """
+    payload = check_analysis_json(raw)
+    items = payload.get("requirements")
+    if not isinstance(items, list) or len(items) < 2 or payload.get("shared_constraints"):
+        return raw
+    bound = []
+    for index, fields in enumerate(items):
+        if not isinstance(fields, dict) or fields.get("source_category") is None:
+            continue
+        item = TaskRequirementV1.model_validate(fields)
+        if (
+            item.goal_type != "knowledge.question_answer"
+            or item.output_intent != "answer"
+            or item.document_answer_purpose != "document_content"
+            or item.subjects
+            or item.constraints
+            or item.depends_on
+            or item.unmapped_reason
+            or item.span.end > len(query)
+        ):
+            return raw
+        text = item.span.text(query)
+        match = _KNOWLEDGE_LOOKUP.fullmatch(text)
+        if (
+            not match
+            or match["channel"] != item.source_category
+            or text.count("知识库") != 1
+            or re.search(r"或|改用|不要|禁止|排除|附件|联网|外网|数据库", match["topic"])
+            or item.objective not in text
+            or text[match.start("channel") : match.end("topic")].strip() not in item.objective
+        ):
+            return raw
+        bound.append(index)
+    if not bound:
+        return raw
+    # Preserve the literal request, its offsets, purpose and original objective.
+    # No other field is normalized. The closed schema, span hash, dependency and
+    # authorization checks still apply to every goal in the resulting candidate.
+    for index in bound:
+        items[index] = {k: v for k, v in items[index].items() if k != "source_category"}
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def _canonical_total_predicate(answer: object, query: str) -> bool:
+    """Accept a redundant aggregate label only at the untrusted proposal boundary."""
+    if (
+        not isinstance(answer, dict)
+        or answer.get("operation") != "total"
+        or answer.get("presentation") not in ("brief", "standard")
+        or answer.get("operator") not in ("ge", "gt", "le", "lt")
+        or AnalysisAnswerV1.explicit_operators(query) != {answer["operator"]}
+        or not isinstance(answer.get("threshold"), str)
+        or not answer["threshold"]
+        or answer["threshold"] not in query
+    ):
+        return False
+    # limit() still checks the sole literal, unit and operator against the bound metric.
+    answer["operation"] = "threshold"
+    return True
+
+
+def _default_sales_display(
+    item: TaskRequirementV1, query: str, window: SalesReviewWindow | None
+) -> bool:
+    """A redundant display hint cannot consume the independent check of a comparison."""
+    if (
+        not window
+        or not window.can_reserve_review
+        or not item.analysis_scope
+        or not item.analysis_scope.permits_candidate
+        or item.output_intent != "comparison"
+        or item.subjects
+        or item.depends_on
+        or any(c.kind not in {"metric", "time", "comparison_basis"} for c in item.constraints)
+    ):
+        return False
+    # Only identify the catalog family here. The resolver still verifies the
+    # metric, its source and both periods, and can leave them unbound.
+    metrics = {key for _, key in named_metrics(query)}
+    for c in item.constraints:
+        if c.kind == "metric":
+            phrase = query[c.span.start : c.span.end] if c.span else None
+            metrics.add(metric_candidate_id(c.value_candidate, phrase))
+    return len(metrics) == 1 and metrics <= SALES_METRICS
+
+
 def adapt_task_candidate(
-    raw: str, query: str, goal_types: tuple[str, ...], *, require_analysis_scope: bool = False
+    raw: str,
+    query: str,
+    goal_types: tuple[str, ...],
+    *,
+    require_analysis_scope: bool = False,
+    sales_review: SalesReviewWindow | None = None,
+    sales_repair_terms: dict[int, tuple] | None = None,
+    is_repair: bool = False,
+    source_repair_goals: tuple[tuple[str | None, tuple[int, ...], str | None], ...] = (),
 ) -> UnderstandingCandidateV2:
+    context = {"require_analysis_scope": require_analysis_scope}
     if require_analysis_scope:
-        check_analysis_json(raw)
+        payload = check_analysis_json(raw)
+        requirements = payload.get("requirements")
+        if (
+            isinstance(requirements, list)
+            and len(requirements) == 1
+            and isinstance(item := requirements[0], dict)
+            and item.get("goal_type") == "business.descriptive_analysis"
+            and item.get("analysis_followup") in (None, "replace_threshold")
+            and _canonical_total_predicate(item.get("analysis_answer"), query)
+        ):
+            raw = json.dumps(payload, ensure_ascii=False)
+        _check_sales_repair(payload, sales_repair_terms, query, is_repair=is_repair)
+        if isinstance(requirements, list) and len(requirements) == 1 and sales_review is not None:
+            context["sales_review"] = sales_review
     elif len(raw) > _MAX_CANDIDATE_CHARS:
         raise ValueError("semantic candidate exceeds bounded contract")
-    proposal = SemanticTaskCandidateV1.model_validate_json(
-        raw, context={"require_analysis_scope": require_analysis_scope}
-    )
+    proposal = SemanticTaskCandidateV1.model_validate_json(raw, context=context)
+    # A source-format retry may mark an unsupported requirement unmapped,
+    # but cannot drop a goal, substitute a capability or redirect a dependency.
+    if source_repair_goals and len(proposal.requirements) != len(source_repair_goals):
+        raise MultiGoalUnderstandingError("SEMANTIC_TASK_CANDIDATE_INVALID")
     if set(proposal.deliverable_spec.export_formats) != set(requested_export_formats(query)):
         raise MultiGoalUnderstandingError("DELIVERY_INTENT_SOURCE_MISMATCH")
     goals, unmapped, families, subtypes = [], [], [], []
@@ -666,6 +1125,15 @@ def adapt_task_candidate(
     subtype_by_goal = {v: k for k, v in GOAL_BY_INTENT_SUBTYPE.items()}
     for ordinal, item in enumerate(proposal.requirements, 1):
         text = item.span.text(query)
+        if source_repair_goals and item.goal_type is not None:
+            original, dependencies, source = source_repair_goals[ordinal - 1]
+            if (
+                item.goal_type != original
+                or item.depends_on != dependencies
+                or source is not None
+                and (source not in text or source not in (item.objective or text[:1000]))
+            ):
+                raise MultiGoalUnderstandingError("SEMANTIC_TASK_CANDIDATE_INVALID")
         # Only a proposal about the original wording. Never remove a proposed
         # subject or turn the category into a trusted document identity.
         if item.source_category is not None:
@@ -678,7 +1146,6 @@ def adapt_task_candidate(
                 or item.constraints
                 or item.depends_on
                 or proposal.shared_constraints
-                or len(proposal.requirements) != 1
                 or text != query
                 or "《" in text
                 or "》" in text
@@ -741,12 +1208,31 @@ def adapt_task_candidate(
                 )
             ):
                 raise ValueError("LF_FOLLOWUP_SCOPE_INVALID")
-        if item.analysis_answer and (
-            item.goal_type != "business.descriptive_analysis"
-            or item.recent_business_review
-            or item.output_intent == "comparison"
-        ):
-            raise MultiGoalUnderstandingError("LF_ANSWER_SCOPE_INVALID")
+        answer = item.analysis_answer
+        if answer:
+            summary = (
+                item.goal_type == "business.descriptive_analysis"
+                and item.output_intent != "comparison"
+            )
+            comparison = (
+                require_analysis_scope
+                and item.goal_type == "business.comparison"
+                and len(proposal.requirements) == 1
+                and text == query
+                and not item.analysis_followup
+            )
+            if item.recent_business_review or not (summary or comparison):
+                raise MultiGoalUnderstandingError("LF_ANSWER_SCOPE_INVALID")
+            if comparison and not answer.is_comparison_display(text):
+                if (
+                    not answer.is_total_display
+                    or proposal.shared_constraints
+                    or proposal.desired_output == "report"
+                    or proposal.deliverable_spec.export_formats
+                    or not _default_sales_display(item, text, sales_review)
+                ):
+                    raise MultiGoalUnderstandingError("LF_ANSWER_SCOPE_INVALID")
+                answer = None
         if item.goal_type == "knowledge.question_answer":
             for named in NAMED_FILE_REFERENCE_RE.finditer(text):
                 start = item.span.start + named.start("name")
@@ -804,7 +1290,7 @@ def adapt_task_candidate(
                 metric_alternatives=tuple(s.text(query) for s in item.metric_alternatives),
                 recent_business_review=item.recent_business_review,
                 analysis_followup=item.analysis_followup,
-                analysis_answer=item.analysis_answer.model_dump() if item.analysis_answer else None,
+                analysis_answer=answer.model_dump() if answer else None,
                 order_intent=item.order_intent.model_dump() if item.order_intent else None,
                 standalone_query=text,
                 entity_mentions=[],
@@ -848,6 +1334,10 @@ def adapt_task_candidate(
     from app.domain.agent_run.resolver import validate_requirement_spans
 
     validate_requirement_spans(result, query)
+    # The shared coverage check sorts spans. Check the semantic proposal's
+    # original ordinals, including unmapped items, before trusting dependencies.
+    if any(left.span.start > right.span.start for left, right in pairwise(proposal.requirements)):
+        raise MultiGoalUnderstandingError("AMBIGUOUS_REQUIREMENT_SPANS")
     return result
 
 
@@ -859,17 +1349,39 @@ def reply_prompt(
     *,
     choice_labels: tuple[str, ...] = (),
 ) -> str:
-    schema = PendingReplyDecisionV1.model_json_schema()
+    schema = json.loads(_schema_json(PendingReplyDecisionV1))
     review = "analysis_clarification" in missing
     offered = "displayed_sales_proposal" in missing
     actions = schema["properties"]["action"]["enum"]
+    if "analysis_restatement" in missing:
+        actions[:] = ["new_question", "cancel", "uncertain"]
+        schema["properties"]["target_ordinal"] = {"type": "null"}
+        return (
+            "只判断本轮输入。原条件已失效。用户完整重述查询或独立换题用new_question，"
+            "取消用cancel，仅同意、补一个条件、暂缓或含义不清用uncertain。target_ordinal为null。"
+            + json.dumps(schema, ensure_ascii=False)
+            + "\n本轮输入："
+            + json.dumps(query, ensure_ascii=False)
+        )
     if choice_labels:
-        schema["properties"]["action"]["enum"] = [
-            "select_metric",
-            "uncertain",
-            "new_question",
-            "cancel",
-        ]
+        actions[:] = ["select_metric", "uncertain", "new_question", "cancel"]
+    else:
+        actions.remove("select_metric")
+        if not offered:
+            actions.remove("accept_proposal")
+        if not review or set(missing) != {"analysis_clarification", "comparison_basis"}:
+            actions.remove("drop_comparison")
+    if review or choice_labels:
+        # The DTO also serves non-executing replies. Describe the stricter
+        # scoped actions that checked() requires, without blocking cancellation.
+        guarded = [action for action in actions if action not in _SCOPE_OPTIONAL_REPLIES]
+        schema["properties"]["analysis_scope"].pop("default", None)
+        schema["if"] = {"properties": {"action": {"enum": guarded}}}
+        schema["then"] = {
+            "required": ["analysis_scope"],
+            "properties": {"analysis_scope": {"$ref": "#/$defs/AnalysisScopeV1"}},
+        }
+    if choice_labels:
         schema["properties"]["target_ordinal"] = {"enum": [target_ordinal, None]}
         for key in (
             "slot_type",
@@ -894,13 +1406,9 @@ def reply_prompt(
             + "\n当前输入："
             + json.dumps(query, ensure_ascii=False)
         )
-    actions.remove("select_metric")
     schema["properties"].pop("position_span")
     if not offered:
-        actions.remove("accept_proposal")
         schema["properties"].pop("presentation")
-    if not review or set(missing) != {"analysis_clarification", "comparison_basis"}:
-        actions.remove("drop_comparison")
     if not review:
         schema["properties"].pop("analysis_scope")
         schema["$defs"].pop("AnalysisScopeV1")
@@ -917,20 +1425,29 @@ def reply_prompt(
             "已展示唯一的按月销售额方案。判断对该方案的编辑时，月份与一个指标属于同一分析请求。"
             "只改月份用correct及time_scope。改一个获准指标（无论是否也改月份）用correct及metric，"
             "metric_id_candidate填目录ID，value_span只圈指标原文，服务端另从完整输入核对月份。"
-            "同时明确要求只列逐月数据、不合计时填presentation=monthly_only，否则省略。"
-            "附加筛选或其他未能表达的修改用uncertain。只有纯粹同意整份方案才用accept_proposal和目标序号，不填条件。"
+            "仅在改指标且明确要求只列逐月数据、不合计时填presentation=monthly_only，否则省略。"
+            "附加筛选或其他未能表达的修改用uncertain。只有纯粹同意整份方案才用accept_proposal，填目标序号和analysis_scope，不填槽值。"
         )
     if "drop_comparison" in actions:
         instruction += (
             "当前任务已有主期和指标，正在询问比较基准。明确撤销对比、仍要求主期原指标的数值用"
-            "drop_comparison，只填目标序号，不填槽或范围。若同时更改条件、筛选或有歧义则用uncertain。"
+            "drop_comparison，填目标序号和analysis_scope，不填槽值。若同时更改条件、筛选或有歧义则用uncertain。"
         )
     if review:
         instruction += (
-            f"补充、更正、接受方案、撤销比较时必须填写analysis_scope。{_ANALYSIS_SCOPE_GUIDANCE}"
+            f"补充、更正、接受方案、撤销比较时必须填写非空analysis_scope。{_ANALYSIS_SCOPE_GUIDANCE}"
+            "补充条件继承原目标。未重复此前的期间、统计对象不表示区间或范围有歧义，"
+            "但本轮新增限制、暂缓和不确定条件须如实保留。"
+            "value_span按本轮原文字符从0起算，右端不含。补指标时圈出含对象和度量的完整称谓。"
             "补年份时value_span圈出完整年份及年字，保留其他条件，有多个年份或筛选时用uncertain。"
         )
-    if review and set(missing) == {"analysis_clarification", "threshold"}:
+    if PendingReplyDecisionV1.basis_only(goal_types, missing, target_ordinal, choice_labels):
+        schema["$defs"]["AnalysisScopeV1"]["properties"]["population"]["enum"].append("unchanged")
+        instruction += (
+            "仅补比较基准日期或相对期间、原统计对象不变时用supplement，population填unchanged。"
+            "仅此情形可用unchanged。新增筛选、暂缓或条件不明须如实标注。"
+        )
+    if PendingReplyDecisionV1.threshold_only(goal_types, missing, target_ordinal, choice_labels):
         instruction += (
             "只待补数值界限。用户明确给出达标条件时用supplement及threshold_answer，operation=threshold，"
             "threshold逐字保留一个数字及单位，operator按≥、>、≤、<分别为ge、gt、le、lt，presentation=standard。"

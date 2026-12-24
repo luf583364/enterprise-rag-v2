@@ -307,16 +307,22 @@ class _SuccessfulOrchestration:
 
 
 @pytest.mark.parametrize(
-    ("query", "claim_limit"),
+    ("query", "claim_limit", "expected_count", "cutoff"),
     (
-        ("生成2025年6月销售月报", None),
-        ("生成2025年1月销售月报", None),
-        ("生成2025年第三季度销售报告", None),
-        ("生成2025年6月销售月报", 24),
+        ("生成2025年6月销售月报", None, 32, None),
+        ("生成2025年1月销售月报", None, 33, None),
+        ("生成2025年第三季度销售报告", None, 5, None),
+        ("生成2025年6月销售月报", 24, None, None),
+        ("请生成本月销售月报，统计截至目前", None, 17, datetime(2025, 12, 15, 4, 30, tzinfo=UTC)),
     ),
 )
 def test_network_v3_normal_entry_resolves_compiles_and_persists_report(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, query: str, claim_limit: int | None
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    query: str,
+    claim_limit: int | None,
+    expected_count: int | None,
+    cutoff: datetime | None,
 ) -> None:
     import socket
 
@@ -337,6 +343,8 @@ def test_network_v3_normal_entry_resolves_compiles_and_persists_report(
     built = _build(request, _context(request))
     payload = built.model_dump()
     payload["request_context"].update(request_id=grant.request_id, trace_id=grant.trace_id)
+    if cutoff is not None:
+        payload["request_context"]["received_at"] = cutoff
     payload["actor_context"]["actor_id"] = grant.actor_id
     payload["network_context"].update(
         request_id=grant.request_id, trace_id=grant.trace_id, actor_id=grant.actor_id
@@ -455,9 +463,19 @@ def test_network_v3_normal_entry_resolves_compiles_and_persists_report(
         if item.analysis_input.directive.metric_refs[0].metric_id == "sales_amount_total"
     )
     assert amount_input.budget.max_claims == 64
-    assert len(amount_input.evidence.items) == (
-        32 if "6月" in query else 33 if "1月" in query else 5
-    )
+    assert len(amount_input.evidence.items) == expected_count
+    if cutoff is not None:
+        window = result.report_snapshot.reporting_period.primary_window
+        assert window.start_at.isoformat() == "2025-12-01T00:00:00+08:00"
+        assert window.end_at_exclusive == cutoff
+        periods = [i.report_window for i in compiled[0].inputs]
+        primary = [w for w in periods if w.window_role == "primary"]
+        assert len(primary) == 3
+        assert all(w.start_at == window.start_at and w.end_at_exclusive == cutoff for w in primary)
+        daily = sorted((w for w in periods if w.window_role == "trend"), key=lambda w: w.start_at)
+        assert len(daily) == 15 and daily[0].start_at == window.start_at
+        assert all(a.end_at_exclusive == b.start_at for a, b in zip(daily, daily[1:]))
+        assert daily[-1].end_at_exclusive == cutoff
     assert result.report_snapshot.report_family == "sales_standard_v1"
     assert (
         store.get_snapshot_v4(

@@ -49,6 +49,29 @@ def apply_result_policy(result: DbResultDTO, query: SqlQuery) -> DbResultDTO:
     )
 
 
+def missing_order_fields(
+    requested_fields: list[str], result: DbResultDTO, query: SqlQuery
+) -> list[str]:
+    """Only uniquely identified, visible base columns can cover an order request."""
+    labels = query.presentation.field_labels if query.presentation else {}
+    available: dict[str, set[str]] = {}
+    for column in query.columns:
+        if column not in result.columns or column in query.sensitive_fields:
+            continue
+        for key in (column, labels.get(column.upper(), "")):
+            if key:
+                available.setdefault(key.strip().casefold(), set()).add(column)
+    # A protected column can still be present as a mask. A missing field can't
+    # reuse a returned column ID in BusinessRecordsPayload.
+    return list(
+        dict.fromkeys(
+            field if field not in result.columns else f"{field}的可见值"
+            for field in requested_fields
+            if len(available.get(field.strip().casefold(), ())) != 1
+        )
+    )
+
+
 def _apply_enum_labels(
     columns: list[str], rows: list[list], query: SqlQuery
 ) -> tuple[list[str], list[list]]:

@@ -13,6 +13,8 @@ from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.tokens.estimator import estimate_tokens
 
 MANIFEST_SCHEMA = "attachment-analysis-manifest.v1"
+TABLE_MANIFEST_SCHEMA = "attachment-table-manifest.v1"
+TABLE_CELL_SEPARATOR = " | "
 CHUNKER_VERSION = "attachment-structural-chunker.v1"
 PARSER_CONTRACT_VERSION = "document-parser-contract.v1"
 
@@ -42,7 +44,9 @@ class AttachmentSegmentV1(BaseModel):
 
 
 class AttachmentAnalysisManifestV1(BaseModel):
-    schema_version: Literal["attachment-analysis-manifest.v1"] = MANIFEST_SCHEMA
+    schema_version: Literal["attachment-analysis-manifest.v1", "attachment-table-manifest.v1"] = (
+        MANIFEST_SCHEMA
+    )
     attachment_ref: str
     file_name: str
     content_type: str
@@ -126,16 +130,33 @@ def project_attachment_manifest(
                 ),
             )
         )
+    # Legacy projections cannot establish column boundaries or prove that no
+    # row was skipped. Bind the stronger invariant in the existing manifest hash.
+    rectangular = False
     for table in document.tables:
         sheet_name = table.context.sheet_name if table.context is not None else None
         rows = table.raw_matrix or [list(row.cells.values()) for row in table.rows]
+        rectangular = (
+            len(document.tables) == 1
+            and not document.blocks
+            and table.parser_name in {"csv", "openpyxl"}
+            and not table.merged_ranges
+            and bool(table.raw_matrix and table.raw_matrix[0])
+        )
         preceding = getattr(table, "preceding_block_count", None)
         position = len(document.blocks) if preceding is None else preceding
         for row_index, row in enumerate(rows, start=1):
             cells = ["" if cell is None else str(cell).strip() for cell in row]
-            if not any(cells):
+            text = TABLE_CELL_SEPARATOR.join(cells)
+            if rectangular and (
+                len(cells) != len(rows[0]) or text.split(TABLE_CELL_SEPARATOR) != cells
+            ):
+                rectangular = False
+            # All-empty, explicitly delimited records still contribute cells.
+            # A blank single-column record has no representable text in v1.
+            if not any(cells) and not (rectangular and len(cells) > 1):
+                rectangular = False
                 continue
-            text = " | ".join(cells)
             positioned.append(
                 (
                     position,
@@ -173,6 +194,9 @@ def project_attachment_manifest(
     )
     canonical_text = "\n".join(segment.text for segment in bounded)
     return AttachmentAnalysisManifestV1(
+        schema_version=TABLE_MANIFEST_SCHEMA
+        if rectangular and not source_truncated
+        else MANIFEST_SCHEMA,
         attachment_ref=attachment_ref,
         file_name=document.file_name,
         content_type=document.content_type,

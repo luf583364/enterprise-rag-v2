@@ -765,7 +765,11 @@ def finalize(
                 or {
                     "type": "error",
                     "code": error or "agent_failed",
-                    "message": "任务未完成；已完成的操作保留。",
+                    "message": (
+                        "当前附件不可用，无法核对文件内容。请重新上传或选择可读取的附件。"
+                        if error == "attachment_delivery_source_unavailable"
+                        else "任务未完成；已完成的操作保留。"
+                    ),
                 }
             )
         current["events"].append(

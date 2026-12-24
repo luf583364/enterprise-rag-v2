@@ -18,6 +18,8 @@ from app.domain.query_routing.query_envelope import ContractId, ContractModel, N
 ANALYSIS_STRATEGY_REF_SCHEMA_VERSION = "analysis-strategy-ref.v1"
 CANDIDATE_CLAIM_SCHEMA_VERSION = "analysis-candidate-claim.v1"
 ORDER_MONTHLY_FORMULA = "sales.order_monthly.v1"
+ATTACHMENT_BLANK_COUNT_FORMULA = "table.blank_count.v1"
+ATTACHMENT_TABLE_EVIDENCE_LIMITED = "ATTACHMENT_TABLE_EVIDENCE_LIMITED"
 CANDIDATE_CALCULATION_SCHEMA_VERSION = "analysis-candidate-calculation.v1"
 CANDIDATE_COMPARISON_CELL_SCHEMA_VERSION = "analysis-candidate-comparison-cell.v1"
 CANDIDATE_COMPARISON_MATRIX_SCHEMA_VERSION = "analysis-candidate-comparison-matrix.v1"

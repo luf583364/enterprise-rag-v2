@@ -313,6 +313,42 @@ Chunk identifiers and ordering are deterministic for the same extracted content,
 parser version, and chunker version. Text is never returned by the upload API or
 written to normal observability records.
 
+### Whole-column blank counts (2026-12-24)
+
+An explicit single-table question that names the columns and requests blank
+counts across all rows uses the existing full-text attachment path. The
+single-goal V2 candidate can be resolved deterministically for this entire
+operation. A field name alone cannot bound a row search. Additional filters,
+cross-source operations and compound tasks do not qualify. The existing
+full-text switch, actor/session checks, grants and budgets still apply.
+
+The private projection can issue `attachment-table-manifest.v1` for one
+untruncated CSV or XLSX matrix with no merged cells, no omitted rows and a
+constant width. Splitting each projected row must restore the parser's trimmed
+cells exactly, including empty edge cells. An explicitly delimited all-empty
+record contributes one cell per column. An empty line without a recoverable
+width cannot be certified. The persisted manifest hash binds the version.
+Execution and Evidence propagate it through the existing
+`manifest_schema_version` field.
+
+The registered formula `table.blank_count.v1` requires a unique first-row
+header, all named columns, and complete consecutive rows from a single table
+and manifest. It counts empty and whitespace-only cells below the header.
+Zeros, textual placeholders and saved formula expressions are populated.
+One verified calculation binds the ordered column request and all row evidence
+IDs, including the header. The verifier recomputes it on the frozen bundle.
+Delivery accepts this formula only with verified calculation status, identical
+text and the same evidence set. Missing proof, split rows or an exceeded
+256-reference budget produce a limitation without guessed counts.
+
+Existing `attachment-analysis-manifest.v1` files stay readable. They cannot
+establish reversible cell boundaries for this calculation. Request a fresh
+upload when the proof is absent. To roll back counting, retain both manifest
+readers and revert the routing, calculation and delivery changes together.
+Older binaries that understand only the original version require reprojection
+from authorized originals before reusing new table manifests. Do not relabel a
+manifest or reuse grants across versions. No upload, SSE or UI schema changes.
+
 ## Execution request and plan binding
 
 `AttachmentFullTextExecutionRequestV1` is a frozen, self-hashed server artifact.

@@ -8,7 +8,9 @@ from itertools import groupby
 from app.application.delivery.knowledge_answer_blocks import is_short_fact, prefer_fact_list
 from app.domain.agent_run.analysis_output import VerifiedDataViewV1
 from app.domain.agent_run.analysis_candidates import (
+    ATTACHMENT_BLANK_COUNT_FORMULA,
     ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
+    ATTACHMENT_TABLE_EVIDENCE_LIMITED,
     ORDER_MONTHLY_FORMULA,
 )
 from app.domain.agent_run.attachment_document_proposal import (
@@ -59,6 +61,7 @@ _NON_MATERIAL_PUBLIC_WEB_LIMITATIONS = {
 _PARTIAL_CONTENT_LIMITATIONS = frozenset(
     {
         "SALES_REPORT_EVIDENCE_LIMITED",
+        ATTACHMENT_TABLE_EVIDENCE_LIMITED,
         ATTACHMENT_SEMANTIC_ANSWER_UNAVAILABLE,
         ATTACHMENT_SELECTED_RANGE_ONLY,
         "ATTACHMENT_REQUEST_COVERAGE_INCOMPLETE",
@@ -215,21 +218,27 @@ class DeterministicDeliveryPlannerV1:
                     )
                 record_claim_ids[view.data_view_id] = tuple(claim.claim_id for claim in matches)
                 record_views.update((claim.claim_id, view) for claim in matches)
-        sales_calculations = {
+        attachment_calculations = {
             c.calculation_id: c
             for c in snapshot.calculations
-            if c.formula_id in {"sales.focused.v1", "sales.investigation.v1", ORDER_MONTHLY_FORMULA}
+            if c.formula_id
+            in {
+                "sales.focused.v1",
+                "sales.investigation.v1",
+                ORDER_MONTHLY_FORMULA,
+                ATTACHMENT_BLANK_COUNT_FORMULA,
+            }
         }
-        sales_claims = tuple(
+        calculation_claims = tuple(
             claim
             for claim in claims
             if claim.statement_kind == "calculation"
             and claim.verification_reason_code == "ANALYSIS_REGISTERED_CALCULATION_VERIFIED"
-            and (calc := sales_calculations.get(claim.calculation_ref)) is not None
+            and (calc := attachment_calculations.get(claim.calculation_ref)) is not None
             and claim.text == calc.result
             and {item.evidence_id for item in claim.evidence_refs} == set(calc.input_evidence_ids)
         )
-        if temporary_attachment_source_profile and len(sales_claims) + len(
+        if temporary_attachment_source_profile and len(calculation_claims) + len(
             exact_attachment_claims
         ) + len(semantic_attachment_claims) != len(claims):
             return _result(
@@ -345,7 +354,7 @@ class DeterministicDeliveryPlannerV1:
                     )
         elif (
             not temporary_attachment_exact_excerpt_profile
-            and not sales_claims
+            and not calculation_claims
             and not mixed_record_rules
             and not inventory_profile
             and claims
@@ -559,10 +568,10 @@ class DeterministicDeliveryPlannerV1:
             else all_evidence
         )
         evidence_order = tuple(sorted(presented_evidence))
-        if temporary_attachment_source_profile and len(sales_claims) == 1:
-            calculation = sales_calculations[sales_claims[0].calculation_ref]
+        if temporary_attachment_source_profile and len(calculation_claims) == 1:
+            calculation = attachment_calculations[calculation_claims[0].calculation_ref]
             if (
-                calculation.formula_id == ORDER_MONTHLY_FORMULA
+                calculation.formula_id in {ORDER_MONTHLY_FORMULA, ATTACHMENT_BLANK_COUNT_FORMULA}
                 and set(calculation.input_evidence_ids) == presented_evidence
             ):
                 evidence_order = calculation.input_evidence_ids

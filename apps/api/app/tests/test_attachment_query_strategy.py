@@ -49,3 +49,44 @@ def test_chinese_and_arabic_article_numbers_are_normalized() -> None:
     arabic = select_attachment_query_strategy("第8条是什么")
 
     assert chinese.strategy == arabic.strategy == "targeted"
+
+
+@pytest.mark.parametrize(
+    ("query", "expected"),
+    [
+        ("我传的表里，‘运费’和‘到站日期’两列各空了几格？就看这张表。", ("运费", "到站日期")),
+        ("请统计附件中“工号”、“班组”和“负责人”分别有多少个空值？", ("工号", "班组", "负责人")),
+        ("这张表的库存列有几个空白单元格？", ("库存",)),
+        ("请统计工作表中「银行和网点」的空白数。", ("银行和网点",)),
+        ('仅按附件，"Part No" 和 "Shelf" 的空值数', ("Part No", "Shelf")),
+    ],
+)
+def test_named_column_blank_counts_consume_full_attachment(query, expected):
+    from app.domain.context.attachment_query_strategy import (
+        attachment_blank_columns,
+        requires_attachment_only,
+    )
+
+    assert attachment_blank_columns(query) == expected
+    assert requires_attachment_only(query)
+    assert select_attachment_query_strategy(query).strategy == "full_text"
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "附件中‘日期’和‘工号’两列各有多少空值？另外查询库存。",
+        "附件中‘姓名’和‘姓名’分别有多少空值？",
+        "附件中‘姓名’和‘部门’三列分别有多少空值？",
+        "不要统计附件中‘部门’有多少空值。",
+        "统计附件中‘部门’有多少空值，只看上个月。",
+        "附件中第3行‘部门’有多少空值？",
+        "附件中‘部门’有多少非空值？",
+        "附件中‘部门’和‘姓名’共有多少空值？",
+        "‘部门’有多少空值？",
+    ],
+)
+def test_ambiguous_or_scoped_requests_do_not_become_whole_table_counts(query):
+    from app.domain.context.attachment_query_strategy import attachment_blank_columns
+
+    assert not attachment_blank_columns(query)

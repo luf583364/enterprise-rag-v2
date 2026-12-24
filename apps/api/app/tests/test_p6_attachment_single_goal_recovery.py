@@ -50,6 +50,56 @@ def test_selected_attachment_capability_reuses_native_scope_without_second_model
     )
 
 
+@pytest.mark.parametrize(
+    "goal_type", [TEMPORARY_ATTACHMENT_TARGETED_GOAL, TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL]
+)
+def test_table_action_does_not_legalize_unknown_requirement_fields(goal_type):
+    from app.domain.query_routing.semantic_task_context import (
+        SemanticTaskCandidateV1,
+        expand_attachment_input,
+    )
+
+    query = "这张表的库位列有几个空白单元格？"
+    requirement = {"goal_type": goal_type, "span": "whole_input", "output_intent": "answer"}
+    proposal = {
+        "schema_version": "semantic-task-candidate.v1",
+        "requirements": [requirement],
+        "desired_output": "analysis",
+        "deliverable_spec": {"response_mode": "inline_analysis"},
+        "confidence": 0.99,
+    }
+    valid = expand_attachment_input(json.dumps(proposal), query)
+    assert SemanticTaskCandidateV1.model_validate_json(valid).requirements[0].goal_type == goal_type
+    requirement["confidence"] = 0.99
+    with pytest.raises(ValueError, match="extra_forbidden"):
+        SemanticTaskCandidateV1.model_validate_json(
+            expand_attachment_input(json.dumps(proposal), query)
+        )
+
+
+@pytest.mark.parametrize("full", [True, False])
+def test_column_null_count_requires_native_whole_table_and_grant(full):
+    query = "统计附件中“仓位”和“批号”两列各有多少个空值？"
+    routing, model, store, _, envelope, packet = _case(
+        response=_candidate(query, TEMPORARY_ATTACHMENT_TARGETED_GOAL),
+        query=query,
+        full=full,
+        targeted=full,
+    )
+    result = routing.route(packet=packet, envelope=envelope)
+    assert not model.calls
+    if not full:
+        assert result.reason_codes == ("CAPABILITY_NOT_AVAILABLE",)
+        assert not result.grant and not store.calls
+        return
+    assert result.status == "proceed"
+    (goal,) = result.goals
+    assert goal.goal_type == TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL
+    assert goal.standalone_query == query
+    assert result.grant.attachment_refs == (REF,)
+    assert store.calls == [(REF, "user-1", "session-1")]
+
+
 def test_attachment_capability_cannot_broaden_to_business_identifiers():
     routing, model, store, resolver, envelope, packet = _case(query="查询RD123456789012订单")
     result = routing.route(packet=packet, envelope=envelope, attachment_capability=True)
@@ -630,6 +680,7 @@ def test_protected_order_slot_cannot_be_overridden_by_native_attachment_candidat
         "仅依据我上传的附件核算今年的开支。",
         "不用查系统只看附件，汇总一下。",
         "请只从这份附件提取合同的到期日。",
+        "我上传的表中，‘车次’列有几个空值？",
     ],
 )
 def test_exclusive_source_requires_selection_then_fresh_authorization(query):

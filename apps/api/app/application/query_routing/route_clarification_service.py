@@ -99,6 +99,8 @@ _REPORT_SCOPE_SIGNAL = re.compile(
 )
 
 _CLARIFICATION_PRIORITY = (
+    "analysis_restatement",
+    "complete_period",
     "objective",
     "semantic_understanding",
     "goal_type",
@@ -114,6 +116,7 @@ _CLARIFICATION_PRIORITY = (
     "report_scope",
 )
 _SAFE_QUESTIONS = {
+    "analysis_restatement": "请重新提出完整的查询要求，说明指标、统计范围和期间。要看变化时请写明主期和基期，也可以取消任务。",
     ATTACHMENT_SELECTION: "请在当前会话上传或选择附件，并连同原问题一起发送。本次未查询其他来源。",
     "attachment_order_scope": (
         "这份附件要统计期间内的全部订单，还是只统计符合某些条件的订单？"
@@ -131,6 +134,7 @@ _SAFE_QUESTIONS = {
     "order_identifier": "请补充完整的业务标识。",
     "entity": "请明确需要分析的对象。",
     "timezone": "请明确时间范围所采用的时区。",
+    "complete_period": "请完整重述要统计的起止年月，不能只补一个月。尚未查询。",
     "time_scope": "请补充需要分析的时间范围。",
     "time_range": "请补充需要分析的时间范围。",
     "comparison_basis": "请补充需要采用的比较基准。",
@@ -143,7 +147,10 @@ _GENERIC_SAFE_QUESTION = "请补充完成本次请求所需的关键信息。"
 def analytics_metric_question(
     time_scope: TimeRange | None, baseline: TimeRange | None = None
 ) -> str:
-    question = "请确认要分析的具体业务指标。"
+    question = (
+        "未匹配到可查询的统计口径，本次未查询数据。请确认要分析的具体业务指标。"
+        "若已说明口径，可联系管理员核对查询规则。"
+    )
     if time_scope is None:
         return question
     if baseline:
@@ -248,6 +255,14 @@ def goal_slot_question(
     resolved: ResolvedGoalsV1 | None = None,
 ) -> str:
     if resolved and resolved.review_followup:
+        if resolved.review_followup == "explain" and state.missing_requirements == (
+            "comparison_basis",
+        ):
+            return (
+                "先不查询。按同一指标分别计算主期和基期的值，主期减去基期得到差额。"
+                "如需变化率，基期为正时用差额除以基期，再换算为百分比。"
+                "要继续请说明用哪个期间作比较基期，也可以取消。"
+            )
         return {
             "explain": "先不查询。确认月份和指标后，按订单日期逐月汇总有效订单的人民币销售额，再比较各月差额和变化率。基数为零时不计算变化率。销售额不能说明利润或销量。要继续请说清年月和指标，也可以取消。",
             "unsupported_metric": "已撤回金额条件。当前没有可核准的销售吨数口径，不能用实际出库量替代。未查询数据。请明确其他已获授权的指标，或取消。",
@@ -1421,6 +1436,9 @@ class RouteClarificationService:
             return document_subject_question_v5(state)
         if isinstance(state, PendingRouteStateV3):
             return document_identity_question(state)
+        if state.metric_choice_hash:
+            # Recovery proves session ownership, not display of the original menu.
+            return "请重新查看可选指标后再选择，或直接提出完整的新问题。"
         return goal_slot_question(state)
 
     def pending_task(

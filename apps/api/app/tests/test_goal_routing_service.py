@@ -1753,8 +1753,16 @@ def test_lf_semantic_scope_preserves_execution_source_versions(metric, monkeypat
     ) == expected_versions
 
 
-def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
-    query = "你好"
+@pytest.mark.parametrize(
+    ("query", "reports_enabled"),
+    [
+        ("你好", False),
+        ("今天要提交销售日报，帮我改写这段话：客户正在复核方案。", True),
+    ],
+)
+def test_general_conversation_routes_to_zero_tool_direct_answer(
+    query: str, reports_enabled: bool
+) -> None:
     model = _Model(
         {
             "workspace_candidate": "general_chat",
@@ -1771,7 +1779,7 @@ def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
         }
     )
 
-    result = _service(model).route(
+    result = _service(model, governed_standard_reports_v1_enabled=reports_enabled).route(
         packet=_packet(query),
         envelope=_envelope(
             query,
@@ -1780,6 +1788,7 @@ def test_general_conversation_routes_to_zero_tool_direct_answer() -> None:
     )
 
     assert result.status == "proceed"
+    assert result.report_request is None
     assert result.handling_action == "direct_answer_no_tools"
     assert tuple(goal.goal_type for goal in result.goals) == ("conversation.social_reply",)
     assert result.goals[0].evidence_requirements == ()

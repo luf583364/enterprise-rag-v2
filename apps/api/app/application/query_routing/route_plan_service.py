@@ -6,8 +6,16 @@ import hashlib
 import json
 from app.domain.analytics.time_model import contains_unscoped_month
 from app.domain.query_routing.lf_metric_intent import has_unbound_position
-from app.domain.query_routing.metric_choice import MetricSelectionV1, metric_choice_ref
+from app.domain.query_routing.metric_choice import (
+    MetricChoiceV1,
+    MetricSelectionV1,
+    metric_choice_ref,
+)
 from app.domain.query_routing.analysis_proposal import display_ref, verified_display
+from app.domain.query_routing.semantic_task_context import (
+    PendingReplyDecisionV1,
+    analysis_stop_message,
+)
 from app.domain.agent_run.understanding import MultiGoalUnderstandingError
 from app.domain.observability.sink import observe_stage
 import logging
@@ -15,7 +23,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime
 from typing import Literal
 from uuid import uuid4
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from app.domain.context.query_plan import (
     ATTACHMENT_SELECTION,
     QueryPlan,
@@ -99,8 +107,10 @@ from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RouteP
 from app.domain.query_routing.goal_registry import GoalRegistry
 from app.domain.query_routing.original_goal_context import OriginalGoalRoutingContextV1
 from app.domain.query_routing.pending_state import (
+    PendingGoalStateV1,
     PendingRouteResume,
     PendingRouteState,
+    PendingRouteStateConflict,
     PendingRouteStateV2,
     PendingRouteStateV4,
     PendingRouteStateV5,
@@ -148,6 +158,7 @@ from app.domain.query_routing.subject_continuation import SubjectRoutingContextV
 from app.domain.evidence.subject_clarification import SubjectClarificationEvidenceV1
 
 logger = logging.getLogger(__name__)
+_VALIDATED_SLOT_REPLY = "validated_slot_reply"
 
 
 class MultiGoalRouteCompositionUnavailable(ValueError):
@@ -156,6 +167,32 @@ class MultiGoalRouteCompositionUnavailable(ValueError):
     def __init__(self, code: str) -> None:
         self.code = code
         super().__init__(code)
+
+
+def _query_resolution(packet: ContextPacket) -> QueryResolution:
+    return QueryResolution(
+        effective_query=packet.effective_query,
+        dialogue_act=packet.query_plan.relation_type,
+        conversation_action=packet.query_plan.conversation_action,
+        relation_type=packet.query_plan.relation_type,
+        memory_selection_ref=packet.context_packet_id,
+    )
+
+
+def _standalone_reply_packet(packet: ContextPacket, query: str) -> ContextPacket:
+    """Drop the pending task's context without performing a second memory read."""
+    return ContextPacket(
+        context_packet_id=packet.context_packet_id,
+        envelope=packet.envelope,
+        effective_query=query,
+        query_plan=QueryPlan(
+            raw_query=query,
+            effective_query=query,
+            action="pass_through",
+            history_scope="none",
+            relation_type="standalone",
+        ),
+    )
 
 
 class RoutePlanningResult(BaseModel):
@@ -235,6 +272,154 @@ class RoutePlanningResult(BaseModel):
             self.analysis_directive_v2,
         )
         return self
+
+    def context_after_reply(
+        self, packet: ContextPacket, continuation: PendingRouteResume
+    ) -> ContextPacket:
+        """Bind the final Routing decision, not the provisional pending-reply classification."""
+        handoff = self.multi_goal_handoff
+        if handoff is not None and handoff.previous_pending_state is not None:
+            # Slot and document resumes use the request ID as agent run ID.
+            # Subject selection keeps the preflight envelope unchanged.
+            previous = handoff.previous_pending_state
+            resolved = handoff.packet
+            expected = packet.envelope
+            if resolved.mode == "clarification":
+                expected = expected.model_copy(update={"agent_run_id": expected.request_id})
+            if (
+                previous.pending_state_id != continuation.pending_route_state_id
+                or not previous.token_matches(continuation.resume_token)
+                or resolved.envelope != expected
+                or resolved.selected_turns
+                or resolved.recent_window
+                or resolved.memory_summary
+                or handoff.route.request_ref.context_packet_id != resolved.context_packet_id
+                or handoff.route.query_resolution != _query_resolution(resolved)
+            ):
+                raise ValueError("CONTINUATION_PACKET_MISMATCH")
+            return resolved
+        route = handoff.route if handoff else self.plan
+        if (
+            packet.query_plan.rule_hit == _VALIDATED_SLOT_REPLY
+            and route is not None
+            and route.query_resolution.conversation_action == "new_question"
+        ):
+            # Reconstruct independently so the Supervisor still detects a changed handoff.
+            return _standalone_reply_packet(packet, packet.envelope.raw_query)
+        return packet
+
+
+@dataclass(frozen=True, slots=True)
+class _AnalysisReview:
+    """A pending edit to revalidate against the live state before merging."""
+
+    action: Literal[
+        "analysis_restatement",
+        "select_metric",
+        "condition_edit",
+        "drop_comparison",
+        "accept_proposal",
+        "explain",
+        "unsupported_metric",
+        "period_edit",
+        "explicit",
+    ]
+    edit: MetricSelectionV1 | PendingReplyDecisionV1 | None = None
+
+
+def _choice_displayed(
+    state: PendingRouteStateV2, choice: MetricChoiceV1, continuation: PendingRouteResume
+) -> bool:
+    receipt = continuation.displayed_metric_choice
+    return bool(
+        receipt and receipt.ref == metric_choice_ref(state) and receipt.question == choice.question
+    )
+
+
+def _pending_reply_action(
+    decision: PendingReplyDecisionV1,
+    *,
+    query: str,
+    state: PendingRouteStateV2,
+    target: PendingGoalStateV1,
+    continuation: PendingRouteResume,
+    review: bool,
+    choice: MetricChoiceV1 | None,
+    displayed: AnalysisBindingV1 | None,
+) -> (
+    _AnalysisReview
+    | Literal[
+        "repeat_target",
+        "blocked",
+        "repeat_choice",
+        "unbound_position",
+        "uncertain",
+        "new_question",
+        "cancel",
+        "supplement",
+        "correct",
+    ]
+):
+    """Decide from the checked reply and pinned context without spending a token or grant."""
+    action = decision.action
+    missing = target.missing_requirements
+    if "analysis_restatement" in missing and action not in {"new_question", "cancel"}:
+        return "repeat_target"
+    if (
+        review
+        and not state.unmapped_requirements
+        and decision.blocked_reason not in {None, "SEMANTIC_UNCERTAIN"}
+    ):
+        return "blocked"
+    if choice and action not in {"cancel", "new_question"}:
+        selection = None
+        if action == "select_metric":
+            selection = MetricSelectionV1(
+                position=decision.position_span.text(query) if decision.position_span else None,
+                name=decision.value_span.text(query) if decision.value_span else None,
+            )
+        if _choice_displayed(state, choice, continuation) and choice.resolve(query, selection):
+            return _AnalysisReview("select_metric", selection)
+        return "repeat_choice"
+    if action == "select_metric":
+        raise PendingRouteStateUnavailable("no pending metric choice")
+    if (
+        target.analysis_version
+        and not state.proposal_binding_hash
+        and action in {"supplement", "correct"}
+        and ("objective" in missing or decision.slot_type == "metric")
+        and has_unbound_position(query)
+    ):
+        return "unbound_position"
+    if decision.presentation and not displayed:
+        raise PendingRouteStateUnavailable("analysis display edit unavailable")
+    if decision.threshold_answer or decision.month_subset:
+        if not review or state.proposal_binding_hash:
+            raise PendingRouteStateUnavailable("analysis supplement unavailable")
+        return _AnalysisReview("condition_edit", decision)
+    if action == "drop_comparison":
+        if not review or displayed or set(missing) != {"comparison_basis"}:
+            raise PendingRouteStateUnavailable("comparison withdrawal unavailable")
+        return _AnalysisReview(action)
+    if action == "accept_proposal":
+        if not review and not state.proposal_binding_hash:
+            raise PendingRouteStateUnavailable("no active proposal")
+        return _AnalysisReview("accept_proposal" if displayed else "explicit")
+    if action in {"explain", "unsupported_metric"}:
+        if not review:
+            raise PendingRouteStateUnavailable("analysis clarification disabled")
+        return _AnalysisReview(action)
+    if displayed and (
+        action == "correct"
+        and decision.slot_type == "time_scope"
+        or action == "supplement"
+        and decision.metric_id_candidate in (None, displayed.metric_id)
+        and contains_unscoped_month(query)
+    ):
+        return _AnalysisReview("period_edit")
+    if state.proposal_binding_hash and not displayed and action not in {"cancel", "new_question"}:
+        return _AnalysisReview("explicit")
+    return action
 
 
 class RoutePlanService:
@@ -321,7 +506,7 @@ class RoutePlanService:
                         action="rewrite",
                         relation_type="recent_context_followup",
                         conversation_action="continue_topic",
-                        rule_hit="validated_slot_reply",
+                        rule_hit=_VALIDATED_SLOT_REPLY,
                     )
             for select, resume in (
                 (
@@ -423,8 +608,6 @@ class RoutePlanService:
             and self._clarification is not None
             and getattr(self._goal_routing, "attachment_shipment_continuation_enabled", False)
         ):
-            from app.domain.query_routing.pending_state import PendingRouteStateConflict
-
             try:
                 mixed = self._clarification.shipment_continuation(envelope, continuation, now=now)
                 if mixed is not None:
@@ -547,128 +730,59 @@ class RoutePlanService:
                             "routing.pending_reply",
                             action=decision.action,
                             slot_type=decision.slot_type or "none",
+                            reason_code=decision.blocked_reason or "none",
                         ):
-                            if choice and decision.action not in {"cancel", "new_question"}:
-                                selection = None
-                                raw = envelope.query_input.raw_query
-                                if decision.action == "select_metric":
-                                    selection = MetricSelectionV1(
-                                        position=decision.position_span.text(raw)
-                                        if decision.position_span
-                                        else None,
-                                        name=decision.value_span.text(raw)
-                                        if decision.value_span
-                                        else None,
-                                    )
-                                if self._choice_displayed(
-                                    slot_state, choice, continuation
-                                ) and choice.resolve(raw, selection):
-                                    return self._advance_goal_slots(
-                                        envelope=envelope,
-                                        continuation=continuation,
-                                        now=self._clock(),
-                                        review_action="select_metric",
-                                        analysis_edit=selection,
-                                    )
-                                # Reissue the same question without refreshing its lifetime or order.
+                            action = _pending_reply_action(
+                                decision,
+                                query=envelope.query_input.raw_query,
+                                state=slot_state,
+                                target=target,
+                                continuation=continuation,
+                                review=review,
+                                choice=choice,
+                                displayed=displayed,
+                            )
+                            if action == "repeat_target":
+                                return self._repeat_goal_question(
+                                    slot_state, continuation, goal_slot_question(slot_state)
+                                )
+                            if action == "blocked":
+                                return self._blocked_analysis_reply(
+                                    slot_state, continuation, envelope, decision.blocked_reason
+                                )
+                            if action == "repeat_choice":
+                                # Recheck access without refreshing the menu's lifetime or order.
                                 self._metric_choice(slot_state, source, envelope)
                                 return self._repeat_goal_question(
                                     slot_state, continuation, choice.question
                                 )
-                            if decision.action == "select_metric":
-                                raise PendingRouteStateUnavailable("no pending metric choice")
-                            if (
-                                target.analysis_version
-                                and not slot_state.proposal_binding_hash
-                                and decision.action in {"supplement", "correct"}
-                                and ("objective" in missing or decision.slot_type == "metric")
-                                and has_unbound_position(envelope.query_input.raw_query)
-                            ):
+                            if action == "unbound_position":
                                 return self._repeat_goal_question(
                                     slot_state,
                                     continuation,
                                     "没有可核对的选项顺序，请直接说明要查的指标名称。",
                                 )
-                            review_action = None
-                            if decision.presentation and not displayed:
-                                raise PendingRouteStateUnavailable(
-                                    "analysis display edit unavailable"
-                                )
-                            if decision.threshold_answer or decision.month_subset:
-                                if not review or slot_state.proposal_binding_hash:
-                                    raise PendingRouteStateUnavailable(
-                                        "analysis supplement unavailable"
-                                    )
-                                review_action = "condition_edit"
-                            elif decision.action == "drop_comparison":
-                                if (
-                                    not review
-                                    or displayed
-                                    or set(target.missing_requirements) != {"comparison_basis"}
-                                ):
-                                    raise PendingRouteStateUnavailable(
-                                        "comparison withdrawal unavailable"
-                                    )
-                                review_action = decision.action
-                            elif decision.action == "accept_proposal":
-                                if not review and not slot_state.proposal_binding_hash:
-                                    raise PendingRouteStateUnavailable("no active proposal")
-                                review_action = "accept_proposal" if displayed else "explicit"
-                            elif decision.action in {"explain", "unsupported_metric"}:
-                                if not review:
-                                    raise PendingRouteStateUnavailable(
-                                        "analysis clarification disabled"
-                                    )
-                                review_action = decision.action
-                            elif displayed and (
-                                decision.action == "correct"
-                                and decision.slot_type == "time_scope"
-                                or decision.action == "supplement"
-                                and decision.metric_id_candidate in (None, displayed.metric_id)
-                                and contains_unscoped_month(envelope.query_input.raw_query)
-                            ):
-                                review_action = "period_edit"
-                            elif (
-                                slot_state.proposal_binding_hash
-                                and not displayed
-                                and decision.action not in {"cancel", "new_question"}
-                            ):
-                                review_action = "explicit"
-                            if review_action:
+                            if isinstance(action, _AnalysisReview):
                                 return self._advance_goal_slots(
                                     envelope=envelope,
                                     continuation=continuation,
                                     now=self._clock(),
-                                    review_action=review_action,
+                                    review=action,
                                     displayed=displayed,
-                                    analysis_edit=decision
-                                    if review_action == "condition_edit"
-                                    else None,
                                 )
-                            if decision.action == "uncertain":
+                            if action == "uncertain":
                                 return self._repeat_goal_question(
                                     slot_state,
                                     continuation,
                                     "请明确是在补充当前条件、更正条件、取消任务，还是提出一个新问题。"
                                     + goal_slot_question(slot_state),
                                 )
-                            if decision.action in {"new_question", "cancel"}:
+                            if action in {"new_question", "cancel"}:
                                 self._clarification.terminate_goals(slot_state, now=now)
                                 query = envelope.query_input.raw_query
-                                packet = ContextPacket(
-                                    context_packet_id=packet.context_packet_id,
-                                    envelope=packet.envelope,
-                                    effective_query=query,
-                                    query_plan=QueryPlan(
-                                        raw_query=query,
-                                        effective_query=query,
-                                        action="pass_through",
-                                        history_scope="none",
-                                        relation_type="standalone",
-                                    ),
-                                )
+                                packet = _standalone_reply_packet(packet, query)
                                 continuation = None
-                                if decision.action == "cancel":
+                                if action == "cancel":
                                     from app.domain.query_routing.semantic_task_context import (
                                         adapt_task_candidate,
                                     )
@@ -712,7 +826,7 @@ class RoutePlanService:
                                     presentation=decision.presentation,
                                     displayed=displayed if decision.metric_id_candidate else None,
                                     correction_slot=decision.slot_type
-                                    if decision.action == "correct"
+                                    if action == "correct"
                                     else None,
                                 )
                     else:
@@ -744,6 +858,7 @@ class RoutePlanService:
                     )
             except (
                 PendingRouteStateUnavailable,
+                PendingRouteStateConflict,
                 MultiGoalAuthorizationUnavailable,
                 RuntimeResourceAuthorizationUnavailable,
             ) as exc:
@@ -1566,13 +1681,39 @@ class RoutePlanService:
             raise PendingRouteStateUnavailable("metric choice expired")
         return choice
 
-    @staticmethod
-    def _choice_displayed(state, choice, continuation):
-        receipt = continuation.displayed_metric_choice
-        return bool(
-            receipt
-            and receipt.ref == metric_choice_ref(state)
-            and receipt.question == choice.question
+    def _blocked_analysis_reply(self, state, continuation, envelope, reason):
+        """Invalidate any displayed offer without authorizing a partial resumption."""
+        now = self._clock()
+        if state.metric_choice_hash:
+            # A menu cannot be revised as a different goal. Rotate its credential
+            # without issuing a display receipt or extending the original deadline.
+            clarification = self._clarification.recover_pending_task(
+                envelope=envelope,
+                goal_registry=self._goal_routing.continuation_authorization(envelope)[1],
+                pending_state_id=state.pending_state_id,
+                expected_revision=state.state_hash,
+                now=now,
+            )
+        else:
+            held = self._advance_goal_slots(
+                envelope=envelope,
+                continuation=continuation,
+                now=now,
+                review=_AnalysisReview("analysis_restatement"),
+            )
+            if held.status == "failed":
+                return held
+            clarification = held.clarification
+            if (
+                not clarification
+                or "analysis_restatement" not in clarification.missing_requirements
+            ):
+                raise PendingRouteStateUnavailable("analysis restatement unavailable")
+        return RoutePlanningResult(
+            status="clarify",
+            clarification=clarification.model_copy(
+                update={"safe_question": analysis_stop_message(reason)}
+            ),
         )
 
     @staticmethod
@@ -1605,9 +1746,8 @@ class RoutePlanService:
         metric_id_candidate: str | None = None,
         metric_span=None,
         presentation=None,
-        review_action=None,
-        displayed=None,
-        analysis_edit=None,
+        review: _AnalysisReview | None = None,
+        displayed: AnalysisBindingV1 | None = None,
     ) -> RoutePlanningResult:
         try:
             _, registry = self._goal_routing.continuation_authorization(envelope)
@@ -1622,9 +1762,10 @@ class RoutePlanService:
             checkpoint_ref = self._checkpoint_reference(state, now=now)
             target = slot_clarification_target(state)
             focus = clarification_focus(target.missing_requirements)
+            review_action = review.action if review else None
             if state.metric_choice_hash or review_action == "select_metric":
                 choice = self._metric_choice(state, source, envelope)
-                if review_action != "select_metric" or not self._choice_displayed(
+                if review_action != "select_metric" or not _choice_displayed(
                     state, choice, continuation
                 ):
                     raise ValueError("LF_METRIC_CHOICE_MISMATCH")
@@ -1648,7 +1789,7 @@ class RoutePlanService:
                     else {}
                 ),
                 **({"presentation": presentation} if presentation else {}),
-                **({"analysis_edit": analysis_edit} if analysis_edit else {}),
+                **({"analysis_edit": review.edit} if review and review.edit else {}),
                 **(
                     {"reply_text": reply_text, "correction": correction_slot is not None}
                     if reply_text is not None
@@ -2068,7 +2209,7 @@ class RoutePlanService:
             goals.append(
                 GoalSpecV2(
                     **({"analysis_binding": analysis} if analysis else {}),
-                    analysis_answer=local.threshold_reply or item.analysis_answer,
+                    analysis_answer=local.analysis_answer_for(item),
                     goal_id=goal_id,
                     ordinal=item.ordinal,
                     domain=definition.domain,
@@ -2132,13 +2273,7 @@ class RoutePlanService:
                 context_packet_id=packet.context_packet_id,
                 context_packet_revision=1,
             ),
-            query_resolution=QueryResolution(
-                effective_query=packet.effective_query,
-                dialogue_act=packet.query_plan.relation_type,
-                conversation_action=packet.query_plan.conversation_action,
-                relation_type=packet.query_plan.relation_type,
-                memory_selection_ref=packet.context_packet_id,
-            ),
+            query_resolution=_query_resolution(packet),
             goals=tuple(goals),
             unmapped_requirements=_unmapped_refs(resolved),
             scope=RouteScopeV3(
@@ -2491,13 +2626,7 @@ class RoutePlanService:
                 # new session's first turn.
                 context_packet_revision=1,
             ),
-            query_resolution=QueryResolution(
-                effective_query=packet.effective_query,
-                dialogue_act=packet.query_plan.relation_type,
-                conversation_action=packet.query_plan.conversation_action,
-                relation_type=packet.query_plan.relation_type,
-                memory_selection_ref=packet.context_packet_id,
-            ),
+            query_resolution=_query_resolution(packet),
             goals=routed.goals,
             scope=scope,
             delivery_intent=_resolved_delivery_intent(envelope, routed),

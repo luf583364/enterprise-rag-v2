@@ -129,13 +129,12 @@ def test_primary_propagates_guard_for_all_coordinator_attachment_orders(order):
 
 
 @pytest.mark.parametrize("denied_check,expected_saves", [(2, 0), (3, 1)])
+@pytest.mark.parametrize("chat_composition", [None, False, True])
 def test_historical_rule_is_rechecked_before_save_and_before_delivery(
-    tmp_path, monkeypatch, denied_check, expected_saves
+    tmp_path, monkeypatch, denied_check, expected_saves, chat_composition
 ):
     from app.application.reporting.report_service import ReportService
-    from app.tests.test_historical_analysis_artifacts import (
-        test_ad_hoc_coordinator_uses_historical_closure_without_execution,
-    )
+    from app.tests.test_historical_analysis_artifacts import _artifact, _generate_ad_hoc_report
 
     original_init = GovernedAdHocReportCoordinator.__init__
     original_save = ReportService.save_snapshot_v4
@@ -162,7 +161,7 @@ def test_historical_rule_is_rechecked_before_save_and_before_delivery(
     monkeypatch.setattr(GovernedAdHocReportCoordinator, "__init__", guarded_init)
     monkeypatch.setattr(ReportService, "save_snapshot_v4", save)
     with pytest.raises(PermissionError, match="data_query_rule_forbidden"):
-        test_ad_hoc_coordinator_uses_historical_closure_without_execution(tmp_path)
+        _generate_ad_hoc_report(_artifact(chat_composition=chat_composition), tmp_path)
     assert len(checks) == denied_check
     assert len(saves) == expected_saves
 

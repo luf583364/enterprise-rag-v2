@@ -418,6 +418,30 @@ def _normalize(query: str) -> str:
     return re.sub(r"[\s,。?、;:()!]", "", text)
 
 
+def has_explicit_change_operation(query: str) -> bool:
+    """Conflict evidence only. Short direction tokens can be quantity or threshold words."""
+    tokens = _tokenize(_normalize(query))
+    return any(len(value) > 1 for key in ("change", "up", "down") for value in tokens.get(key, ()))
+
+
+def mask_change_amount(text: str) -> str:
+    """Only a standalone calculation can be projected without losing another subject."""
+
+    def project(match: re.Match[str]) -> str:
+        clause = match[0]
+        if "金额" not in clause:
+            return clause
+        tokens = _tokenize(clause)
+        if tokens.keys() - {"action", "courtesy", "join", "yoy", "mom", "change"}:
+            return clause
+        for operation in tokens.get("change", ()):
+            if operation.endswith("金额"):
+                clause = clause.replace(operation, " " * len(operation))
+        return clause
+
+    return re.sub(rf"[^{_SEPARATORS}]+", project, text)
+
+
 def _review_digest(
     query: str, proposal: OrderIntentProposal, partition: tuple[OrderBoundary, ...] = ()
 ) -> str:
@@ -594,9 +618,20 @@ _UNBOUND_VALUE = re.compile(
     r"[\d%‰¥$€£<>≤≥=]|(?:[零〇一二两三四五六七八九十百千万亿]+|每|按)(?:年|季|月|周|日|天)"
     r"|元|(?:外|港|美)币|含税"
 )
-_EXPLICIT_LIMIT = re.compile(
-    r"仅限|限定|(?:只|仅|不|未)(?:算|看|统计|含|计|包括)|排除|剔除|去掉|筛选|分组|平均|排名"
+_POPULATION_LIMIT = (
+    r"仅限|限定|(?:只|仅|不|未)(?:算|看|统计|含|计|包括)|排除|剔除|去掉|筛选|分组|排名"
 )
+_EXPLICIT_LIMIT = re.compile(rf"{_POPULATION_LIMIT}|平均")
+
+
+def explicit_population_limit(text: str) -> re.Match[str] | None:
+    return re.search(_POPULATION_LIMIT, text)
+
+
+def has_explicit_population_limit(text: str) -> bool:
+    return explicit_population_limit(text) is not None
+
+
 _COMPARISON_OPERAND = re.compile(rf"{_SLOTS['comparison_operator']}|{_SLOTS['change']}")
 _EXTRA_OPERAND = re.compile(
     "|".join(

@@ -18,7 +18,7 @@ from app.domain.db.models import DbResultDTO
 from app.domain.db.access import DatabaseQueryAccess
 from app.domain.db.policy import QueryPolicyError, enforce_query_policy
 from app.domain.db.result_formatter import format_result
-from app.domain.db.result_policy import apply_result_policy
+from app.domain.db.result_policy import apply_result_policy, missing_order_fields
 from app.domain.db.slots import extract_slots
 from app.domain.db.sql_builder import build_query
 from app.domain.db.sql_builder import compile_lookup_parameters
@@ -283,8 +283,16 @@ class DbService:
                     )
                 )
                 raise
-        result = format_result(sql_query, rows, requested_fields=requested_fields)
+        # A matched order can answer a named field only after role projection and masking.
+        check_order = (
+            sql_query.query_type == "sales_order" and bool(rows) and query_access is not None
+        )
+        result = format_result(
+            sql_query, rows, requested_fields=None if check_order else requested_fields
+        )
         protected = apply_result_policy(result, sql_query)
+        if check_order and requested_fields:
+            protected.missing_fields = missing_order_fields(requested_fields, protected, sql_query)
         self._record_audit(
             AuditRecord(
                 request_id=audit_request_id,

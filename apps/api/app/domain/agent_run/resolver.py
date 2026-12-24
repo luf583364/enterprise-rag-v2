@@ -7,19 +7,23 @@ import hashlib
 import logging
 from app.domain.query_routing.metric_choice import MetricChoiceV1, MetricSelectionV1
 from app.domain.query_routing.analysis_binding import (
+    ANALYSIS_VERSION,
     AnalysisAnswerV1,
     AnalysisBindingV1,
     AnalysisPeriodV1,
-    unchanged_monthly_measure,
+    compatible_measure_edit,
 )
 from collections.abc import Callable
 from datetime import date
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.domain.agent_run.models import ContextPacket
 from app.domain.agent_run.understanding import (
+    DeliverableSpec,
+    SlotCandidate,
     FILENAME_SUFFIX_HINT,
     QUOTED_DOCUMENT_TITLE as _QUOTED_TITLE_RE,
     SERIES_TITLE_PAIR,
@@ -33,11 +37,13 @@ from app.domain.agent_run.understanding import (
     retain_unregistered_requirements,
     validate_shared_constraint_scope,
 )
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.analytics.time_model import (
     TimeRange,
     TimeResolution,
     followup_months,
     resolve_time_expression,
+    split_complete_report_month,
 )
 from app.domain.context.requested_fields import specification_lookup
 from app.domain.db.slots import (
@@ -49,6 +55,7 @@ from app.domain.db.slots import (
 )
 from app.domain.knowledge_base.snapshots import AuthorizedDocumentIdentityV1
 from app.domain.query_routing.goal_registry import GoalRegistry
+from app.domain.query_routing.query_envelope import QueryEnvelope
 from app.domain.query_routing.hashing import resolved_slot_ref as _slot_ref
 from app.domain.query_routing.intent_taxonomy import (
     NAMED_FILE_REFERENCE_RE,
@@ -57,11 +64,18 @@ from app.domain.query_routing.intent_taxonomy import (
     historical_market_lookup,
 )
 from app.domain.query_routing.lf_metric_intent import (
+    LF_METRIC_IDS,
+    SalesMeasureEvidence,
     approved_goal_metric,
+    comparison_condition_text,
+    changes_metric_choice_scope,
+    metric_condition_text,
     mask_bound_metric,
     calendar_half_comparison_year,
     analytical_metric_status,
     is_lf_two_month_comparison_request,
+    inline_monthly_metrics,
+    requests_inline_monthly_metrics,
     select_lf_metric_intent,
 )
 
@@ -135,6 +149,66 @@ class ResolvedGoalV1(BaseModel):
     conflicts: tuple[str, ...] = ()
     inherited_constraint_origins: tuple[str, ...] = ()
 
+    @property
+    def comparison_state(self) -> Literal["single", "missing_basis", "paired", "invalid"]:
+        """Only the merged operands matter. A withdrawn basis still has an audit reference."""
+        if (self.comparison_period is None) != (self.comparison_direction is None):
+            return "invalid"
+        if "comparison_basis" in self.missing_requirements:
+            return "missing_basis" if self.comparison_period is None else "invalid"
+        return "paired" if self.comparison_period is not None else "single"
+
+    @property
+    def analysis_ready(self) -> bool:
+        """Slot completeness only. Authorization and signed plan validation remain independent."""
+        return (
+            self.analysis_version == ANALYSIS_VERSION
+            and self.metric_id in LF_METRIC_IDS
+            and self.time_scope is not None
+            and not self.missing_requirements
+            and not self.conflicts
+            and self.comparison_state in {"single", "paired"}
+        )
+
+    def analysis_answer_for(self, goal: GoalUnderstandingCandidateV2) -> AnalysisAnswerV1 | None:
+        return self.threshold_reply or goal.analysis_answer
+
+
+def resolve_inline_sales_month(
+    query: str, envelope: QueryEnvelope, *, relative_periods: bool = True
+) -> tuple[TimeRange, tuple[str, ...]] | None:
+    """Bind the complete original instruction, never an edited or inherited fragment."""
+    text = "".join(query.split())
+    if not requests_inline_monthly_metrics(text):
+        return None
+    resources = envelope.requested_resources
+    if (
+        query != envelope.query_input.raw_query
+        or envelope.workspace_preference == "knowledge"
+        or resources.selection_mode not in {"auto", "all_authorized"}
+        or resources.attachment_refs
+        or resources.knowledge_base_ids
+        or resources.document_ids
+        or envelope.delivery_preference.mode == "report"
+        or envelope.delivery_preference.export_formats
+        or getattr(envelope, "requested_analysis_output_ref", None)
+    ):
+        return None
+    try:
+        zone = ZoneInfo(envelope.query_input.timezone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return None
+    month = split_complete_report_month(
+        text,
+        envelope.request_context.received_at.astimezone(zone).date(),
+        relative_periods=relative_periods,
+    )
+    if month is None:
+        return None
+    period, remainder = month
+    metrics = inline_monthly_metrics(remainder)
+    return (period, metrics) if metrics else None
+
 
 class ResolvedGoalsV1(BaseModel):
     """Per-goal results; request-level consumers may aggregate but not overwrite them."""
@@ -161,7 +235,7 @@ class ResolvedGoalsV1(BaseModel):
             raise ValueError("goal resolutions must match candidate instances in order")
         return self
 
-    def validate_sources(self, query: str) -> None:
+    def validate_sources(self, query: str, *, envelope: QueryEnvelope | None = None) -> None:
         """One verified report requirement can expand to the registered set of child goals."""
         if self.sales_monthly_period is None:
             validate_requirement_spans(self.candidate, query)
@@ -171,14 +245,34 @@ class ResolvedGoalsV1(BaseModel):
 
         goals = self.candidate.goal_candidates
         period = self.sales_monthly_period
+        inline = self.candidate.desired_output == "answer"
+        if inline:
+            selection = (
+                resolve_inline_sales_month(query, envelope) if envelope is not None else None
+            )
+            if (
+                not selection
+                or selection[0] != period
+                or self.candidate.deliverable_spec != DeliverableSpec(response_mode="answer_only")
+            ):
+                raise MultiGoalUnderstandingError("MONTHLY_REPORT_SOURCE_MISMATCH")
+            keys = selection[1]
+            metrics = goals
+        else:
+            keys = P0_SALES_DEFAULT_METRIC_IDS
+            metrics = goals[:-1]
+            if (
+                not requests_lf_fixed_sales_monthly_report(query)
+                or len(goals) != len(keys) + 1
+                or goals[-1].goal_type != "delivery.report_request"
+                or goals[-1].depends_on_candidate_ids != tuple(g.candidate_id for g in metrics)
+            ):
+                raise MultiGoalUnderstandingError("MONTHLY_REPORT_SOURCE_MISMATCH")
         if (
-            not requests_lf_fixed_sales_monthly_report(query)
-            or period.period_type != "month"
+            period.period_type != "month"
             or self.candidate.unmapped_requirements
             or self.candidate.shared_constraints
-            or len(goals) != len(P0_SALES_DEFAULT_METRIC_IDS) + 1
-            or goals[-1].goal_type != "delivery.report_request"
-            or goals[-1].depends_on_candidate_ids != tuple(g.candidate_id for g in goals[:-1])
+            or len(metrics) != len(keys)
             or any(
                 g.standalone_query != query
                 or g.requirement_span != goals[0].requirement_span
@@ -190,11 +284,21 @@ class ResolvedGoalsV1(BaseModel):
             raise MultiGoalUnderstandingError("MONTHLY_REPORT_SOURCE_MISMATCH")
         validate_requirement_span_coverage((goals[0].requirement_span,), query)
         for goal, local, key in zip(
-            goals[:-1], self.goal_resolutions[:-1], P0_SALES_DEFAULT_METRIC_IDS, strict=True
+            metrics, self.goal_resolutions[: len(metrics)], keys, strict=True
         ):
             if (
                 goal.goal_type != "business.descriptive_analysis"
                 or goal.depends_on_candidate_ids
+                or (
+                    inline
+                    and (
+                        goal.output_intent != "answer"
+                        or goal.analysis_answer
+                        != AnalysisAnswerV1(operation="total", presentation="brief")
+                        or goal.slot_candidates != (SlotCandidate(slot_type="metric", value=key),)
+                        or local.threshold_reply
+                    )
+                )
                 or local.metric_id != key
                 or local.time_scope != period
                 or local.comparison_period
@@ -950,6 +1054,35 @@ def _has_resolved_comparison_basis(query: str, resolution: TimeResolution) -> bo
     )
 
 
+def _requires_comparison(
+    goal: GoalUnderstandingCandidateV2,
+    condition: str,
+    original: str,
+    threshold: AnalysisAnswerV1 | None,
+    has_basis: bool,
+) -> bool:
+    """A comparison requirement survives even if the second operand is missing."""
+    if (
+        has_basis
+        or goal.goal_type == "business.comparison"
+        or goal.output_intent == "comparison"
+        or is_lf_two_month_comparison_request(condition)
+    ):
+        return True
+    start = goal.requirement_span.start
+    return any(
+        item.kind == "comparison_basis"
+        and not (
+            threshold
+            and item.span
+            and threshold.repeats_limit(
+                item.value_candidate, original, item.span.start - start, item.span.end - start
+            )
+        )
+        for item in goal.per_goal_constraints
+    )
+
+
 class DeterministicResolver:
     """Binds only approved registry values; it never trusts LLM identifiers."""
 
@@ -1133,6 +1266,8 @@ class DeterministicResolver:
         *,
         goal_registry: GoalRegistry,
         bind_analysis: bool = False,
+        sales_clarification: bool = False,
+        reviewed_metric: SalesMeasureEvidence | None = None,
     ) -> ResolvedGoalsV1:
         """Resolve v2 goals only from their server-verified original query spans.
 
@@ -1195,8 +1330,27 @@ class DeterministicResolver:
             metric_id = None
             checked_threshold = None
             analytics = goal.goal_type in {"business.descriptive_analysis", "business.comparison"}
+            single_analysis = (
+                sales_clarification
+                and bind_analysis
+                and analytics
+                and len(candidate.goal_candidates) == 1
+                and not candidate.shared_constraints
+                and not candidate.unmapped_requirements
+            )
             anchor = packet.analysis_anchor if goal.analysis_followup else None
             threshold_edit = goal.analysis_followup == "replace_threshold"
+            metric_edit = goal.analysis_followup == "replace_metric"
+            if goal.analysis_followup in {"replace_metric", "replace_period"} and (
+                not sales_clarification
+                or not anchor
+                or anchor.metric_id not in SALES_METRICS
+                or candidate.desired_output == "report"
+                or candidate.deliverable_spec.export_formats
+                or changes_metric_choice_scope(metric_condition_text(goal, original))
+                or any(c.kind == "comparison_basis" for c in goal.per_goal_constraints)
+            ):
+                raise MultiGoalUnderstandingError("LF_FOLLOWUP_SCOPE_INVALID")
             if goal.analysis_followup and (
                 not analytics
                 or not bind_analysis
@@ -1223,19 +1377,26 @@ class DeterministicResolver:
             if analytics and bind_analysis:
                 if _NEGATED_SOURCE.search(original):
                     raise MultiGoalUnderstandingError("LF_ANALYTICS_SCOPE_UNSUPPORTED")
-                metric_id = approved_goal_metric(goal, packet.effective_query)
+                if single_analysis and goal.goal_type == "business.comparison":
+                    condition_text = comparison_condition_text(condition_text)
+                metric_id = approved_goal_metric(
+                    goal,
+                    packet.effective_query,
+                    reviewed_metric=reviewed_metric if single_analysis else None,
+                )
                 if goal.metric_alternatives and metric_id:
                     # A partial or duplicate menu must never collapse into a direct query.
                     raise MultiGoalUnderstandingError("LF_METRIC_CHOICE_SCOPE_INVALID")
                 if goal.analysis_followup:
-                    if anchor and (
-                        not threshold_edit
-                        and not unchanged_monthly_measure(original, anchor.metric_id)
-                        or metric_id
-                        and metric_id != anchor.metric_id
+                    if anchor and not compatible_measure_edit(
+                        metric_condition_text(goal, original),
+                        anchor.metric_id,
+                        metric_id,
+                        goal.analysis_followup,
                     ):
                         raise MultiGoalUnderstandingError("LF_ANALYTICS_METRIC_CONFLICT")
-                    metric_id = anchor.metric_id if anchor else None
+                    if not metric_edit:
+                        metric_id = anchor.metric_id if anchor else None
                     # A default presentation carries no new display constraint.
                     if (
                         anchor
@@ -1262,7 +1423,7 @@ class DeterministicResolver:
                     missing.append("threshold")
                 elif (
                     goal.analysis_answer
-                    and goal.analysis_answer.operation == "threshold"
+                    and goal.analysis_answer.threshold is not None
                     and metric_id
                 ):
                     try:
@@ -1364,7 +1525,6 @@ class DeterministicResolver:
                 )
             ):
                 goal = goal.model_copy(update={"standalone_query": original})
-            canonical_goals.append(goal)
             if len(identifiers) > 1 and "business_identifier" in definition.blocking_slot_types:
                 identifier = None
                 conflicts.append("AMBIGUOUS_BUSINESS_IDENTIFIER")
@@ -1378,6 +1538,21 @@ class DeterministicResolver:
                 if proposed and {value.upper() for value in proposed} != {identifier.upper()}:
                     conflicts.append("BUSINESS_IDENTIFIER_CANDIDATE_OVERRIDDEN")
 
+            if (
+                bind_analysis
+                and goal.goal_type == "business.descriptive_analysis"
+                and goal.analysis_answer
+                and goal.analysis_answer.operation in {"monthly_mean", "total"}
+                and re.search(r"合计|总计|平均|月均|均值", condition_text)
+            ):
+                # A standalone opt-out is not a missing comparison operand.
+                # Keep the user's original spans intact for all provenance checks.
+                condition_text = re.sub(
+                    r"(?:^|(?<=[，,。；;]))\s*(?:不要|不需要|不用|无需|别|不)"
+                    r"(?:计算|算|看|做)?(?:同比|环比)(?=\s*(?:[，,。；;！？!?]|$))",
+                    lambda m: " " * len(m[0]),
+                    condition_text,
+                )
             calendar_text = (
                 mask_bound_metric(condition_text, metric_id) if metric_id else condition_text
             )
@@ -1404,6 +1579,12 @@ class DeterministicResolver:
                         else None
                     ),
                     require_contiguous_months=bind_analysis and analytics,
+                    comparison_requested=(
+                        single_analysis
+                        and goal.goal_type == "business.comparison"
+                        and metric_id in SALES_METRICS
+                    ),
+                    share_comparison_year=single_analysis and metric_id in SALES_METRICS,
                     compact_same_year_ranges=self._compact_date_range_enabled,
                     relative_periods=self._relative_time_enabled,
                     unscoped_month_year=(
@@ -1421,8 +1602,32 @@ class DeterministicResolver:
                         except ValueError:
                             time = TimeResolution(missing_slots=["time_range"])
                             break
-            if goal.analysis_answer and time.comparison_time_range:
+            if (
+                single_analysis
+                and goal.goal_type == "business.comparison"
+                and original == packet.effective_query
+                and not goal.analysis_followup
+                and not goal.recent_business_review
+                and metric_id in SALES_METRICS
+                and candidate.desired_output != "report"
+                and not candidate.deliverable_spec.export_formats
+                and time.comparison_time_range
+            ):
+                # An explicit opt-out survives an omitted optional presentation hint.
+                display = goal.analysis_answer or AnalysisAnswerV1(
+                    operation="total", presentation="standard"
+                )
+                if display.is_comparison_display(original):
+                    goal = goal.model_copy(
+                        update={"analysis_answer": display, "standalone_query": original}
+                    )
+                elif goal.analysis_answer:
+                    raise MultiGoalUnderstandingError("LF_ANSWER_SCOPE_INVALID")
+            elif goal.analysis_answer and (
+                time.comparison_time_range or goal.goal_type == "business.comparison"
+            ):
                 raise MultiGoalUnderstandingError("LF_ANSWER_SCOPE_INVALID")
+            canonical_goals.append(goal)
             inherited_origins: tuple[str, ...] = ()
             shared_time = shared_times.get(goal.candidate_id)
             effective_time = time.time_range
@@ -1474,33 +1679,17 @@ class DeterministicResolver:
                         f"{effective_time.start.isoformat()}:{effective_time.end.isoformat()}",
                     )
                 )
+            has_basis = _has_resolved_comparison_basis(condition_text, time)
             if (
                 bind_analysis
                 and analytics
                 and time.comparison_time_range is None
-                and (
-                    goal.goal_type == "business.comparison"
-                    or goal.output_intent == "comparison"
-                    or _has_resolved_comparison_basis(condition_text, time)
-                    or is_lf_two_month_comparison_request(condition_text)
-                    or any(
-                        c.kind == "comparison_basis"
-                        and not (
-                            checked_threshold
-                            and c.span
-                            and checked_threshold.repeats_limit(
-                                c.value_candidate,
-                                original,
-                                c.span.start - span.start,
-                                c.span.end - span.start,
-                            )
-                        )
-                        for c in goal.per_goal_constraints
-                    )
+                and _requires_comparison(
+                    goal, condition_text, original, checked_threshold, has_basis
                 )
             ):
                 missing.append("comparison_basis")
-            elif _has_resolved_comparison_basis(condition_text, time):
+            elif has_basis:
                 slot_refs.append(_slot_ref("comparison_basis", original))
 
             version_intent = None
@@ -1546,7 +1735,7 @@ class DeterministicResolver:
                     record_query_type="order_by_brand" if record_range else slots.query_type,
                     resolved_slot_refs=tuple(dict.fromkeys(slot_refs)),
                     time_scope=effective_time,
-                    analysis_version="analysis-binding.v1" if bind_analysis and analytics else None,
+                    analysis_version=ANALYSIS_VERSION if bind_analysis and analytics else None,
                     metric_id=metric_id,
                     comparison_period=time.comparison_time_range
                     if bind_analysis and analytics

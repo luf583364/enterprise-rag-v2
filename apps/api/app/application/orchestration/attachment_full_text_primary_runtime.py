@@ -286,7 +286,10 @@ class AttachmentFullTextPrimaryRuntime:
                 ),
                 handoff_at=observed_at,
             )
-            from app.domain.context.attachment_query_strategy import attachment_execution_query
+            from app.domain.context.attachment_query_strategy import (
+                attachment_blank_columns,
+                attachment_execution_query,
+            )
             from app.domain.query_routing.report_work_intent import ATTACHMENT_SALES_ROUTES
 
             options = (
@@ -312,6 +315,22 @@ class AttachmentFullTextPrimaryRuntime:
                     raise ValueError("ATTACHMENT_SALES_ASSIGNMENT_CHANGED")
                 sales_strategy = AttachmentSalesReportStrategy(question)
                 options = {"strategy": sales_strategy, "calculation_verifier": sales_strategy}
+            elif columns := attachment_blank_columns(query_envelope.query_input.raw_query):
+                from app.application.analysis.attachment_calculation import (
+                    AttachmentBlankCountStrategy,
+                )
+
+                if (
+                    options
+                    or len(directive.subject_refs) != 1
+                    or directive.resolved_query.strip()
+                    != query_envelope.query_input.raw_query.strip()
+                    or directive.resolved_query != route_plan.query_resolution.effective_query
+                    or directive.resolved_query != route_plan.goals[0].standalone_query
+                ):
+                    raise ValueError("ATTACHMENT_TABLE_INTENT_MISMATCH")
+                counts = AttachmentBlankCountStrategy(columns)
+                options = {"strategy": counts, "calculation_verifier": counts}
             elif (
                 self._order_calculation_enabled
                 and not options

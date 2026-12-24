@@ -147,7 +147,17 @@ def provider(monkeypatch, tmp_path):
     return fixture._provider(profiles=profiles, bindings=bindings, gates=gates, rows=rows, calls=[])
 
 
-def execute(context, handoff, provider, *, guard=None, index=0, expected_failure=None, rows=None):
+def execute(
+    context,
+    handoff,
+    provider,
+    *,
+    guard=None,
+    index=0,
+    expected_failure=None,
+    rows=None,
+    executor=None,
+):
     from app.application.execution.governed_analytics_tool_v2 import GovernedAnalyticsToolV2
     from app.application.orchestration.governed_analytics_chat_primary import (
         request_catalog_for_execution_input,
@@ -163,7 +173,9 @@ def execute(context, handoff, provider, *, guard=None, index=0, expected_failure
             return rows(start) if callable(rows) else rows
         return [(str(start)[:7], Decimal("15.23"))]
 
-    executor = Mock(side_effect=query)
+    return_response = rows is not None or executor is not None
+    if executor is None:
+        executor = Mock(side_effect=query)
     tool = GovernedAnalyticsToolV2(
         request_catalog_factory=request_catalog_for_execution_input,
         executor=SimpleNamespace(execute=executor),
@@ -198,6 +210,17 @@ def execute(context, handoff, provider, *, guard=None, index=0, expected_failure
         return
     assert response.status == "ok", response
     binding = handoff.route.goals[index].analysis_binding
+    for invocation, executed in zip(capture.await_args_list, executor.call_args_list, strict=True):
+        _, ctx, request, _, _ = invocation.args
+        spec = request.query_spec
+        (compiled,) = executed.args
+        assert spec.source_id in ctx.source_ids
+        assert spec.metric_ids == (binding.metric_id,)
+        assert compiled.query_id == spec.query_id
+        assert compiled.params == (
+            spec.period_start.isoformat(),
+            spec.period_end_exclusive.isoformat(),
+        )
     if binding.comparison_period:
         assert capture.await_count == executor.call_count == 2
         assert [
@@ -207,7 +230,7 @@ def execute(context, handoff, provider, *, guard=None, index=0, expected_failure
         return response
     capture.assert_awaited_once()
     executor.assert_called_once()
-    if rows is not None:
+    if return_response:
         return response
     _, ctx, request, _, _ = capture.await_args.args
     spec = request.query_spec
@@ -299,6 +322,68 @@ def test_binding_and_version_cannot_be_stripped_or_downgraded():
     payload["schema_version"] = "route-plan.v3"
     with pytest.raises(ValueError):
         RoutePlanV3.model_validate(payload)
+
+
+@pytest.mark.parametrize("governed", [False, True])
+@pytest.mark.parametrize(
+    "query,expected",
+    [
+        (
+            "请在聊天里展示2024年二月销售月报，只列实际应付金额、销售额，每项一行。",
+            [
+                ("sales_actual_payable_total", "sales_actual_payable_by_month"),
+                ("sales_amount_total", "sales_amount_total_by_month"),
+            ],
+        ),
+        (
+            "2024-02销售月度报告，只给我销售订单数，直接发在这里。",
+            [("sales_order_count", "sales_order_count_by_month")],
+        ),
+    ],
+)
+def test_inline_monthly_metrics_use_ordered_approved_bindings(query, expected, governed, provider):
+    service, handoff = route(query, governed=governed, clarification=True)
+    goals = handoff.route.goals
+    assert handoff.resolved.candidate.deliverable_spec.response_mode == "answer_only"
+    assert not handoff.resolved.candidate.deliverable_spec.export_formats
+    assert [g.analysis_binding.metric_id for g in goals] == [m for m, _ in expected]
+    assert all(
+        g.goal_type == "business.descriptive_analysis"
+        and g.analysis_answer.presentation == "brief"
+        and g.analysis_binding.primary_period.bounds == (date(2024, 2, 1), date(2024, 3, 1))
+        for g in goals
+    )
+    context = compile_route(service, handoff)
+    assert len(context.compilation.plan.nodes) == len(expected)
+    for i, (_, query_id) in enumerate(expected):
+        assert execute(context, handoff, provider, index=i)["query_id"] == query_id
+
+
+def test_inline_monthly_rechecks_the_original_instruction_and_execution_grant(provider):
+    from app.domain.agent_run.understanding import MultiGoalUnderstandingError
+
+    query = "2024年8月销售月报只在对话中展示销售额与销售订单数。"
+    service, handoff = route(query, clarification=True)
+    resolved = handoff.resolved
+    for altered in (
+        query.replace("8月", "9月"),
+        query.replace("销售额与销售订单数", "销售订单数与销售额"),
+        query.replace("销售额", "实际应付金额"),
+        query.replace("只在对话中展示", "只导出"),
+    ):
+        envelope = handoff.envelope
+        changed = envelope.model_copy(
+            update={"query_input": envelope.query_input.model_copy(update={"raw_query": altered})}
+        )
+        with pytest.raises(MultiGoalUnderstandingError, match="MONTHLY_REPORT_"):
+            resolved.validate_sources(altered, envelope=changed)
+
+    guard = Mock(side_effect=PermissionError)
+    execute(compile_route(service, handoff), handoff, provider, index=1, guard=guard)
+    assert [call.args[1] for call in guard.call_args_list] == [
+        ("sales_amount_total",),
+        ("sales_order_count",),
+    ]
 
 
 @pytest.mark.parametrize("governed", [False, True])

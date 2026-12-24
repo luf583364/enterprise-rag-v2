@@ -1308,12 +1308,17 @@ _METRIC_ALIAS_MENTION = re.compile(
 )
 
 
-def mentioned_metric_ids(query: str) -> frozenset[str] | None:
-    """Resolve longest catalog mentions; an ambiguous alias cannot authorize an execution choice."""
-    matches = [
+def mentioned_metric_candidates(query: str) -> tuple[tuple[str, ...], ...]:
+    """Preserve all meanings per longest alias, independent of the caller's access."""
+    return tuple(
         _METRIC_ALIASES[match[0]]
         for match in _METRIC_ALIAS_MENTION.finditer("".join(query.split()))
-    ]
+    )
+
+
+def mentioned_metric_ids(query: str) -> frozenset[str] | None:
+    """Resolve longest catalog mentions; an ambiguous alias cannot authorize an execution choice."""
+    matches = mentioned_metric_candidates(query)
     if any(len(candidates) != 1 for candidates in matches):
         return None
     return frozenset(candidates[0] for candidates in matches)

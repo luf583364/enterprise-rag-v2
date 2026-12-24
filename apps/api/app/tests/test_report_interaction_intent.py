@@ -19,6 +19,7 @@ from app.domain.query_routing.lf_metric_intent import (
         "对照行业周报《供应概况》和《需求概况》，两期库存差多少？",
         "2022年电池市场报告中，两类材料的份额怎样变化？",
         "请查销售月报里的销售总额。",
+        "请提交销售月报中的结论。",
         "根据上月的销售周报，说明利润变化。",
         "运营月报里写的报告时间是哪天？",
         "请不要生成报告，只提取周报的发布日期。",
@@ -32,6 +33,10 @@ from app.domain.query_routing.lf_metric_intent import (
         "上周报表里的订单数是多少？",
         "请比较两个版本报告的结论。",
         "最近一个月销售怎么样",
+        "正在赶年度报告，请帮忙把这句话改得更简洁。",
+        "请润色下面这段文字，用于部门简报。",
+        "把这段话翻译成英文，放进销售月报。",
+        "下周提交经营季报，麻烦精简这段说明。",
     ],
 )
 def test_inline_or_source_title_does_not_request_a_report(query):
@@ -50,10 +55,22 @@ def test_inline_or_source_title_does_not_request_a_report(query):
         "请在销售报告中列出本期明细。",
         "制作销售月报《上月经营情况》。",
         "依据行业周报中的数字，生成一份销售月报。",
+        "先翻译这句话，再生成销售周报。",
+        "请制作销售日报，同时润色这段文字。",
+        "精简这段话，另外请在销售报告中列出本期明细。",
+        "下周要交销售月报，请汇总上月业绩。",
+        "请提交销售周报，再改写这段介绍。",
+        "要交销售日报，更新这段时间的订单数并修改图表。",
+        "请润色这句话，另外准备给管理层的销售经营分析。",
     ],
 )
 def test_explicit_artifact_or_meeting_purpose_requests_report(query):
     assert classify_lf_report_intent(query).requested
+
+
+def test_editing_text_does_not_waive_explicit_report_scope_checks():
+    signal = classify_lf_report_intent("润色这句话，并生成客户销售月报。")
+    assert signal.requested and signal.reason_code == "REPORT_FAMILY_NOT_SUPPORTED"
 
 
 def test_report_only_uses_existing_mode_and_preserves_explicit_choice():
@@ -87,6 +104,7 @@ def test_only_requested_output_sets_report_period(query):
         "请查销售月报里的销售总额。",
         "请按《渠道周报》查询销售额。",
         "请提取销售周报中的订单数量。",
+        "下周要交销售月报，请润色这句：销售总额还有待复核。",
     ],
 )
 def test_reading_a_report_does_not_activate_the_earlier_business_metric_shortcut(query):

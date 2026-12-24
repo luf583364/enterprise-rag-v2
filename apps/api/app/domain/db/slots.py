@@ -45,8 +45,12 @@ _BRAND_KEYWORD_RE = re.compile(
     r"(?P<brand>[\u4e00-\u9fffA-Z]{1,8}[-\uff0d]?\d{1,6}[A-Z]?)" + _BRAND_END,
     re.IGNORECASE,
 )
+# An implicit Chinese prefix may be the verb immediately before a numeric
+# calendar expression. Do not claim its year as a product. Explicit selectors
+# above and alphanumeric product codes keep precedence; dates are resolved later.
 _BRAND_RE = re.compile(
-    r"(?<![A-Za-z0-9])(?:[A-Z]{1,4}|[\u4e00-\u9fff]{1,6})[-\uff0d]?"
+    r"(?<![A-Za-z0-9])(?:[A-Z]{1,4}|[\u4e00-\u9fff]{1,6}"
+    r"(?!(?:19|20)\d{2}\s*[-./]\s*\d{1,2}(?![A-Za-z0-9])))[-\uff0d]?"
     r"\d{2,5}[A-Z]?" + _BRAND_END,
     re.IGNORECASE,
 )

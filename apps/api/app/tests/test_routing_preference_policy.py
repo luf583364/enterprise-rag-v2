@@ -86,6 +86,35 @@ def _envelope(
     )
 
 
+def test_numeric_calendar_after_chinese_text_is_not_an_implicit_product_grade() -> None:
+    from app.domain.db.slots import extract_brand_identifiers, extract_slots
+
+    for calendar in ("2025-04", "2024/9", "2023.11", "2026-01-04", "2025年4月"):
+        query = f"汇总{calendar}的订单金额"
+        assert extract_slots(query).brand_number is None
+        assert not extract_brand_identifiers(query)
+        decision = SelectionAwareRoutingPolicy().decide(
+            packet=_packet(query), envelope=_envelope(query, workspace="auto")
+        )
+        assert decision.constraint == "semantic" and not decision.business_identifier
+
+
+def test_calendar_does_not_hide_an_independent_brand_or_protected_number() -> None:
+    from app.domain.db.slots import extract_brand_identifiers
+
+    for identifier in ("GQ3522", "PP2025", "树脂882", "RD3601803140042", "EP3601803140042"):
+        query = f"请查2025-04的订单，{identifier}"
+        decision = SelectionAwareRoutingPolicy().decide(
+            packet=_packet(query), envelope=_envelope(query, workspace="auto")
+        )
+        assert decision.constraint == "business_identifier"
+        assert decision.business_identifier == identifier
+        if not identifier.startswith(("RD", "EP")):
+            assert extract_brand_identifiers(query) == (identifier,)
+
+    assert extract_brand_identifiers("查型号树脂2025-04的订单") == ("树脂2025",)
+
+
 def test_explicit_knowledge_treats_product_grade_as_document_subject() -> None:
     query = "聚丙烯腈基碳纤维GQ3522的性能指标"
 

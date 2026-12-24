@@ -15,9 +15,11 @@ from app.application.delivery.goal_delivery_projection import (
 )
 from app.application.delivery.knowledge_answer_blocks import knowledge_answer_blocks
 from app.domain.agent_run.goal_business_delivery import (
+    ANALYTICS_METRIC_LABELS,
     GoalBusinessDeliveryProjectionV1,
     GoalBusinessDeliveryProjectionV2,
     render_goal_business_entry,
+    monthly_summary_line,
 )
 from app.domain.agent_run.goal_catalog_delivery import (
     GoalCatalogDeliveryProjectionV2,
@@ -41,6 +43,7 @@ from app.domain.agent_run.goal_catalog_analysis_request import GoalDeliveryReque
 from app.domain.agent_run.goal_business_analysis import matches_business_payload
 from app.domain.evidence.goal_evidence_status import GoalEvidenceStatusBatchV1
 from app.domain.query_routing.continuation_route_plan import RoutePlanV4, RoutePlanV5
+from app.domain.query_routing.analysis_binding import ANALYSIS_GOALS
 from app.domain.query_routing.hashing import canonical_sha256
 from app.domain.query_routing.query_envelope import ContractModel
 from app.domain.query_routing.route_plan import RoutePlanV3, RoutePlanV6
@@ -200,6 +203,47 @@ def render_goal_composite_delivery_text(
     return knowledge_answer_text(body, entries, catalog)
 
 
+def independent_analytics_with_empty_search(route, status: GoalEvidenceStatusBatchV1) -> bool:
+    """A zero-hit search has no document to admit. It cannot veto a separate
+    verified calculation or supply a fact, citation or report input of its own.
+    """
+    if (
+        type(status) is not GoalEvidenceStatusBatchV1
+        or status.outcome != "refused"
+        or not status.governance_hash
+        or status.evidence_view_hash
+        or route.unmapped_requirements
+        or len(route.goals) != len(status.entries)
+    ):
+        return False
+    analytics = searches = 0
+    for goal, entry in zip(route.goals, status.entries, strict=True):
+        if (
+            goal.goal_id != entry.goal_id
+            or goal.depends_on_goal_ids
+            or entry.execution_disposition != "scheduled"
+        ):
+            return False
+        if (
+            goal.goal_type in ANALYSIS_GOALS
+            and goal.analysis_binding
+            and entry.outcome == "unsupported"
+            and entry.reason_code == "GOAL_EVIDENCE_ADAPTER_UNAVAILABLE"
+        ):
+            analytics += 1
+        elif (
+            goal.goal_type == "knowledge.question_answer"
+            and goal.output_intent == "answer"
+            and goal.document_answer_purpose == "document_content"
+            and entry.outcome == "insufficient"
+            and entry.reason_code == "GOAL_EVIDENCE_EMPTY"
+        ):
+            searches += 1
+        else:
+            return False
+    return bool(analytics and searches)
+
+
 def _compose(
     request: GoalCompositeDeliveryProjectionV1,
     *,
@@ -309,6 +353,16 @@ def _compose(
         )
     if (
         status.outcome == "refused"
+        and not (
+            request.business
+            and not knowledge
+            and not request.catalog
+            and not request.report_artifacts
+            and independent_analytics_with_empty_search(route, status)
+            and {entry.goal_id for entry in request.business.analysis.entries}
+            == {goal.goal_id for goal in route.goals if goal.goal_type in ANALYSIS_GOALS}
+            and all(entry.outcome == "ready" for entry in request.business.analysis.entries)
+        )
         or any(
             entry.outcome
             in {
@@ -414,18 +468,30 @@ def _compose(
                     raise ValueError("GOAL_COMPOSITE_DELIVERY_PLACEHOLDER_MISMATCH")
             if projection is request.business and entry.outcome == "ready":
                 answer = entry.monthly_answer
-                if (answer.request if answer else None) != goal.analysis_answer or (
-                    answer
-                    and (
-                        not goal.analysis_binding
-                        or answer.threshold_reply_ref != goal.threshold_reply_ref
-                        or answer.period != goal.analysis_binding.primary_period
-                        or answer.metric_id != goal.analysis_binding.metric_id
+                requested = answer.request if answer else entry.comparison_display
+                if (
+                    requested != goal.analysis_answer
+                    or (entry.comparison_display and goal.goal_type != "business.comparison")
+                    or (
+                        answer
+                        and (
+                            not goal.analysis_binding
+                            or goal.analysis_binding.comparison_period
+                            or answer.threshold_reply_ref != goal.threshold_reply_ref
+                            or answer.period != goal.analysis_binding.primary_period
+                            or answer.metric_id != goal.analysis_binding.metric_id
+                        )
                     )
                 ):
                     raise ValueError("LF_ANSWER_PLAN_MISMATCH")
             rendered[entry.goal_id] = (
-                render(entry, numbers, binding=goal.analysis_binding)
+                render(
+                    entry,
+                    numbers,
+                    binding=goal.analysis_binding,
+                    sectioned=not canonical
+                    and any(other.goal_type not in ANALYSIS_GOALS for other in route.goals),
+                )
                 if projection is request.business
                 else render(entry)
             )
@@ -476,6 +542,22 @@ def _compose(
             f" · [下载 HTML](/api/reports/goal-artifacts/{artifact.report_snapshot_id}/export?format=html)"
         )
         completed.add(goal.goal_id)
+    # Only explicit short answers use this chat presentation. Canonical text and
+    # the citation catalog stay unchanged, including when one metric failed.
+    inline_totals = (
+        not canonical
+        and isinstance(route, RoutePlanV6)
+        and request.business is not None
+        and all(
+            g.goal_type == "business.descriptive_analysis"
+            and g.output_intent == "answer"
+            and g.analysis_binding
+            and g.analysis_answer
+            and g.analysis_answer.operation == "total"
+            and g.analysis_answer.presentation == "brief"
+            for g in route.goals
+        )
+    )
     sections = []
     report_results = {result.report_goal_id: result for result in request.report_artifacts}
     for item in status.entries:
@@ -500,6 +582,8 @@ def _compose(
             completed.add(item.goal_id)
             continue
         title = goal.standalone_query if goal else "未支持的需求"
+        if inline_totals and goal:
+            title = ANALYTICS_METRIC_LABELS.get(goal.analysis_binding.metric_id, title)
         terminal = (
             "blocked"
             if goal and goal.depends_on_goal_ids
@@ -541,4 +625,8 @@ def _compose(
         if len(completed) == len(status.entries)
         else "partial"
     )
+    if inline_totals and outcome == "ready":
+        lines = {e.goal_id: monthly_summary_line(e) for e in request.business.analysis.entries}
+        if len(lines) == len(status.entries) and all(lines.values()):
+            return outcome, "\n".join(lines[g.goal_id] for g in route.goals), citations, ()
     return outcome, "\n\n".join(sections), citations, knowledge.entries if knowledge else ()

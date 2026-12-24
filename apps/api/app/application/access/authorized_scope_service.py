@@ -1649,7 +1649,7 @@ class AuthorizedScopeService:
         ):
             raise MultiGoalAuthorizationUnavailable("REQUEST_CONTEXT_MISMATCH")
         try:
-            resolved.validate_sources(packet.effective_query)
+            resolved.validate_sources(packet.effective_query, envelope=envelope)
         except MultiGoalUnderstandingError as exc:
             raise MultiGoalAuthorizationUnavailable(str(exc)) from exc
         goals = resolved.candidate.goal_candidates

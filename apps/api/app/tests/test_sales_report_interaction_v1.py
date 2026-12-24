@@ -169,6 +169,110 @@ def test_raw_period_and_explicit_delivery_negation_outrank_rewritten_context():
 
 
 @pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "请出销售月报，数据截至目前",
+        "生成本月销售月报，截至当前",
+        "销售月度报告统计到现在",
+        "请做截止到现在的销售月报",
+    ],
+)
+def test_standard_month_freezes_request_instant(interaction_enabled, query):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.application.reporting.governed_standard_report_coordinator import _period_policy
+    from app.tests.test_goal_routing_service import _envelope
+
+    received = datetime.fromisoformat("2026-06-30T16:08:11.123456+00:00")
+    envelope = _envelope(query)
+    envelope = envelope.model_copy(
+        update={
+            "request_context": envelope.request_context.model_copy(update={"received_at": received})
+        }
+    )
+    result = ReportRequestResolver(sales_interaction_enabled=interaction_enabled).resolve(
+        envelope=envelope
+    )
+    assert result.status == "resolved" and result.request.period_mode == "current_to_date"
+    assert isinstance(result.request, StandardReportRequestV2) == interaction_enabled
+    period = _period_policy(result.request, as_of=received)
+    assert period.primary_window.start_at.isoformat() == "2026-07-01T00:00:00+08:00"
+    assert period.primary_window.end_at_exclusive == received
+    assert (
+        period.comparison_window.end_at_exclusive.isoformat() == "2026-06-01T00:08:11.123456+08:00"
+    )
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+@pytest.mark.parametrize(
+    "query",
+    [
+        "生成销售月报，截至目前，只汇总上半月",
+        "截至目前的销售月报，截止到12号",
+        "生成上个月的销售月报，截至目前",
+        "生成2025年8月销售月报，截至当前",
+        "生成销售月报截至目前，只给销售订单数",
+        "生成本月销售成本月报，截至目前",
+        "生成销售月报，截至目前先不要查",
+        "销售月报截至今天中午12点",
+        "销售月报，截至今日09:30",
+        "截止目前的销售月报，统计截止到昨天",
+        "截至目前生成销售月报，从2026-07-15开始",
+        "生成销售月报，附当月发生成本",
+        "请做销售月报，另外统计本期产生成本",
+    ],
+)
+def test_cutoff_cannot_override_conflicting_period_or_scope(interaction_enabled, query):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    resolution = ReportRequestResolver(sales_interaction_enabled=interaction_enabled).resolve(
+        envelope=_envelope(query)
+    )
+    assert resolution.status in {"clarify", "unsupported"} and resolution.request is None
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
+def test_current_period_never_falls_back_to_last_month_at_midnight(interaction_enabled):
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope
+
+    envelope = _envelope("生成截至目前的销售月报")
+    midnight = datetime.fromisoformat("2026-06-30T16:00:00+00:00")
+    request = envelope.request_context.model_copy(update={"received_at": midnight})
+    result = ReportRequestResolver(sales_interaction_enabled=interaction_enabled).resolve(
+        envelope=envelope.model_copy(update={"request_context": request})
+    )
+    assert result.status == "clarify" and result.request is None
+    assert result.missing_requirement == "time_scope"
+
+
+def test_current_month_respects_versioned_cutoff_and_short_comparison_policy():
+    from app.application.reporting.report_request_resolver import ReportRequestResolver
+    from app.tests.test_goal_routing_service import _envelope, NOW
+
+    v1 = ReportRequestResolver()
+    v2 = ReportRequestResolver(sales_interaction_enabled=True)
+    month = _envelope("生成本月销售月报")
+    assert v1.resolve(envelope=month).request.period_mode == "current_to_date"
+    implicit = v2.resolve(envelope=month).request.main_period
+    assert implicit.cutoff_at is None
+    assert implicit.period_end_exclusive == NOW.astimezone(ZoneInfo("Asia/Shanghai")).date()
+
+    last_day = datetime.fromisoformat("2024-03-31T06:15:00+00:00")
+    envelope = _envelope("销售月报，截至目前")
+    request = envelope.request_context.model_copy(update={"received_at": last_day})
+    envelope = envelope.model_copy(update={"request_context": request})
+    unavailable = v1.resolve(envelope=envelope)
+    assert unavailable.status == "unsupported" and unavailable.request is None
+    assert unavailable.reason_code == "REPORT_CURRENT_TO_DATE_COMPARISON_UNAVAILABLE"
+    period = period_policy_v2(v2.resolve(envelope=envelope).request)
+    assert period.primary_window.end_at_exclusive == last_day
+    assert period.comparison_window is None
+    assert period.comparison_unavailable_reason == "REPORT_COMPARISON_PROGRESS_UNAVAILABLE"
+
+
+@pytest.mark.parametrize("interaction_enabled", [False, True])
 @pytest.mark.parametrize("month", ["7月", "七月份"])
 def test_named_month_without_year_never_becomes_previous_completed_report(
     interaction_enabled, month
@@ -607,8 +711,14 @@ def test_failed_artifact_retry_reuses_frozen_snapshot_without_execution_or_analy
 
 
 @pytest.mark.parametrize("enabled", [False, True])
+@pytest.mark.parametrize(
+    ("query", "as_of_month"),
+    [("最近一个季度销售报告", False), ("请给我本月销售月报，截至目前", True)],
+)
 def test_report_period_selection_reaches_current_multi_goal_entry_without_asking_model_to_invent_scope(
     enabled,
+    query,
+    as_of_month,
 ):
     from app.tests.test_goal_routing_service import _Model, _registries, _packet, _envelope, NOW
     from app.application.query_routing.goal_routing_service import GoalRoutingService
@@ -626,20 +736,38 @@ def test_report_period_selection_reaches_current_multi_goal_entry_without_asking
         multi_goal_route_entry_enabled=True,
         governed_standard_reports_v1_enabled=True,
         sales_report_interaction_v1_enabled=enabled,
+        semantic_task_context_enabled=as_of_month,
         clock=lambda: NOW,
         grant_id_factory=lambda: "grant-report",
     )
-    query = "最近一个季度销售报告"
+    from app.domain.db.catalog import P0_SALES_DEFAULT_METRIC_IDS
+
+    checks = []
+    if as_of_month:
+        service.attach_data_query_rule_guard(
+            lambda _, ids: checks.append(ids),
+            enable_single_lf_projection=True,
+            goal_analytics_available=True,
+        )
     result = service.route(packet=_packet(query), envelope=_envelope(query))
     if enabled:
         assert result.status == "proceed"
         assert isinstance(result.report_request, StandardReportRequestV2)
-        assert result.report_request.main_period.period_type == "quarter"
+        if as_of_month:
+            assert result.report_request.main_period.period_type == "month"
+            assert result.report_request.main_period.cutoff_at == NOW
+            assert checks == [P0_SALES_DEFAULT_METRIC_IDS]
+        else:
+            assert result.report_request.main_period.period_type == "quarter"
         assert (
             result.model_dump()["report_request"]["schema_version"] == "standard-report-request.v2"
         )
         assert result.goals[-1].goal_type == "delivery.report_request"
         assert not model.calls
+    elif as_of_month:
+        assert result.status == "reject" and result.grant is None
+        assert result.reason_codes == ("REPORT_GRANULARITY_NOT_SUPPORTED",)
+        assert not model.calls and not checks
     else:
         assert result.report_request is None
         assert model.calls

@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import re
+from app.domain.analytics.monthly_summary import SALES_METRICS
 from app.domain.query_routing.metric_choice import MetricChoiceV1
 from app.domain.query_routing.analysis_proposal import (
     offered_period,
@@ -16,6 +17,7 @@ from app.domain.query_routing.analysis_proposal import (
     suggest_sales_review,
 )
 from app.domain.query_routing.analysis_binding import (
+    ANALYSIS_GOALS,
     SALES_AMOUNT,
     AnalysisAnswerV1,
     AnalysisPeriodV1,
@@ -42,6 +44,7 @@ from app.domain.context.query_plan import (
     CROSS_SESSION_ATTACHMENT,
 )
 from app.domain.query_routing.attachment_shipment import AttachmentShipmentSelection
+from app.application.query_routing.sales_decision import SalesTurn, restatement_fields
 from app.application.query_routing.eligible_knowledge_base_resolver import (
     EligibleKnowledgeBaseResolver,
     build_retrieval_targets,
@@ -68,9 +71,11 @@ from app.application.access.resource_authorization_runtime_service import (
 )
 from app.domain.query_routing.lf_metric_intent import (
     changes_metric_choice_scope,
+    metric_condition_text,
     named_metrics,
     LfAnalyticsRequestRejected,
     analytical_metric_status,
+    classify_lf_report_intent,
     is_metric_only_reply,
     select_lf_metric_intent,
     requests_lf_fixed_sales_monthly_report,
@@ -81,6 +86,7 @@ from app.domain.agent_run.versioned_refs import VersionedArtifactRefV1
 from app.domain.agent_run.registry import AgentRunRegistry
 from app.domain.agent_run.resolver import (
     DeterministicResolver,
+    resolve_inline_sales_month,
     ResolvedGoalsV1,
     ResolvedGoalV1,
     is_business_identifier_mention,
@@ -107,6 +113,7 @@ from app.domain.context.temporary_attachment_scope import (
     TEMPORARY_ATTACHMENT_TARGETED_GOAL,
 )
 from app.domain.context.attachment_query_strategy import (
+    attachment_blank_columns,
     attachment_execution_query,
     requests_document_summary,
     requires_attachment_only,
@@ -121,10 +128,12 @@ from app.domain.analytics.time_model import (
     proposal_month_edit,
     retains_primary_month,
     month_comparison_base,
+    rebase_month_comparison,
     incomplete_month_expression,
     complete_month_expression,
     complete_time_expression,
     pending_month_subset,
+    restated_month_range,
     resolve_time_expression,
 )
 from app.domain.observability.lineage import LineageProjection, TraceLineageRecorder
@@ -142,7 +151,10 @@ from app.domain.query_routing.report_work_intent import (
     AttachmentSalesQuestion,
     attachment_sales_question,
 )
-from app.domain.query_routing.attachment_order_question import OrderReviewWindow, OrderRoleLabels
+from app.domain.query_routing.attachment_order_question import (
+    OrderReviewWindow,
+    OrderRoleLabels,
+)
 from app.domain.query_routing.query_envelope import (
     QueryEnvelope,
     QueryEnvelopeV3,
@@ -632,8 +644,8 @@ class GoalRoutingService:
             envelope=envelope,
         )
         order_review = OrderReviewWindow()
-        sales_review = (
-            SalesReviewWindow(after_reply=after_reply)
+        sales_turn = (
+            SalesTurn(window=SalesReviewWindow(after_reply=after_reply))
             if self.review_enabled and self._semantic_task_context_enabled
             else None
         )
@@ -645,7 +657,7 @@ class GoalRoutingService:
                 lineage=lineage,
                 sales=sales,
                 order_review=order_review,
-                sales_review=sales_review,
+                sales_turn=sales_turn,
                 attachment_capability=attachment_capability,
                 attachment_candidate_verification=attachment_candidate_verification,
                 verified_attachment_child=verified_attachment_child,
@@ -746,7 +758,7 @@ class GoalRoutingService:
                         packet=packet,
                         envelope=envelope,
                         lineage=lineage,
-                        sales_review=sales_review,
+                        sales_turn=sales_turn,
                     )
                 _record_candidate(lineage, candidate)
                 candidate = direct_candidate
@@ -1141,7 +1153,8 @@ class GoalRoutingService:
                 )
             grant = runtime_authorization.grant
         if has_historical_analysis_ref(envelope):
-            if self._historical_analysis_authorizer is None:
+
+            def unavailable_report() -> GoalRoutingResult:
                 return GoalRoutingResult(
                     status="reject",
                     handling_action="unavailable",
@@ -1151,35 +1164,22 @@ class GoalRoutingService:
                     scope_intent=scope_intent,
                     reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
                 )
+
+            if self._historical_analysis_authorizer is None:
+                return unavailable_report()
             try:
                 grant, _artifact = self._historical_analysis_authorizer.authorize(
                     envelope=envelope,
                     base_grant=grant,
                 )
             except HistoricalAnalysisRoutingAuthorizationUnavailable:
-                return GoalRoutingResult(
-                    status="reject",
-                    handling_action="unavailable",
-                    candidate=candidate,
-                    resolved=resolved,
-                    goals=goals,
-                    scope_intent=scope_intent,
-                    reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
-                )
+                return unavailable_report()
             report_resolution = self._report_request_resolver.resolve(
                 envelope=envelope,
                 authorized_scope_grant=grant,
             )
             if report_resolution.status != "resolved":
-                return GoalRoutingResult(
-                    status="reject",
-                    handling_action="unavailable",
-                    candidate=candidate,
-                    resolved=resolved,
-                    goals=goals,
-                    scope_intent=scope_intent,
-                    reason_codes=(REPORT_ANALYSIS_AUTHORIZATION_UNAVAILABLE,),
-                )
+                return unavailable_report()
         if has_structured_file_lookup_binding(grant):
             # These are still draft Goals: the first RoutePlan is created only
             # after the original authorization has fixed the evidence source.
@@ -1752,10 +1752,27 @@ class GoalRoutingService:
         ):
             raise ValueError("SLOT_CONTINUATION_TARGET_CHANGED")
         typed = original_local.analysis_version is not None
+        restatement = "complete_period" in original_local.missing_requirements
+        if "analysis_restatement" in original_local.missing_requirements:
+            raise ValueError("LF_ANALYTICS_SCOPE_UNSUPPORTED")
+        if (
+            restatement
+            and review_action != "analysis_restatement"
+            and (
+                not typed
+                or not self.review_enabled
+                or correction
+                or review_action
+                or requirement != "complete_period"
+                or len(saved.goal_resolutions) != 1
+                or source.query_envelope.query_input.timezone != envelope.query_input.timezone
+            )
+        ):
+            raise ValueError("LF_ANALYTICS_SCOPE_UNSUPPORTED")
         if typed and not self._resumable_lf_slots:
             raise ValueError("LF_ANALYTICS_VERSION_MISMATCH")
-        if typed and (not correction or (metric_id_candidate and displayed)):
-            # A supplement can fill both missing slots. Never discard the rest of the reply.
+        if typed and (not correction or requirement in {"metric", "time_scope", "time_range"}):
+            # A proposed span may omit another condition or truncate a calendar endpoint.
             reply = envelope.query_input.raw_query.strip()
         supplemental_query = target.standalone_query
         supplement_prefix = "\n本目标补充："
@@ -1942,19 +1959,21 @@ class GoalRoutingService:
                 or len(saved.goal_resolutions) != 1
                 or not (
                     target.goal_type == "business.descriptive_analysis"
-                    or review_action == "drop_comparison"
+                    or review_action in {"drop_comparison", "explain", "analysis_restatement"}
                     and target.goal_type == "business.comparison"
                 )
             ):
                 raise ValueError("LF_ANALYTICS_PROPOSAL_SCOPE")
-            return self._resolve_review_reply(
+            resolved = self._resolve_review_reply(
                 review_action,
                 source,
-                packet,
                 envelope,
                 original_local,
                 displayed,
                 analysis_edit,
+            )
+            return self._finish_slot_reply(
+                resolved, source, packet, envelope, target, action=review_action
             )
         prepared = self._prepare_multi_goal_v2(
             candidate=candidate,
@@ -2047,13 +2066,46 @@ class GoalRoutingService:
                     parsed = parsed.model_copy(
                         update={"time_scope": period, "resolved_slot_refs": refs}
                     )
-            changes = _merge_analysis_reply(
-                original_local,
-                parsed,
-                slot_kind,
-                correction=correction,
-                allow_time=slot_kind != "time_scope" or bool(refs),
-                reply=reply,
+            previous = original_local
+            if restatement:
+                # Never complete an open range from an old fragment or a bare month.
+                period = restated_month_range(reply, _time_reference_date(envelope)[0])
+                if (
+                    period
+                    and parsed.time_scope == period
+                    and not parsed.comparison_period
+                    and not parsed.entity_refs
+                    and not parsed.conflicts
+                    and parsed.metric_id in {None, previous.metric_id}
+                    and set(parsed.missing_requirements) <= {"objective"}
+                ):
+                    previous = previous.model_copy(update={"missing_requirements": ("time_scope",)})
+                    slot_kind = "time_scope"
+                    refs = tuple(
+                        ref
+                        for ref in parsed.resolved_slot_refs
+                        if ref.startswith("slot:time_scope:")
+                    )
+            changes = (
+                {}
+                if restatement and previous is original_local
+                else _merge_analysis_reply(
+                    previous,
+                    parsed,
+                    slot_kind,
+                    correction=correction,
+                    allow_time=slot_kind != "time_scope" or bool(refs),
+                    reply=reply,
+                    measure_text=metric_condition_text(target, envelope.query_input.raw_query),
+                    prior_query=target.standalone_query,
+                    reference_date=(
+                        _time_reference_date(envelope)[0] if self._relative_time_enabled else None
+                    ),
+                    sales_clarification=self.review_enabled
+                    and len(saved.goal_resolutions) == 1
+                    and not saved.candidate.unmapped_requirements
+                    and not saved.candidate.shared_constraints,
+                )
             )
             merged_candidate = saved.candidate
             if presentation:
@@ -2168,33 +2220,68 @@ class GoalRoutingService:
                 for item in saved.goal_resolutions
             ),
         )
-        if any(item.analysis_version for item in resolved.goal_resolutions):
-            try:
-                resolved = self._check_analysis_access(
-                    resolved, envelope, self._registry_for_envelope(envelope)
-                )
-            except (PermissionError, LfAnalyticsRequestRejected) as exc:
-                raise ValueError("DATA_QUERY_RULE_FORBIDDEN") from exc
-        packet = packet.model_copy(
+        return self._finish_slot_reply(
+            resolved, source, packet, envelope, target, prepared=prepared
+        )
+
+    def _finish_slot_reply(
+        self,
+        resolved: ResolvedGoalsV1,
+        source: OriginalGoalRoutingContextV1,
+        packet: ContextPacket,
+        envelope: QueryEnvelope,
+        target: GoalUnderstandingCandidateV2,
+        *,
+        action: str | None = None,
+        prepared: MultiGoalRoutingCandidateV1 | None = None,
+    ) -> tuple[MultiGoalRoutingCandidateV1, ContextPacket]:
+        """Finish both verified edits and ordinary supplements on the merged request."""
+        typed = any(
+            item.analysis_version and item.candidate_id == target.candidate_id
+            for item in resolved.goal_resolutions
+        )
+        sales_turn = (
+            SalesTurn.for_reply(target.standalone_query, action)
+            if typed and self.review_enabled
+            else None
+        )
+        # The fragment has a pinned grant service. Its merged conditions still
+        # need a fresh registry check inside the access failure boundary.
+        registry = self._registry_for_envelope(envelope) if prepared is None else None
+        if registry is not None or any(item.analysis_version for item in resolved.goal_resolutions):
+            checked = self._adjudicate_analysis(
+                resolved, envelope, registry, sales_turn, entry="review" if action else "slot"
+            )
+            if isinstance(checked, GoalRoutingResult):
+                raise ValueError(checked.reason_codes[0])
+            resolved = checked
+        return MultiGoalRoutingCandidateV1(
+            resolved=resolved,
+            goal_ids=source.goal_ids,
+            requirement_ids=source.requirement_ids,
+            goal_registry=self._goal_registry,
+            authorization=prepared.authorization
+            if prepared
+            else self._authorization_service(registry),
+        ), packet.model_copy(
             update={
                 "effective_query": source.packet.effective_query,
                 "query_plan": source.packet.query_plan,
             }
         )
-        return MultiGoalRoutingCandidateV1(
-            resolved=resolved,
-            goal_ids=source.goal_ids,
-            requirement_ids=source.requirement_ids,
-            goal_registry=prepared.goal_registry,
-            authorization=prepared.authorization,
-        ), packet
 
-    def _resolve_review_reply(self, action, source, packet, envelope, local, displayed, edit=None):
+    def _resolve_review_reply(
+        self, action, source, envelope, local, displayed, edit=None
+    ) -> ResolvedGoalsV1:
         saved = source.resolved_goals
         candidate = saved.candidate
         changes = {}
         followup = None
-        if action == "select_metric":
+        if action == "analysis_restatement":
+            if not self.review_enabled or saved.metric_choice:
+                raise ValueError("LF_ANALYTICS_SCOPE_UNSUPPORTED")
+            changes = restatement_fields(candidate)
+        elif action == "select_metric":
             choice = saved.metric_choice
             metric = choice.resolve(envelope.query_input.raw_query, edit) if choice else None
             if (
@@ -2325,22 +2412,15 @@ class GoalRoutingService:
                 raise ValueError("LF_ANALYTICS_PROPOSAL_MISSING")
             period = offered_period(displayed)
             text = envelope.query_input.raw_query
-            metric_status = analytical_metric_status(text)
             # A semantic yes cannot override independently observed business conditions.
+            compatible = not extract_slots(text).has_valid_slot and unchanged_monthly_measure(
+                text, displayed.metric_id, implicit_only=action == "accept_proposal"
+            )
             if action == "accept_proposal":
-                if (
-                    metric_status != "unconfirmed"
-                    or contains_calendar_condition(text)
-                    or extract_slots(text).has_valid_slot
-                ):
+                if not compatible or contains_calendar_condition(text):
                     followup = "explicit"
             else:
-                selection = select_lf_metric_intent(text)
-                if (
-                    metric_status is None
-                    and (not selection or selection.metric_id != displayed.metric_id)
-                    or extract_slots(text).has_valid_slot
-                ):
+                if not compatible:
                     raise ValueError("LF_ANALYTICS_METRIC_CONFLICT")
                 period = proposal_month_edit(
                     text,
@@ -2368,35 +2448,27 @@ class GoalRoutingService:
             )
             followup = action
         elif action == "explain":
-            followup = "explain" if displayed or local.metric_id == SALES_AMOUNT else "explicit"
+            comparing = (
+                local.metric_id
+                and local.time_scope
+                and local.missing_requirements == ("comparison_basis",)
+            )
+            followup = (
+                "explain"
+                if displayed or local.metric_id == SALES_AMOUNT or comparing
+                else "explicit"
+            )
         elif action == "explicit":
             followup = action
         else:
             raise ValueError("LF_ANALYTICS_PROPOSAL_ACTION")
         updated = ResolvedGoalV1.model_validate(local.model_copy(update=changes).model_dump())
-        resolved = ResolvedGoalsV1(
+        return ResolvedGoalsV1(
             candidate=candidate,
             goal_resolutions=(updated,),
             review_followup=followup,
             metric_choice=saved.metric_choice,
             metric_selection=edit if action == "select_metric" else None,
-        )
-        registry = self._registry_for_envelope(envelope)
-        try:
-            resolved = self._check_analysis_access(resolved, envelope, registry)
-        except Exception as exc:
-            raise ValueError("LF_ANALYTICS_PROPOSAL_ACCESS_UNAVAILABLE") from exc
-        return MultiGoalRoutingCandidateV1(
-            resolved=resolved,
-            goal_ids=source.goal_ids,
-            requirement_ids=source.requirement_ids,
-            goal_registry=self._goal_registry,
-            authorization=self._authorization_service(registry),
-        ), packet.model_copy(
-            update={
-                "effective_query": source.packet.effective_query,
-                "query_plan": source.packet.query_plan,
-            }
         )
 
     def _order_range_request_date(self, query: str, envelope: QueryEnvelope) -> date | None:
@@ -2428,7 +2500,7 @@ class GoalRoutingService:
         lineage: TraceLineageRecorder | None,
         typed_reply: bool | None = None,
         report_period=None,
-        sales_review: SalesReviewWindow | None = None,
+        sales_turn: SalesTurn | None = None,
     ) -> GoalRoutingResult | MultiGoalRoutingCandidateV1:
         if not self._authorized_scope_enabled:
             return GoalRoutingResult(
@@ -2436,6 +2508,18 @@ class GoalRoutingService:
                 handling_action="unsupported",
                 reason_codes=("AUTHORIZED_SCOPE_DISABLED",),
             )
+        # A knowledge preference may skip the fixed-report shortcut. A semantic
+        # analytics goal still cannot silently turn rejected work into a total.
+        if report_period is None and any(
+            goal.goal_type in ANALYSIS_GOALS for goal in candidate.goal_candidates
+        ):
+            monthly = classify_lf_report_intent(packet.effective_query, fixed_monthly_only=True)
+            if monthly.requested and monthly.reason_code:
+                return GoalRoutingResult(
+                    status="reject",
+                    handling_action="unsupported",
+                    reason_codes=(monthly.reason_code,),
+                )
         if (
             envelope.requested_resources.attachment_refs
             and sum(
@@ -2522,8 +2606,13 @@ class GoalRoutingService:
                         bind_analysis=self._resumable_lf_slots
                         if typed_reply is None
                         else typed_reply,
+                        sales_clarification=self.review_enabled,
                     )
                 )
+                if sales_turn and typed_reply is None and not report_period:
+                    resolved, sales_turn = sales_turn.project_measure(
+                        resolved, packet, envelope, resolver, self._goal_registry
+                    )
                 diagnosis["goal_types"] = "|".join(
                     sorted({goal.goal_type for goal in resolved.candidate.goal_candidates})
                 )
@@ -2568,53 +2657,19 @@ class GoalRoutingService:
                 handling_action="unsupported",
                 reason_codes=(exc.code,),
             )
-        if typed_reply is None and any(
-            local.analysis_version for local in resolved.goal_resolutions
-        ):
-            try:
-                resolved = self._check_analysis_access(resolved, envelope, registry)
-                if report_period:
-                    resolved.validate_sources(packet.effective_query)
-            except MultiGoalUnderstandingError as exc:
-                return GoalRoutingResult(
-                    status="reject", handling_action="unsupported", reason_codes=(exc.code,)
-                )
-            except (PermissionError, LfAnalyticsRequestRejected):
-                return GoalRoutingResult(
-                    status="reject", reason_codes=("DATA_QUERY_RULE_FORBIDDEN",)
-                )
-            except Exception:
-                return GoalRoutingResult(
-                    status="reject",
-                    handling_action="unavailable",
-                    reason_codes=("DATA_QUERY_RULE_UNAVAILABLE",),
-                )
-        # A second reading can veto only a complete, already authorized proposal.
-        if (
-            sales_review is not None
-            and sales_review.review is not None
-            and len(resolved.goal_resolutions) == 1
-            and not candidate.unmapped_requirements
-            and candidate.desired_output != "report"
-            and not candidate.deliverable_spec.export_formats
-        ):
-            local = resolved.goal_resolutions[0]
-            if (
-                local.analysis_version
-                and local.metric_id
-                and local.time_scope
-                and not local.missing_requirements
-                and not local.conflicts
-                and select_lf_metric_request(local.metric_id).subject_ref == "sales_order"
-                and not sales_review.review(
-                    envelope.query_input.raw_query, local.comparison_period is not None
-                )
-            ):
-                return GoalRoutingResult(
-                    status="reject",
-                    handling_action="unsupported",
-                    reason_codes=("SEMANTIC_UNCERTAIN",),
-                )
+        # A parsed reply fragment has no authority. Only the merged request is adjudicated.
+        if typed_reply is None and any(item.analysis_version for item in resolved.goal_resolutions):
+            checked = self._adjudicate_analysis(
+                resolved,
+                envelope,
+                registry,
+                sales_turn,
+                entry="request",
+                report_query=packet.effective_query if report_period else None,
+            )
+            if isinstance(checked, GoalRoutingResult):
+                return checked
+            resolved = checked
         _record_candidate(lineage, resolved.candidate)
         if lineage is not None:
             slot_projection = tuple(
@@ -2658,8 +2713,59 @@ class GoalRoutingService:
             raise PermissionError("LF_ANALYTICS_SOURCE_UNAVAILABLE")
         return selection.source_id
 
-    def _check_analysis_access(self, resolved, envelope, registry):
-        """Map approved IDs before granting scope, including pending and report goals."""
+    def _adjudicate_analysis(
+        self,
+        resolved: ResolvedGoalsV1,
+        envelope: QueryEnvelope,
+        registry: AgentRunRegistry | None,
+        sales_turn: SalesTurn | None,
+        *,
+        entry: Literal["request", "slot", "review"],
+        report_query: str | None = None,
+    ) -> ResolvedGoalsV1 | GoalRoutingResult:
+        """The merged request must pass source and access checks before semantic review."""
+        try:
+            if registry is None:
+                registry = self._registry_for_envelope(envelope)
+            checked = self._check_analysis_access(resolved, envelope, registry)
+            if report_query is not None:
+                checked.validate_sources(report_query, envelope=envelope)
+        except Exception as exc:
+            # Preserve each access boundary's original public failure contract.
+            if entry == "review":
+                raise ValueError("LF_ANALYTICS_PROPOSAL_ACCESS_UNAVAILABLE") from exc
+            if isinstance(exc, (PermissionError, LfAnalyticsRequestRejected)):
+                return GoalRoutingResult(
+                    status="reject", reason_codes=("DATA_QUERY_RULE_FORBIDDEN",)
+                )
+            if entry == "slot":
+                raise
+            if isinstance(exc, MultiGoalUnderstandingError):
+                return GoalRoutingResult(
+                    status="reject", handling_action="unsupported", reason_codes=(exc.code,)
+                )
+            return GoalRoutingResult(
+                status="reject",
+                handling_action="unavailable",
+                reason_codes=("DATA_QUERY_RULE_UNAVAILABLE",),
+            )
+        # Model egress failures must reach the network policy boundary unchanged.
+        if sales_turn is None:
+            return checked
+        try:
+            return sales_turn.decide(
+                checked,
+                envelope.query_input.raw_query,
+                reference_date=_time_reference_date(envelope)[0],
+            )
+        except MultiGoalUnderstandingError as exc:
+            return GoalRoutingResult(
+                status="reject", handling_action="unsupported", reason_codes=(exc.code,)
+            )
+
+    def _check_analysis_access(
+        self, resolved: ResolvedGoalsV1, envelope: QueryEnvelope, registry: AgentRunRegistry
+    ) -> ResolvedGoalsV1:
         locals_by_goal = []
         metrics = []
         for local in resolved.goal_resolutions:
@@ -2831,12 +2937,46 @@ class GoalRoutingService:
                     )
                 )
             )
-        candidate = self._understanding.understand(
-            routing_packet,
-            semantic_goals=semantic_goals,
-            attachment_context=True,
-            order_review=order_review if self._order_calculation_enabled else None,
-        )
+        # A complete column count needs all rows even if the user names a
+        # particular field. Only an entirely recognized, single-file operation
+        # has deterministic semantics. Keep the same V2 and native grant gates.
+        if (
+            len(envelope.requested_resources.attachment_refs) == 1
+            and envelope.delivery_preference.mode != "report"
+            and not (slots.order_number or slots.express_no or slots.driver_name)
+            and attachment_blank_columns(query)
+        ):
+            candidate = UnderstandingCandidateV2(
+                workspace_candidate="knowledge",
+                task_candidate=TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                intent_families=("enterprise_knowledge",),
+                desired_output="analysis",
+                deliverable_spec=DeliverableSpec(response_mode="inline_analysis"),
+                confidence=1.0,
+                goal_candidates=(
+                    GoalUnderstandingCandidateV2(
+                        candidate_id="attachment-table",
+                        ordinal=1,
+                        goal_type=TEMPORARY_ATTACHMENT_FULL_TEXT_GOAL,
+                        objective="按所选附件的完整数据行分别统计指定列的空值",
+                        standalone_query=query,
+                        requirement_span=RequirementSpanV1(
+                            start=0,
+                            end=len(query),
+                            text_sha256=hashlib.sha256(query.encode()).hexdigest(),
+                        ),
+                        output_intent="answer",
+                        confidence=1.0,
+                    ),
+                ),
+            )
+        else:
+            candidate = self._understanding.understand(
+                routing_packet,
+                semantic_goals=semantic_goals,
+                attachment_context=True,
+                order_review=order_review if self._order_calculation_enabled else None,
+            )
         if not isinstance(candidate, UnderstandingCandidateV2):
             raise MultiGoalUnderstandingError("MULTI_GOAL_CANDIDATE_INVALID")
         candidate = UnderstandingCandidateV2.model_validate(candidate.model_dump(mode="json"))
@@ -2987,7 +3127,7 @@ class GoalRoutingService:
         preference: RoutingPreferenceDecision,
         *,
         order_review: OrderReviewWindow,
-        sales_review: SalesReviewWindow | None = None,
+        sales_turn: SalesTurn | None = None,
         sales: AttachmentSalesQuestion | None = None,
         lineage: TraceLineageRecorder | None = None,
         attachment_capability: bool = False,
@@ -3053,7 +3193,10 @@ class GoalRoutingService:
             if (
                 not verified_attachment_child
                 and len(envelope.requested_resources.attachment_refs) == 1
-                and _requests_system_order_reconciliation(raw)
+                and (
+                    _requests_system_order_reconciliation(raw)
+                    or _requests_separate_knowledge_lookup(raw)
+                )
             ):
                 return GoalRoutingResult(
                     status="reject",
@@ -3110,6 +3253,27 @@ class GoalRoutingService:
             # Otherwise the later knowledge-goal override leaves the LF
             # DataProfile/SourceBinding versions on the ScopeGrant, which
             # cannot match this request's knowledge-runtime snapshot.
+            if (
+                self._multi_goal_route_entry_enabled
+                and self.review_enabled
+                and packet.mode == "normal"
+                and preference.constraint not in {"knowledge", "business_identifier"}
+                and (
+                    inline := resolve_inline_sales_month(
+                        packet.effective_query,
+                        envelope,
+                        relative_periods=self._relative_time_enabled,
+                    )
+                )
+            ):
+                period, metrics = inline
+                return self._prepare_multi_goal_v2(
+                    candidate=_inline_monthly_goals(packet.effective_query, metrics),
+                    packet=packet,
+                    envelope=envelope,
+                    lineage=lineage,
+                    report_period=period,
+                )
             if has_historical_analysis_ref(envelope):
                 requested = VersionedArtifactRefV1.model_validate(
                     envelope.requested_analysis_output_ref.model_dump(mode="json")
@@ -3176,10 +3340,25 @@ class GoalRoutingService:
                 and not envelope.requested_resources.attachment_refs
                 and (
                     report_resolution is None
-                    or isinstance(report_resolution.request, StandardReportRequestV1)
+                    # The fixed path carries calendar dates only. Even on the last
+                    # day, it must never replace the request's precise upper bound.
+                    or (
+                        isinstance(report_resolution.request, StandardReportRequestV1)
+                        and report_resolution.request.period_mode in {"completed", "exact"}
+                    )
                 )
-                and requests_lf_fixed_sales_monthly_report(packet.effective_query)
+                and (
+                    monthly := classify_lf_report_intent(
+                        packet.effective_query, fixed_monthly_only=True
+                    )
+                ).requested
             ):
+                if monthly.reason_code:
+                    return GoalRoutingResult(
+                        status="reject",
+                        handling_action="unsupported",
+                        reason_codes=(monthly.reason_code,),
+                    )
                 try:
                     reference_date, _ = _time_reference_date(envelope)
                 except _RequestTimezoneUnavailable:
@@ -3263,12 +3442,26 @@ class GoalRoutingService:
                             ),
                             "knowledge_context": preference.reason_code
                             == "EXPLICIT_KNOWLEDGE_SCOPE_SELECTED",
-                            "sales_review": sales_review,
+                            "sales_review": sales_turn.window if sales_turn else None,
                         }
                         if self._semantic_task_context_enabled
                         else {}
                     ),
                 )
+                if sales_turn:
+                    try:
+                        sales_turn.check_candidate(
+                            candidate,
+                            packet,
+                            envelope,
+                            preference,
+                            resumable=self._multi_goal_route_entry_enabled
+                            and self._resumable_lf_slots,
+                        )
+                    except MultiGoalUnderstandingError as exc:
+                        return GoalRoutingResult(
+                            status="reject", handling_action="unsupported", reason_codes=(exc.code,)
+                        )
             if (
                 not isinstance(candidate, UnderstandingCandidateV2)
                 and preference.constraint != "knowledge"
@@ -3816,6 +4009,26 @@ def _taxonomy_candidate(
     return candidate.model_copy(update={"goal_candidates": tuple(goals)})
 
 
+def _requests_separate_knowledge_lookup(query: str) -> bool:
+    """An attachment-only candidate cannot satisfy an independent KB command."""
+    if "知识库" not in query:
+        return False
+    text = re.sub(r'《[^》]*》|“[^”]*”|"[^"]*"', " ", query)
+    if not re.search(r"附件|上传", text):
+        return False
+    for clause in re.split(r"[，,。；;！？!?\n]", text):
+        lookup = re.search(
+            r"(?:^|并且?|同时|另外|然后|另请)\s*(?:再)?(?:请|帮我)?(?:从|在|去|到)"
+            r"知识库[中里内]?(?:检索|搜索|查询|查找|查一下)",
+            clause,
+        )
+        if lookup and not re.search(
+            r"不要|不用|无需|(?<!分)别|禁止|勿|如何|怎么", clause[: lookup.start()]
+        ):
+            return True
+    return False
+
+
 def _requests_system_order_reconciliation(query: str) -> bool:
     """Only explicit comparisons of two order sources in the same clause."""
     for clause in re.split(r"[，,。；;！？!?\n]", query):
@@ -4086,9 +4299,39 @@ def _monthly_goals(candidate, query):
     )
 
 
+def _inline_monthly_goals(query: str, metrics: tuple[str, ...]) -> UnderstandingCandidateV2:
+    catalog = {key: (candidate_id, label) for candidate_id, label, key in _sales_report_metrics()}
+    span = RequirementSpanV1(
+        start=0, end=len(query), text_sha256=hashlib.sha256(query.encode()).hexdigest()
+    )
+    return UnderstandingCandidateV2(
+        workspace_candidate="business",
+        task_candidate="sales_monthly_summary",
+        deliverable_spec=DeliverableSpec(response_mode="answer_only"),
+        goal_candidates=tuple(
+            GoalUnderstandingCandidateV2(
+                candidate_id=catalog[key][0],
+                ordinal=i,
+                goal_type="business.descriptive_analysis",
+                objective=f"按月汇总{catalog[key][1]}",
+                standalone_query=query,
+                requirement_span=span,
+                slot_candidates=(SlotCandidate(slot_type="metric", value=key),),
+                output_intent="answer",
+                analysis_answer=AnalysisAnswerV1(operation="total", presentation="brief"),
+                confidence=1.0,
+            )
+            for i, key in enumerate(metrics, 1)
+        ),
+        confidence=1.0,
+    )
+
+
 def _resolve_monthly_goals(candidate, period):
     records = []
-    for item in candidate.goal_candidates[:-1]:
+    goals = candidate.goal_candidates
+    report = goals[-1].goal_type == "delivery.report_request"
+    for item in goals[:-1] if report else goals:
         (slot,) = item.slot_candidates
         records.append(
             ResolvedGoalV1(
@@ -4102,12 +4345,13 @@ def _resolve_monthly_goals(candidate, period):
                 ),
             )
         )
-    records.append(
-        ResolvedGoalV1(
-            candidate_id=candidate.goal_candidates[-1].candidate_id,
-            resolved_slot_refs=(resolved_slot_ref("report_scope", candidate.task_candidate),),
+    if report:
+        records.append(
+            ResolvedGoalV1(
+                candidate_id=goals[-1].candidate_id,
+                resolved_slot_refs=(resolved_slot_ref("report_scope", candidate.task_candidate),),
+            )
         )
-    )
     return ResolvedGoalsV1(
         candidate=candidate, goal_resolutions=tuple(records), sales_monthly_period=period
     )
@@ -4504,7 +4748,19 @@ def _record_shadow_authorization(
     lineage.record("route.shadow.compared", projection)
 
 
-def _merge_analysis_reply(previous, parsed, slot_kind, *, correction, allow_time, reply):
+def _merge_analysis_reply(
+    previous,
+    parsed,
+    slot_kind,
+    *,
+    correction,
+    allow_time,
+    reply,
+    measure_text,
+    sales_clarification=False,
+    prior_query=None,
+    reference_date=None,
+):
     """Only fill unresolved slots or one explicitly corrected slot on this Goal."""
     missing = set(previous.missing_requirements)
     refs = list(previous.resolved_slot_refs)
@@ -4517,21 +4773,44 @@ def _merge_analysis_reply(previous, parsed, slot_kind, *, correction, allow_time
 
     if correction and slot_kind not in {"time_scope", "metric", "comparison_basis"}:
         raise ValueError("LF_ANALYTICS_SCOPE_UNSUPPORTED")
-    if slot_kind == "comparison_basis" and previous.time_scope and not parsed.comparison_period:
-        # An offset-only reply is relative to the pinned primary, not the reply clock.
-        baseline = month_comparison_base(previous.time_scope, reply)
-        if baseline and not parsed.metric_id and not parsed.conflicts and not parsed.entity_refs:
-            changes.update(
-                comparison_period=baseline, comparison_direction="primary_minus_comparison"
+    if slot_kind == "comparison_basis" and previous.time_scope:
+        # Interpret an isolated date in the pending role before checking conflicts
+        # with the primary. A relation is anchored to that primary, not the clock.
+        pending_basis = (
+            sales_clarification
+            and missing == {"comparison_basis"}
+            and previous.metric_id
+            and select_lf_metric_request(previous.metric_id).subject_ref == "sales_order"
+        )
+        conflicting = parsed.metric_id or parsed.conflicts or parsed.entity_refs
+        if pending_basis and (
+            conflicting
+            or parsed.version_intent
+            or (parsed.comparison_period and parsed.time_scope != previous.time_scope)
+            or extract_slots(reply).has_valid_slot
+            or not unchanged_monthly_measure(reply, previous.metric_id)
+        ):
+            # No new condition is trusted. Preserve the primary and ask for
+            # the baseline again instead of failing the whole continuation.
+            return {}
+        if not parsed.comparison_period and not conflicting:
+            baseline = month_comparison_base(
+                previous.time_scope,
+                reply,
+                explicit=parsed.time_scope if pending_basis else None,
+                reference_date=reference_date if pending_basis else None,
             )
-            refs = [ref for ref in refs if not ref.startswith("slot:comparison_basis:")]
-            refs.append(resolved_slot_ref("comparison_basis", reply))
-            missing.discard("comparison_basis")
-            return dict(
-                **changes,
-                resolved_slot_refs=tuple(refs),
-                missing_requirements=tuple(sorted(missing)),
-            )
+            if baseline:
+                refs = [ref for ref in refs if not ref.startswith("slot:comparison_basis:")]
+                refs.append(resolved_slot_ref("comparison_basis", reply))
+                return dict(
+                    comparison_period=baseline,
+                    comparison_direction="primary_minus_comparison",
+                    resolved_slot_refs=tuple(refs),
+                    missing_requirements=tuple(sorted(missing - {"comparison_basis"})),
+                )
+            if pending_basis:
+                return {}
     if "comparison_basis" in parsed.missing_requirements and not previous.comparison_period:
         missing.add("comparison_basis")
     if (
@@ -4558,6 +4837,13 @@ def _merge_analysis_reply(previous, parsed, slot_kind, *, correction, allow_time
     if (correction and slot_kind in {"time_scope", "comparison_basis"}) or (
         not correction and missing.intersection({"time_scope", "time_range", "comparison_basis"})
     ):
+        # A parsed date cannot stand in for the rest of a reply that changes the measure.
+        if (
+            sales_clarification
+            and previous.metric_id in SALES_METRICS
+            and not unchanged_monthly_measure(measure_text, previous.metric_id)
+        ):
+            return {}
         if parsed.time_scope and allow_time:
             replace_refs("time_scope", "comparison_basis")
             changes.update(
@@ -4570,6 +4856,32 @@ def _merge_analysis_reply(previous, parsed, slot_kind, *, correction, allow_time
             missing.difference_update({"time_scope", "time_range", "year"})
             if parsed.comparison_period:
                 missing.discard("comparison_basis")
+            elif (
+                sales_clarification
+                and correction
+                and slot_kind == "time_scope"
+                and previous.time_scope
+                and previous.comparison_period
+            ):
+                # Never restore a superseded baseline from stale query text.
+                origin = resolved_slot_ref("comparison_basis", prior_query) if prior_query else None
+                base = (
+                    rebase_month_comparison(
+                        prior_query,
+                        previous.time_scope,
+                        previous.comparison_period,
+                        parsed.time_scope,
+                    )
+                    if origin and origin in previous.resolved_slot_refs
+                    else None
+                )
+                if base:
+                    refs.append(origin)
+                    changes.update(
+                        comparison_period=base, comparison_direction=previous.comparison_direction
+                    )
+                else:
+                    missing.add("comparison_basis")
         elif correction:
             raise ValueError("LF_ANALYTICS_PERIOD_CONFLICT")
         elif incomplete_month_expression(reply):

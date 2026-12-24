@@ -15,6 +15,13 @@
 - 原 `TemporaryAttachmentScopeResolver` 必须重新核当前 actor/session、全部选择 ref 与 manifest 完全对应、source/内容 hash/当前政策。原 `PlanExecutor` → 原附件 Evidence/Analysis → 原 DeliveryView 和 Citation 保持既有版本，不绕 OCR 出网授权、模型 scope、覆盖或来源截断拒绝。
 - 开启 `FF_V2_MULTI_GOAL_ROUTE_ENTRY_V1` 时仅上述例外可进入已启用的原附件能力；依赖原 `FF_V2_CHAT_ATTACHMENTS_V1`、`FF_V2_CHAT_ATTACHMENT_FULL_TEXT_ANALYSIS_V1`，定向问题另需 `FF_V2_CHAT_ATTACHMENT_TARGETED_RETRIEVAL_V1` 及原完整前置。关闭多目的入口保留原兼容行为，不新增只有显示作用的开关。
 
+### 2026-12-24 单表整列空白统计
+
+完整问题只要求统计所选单表中明示列的空白数时，服务端可直接构造单目的全文 V2 候选。
+此受限分支不调用目的模型，沿用 V2 校验、原文覆盖、当前附件授权、全文开关与证据预算。
+定位列名不能证明已经读取全部行，不能用定向片段代替全表。附加筛选、跨来源或复合请求不适用。
+计数口径、旧清单限制与回退见[附件全文分析合同](attachment_full_text_analysis_v1.md#whole-column-blank-counts-2026-12-24)。
+
 ### 2026-12-17 已批准的同月换版重算
 
 新文件、重新核算、沿用同月三个要求可调整语序，各自须唯一。上轮问题同样按年月、指标、单位逐项取值，不能剥掉额外业务条件后复用。明确指向其他会话的文件即使文件名在前也不得绑定为本会话附件。对已核准的同月销售额万元重算，普通逐单核算开关开启时可从服务端投影产生 [GoalSpec 的可选核算字段](route_plan_v1.md#optional-order-calculation-intent)，新文件请求不采用模型给出的历史参数。
